@@ -101,10 +101,10 @@ export const CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Insuficiencia cardiaca descompensada con fracción de eyección reducida: edema pulmonar.',
       findings:
-        'Tres o más líneas B en el peor espacio de cada una de las 8 zonas, a los dos lados, más juntas hacia las bases (cerca de la ' +
-        'clavícula puede haber pocas), con pleura fina y deslizamiento conservado: ' +
-        'síndrome intersticial difuso. Apoya un origen cardiaco frente a una neumonía, que suele dejar zonas sanas, pleura irregular ' +
-        'o consolidación.',
+        'Líneas B a los dos lados, más y más juntas hacia las bases, con pleura fina y deslizamiento conservado: síndrome ' +
+        'intersticial difuso (dos o más zonas positivas por lado). Con un clip por zona suelen ser positivas las cuatro inferiores; ' +
+        'buscando el peor espacio, las ocho. Apoya un origen cardiaco frente a una neumonía, que suele dejar zonas sanas, pleura ' +
+        'irregular o consolidación.',
       limits:
         'El modelo no tiene derrame pleural, que aquí sería frecuente. El corazón y la vena cava son los de un adulto sano: no ' +
         'sirven para valorar la función cardiaca ni la congestión venosa de este paciente.',

@@ -249,7 +249,7 @@ export class ExamPanel {
     const done = r.zones.filter((z) => z.value !== null).length;
     this.total.textContent = done
       ? `${done} de ${r.zones.length} zonas · con 3 o más líneas B: ${r.positive.right} a la derecha, ${r.positive.left} a la izquierda`
-      : 'Pon la sonda en una zona y pulsa «Medir aquí». Toca una zona para ver dónde está.';
+      : 'Toca una zona para ver dónde está. Puedes medir varios espacios de la misma: cuenta el peor.';
     this.controls.render();
   }
 }
