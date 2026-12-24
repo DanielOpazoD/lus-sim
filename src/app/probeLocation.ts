@@ -183,23 +183,16 @@ export const lineLabel = (l: ThoraxLine): string => LINE_LABEL[l];
 /** «3.er espacio», «4.º espacio». */
 const ordinalSpace = (n: number): string => `${n}.${n === 1 || n === 3 ? 'er' : 'º'} espacio`;
 
-/** La ubicación en palabras, sin la zona: «derecho · anterior · 3.er espacio · medioclavicular». */
-export function locationLabel(l: ProbeLocation): string {
-  const side = l.side === 'right' ? 'derecho' : 'izquierdo';
-  const where =
-    l.area === 'sternum'
-      ? 'esternón'
-      : l.area === 'spine'
-        ? 'columna'
-        : l.area === 'above'
-          ? l.region === 'anterior'
-            ? 'fosa supraclavicular'
-            : 'sobre la 1.ª costilla'
-          : l.area === 'below'
-            ? 'bajo las costillas'
-            : ordinalSpace(l.ics!);
-  const parts = l.area === 'sternum' || l.area === 'spine' ? [where] : [side, l.region, where, lineLabel(l.line)];
-  return parts.join(' · ');
+/** La ubicación en palabras: la región («Derecho anterior») y lo que la precisa («3.er espacio · medioclavicular»). */
+export function locationParts(l: ProbeLocation): { region: string; place: string } {
+  if (l.area === 'sternum') return { region: 'Línea media anterior', place: 'esternón' };
+  if (l.area === 'spine') return { region: 'Línea media posterior', place: 'columna' };
+  const where = {
+    thorax: ordinalSpace(l.ics ?? 0),
+    above: l.region === 'anterior' ? 'fosa supraclavicular' : 'sobre la 1.ª costilla',
+    below: 'bajo las costillas',
+  }[l.area];
+  return { region: `${l.side === 'right' ? 'Derecho' : 'Izquierdo'} ${l.region}`, place: `${where} · ${lineLabel(l.line)}` };
 }
 
 /** «2 cm hacia la cabeza y 3 cm hacia la espalda»: cómo llegar a la zona. */

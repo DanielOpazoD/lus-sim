@@ -7,6 +7,7 @@ import { errorLog, errorMessage } from './app/errorLog';
 import { SimulationSession } from './app/session';
 import type { Simulator } from './app/simulator';
 import { Store } from './app/store';
+import { ZoneGuide } from './app/zoneGuide';
 import { NonFiniteStateError } from './physiology/engine';
 import type { PatientPosition } from './probe/probe';
 import { Banner } from './ui/controllers/banner';
@@ -84,6 +85,7 @@ const mMode = new MModeView(sectorWrap, sim);
 const review = createReview(sectorWrap, $('cine-bar'), sim, (error) => errorLog.report('ui', error));
 
 // El navegador es opcional para la formación de imagen y no bloquea el primer modo B.
+const guide = new ZoneGuide();
 let navigator3D: { sync(): void; dispose(): void } | null = null;
 let navigatorRequested = false;
 function navigatorFailed(error: unknown): void {
@@ -108,6 +110,7 @@ function requestNavigator(): void {
           getSim: sim,
           setPose: setPoseManual,
           setPosition: setPatientPosition,
+          guide,
           onError: (error) => errorLog.report('ui', error),
         });
         navigator3D.sync();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
-import { locateProbe, locationLabel, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
+import { locateProbe, locationParts, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import { START_POINTS } from '../app/startPoints';
 import { PROTOCOLS, protocolById, siteKey } from '../lus/protocols';
 import { defaultPatient } from '../physiology/patientState';
@@ -9,6 +9,7 @@ import { defaultPatient } from '../physiology/patientState';
 /** La ubicación de la sonda (decisión 56): lado, línea, espacio intercostal y zona, leídos de la parrilla del modelo. */
 const scene = new AnatomyScene(defaultPatient());
 const eight = protocolById('zones8count');
+const locationLabel = (l: Parameters<typeof locationParts>[0]) => Object.values(locationParts(l)).join(' · ');
 const at = (id: string) => START_POINTS.find((p) => p.id === id)!;
 
 describe('Ubicación de la sonda', () => {
@@ -62,9 +63,9 @@ describe('Ubicación de la sonda', () => {
     expect(zoneAt(scene, eight, at('phrenic'))?.label).toBe('D4 lateral basal');
     for (const p of [at('plaps'), at('posteriorMiddle'), { phi: Math.PI / 2, z: 60 }, { phi: 0.6 * Math.PI, z: -80 }])
       expect(zoneAt(scene, eight, p)).toBeNull();
-    expect(locationLabel(locateProbe(scene, at('posteriorMiddle')))).toBe('derecho · posterior · 8.º espacio · paravertebral');
-    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 60 }))).toBe('esternón');
-    expect(locationLabel(locateProbe(scene, { phi: 1.5 * Math.PI, z: 40 }))).toBe('columna');
+    expect(locationLabel(locateProbe(scene, at('posteriorMiddle')))).toBe('Derecho posterior · 8.º espacio · paravertebral');
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 60 }))).toBe('Línea media anterior · esternón');
+    expect(locationLabel(locateProbe(scene, { phi: 1.5 * Math.PI, z: 40 }))).toBe('Línea media posterior · columna');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: -80 }))).toContain('bajo las costillas');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: 200 }))).toContain('fosa supraclavicular');
   });

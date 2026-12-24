@@ -16,19 +16,38 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AnatomyScene } from '../../anatomy/scene';
-import { thoraxLinePhi } from '../../anatomy/thoraxLines';
+import { probeCenterContent } from '../../app/coverage';
+import { locateProbe, locationParts, nearestZone, offsetText, zoneAt } from '../../app/probeLocation';
 import type { Simulator } from '../../app/simulator';
+import type { ZoneGuide } from '../../app/zoneGuide';
 import { clamp } from '../../core/vec3';
+import { protocolById } from '../../lus/protocols';
+import { probeContact } from '../../probe/contact';
 import type { PatientPosition, ProbePose, Transducer } from '../../probe/probe';
-import { clavicleMesh, nudgePose, patientToView, probeViewAxes, ribMesh, scapulaMesh, sectorMesh, type MeshData } from './geometry';
+import {
+  clavicleMesh,
+  nudgePose,
+  patientToView,
+  probeViewAxes,
+  ribMesh,
+  scapulaMesh,
+  sectorMesh,
+  VIEW_TARGET_Y,
+  viewHalfHeight,
+  type MeshData,
+} from './geometry';
 import { bindThoraxInput } from './input';
 import { HumanTorso } from './humanTorso';
 import { ConvexProbe } from './convexProbe';
+import { windowLabel } from './windowLabel';
+import { ZoneOverlay } from './zones';
 
 export interface ThoraxNavigatorOptions {
   getSim: () => Simulator;
   setPose: (pose: ProbePose) => void;
   setPosition: (position: PatientPosition) => void;
+  /** El protocolo y el avance del examen, para dibujar sus zonas (decisión 56). */
+  guide: ZoneGuide;
   onError: (error: unknown) => void;
 }
 
@@ -54,9 +73,20 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   canvas.className = 'thorax-canvas';
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Tórax y posición de la sonda. Los controles bajo el modelo permiten moverla sin arrastrar.');
-  viewport.append(canvas);
-  const caption = document.createElement('p');
+  const zoneTags = document.createElement('div');
+  zoneTags.className = 'thorax-zone-tags';
+  zoneTags.setAttribute('aria-hidden', 'true');
+  viewport.append(canvas, zoneTags);
+  // dónde está la sonda (decisión 56): la zona, lo que la sitúa y cómo está la ventana
+  const caption = document.createElement('div');
   caption.className = 'thorax-caption';
+  const [place, detail, aim] = ['strong', 'span', 'span'].map((tag) => caption.appendChild(document.createElement(tag)));
+  aim.className = 'thorax-window';
+  const say = (main: string, second = '', third = '') => {
+    place.textContent = main;
+    detail.textContent = second;
+    aim.textContent = third;
+  };
   const tools = document.createElement('div');
   tools.className = 'thorax-tools';
   const fine = document.createElement('details');
@@ -70,7 +100,10 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   const help = document.createElement('p');
   help.className = 'thorax-help';
   help.textContent = moveHelp();
-  root.append(toolbar, position, views, viewport, caption, tools, fine, help);
+  const modes = document.createElement('div');
+  modes.className = 'thorax-modes';
+  modes.append(position, toolbar);
+  root.append(modes, views, viewport, caption, tools, fine, help);
 
   // Si falla WebGL no se deja un panel parcial; la raíz conserva su alternativa de navegación.
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -108,6 +141,14 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   sector.renderOrder = 3;
   sector.visible = false;
   scene.add(sector);
+  const zones = new ZoneOverlay(zoneTags);
+  scene.add(zones.root);
+  let zonesState = '';
+  let zonesProtocol = '';
+  let shownTarget: string | null = null;
+  /** La ventana se lee al soltar o al parar: recorrer el haz cuesta 1–3 ms, y arrastrando cambia en cada cuadro. */
+  let windowText = '';
+  let windowDue = 0;
   const raycaster = new Raycaster();
   let referenceScene: AnatomyScene | null = null;
   let mode: 'move' | 'orient' = 'move';
@@ -159,8 +200,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   setMode('move');
   function updateCamera(): void {
     const radius = 0.9 * Math.cos(elevation);
-    camera.position.set(radius * Math.cos(azimuth), 0.13 + 0.9 * Math.sin(elevation), radius * Math.sin(azimuth));
-    camera.lookAt(0, 0.13, 0);
+    camera.position.set(radius * Math.cos(azimuth), VIEW_TARGET_Y + 0.9 * Math.sin(elevation), radius * Math.sin(azimuth));
+    camera.lookAt(0, VIEW_TARGET_Y, 0);
     camera.updateMatrixWorld();
     dirty = true;
   }
@@ -183,7 +224,9 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     poseButtons.push(b);
     return { b, value };
   });
-  const centerButton = button(viewport, 'Centrar modelo', () => chooseView(Math.PI / 2 + 0.55));
+  const centerButton = button(viewport, '⟲', () => chooseView(Math.PI / 2 + 0.55));
+  centerButton.setAttribute('aria-label', 'Centrar modelo');
+  centerButton.title = 'Centrar modelo';
   centerButton.className = 'thorax-center';
   const ribButton = button(tools, 'Huesos', () => {
     if (!ribs.children.length) buildRibs(options.getSim().scene);
@@ -198,6 +241,13 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   ribs.visible = false;
   ribButton.setAttribute('aria-pressed', 'false');
   ribButton.title = 'Guía ósea del modelo en reposo (costillas, clavículas y escápulas), sin deformación por la sonda';
+  const zoneButton = button(tools, 'Zonas', () => {
+    zones.root.visible = !zones.root.visible;
+    zoneButton.setAttribute('aria-pressed', String(zones.root.visible));
+    dirty = true;
+  });
+  zoneButton.setAttribute('aria-pressed', 'true');
+  zoneButton.title = 'Las zonas del protocolo sobre la piel';
   const planeButton = button(tools, 'Plano', () => {
     sector.visible = !sector.visible;
     planeButton.setAttribute('aria-pressed', String(sector.visible));
@@ -254,6 +304,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     human = new HumanTorso(model, skinMaterial, contextMaterial);
     anatomy.add(human.root);
     if (ribs.visible) buildRibs(model);
+    zonesProtocol = '';
     lastState = '';
     poseState = '';
     planeState = '';
@@ -271,6 +322,59 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     planeState = '';
     lastState = '';
     dirty = true;
+  }
+
+  /** Las zonas del protocolo y su estado; solo redibuja si algo cambió. */
+  function paintZones(model: AnatomyScene, pose: ProbePose): void {
+    const protocol = protocolById(options.guide.protocol);
+    if (protocol.id !== zonesProtocol) {
+      zones.build(model, protocol);
+      zonesProtocol = protocol.id;
+      zonesState = '';
+    }
+    const active = zoneAt(model, protocol, pose)?.id ?? null;
+    const next = `${active}|${options.guide.version}`;
+    if (next === zonesState) return;
+    zonesState = next;
+    const { target, done } = options.guide;
+    zones.paint({ active, target, done });
+    // una zona recién propuesta se enseña girando la cámara; la sonda no se mueve (decisión 47)
+    if (target !== shownTarget) {
+      shownTarget = target;
+      const phi = zones.phiOf(target);
+      if (phi !== null) chooseView(phi);
+    }
+    dirty = true;
+  }
+  /** Dónde está la sonda del cuadro mostrado, en el pie. */
+  function describe(sim: Simulator): void {
+    const { pose, position: shown, sample } = sim.displayedAcquisition;
+    const sitting = shown === 'sitting';
+    if (unavailable) {
+      say(
+        sitting
+          ? 'Zona no explorable: cuello, brazos o fuera del alcance del modelo.'
+          : 'Zona no explorable en supino: elige Sentado sobre el modelo para explorar el dorso.',
+      );
+      return;
+    }
+    const protocol = protocolById(options.guide.protocol);
+    const zone = zoneAt(sim.scene, protocol, pose);
+    const parts = locationParts(locateProbe(sim.scene, pose));
+    const target = protocol.zones.find((z) => z.id === options.guide.target);
+    const toTarget = target && target !== zone ? nearestZone(sim.scene, { ...protocol, zones: [target] }, pose) : null;
+    say(
+      zone ? zone.label : parts.region,
+      [
+        parts.place,
+        sitting ? 'sentado' : 'supino',
+        ...(sim.frozen ? [`cuadro congelado ${sample.t.toFixed(1)} s`] : []),
+        ...(ribs.visible ? ['huesos en reposo'] : []),
+      ].join(' · '),
+      target && target !== zone
+        ? `Hacia ${target.label}: ${toTarget ? offsetText(toTarget) : `en el lado ${target.side === 'right' ? 'derecho' : 'izquierdo'}`}`
+        : windowText,
+    );
   }
 
   const unbindInput = bindThoraxInput(canvas, {
@@ -326,7 +430,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       unbindInput.cancel();
       lost = true;
       host.dataset.ready = 'lost';
-      caption.textContent = 'Navegador 3D temporalmente no disponible. La imagen ecográfica continúa.';
+      say('Navegador 3D temporalmente no disponible. La imagen ecográfica continúa.');
       options.onError(new Error('Se perdió el contexto WebGL del navegador del tórax'));
     },
     { signal: abort.signal },
@@ -394,6 +498,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
           ].join('|');
           if (nextPose !== poseState) {
             poseState = nextPose;
+            windowText = '';
+            windowDue = performance.now() + 150;
             const axes = probeViewAxes(frame);
             const probe = instrument!.root;
             probe.matrixAutoUpdate = false;
@@ -411,6 +517,13 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
           for (const { b, value } of positionButtons) b.setAttribute('aria-pressed', String(acquisition.position === value));
           dirty = true;
         }
+        paintZones(sim.scene, pose);
+        if (windowDue && performance.now() >= windowDue) {
+          windowDue = 0;
+          const contact = probeContact(pose, sim.transducer, sim.scene.torso).contact;
+          windowText = windowLabel(contact, probeCenterContent(sim.scene, pose, sim.transducer), pose.yaw);
+          describe(sim);
+        }
         const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
         if (nextDpr !== dpr) {
           dpr = nextDpr;
@@ -420,7 +533,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         if (!dirty) return;
         if (width !== sizedWidth || height !== sizedHeight) {
           const aspect = width / height;
-          const halfHeight = Math.max(0.44, 0.305 / aspect);
+          const halfHeight = viewHalfHeight(aspect);
           camera.left = -halfHeight * aspect;
           camera.right = halfHeight * aspect;
           camera.top = halfHeight;
@@ -430,18 +543,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
           sizedWidth = width;
           sizedHeight = height;
         }
-        const side = Math.cos(pose.phi) < 0 ? -1 : 1;
-        const lateral = Math.abs(pose.phi - Math.PI / 2);
-        const anterior = Math.abs(thoraxLinePhi('anteriorAxillary', sim.scene.torso) - Math.PI / 2);
-        const posterior = Math.abs(thoraxLinePhi('posteriorAxillary', sim.scene.torso) - Math.PI / 2);
-        // lus-sim (decisión 33): sentado, la espalda; la posición del paciente del cuadro mostrado, en el pie
-        const sitting = acquisition.position === 'sitting';
-        const region = lateral < anterior ? 'anterior' : lateral <= posterior ? 'lateral' : sitting ? 'posterior' : 'posterolateral';
-        caption.textContent = unavailable
-          ? sitting
-            ? 'Zona no explorable: cuello, brazos o fuera del alcance del modelo.'
-            : 'Zona no explorable en supino: elige Sentado sobre el modelo para explorar el dorso.'
-          : `${side < 0 ? 'Derecho' : 'Izquierdo'} · ${region} · ${sitting ? 'sentado' : 'supino'}${sim.frozen ? ` · cuadro congelado ${acquisition.sample.t.toFixed(1)} s` : ''}${ribs.visible ? ' · huesos en reposo' : ''}`;
+        describe(sim);
+        zones.place(camera, width, height);
         if (mode === 'move') help.textContent = moveHelp();
         renderer.render(scene, camera);
         renders++;
@@ -465,7 +568,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         options.onError(error);
         lost = true;
         host.dataset.ready = 'error';
-        caption.textContent = 'Navegador 3D no disponible. Usa los puntos de partida y Ajustes → Sonda.';
+        say('Navegador 3D no disponible. Usa la imagen y Ajustes → Sonda.');
       }
     },
     dispose(): void {
@@ -478,6 +581,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       anatomy.clear();
       clearGeometry(ribs);
       instrument?.dispose();
+      zones.dispose();
       sector.geometry.dispose();
       for (const material of [skinMaterial, contextMaterial, ribMaterial, girdleMaterial, planeMaterial]) material.dispose();
       renderer.dispose();

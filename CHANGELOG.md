@@ -7,6 +7,11 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Añadido
 
+- Las zonas del protocolo sobre la piel del navegador 3D y, debajo, dónde está la sonda (57): la zona, el espacio intercostal, la
+  línea y la postura, y cómo está la ventana (contacto, profundidad de la pleura o hueso en el centro, orientación). «Zonas» las
+  oculta. Revierte en parte la 47: la referencia vuelve; la sonda sigue moviéndola solo el alumno.
+- El tórax se ve casi al doble de tamaño: el encuadre va del cuello al ombligo y los botones ocupan dos filas en vez de cuatro.
+
 - Accesos regionales en el navegador 3D (seguimiento de la 23): las vistas distinguen el lateral derecho del izquierdo y añaden
   una supraclavicular, desde arriba; «Supino» y «Sentado» están junto al modelo, sin abrir los ajustes; «Costillas» pasa a
   llamarse «Huesos», porque también muestra las clavículas y las escápulas. Las vistas solo giran la cámara: no mueven la sonda.

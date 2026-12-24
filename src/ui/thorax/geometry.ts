@@ -20,6 +20,13 @@ import {
 export const patientToView = (p: Vec3): Vec3 => [p[0] / 1000, p[2] / 1000, p[1] / 1000];
 export const viewToPatient = (p: Vec3): Vec3 => [p[0] * 1000, p[2] * 1000, p[1] * 1000];
 
+/**
+ * Encuadre del navegador (m): mira al centro de la piel explorable, y la vista abarca del cuello al ombligo y el mango de la sonda a
+ * cada lado (decisión 56). Antes entraban la cabeza y los brazos enteros, y el tronco medía un tercio del ancho.
+ */
+export const VIEW_TARGET_Y = 0.05;
+export const viewHalfHeight = (aspect: number): number => Math.max(0.275, 0.235 / aspect);
+
 const minimum = clampPose({ ...defaultPose(), phi: -Infinity, z: -Infinity });
 const maximum = clampPose({ ...defaultPose(), phi: Infinity, z: Infinity });
 /** El alcance en supino (el de siempre); la altura es la misma sentado. */

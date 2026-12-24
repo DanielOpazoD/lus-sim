@@ -5245,3 +5245,34 @@ sustituyen. La espalda no pertenece a ninguna zona de estos protocolos. El JS to
 **Verificación.** `probeLocation.test.ts`: los rótulos de cada protocolo son distintos y su centro se reconoce; en cada sitio, el
 espacio y la línea son los de la parrilla; las fronteras siguen la costilla y la axilar anterior; los puntos BLUE, la espalda, el
 esternón y el abdomen. `heartFailureModel.test.ts`: «Medir aquí» acepta el centro de las 8 zonas y rechaza el esternón y el abdomen.
+
+## 57. Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** O5. La decisión 47 retiró las guías del navegador: ni puntos, ni zonas, ni una posición a la que saltar, para que el
+alumno buscara la ventana. La evaluación de la navegación mostró el coste: sobre un tronco liso, sin referencias, no se sabe en qué
+zona está la sonda ni dónde empieza la siguiente, y el pie solo decía «Derecho · anterior · supino». El autor pidió las zonas.
+**Esta decisión revierte en parte la 47**: vuelve la referencia, no el salto.
+
+**Opciones.** (a) Botones que llevan la sonda a cada zona: enseñan a pulsar, no a explorar; es lo que la 47 quitó. (b) Marcar los
+28 sitios como puntos: invitan a clavar la sonda en un punto, y los protocolos definen áreas. (c) Dibujar el área de cada zona sobre
+la piel y decir en palabras dónde está la sonda; la sonda solo la mueve el alumno.
+
+**Decisión.** (c).
+
+- `ui/thorax/zones.ts` dibuja cada zona como una banda entre sus costillas, con el mismo cálculo que «Medir aquí» (56): lo que se ve
+  es lo que se acepta. La zona con la sonda, en azul; con un clip, en verde y con ✓; la propuesta, en ámbar. «Zonas» las oculta.
+- El pie dice la zona, el espacio intercostal, la línea y la postura; y debajo, cómo está la ventana: contacto, profundidad de la
+  pleura o hueso en el centro, y orientación. No nombra el órgano ni el hallazgo: reconocerlo es la tarea.
+- `ZoneGuide` lleva del panel al tórax el protocolo, el avance y la zona propuesta. Proponerla gira la cámara y dice cuánto falta
+  hacia cada lado; **no mueve la sonda**.
+- El encuadre se acerca: del cuello al ombligo, en vez de la cabeza y los brazos enteros. A 1440 × 900 un píxel pasa de 2,4 a 1,3 mm.
+  La postura y el modo comparten fila, y las vistas, otra: en el teléfono el tórax entero y su rótulo caben sin desplazar el panel.
+
+**Consecuencias.** La lectura de la ventana recorre el haz del centro (1–3 ms): se hace al parar la sonda, no en cada cuadro. Las
+zonas no participan en la selección de la piel. El chunk del tórax pasa de 540,9 a 548,7 kB; el techo del JS total, de 1050 a 1060.
+
+**Verificación.** `thoraxZones.test.ts`: cada banda va a 1,5 mm de la piel, dentro de lo explorable, y su centro es de su zona; el
+encuadre abarca toda la piel explorable a cualquier proporción; los textos de la ventana. `e2e/navegacion3d.spec.ts`: el rótulo y la
+zona activa coinciden en tres zonas y «Zonas» las oculta. `e2e/humanNavigator.spec.ts`: el tórax entero cabe en el teléfono.

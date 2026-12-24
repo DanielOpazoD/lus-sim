@@ -267,8 +267,17 @@ kbd {
 .thorax-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0;
+  gap: 4px;
+  margin: 0;
+}
+/* la postura y el modo, en la misma fila; en el panel estrecho, una debajo de otra */
+.thorax-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 6px 12px;
+}
+.thorax-views {
+  margin: 6px 0;
 }
 .thorax-toolbar > button,
 .thorax-position > button,
@@ -278,18 +287,47 @@ kbd {
   padding-inline: 6px;
 }
 .thorax-views > button {
+  flex: 1 1 auto;
+  padding-inline: 5px;
   font-size: 12px;
 }
-.thorax-views {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+/* las zonas del protocolo: los rótulos no reciben el puntero, la piel de debajo sí */
+.thorax-zone-tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-.thorax-views > button:last-child {
-  grid-column: span 2;
+.thorax-zone-tags > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #0c151ea6;
+  color: #e6edf5;
+  font: 600 11px/1.5 var(--font);
+  white-space: nowrap;
+}
+.thorax-zone-tags > span[data-state='active'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.thorax-zone-tags > span[data-state='target'] {
+  background: var(--accent-2);
+  color: #221;
+}
+.thorax-zone-tags > span[data-state='done'] {
+  background: var(--ok);
+  color: #06210f;
 }
 .thorax-viewport {
   position: relative;
-  height: clamp(240px, 40dvh, 380px);
+  width: 100%;
+  /* la proporción del encuadre (`viewHalfHeight`): más alto que esto solo añade fondo */
+  aspect-ratio: 0.86;
+  min-height: 240px;
+  max-height: 46dvh;
   min-width: 0;
   overflow: hidden;
 }
@@ -297,9 +335,11 @@ kbd {
   position: absolute;
   right: 4px;
   bottom: 4px;
+  width: 44px;
   min-height: 44px;
-  padding: 6px 9px;
-  font-size: 11px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
   background: #0c151ecc;
   border-color: transparent;
 }
@@ -309,7 +349,23 @@ kbd {
   height: 100%;
   touch-action: none;
 }
-.thorax-caption,
+/* dónde está la sonda: la zona se lee de un vistazo; reserva sus tres líneas para que los botones no salten al arrastrar */
+.thorax-caption {
+  display: grid;
+  align-content: start;
+  min-height: 62px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.thorax-caption > strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 .thorax-help {
   margin: 8px 0;
   color: var(--muted);
@@ -866,12 +922,24 @@ input[type='range']:disabled {
     font-size: 12px;
   }
   #navigator-content {
-    max-height: 34dvh;
+    /* deja siempre a la vista la imagen (≥ 180 px) y los mandos de abajo, también en pantallas bajas */
+    max-height: min(42dvh, calc(100dvh - 470px));
     overflow-y: auto;
     padding-inline: 12px;
   }
+  .thorax-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  /* el tórax y dónde está la sonda, a la vista sin desplazar el panel */
   .thorax-viewport {
-    height: 240px;
+    aspect-ratio: auto;
+    height: 23dvh;
+    min-height: 170px;
+  }
+  .thorax-views > button {
+    padding-inline: 3px;
+    font-size: 11.5px;
   }
   .center {
     grid-column: 1;

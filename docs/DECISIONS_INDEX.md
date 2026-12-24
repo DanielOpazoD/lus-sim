@@ -60,3 +60,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [54](DECISIONS.md#L5100) | El modo M a la cadencia del reloj: las columnas de los pasos entre cuadros, con las pasadas B–K en la banda de la línea M | vigente |
 | [55](DECISIONS.md#L5175) | La normal acústica de la cúpula sigue el techo y la ladera, no el salto de cierre | vigente |
 | [56](DECISIONS.md#L5215) | La zona entera vale: la ubicación de la sonda se lee de la parrilla | vigente |
+| [57](DECISIONS.md#L5249) | Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre | vigente |

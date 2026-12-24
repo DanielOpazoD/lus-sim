@@ -75,6 +75,30 @@ test('navegador 3D: botones, arrastre sobre el tórax, orientación y cámara in
   await expect.poll(async () => (await pose(page)).phi).toBeLessThan(down.phi - 0.02);
   await expect.poll(async () => (await pose(page)).z).toBeGreaterThan(down.z + 2);
 
+  // Las zonas del protocolo sobre la piel y dónde está la sonda (decisión 57): el rótulo nombra la zona marcada como activa
+  const active = navigator.locator('.thorax-zone-tags > [data-state="active"]');
+  for (const [phi, z, zone] of [
+    [0.7, 70, 'D1 anterior superior'],
+    [1, -20, 'D4 lateral basal'],
+    [0, 60, 'I3 lateral superior'],
+  ] as const) {
+    await page.evaluate(
+      ([f, height]) => {
+        const sim = window.__lusTest!.sim();
+        sim.setPose({ ...sim.pose, phi: f * Math.PI, z: height });
+      },
+      [phi, z] as const,
+    );
+    await expect(navigator.locator('.thorax-caption > strong')).toHaveText(zone);
+    await expect(active).toHaveText(zone.split(' ')[0]);
+    await expect(navigator.locator('.thorax-window')).toContainText(/Contacto (completo|parcial)/);
+  }
+  await expect(navigator.getByRole('button', { name: 'Zonas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await navigator.getByRole('button', { name: 'Zonas', exact: true }).click();
+  await expect(navigator.locator('.thorax-zone-tags > span:visible')).toHaveCount(0);
+  await navigator.getByRole('button', { name: 'Zonas', exact: true }).click();
+  await expect(navigator.locator('.thorax-zone-tags > span:visible').first()).toBeVisible();
+
   await navigator.getByRole('button', { name: 'Orientar', exact: true }).click();
   await expect(navigator.getByRole('button', { name: 'Orientar', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const beforeOrientation = await pose(page);
@@ -160,7 +184,8 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, con arrastre',
   expect(last.phi < -0.2 * Math.PI || last.phi > 1.2 * Math.PI, JSON.stringify(last)).toBe(true);
   // de un lado de la línea media posterior al otro
   expect(Math.sign(Math.cos(last.phi)), JSON.stringify({ first, last })).toBe(-Math.sign(Math.cos(first.phi)));
-  await expect(caption).toContainText('posterior · sentado');
+  await expect(caption).toContainText(/^(Derecho|Izquierdo|Línea media) posterior/);
+  await expect(caption).toContainText('sentado');
 
   // «Restablecer paciente» conserva la posición y la sonda en la espalda
   const atBasal = await pose(page);
