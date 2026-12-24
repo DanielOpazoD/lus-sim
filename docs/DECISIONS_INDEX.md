@@ -58,3 +58,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [52](DECISIONS.md#L4922) | Los protocolos de insuficiencia cardiaca con un mando hemodinámico: de la presión de llenado al agua, a la aireación y al puntaje medido | vigente |
 | [53](DECISIONS.md#L4995) | El latido del corazón de EchoTwin: una línea de tiempo por vóxel y el reloj único | vigente |
 | [54](DECISIONS.md#L5084) | El modo M a la cadencia del reloj: las columnas de los pasos entre cuadros, con las pasadas B–K en la banda de la línea M | vigente |
+| [55](DECISIONS.md#L5159) | La normal acústica de la cúpula sigue el techo y la ladera, no el salto de cierre | vigente |

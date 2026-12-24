@@ -1093,12 +1093,12 @@ export class UltrasoundRenderer {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   }
 
-  /** Cuadros del cine guardados (decisión 80). */
   /** Cuadros dibujados desde el arranque (solo lectura; la e2e de la cadencia del modo M, decisión 54). */
   get framesDrawn(): number {
     return this.frameCount;
   }
 
+  /** Cuadros del cine guardados (decisión 80). */
   get cineCount(): number {
     return this.cine.count;
   }
@@ -1696,7 +1696,7 @@ export class UltrasoundRenderer {
     points: Float32Array,
     inputs: FrameInputs,
     _allTubes = false,
-    opts: { normals?: boolean; lungPulse?: boolean; trapTauMm?: Float32Array } = {},
+    opts: { normals?: boolean; wallNormal?: boolean; lungPulse?: boolean; trapTauMm?: Float32Array } = {},
   ): GpuPointQuery {
     const gl = this.gl;
     const n = Math.floor(points.length / 3);
@@ -1715,6 +1715,7 @@ export class UltrasoundRenderer {
     this.setSceneUniforms(this.pQuery, inputs);
     this.setBeamUniforms(this.pQuery, inputs);
     this.pQuery.tex('uPoints', 0, pts);
+    this.pQuery.f('uQueryWallNormal', opts.wallNormal ? 1 : 0);
     // lus-sim (decisión 51): las trampas de las líneas B en vez de la velocidad (o1), con el haz y la lente del equipo
     this.pQuery.f('uQueryTraps', tau ? 1 : 0);
     this.pQuery.f('uSeed', (inputs.seed % 1000) / 7.0);

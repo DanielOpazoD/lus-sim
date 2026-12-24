@@ -242,6 +242,10 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Cambiado
 
+- La normal acústica de la cúpula pleural (55) sigue la ladera y el techo `zTop(u)`, no el salto con que se cierra el pulmón,
+  y usa el gradiente del arco de la elipse en vez de su tangente: el eco de la pleura en el vértice sale de la inclinación real
+  de la superficie. No cambian las alturas, los tejidos ni los parámetros anatómicos.
+
 - La paridad de la transmisión con apertura (39, nota): la e2e de la anatomía la exige en potencia frente a la media
   incoherente del cono (≤ 0,005 dB), no en dB crudos (≤ 0,01). Con la mano del operador la sonda recorre geometrías donde la
   suma coherente bajo una costilla se anula hasta 28 dB y el error float32 de la GPU llegaba a 0,03 dB crudos
