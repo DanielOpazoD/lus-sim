@@ -13,6 +13,7 @@ import { FB, FIDELITY_BENCH } from '../measure/fidelity/parameters';
 import {
   beamSampler,
   detectSector,
+  detectSectorFromStats,
   fanEdges,
   GREY_8BIT,
   insideSector,
@@ -54,6 +55,31 @@ describe('sector: detección automática desde la imagen (§3.1, pasos 2–3)', 
     expect(Math.abs(g.thetaRight - O.halfSector)).toBeLessThan(0.005);
     expect(Math.abs(g.rhoMin - O.radiusMm * O.scale)).toBeLessThan(1.5);
     expect(Math.abs(g.rhoMax - (O.radiusMm + O.depthMm) * O.scale)).toBeLessThan(2);
+  });
+
+  it('una pila casi quieta: si la máscara temporal da los bordes cruzados, se mide sobre lo encendido', () => {
+    // como en el giro de la respiración: el campo cercano no cambia y más abajo solo cambia un trozo que se estrecha hacia el
+    // fondo, algo más de la mitad de lo encendido; sus extremos de fila dan un abanico al revés (el borde izquierdo a +0,05 rad y
+    // el derecho a −0,05, no a ∓0,55)
+    const { width, height, data } = FRAME;
+    const top = 100;
+    const halfWidth = Math.tan(O.halfSector) * (top - O.apexY);
+    const std = new Float64Array(width * height);
+    let lit = 0;
+    let moving = 0;
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (data[i] <= 0.02) continue;
+        lit++;
+        if (y <= top || Math.abs(x - O.apexX) >= halfWidth - 0.05 * (y - top)) continue;
+        std[i] = 0.2;
+        moving++;
+      }
+    expect(moving / lit).toBeGreaterThan(0.5); // la pila cuenta como «en movimiento»: se prueba primero la máscara temporal
+    const d = detectSectorFromStats({ mean: data, std, frames: 30, width, height }, CONT);
+    expect(d.maskSource).toBe('intensity');
+    expect(d).toEqual(detectSectorFromStats({ mean: data, std: new Float64Array(width * height), frames: 30, width, height }, CONT));
   });
 
   it('un abanico cortado por el cuadro: los extremos de fila en el borde del cuadro no entran en la recta del borde (LUS-01)', () => {
