@@ -3,6 +3,7 @@ import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { HeartFailureModel, nearestSite, sitePose } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
+import { zoneCenter, zoneSpan } from '../app/probeLocation';
 import { protocolById, protocolSites } from '../lus/protocols';
 import { HEMODYNAMICS } from '../physiology/hemodynamics';
 import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, subpleuralNode } from '../physiology/lungAeration';
@@ -144,6 +145,23 @@ describe('El mando hemodinámico lleva el agua a la aireación del paciente (dec
         sim.setPose(pose);
         expect(nearestSite(sim, p)).toEqual(s);
       }
+    }
+  });
+
+  it('«Medir aquí» vale en toda la zona, no solo junto a sus sitios; fuera de las zonas, no', () => {
+    const sim = fakeSim();
+    const p = protocolById('zones8count');
+    for (const zone of p.zones) {
+      const c = zoneCenter(sim.scene, zoneSpan(sim.scene, zone));
+      sim.setPose({ ...defaultPose(), ...c });
+      expect(zone.sites, zone.label).toContainEqual(nearestSite(sim, p));
+    }
+    for (const out of [
+      { phi: Math.PI / 2, z: 60 }, // esternón
+      { phi: 0.6 * Math.PI, z: -120 }, // abdomen
+    ]) {
+      sim.setPose({ ...defaultPose(), ...out });
+      expect(nearestSite(sim, p)).toBeNull();
     }
   });
 });

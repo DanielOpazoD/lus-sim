@@ -12,13 +12,17 @@ export interface ThoraxInputOptions {
   frozen: () => boolean;
   mode: () => 'move' | 'orient';
   pick: (x: number, y: number, dragging?: boolean) => Vec3 | 'probe' | 'blocked' | null;
+  /** Dónde se ve en pantalla el punto de la piel bajo la sonda; null si el tronco lo tapa desde esta vista. */
+  contact: () => [number, number] | null;
   orbit: (dx: number, dy: number) => void;
   unavailable: () => void;
 }
 
 /** Un puntero capturado, sin reloj propio. Los botones nativos son la alternativa al arrastre táctil. */
 export function bindThoraxInput(canvas: HTMLCanvasElement, options: ThoraxInputOptions): (() => void) & { cancel(): void } {
-  let drag: { id: number; kind: 'move' | 'orient' | 'camera'; x: number; y: number } | null = null;
+  // `grab`: del contacto al cursor. La sonda se agarra por el mango o el cable, lejos de donde toca la piel: sin restarlo, el
+  // primer movimiento la llevaba bajo el cursor de un salto (17–33 mm)
+  let drag: { id: number; kind: 'move' | 'orient' | 'camera'; x: number; y: number; grab: [number, number] } | null = null;
   const moveTo = (point: Vec3) => {
     const p = surfacePose(point, options.getTorso(), options.getPose(), options.getPosition());
     if (p) options.setPose(p);
@@ -33,7 +37,9 @@ export function bindThoraxInput(canvas: HTMLCanvasElement, options: ThoraxInputO
       return;
     }
     const kind = event.altKey || event.button !== 0 || !point || options.frozen() ? 'camera' : options.mode();
-    drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY };
+    const contact = kind === 'move' && point === 'probe' ? options.contact() : null;
+    const grab: [number, number] = contact ? [event.clientX - contact[0], event.clientY - contact[1]] : [0, 0];
+    drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY, grab };
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
     if (kind === 'move' && Array.isArray(point)) moveTo(point);
@@ -47,7 +53,7 @@ export function bindThoraxInput(canvas: HTMLCanvasElement, options: ThoraxInputO
     if (drag.kind === 'camera') options.orbit(dx, dy);
     else if (!options.frozen()) {
       if (drag.kind === 'move') {
-        const point = options.pick(event.clientX, event.clientY, true);
+        const point = options.pick(event.clientX - drag.grab[0], event.clientY - drag.grab[1], true);
         if (Array.isArray(point)) moveTo(point);
         else if (point === 'blocked') options.unavailable();
       } else {

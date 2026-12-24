@@ -1,5 +1,6 @@
 import type { Simulator } from '../app/simulator';
 import { HeartFailureModel, measureHere, measureProtocol, type SiteMeasurement } from '../app/heartFailure';
+import { nearestZone, offsetText } from '../app/probeLocation';
 import {
   PROTOCOLS,
   evaluateProtocol,
@@ -53,7 +54,7 @@ const CSS = `
   border-radius: 6px; padding: 6px 8px; font: inherit; }
 .hf-status { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .hf-warn { color: var(--accent-2); font-size: 12px; line-height: 1.4; }
-.hf-map { width: 100%; height: auto; display: block; }
+.hf-map { width: 100%; height: auto; display: block; stroke: none; }
 .hf-map text { font: 11px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
 .hf-map .hf-axis { fill: var(--muted); font-size: 10px; }
 .hf-totals { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 12px; font-size: 13px; }
@@ -292,7 +293,10 @@ export class HeartFailurePanel {
     }
     const m: SiteMeasurement | null = measureHere(this.sim(), this.protocol);
     if (!m) {
-      this.hint.textContent = 'La sonda no está sobre ningún sitio de este protocolo (a ≤ 15 mm de su centro).';
+      const near = nearestZone(this.sim().scene, this.protocol, this.sim().pose);
+      this.hint.textContent = near
+        ? `La sonda está fuera de las zonas de este protocolo. La más próxima, ${near.zone.label}: ${offsetText(near)}.`
+        : 'La sonda está fuera de las zonas de este protocolo.';
       return;
     }
     this.student.set(siteKey(m.site), m.observation);

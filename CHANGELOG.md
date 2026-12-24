@@ -367,6 +367,10 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Corregido
 
+- «Medir aquí» vale en toda la zona del protocolo (56): antes rechazaba el centro de las 8 zonas, porque solo aceptaba la sonda a
+  15 mm de un sitio. Fuera de las zonas dice cuál es la más próxima y cuánto falta («2,3 cm hacia los pies»).
+- La sonda ya no salta al agarrarla por el mango en el navegador 3D: el primer movimiento la llevaba bajo el cursor, unos 20 mm.
+- Las letras del mapa de los protocolos se leen: el trazo de los iconos las emborronaba.
 - Las letras que mueven la sonda (WASD, QE, RF) siguen funcionando después de pulsar un botón: antes el foco se quedaba en él y la
   sonda dejaba de responder hasta pulsar la imagen. Las flechas siguen siendo de la navegación con teclado.
 - «Restablecer paciente» también olvida la insuficiencia cardiaca: antes, «Esperar 1 h» se la devolvía al paciente nuevo.

@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, type MeshStandardMaterial, type Object3D, type Raycaster } from 'three';
 import { compressionSample } from '../../anatomy/compression';
 import { RespiratoryDeformation } from '../../anatomy/deformation';
+import { torsoNormal, torsoSkinPoint } from '../../anatomy/primitives';
 import type { AnatomyScene } from '../../anatomy/scene';
 import { dist, type Vec3 } from '../../core/vec3';
 import { probeContact } from '../../probe/contact';
@@ -224,6 +225,14 @@ export class HumanTorso {
         n.needsUpdate = true;
       }
     }
+  }
+
+  /** El punto de la piel de la pose mostrada, donde lo dibuja la compresión, y su normal. */
+  contactPoint(): { point: Vec3; normal: Vec3 } | null {
+    if (!this.acquisition) return null;
+    const { pose, sample } = this.acquisition;
+    const skin = torsoSkinPoint(pose.phi, pose.z, this.scene.torso);
+    return { point: this.deformation.toWorld(skin, sample.resp), normal: torsoNormal(skin, this.scene.torso) };
   }
 
   materialPoint(world: Vec3): Vec3 {
