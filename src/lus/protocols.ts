@@ -139,9 +139,8 @@ function blue28Zones(): Zone[] {
  * se busca su peor espacio intercostal.
  *
  * Las áreas (decisión 56), de `docs/knowledge/clinical.md` §3.3: la anterior, de la clavícula al 3.er espacio y de ahí al diafragma;
- * la lateral, por mitades (el consenso de 2026 no fija reparos: cada zona, más o menos la mitad de los espacios visibles). A la
- * izquierda la anterior inferior acaba en el EIC 4, como sus sitios: en el EIC 5 está el corazón, y un clip allí daría un 0 que no es
- * del pulmón.
+ * la lateral, por mitades (el consenso de 2026 no fija reparos: cada zona, más o menos la mitad de los espacios visibles). En el
+ * EIC 5 izquierdo no hay sitio paraesternal: allí está el corazón, que en el modelo llega a 60 mm de la línea media; más afuera, pulmón.
  */
 function zones8(): Zone[] {
   const out: Zone[] = [];
@@ -158,8 +157,8 @@ function zones8(): Zone[] {
         `${side}-ant-inf`,
         `${s}2 anterior inferior`,
         side,
-        lines(side, ['parasternal', 'midclavicular'], side === 'right' ? [4, 5] : [4]),
-        { face: 'anterior', ics: side === 'right' ? [4, 5] : [4, 4] },
+        lines(side, ['parasternal', 'midclavicular'], [4, 5]).filter((s) => side === 'right' || siteKey(s) !== 'left-parasternal-5'),
+        { face: 'anterior', ics: [4, 5] },
       ),
     );
     out.push(
@@ -310,7 +309,9 @@ export const PROTOCOLS: readonly Protocol[] = [
 export const protocolById = (id: ProtocolId): Protocol => PROTOCOLS.find((p) => p.id === id)!;
 
 /** Clave de un sitio. */
-export const siteKey = (s: Site): string => `${s.side}-${s.line}-${s.ics}`;
+export function siteKey(s: Site): string {
+  return `${s.side}-${s.line}-${s.ics}`;
+}
 
 /** Todos los sitios de un protocolo, sin repetir. */
 export function protocolSites(p: Protocol): Site[] {

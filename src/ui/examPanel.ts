@@ -32,12 +32,13 @@ const CSS = `
 .exam-zones > button { display: flex; justify-content: space-between; gap: 6px; padding: 8px 10px; text-align: left; font-size: 12px; }
 .exam-zones > button > b { font-variant-numeric: tabular-nums; }
 .exam-total { font-size: 13px; margin: 10px 0 0; }
-.exam-teacher { margin-top: 16px; border-top: 1px solid var(--border); }
+.exam-teacher { border-top: 1px solid var(--border); }
+.exam-body > .row { margin-bottom: 16px; }
 .exam-teacher > summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
 .exam-answer > p:first-child { font-weight: 600; }
 .exam-answer > p:last-child { color: var(--muted); }
 .exam-fiction { color: var(--muted); font-size: 12px; }
-@media (max-width: 800px) {
+@media (max-width: 1250px) {
   .exam-heading > .exam-fold { display: inline-flex; padding-inline: 8px; }
   .exam-hint { min-height: 1.45em; }
   /* plegada, una sola fila con «Medir aquí» y, debajo, lo medido */
@@ -72,6 +73,7 @@ export class ExamPanel {
   private readonly zones = document.createElement('div');
   private readonly total = document.createElement('p');
   private readonly answer = document.createElement('div');
+  private readonly solution = document.createElement('details');
   private readonly teacher = document.createElement('details');
   private readonly controls: HeartFailureControls;
   private readonly fold: HTMLButtonElement;
@@ -119,21 +121,31 @@ export class ExamPanel {
       this.hint.textContent = '';
       this.render();
     });
-    this.teacher.className = 'exam-teacher';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Respuesta y mandos del docente';
     this.answer.className = 'exam-answer';
     const controls = document.createElement('div');
-    this.teacher.append(summary, this.answer, controls);
+    // dos desplegables: abrir los mandos no enseña la respuesta
+    for (const [details, name, content] of [
+      [this.solution, 'Respuesta', this.answer],
+      [this.teacher, 'Mandos del docente', controls],
+    ] as const) {
+      details.className = 'exam-teacher';
+      details.append(Object.assign(document.createElement('summary'), { textContent: name }), content);
+      body.append(details);
+    }
     this.controls = new HeartFailureControls(controls, this.exam, options.frozen, () => this.render());
-    body.append(this.teacher);
     this.host.append(heading, measure, body);
 
     options.onReplaced(() => {
       if (this.loading) return;
+      const measured = this.exam.student.size > 0;
       this.exam.start();
-      this.hint.textContent = '';
+      this.controls.showInput();
+      this.hint.textContent = measured ? 'Paciente restablecido: se borraron las medidas.' : '';
       this.render();
+    });
+    // sin sitio para todo, la ficha cede a lo que crece con la imagen: el cine y la revisión, o la franja M
+    document.querySelector('.modebar')!.addEventListener('click', (e) => {
+      if (window.matchMedia('(max-width: 1250px)').matches && (e.target as Element).closest('#freeze, .mmode-toggle')) this.setFolded(true);
     });
     // en el teléfono, el tórax y la ficha se turnan: juntos no dejarían sitio a la imagen
     document.getElementById('navigator-toggle')!.addEventListener('click', (e) => {
@@ -163,7 +175,7 @@ export class ExamPanel {
     }
     if (error) return error;
     this.exam.start(next);
-    this.teacher.open = false;
+    this.solution.open = this.teacher.open = false;
     this.hint.textContent = '';
     this.describe(next);
     this.render();
@@ -175,8 +187,10 @@ export class ExamPanel {
     this.host.hidden = false;
     document.getElementById('app')!.classList.add('exam-open');
     this.setFolded(false);
-    if (teacher) this.teacher.open = true;
-    this.title.focus({ preventScroll: true });
+    if (teacher) {
+      this.teacher.open = true;
+      this.teacher.querySelector('summary')!.focus();
+    } else this.title.focus({ preventScroll: true });
   }
 
   private close(): void {

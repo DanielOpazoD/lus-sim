@@ -388,8 +388,10 @@ conservan su identificador (decisiones 10 y 11).
   de llenado izquierda (`docs/HEART_FAILURE.md`, capa 0): la relación entre ellas no se investigó y la interfaz lo dice.
 - **La cadena de la presión al agua está calibrada a medias** (`hf-partial-calibration`, decisión 52): k (por fenotipo), la
   amortiguación de la gravedad y el gas por mL/kg se ajustaron con la GPU real a las anclas de Mayr (BL28 frente al EVLWI) y de
-  Imanishi (8 zonas frente a la PCWP), con un error que la decisión declara; las cinéticas, el suelo del sano, la postura (C-T31),
-  el ejercicio (P-T10) y las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
+  Imanishi (8 zonas frente a la PCWP), con un error que la decisión declara. **La postura va al revés que en el paciente** (C-T31):
+  sentado, el paciente 2 da 46–49 líneas en 8 zonas y, acostado, 14–15, cuando en la insuficiencia cardiaca aguda se describe un 25 %
+  más en supino [@picano-aguapulmonar-2016]. No sirve para enseñar el efecto de la postura. Las cinéticas, el suelo del sano, el
+  ejercicio (P-T10) y las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
 - **La verdad del modelo mueve la sonda** (`hf-truth-sweep`, decisión 52): «Verdad del modelo» mide cada sitio en su pose ideal con
   la misma física y el mismo detector, y para eso coloca la sonda y avanza el reloj unos segundos por sitio (el agua apenas
   cambia: minutos); al terminar la devuelve a donde estaba. Los cuadros quedan en el cine.

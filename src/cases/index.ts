@@ -29,7 +29,8 @@ export const DYSPNEA_66 = defineParameters('cases.dyspnea66', {
     sources: ['imanishi-pcwp-2023', 'gargani-eacvi-2023'],
     note:
       'Presión de enclavamiento, sobre la bisagra de la FE reducida (25, Imanishi 2023). Elegida con la GPU real, sentado, barriendo ' +
-      '24–34 mmHg: con 26 las 8 zonas dan D[4, 7, 5, 6] | I[4, 6, 5, 7], 38 en las 7 zonas evaluables del caso 21 de la base (39)',
+      '24–34 mmHg: con 26 las 8 zonas suman 46–49, y 39–41 en las 7 evaluables del caso 21 de la base (39, derivado). Es el doble de la ' +
+      'mediana de Imanishi con PCWP ≥ 25 (24; máximo 35, cerca del alta): la decisión 58 lo declara',
   },
   rap: {
     value: 10,
@@ -99,15 +100,17 @@ export const CASES: readonly ClinicalCase[] = [
     }),
     filling: { control: { kind: 'pcwp', mmHg: P2.pcwp.value }, phenotype: 'hfref', rapMmHg: P2.rap.value },
     answer: {
-      diagnosis: 'Insuficiencia cardiaca descompensada con fracción de eyección reducida: edema pulmonar.',
+      diagnosis: 'Insuficiencia cardiaca descompensada: edema pulmonar.',
       findings:
         'Líneas B a los dos lados, más y más juntas hacia las bases, con pleura fina y deslizamiento conservado: síndrome ' +
         'intersticial difuso (dos o más zonas positivas por lado). Con un clip por zona suelen ser positivas las cuatro inferiores; ' +
-        'buscando el peor espacio, las ocho. Apoya un origen cardiaco frente a una neumonía, que suele dejar zonas sanas, pleura ' +
+        'buscando el peor espacio, casi todas. Apoya un origen cardiaco frente a una neumonía, que suele dejar zonas sanas, pleura ' +
         'irregular o consolidación.',
       limits:
-        'El modelo no tiene derrame pleural, que aquí sería frecuente. El corazón y la vena cava son los de un adulto sano: no ' +
-        'sirven para valorar la función cardiaca ni la congestión venosa de este paciente.',
+        'el caso supone una fracción de eyección reducida por el infarto; las líneas B no lo dicen, hace falta un ecocardiograma. No hay ' +
+        'derrame pleural, que aquí sería frecuente, y el corazón y la vena cava son los de un adulto sano: no sirven para valorar la ' +
+        'función cardiaca ni la congestión venosa. Explóralo sentado: acostado, el modelo pierde con las horas las líneas B de ' +
+        'delante, y en un paciente real aumentan.',
     },
   },
 ];

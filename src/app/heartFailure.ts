@@ -25,7 +25,7 @@ import {
 } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
 import { bLineClip } from './bLineClip';
-import { zoneAt } from './probeLocation';
+import { locateProbe, zoneAt } from './probeLocation';
 import type { Simulator } from './simulator';
 
 /**
@@ -195,16 +195,20 @@ export function measureProtocol(
 }
 
 /**
- * El sitio del protocolo que corresponde a la sonda: dentro de una zona, el más próximo de los suyos (la zona entera vale, no solo
- * sus puntos: decisión 56); fuera de todas, el que esté a ≤ `maxMm` de su pose ideal en la piel; si no, null.
+ * El sitio del protocolo que corresponde a la sonda: dentro de una zona, el de su espacio intercostal (o del más próximo que tenga
+ * sitio) y su línea (la zona entera vale, no solo sus puntos: decisión 56); fuera de todas, el que esté a ≤ `maxMm` de su pose ideal en la piel; si no, null.
  */
 export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Site | null {
   const t = sim.scene.torso;
   const here = torsoSkinPoint(sim.pose.phi, sim.pose.z, t);
   const zone = zoneAt(sim.scene, protocol, sim.pose);
+  // las costillas bajan hacia delante: el sitio más próximo en línea recta puede ser el de otro espacio
+  const ics = zone ? (locateProbe(sim.scene, sim.pose).ics ?? 1) : 0;
+  const off = (s: Site) => Math.abs(s.ics - ics);
+  const nearest = zone ? Math.min(...zone.sites.map(off)) : 0;
   let best: Site | null = null;
   let dBest = zone ? Infinity : maxMm;
-  for (const s of zone ? zone.sites : protocolSites(protocol)) {
+  for (const s of zone ? zone.sites.filter((x) => off(x) === nearest) : protocolSites(protocol)) {
     const p = sitePose(sim, s, protocol.orientation);
     const q = torsoSkinPoint(p.phi, p.z, t);
     const d = Math.hypot(q[0] - here[0], q[1] - here[1], q[2] - here[2]);
@@ -221,5 +225,9 @@ export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement
   const s = nearestSite(sim, protocol);
   if (!s) return null;
   const c = bLineClip(sim, { frames: 3, intervalS: 0.4 });
-  return { site: s, observation: { count: c.clip.count, confluent: c.clip.confluent }, counts: c.counts };
+  return {
+    site: s,
+    observation: { count: c.clip.count, confluent: c.clip.confluent },
+    counts: c.counts,
+  };
 }

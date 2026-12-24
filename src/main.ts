@@ -149,7 +149,7 @@ const panel = new ControlPanel($('panel'), sim, store, dispatch, {
     if (error) banner.show(`No se pudo reiniciar el paciente: ${errorMessage(error)}`, 6000);
   },
   // lus-sim (decisión 52): el panel de insuficiencia cardiaca, un chunk diferido
-  openHeartFailure: () => {
+  openTeacher: () => {
     // el panel no es modal: el diálogo de ajustes (modal) se cierra para que no lo deje inerte
     $<HTMLDialogElement>('acquisition-settings').close();
     void exam()

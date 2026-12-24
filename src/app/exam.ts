@@ -13,7 +13,7 @@ import {
   type Zone,
 } from '../lus/protocols';
 import { HeartFailureModel, measureHere, measureProtocol } from './heartFailure';
-import { nearestZone, offsetText } from './probeLocation';
+import { locateProbe, nearestZone, offsetText, spaceLabel } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
 
@@ -27,6 +27,7 @@ const plural = (n: number): string => `${n} ${n === 1 ? 'línea' : 'líneas'} B`
 export class Exam {
   readonly water: HeartFailureModel;
   protocol: Protocol = protocolById('zones8count');
+  /** Lo que el alumno midió en cada sitio: el peor de sus clips que se pudieron contar. */
   readonly student = new Map<string, SiteObservation>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
@@ -48,9 +49,16 @@ export class Exam {
 
   /** Empieza (o vuelve a empezar) el examen sobre el simulador vivo, que ya es el del caso. */
   start(c: ClinicalCase = this.current): void {
+    if (c !== this.current) this.protocol = protocolById('zones8count');
     this.current = c;
-    if (c.filling) this.water.setInput(c.filling, true);
-    else this.water.reset();
+    if (c.filling) {
+      // el agua se acumuló en la postura del caso: si ahora está en otra (decisión 33: restablecer la conserva), se reparte desde ahí
+      const { patient } = this.sim();
+      const now = patient.position;
+      patient.position = c.patient().position;
+      this.water.setInput(c.filling, true);
+      patient.position = now;
+    } else this.water.reset();
     this.lastT = null;
     this.clear();
   }
@@ -89,16 +97,28 @@ export class Exam {
         ? `La sonda está fuera de las zonas. La más próxima, ${near.zone.label}: ${offsetText(near)}.`
         : 'La sonda está fuera de las zonas de este protocolo.';
     }
-    this.student.set(siteKey(m.site), m.observation);
-    const zone = this.protocol.zones.find((z) => z.sites.some((s) => siteKey(s) === siteKey(m.site)))!;
-    const readable = siteReadable(m.observation);
-    const next = readable ? this.nextZone(zone) : zone;
+    const key = siteKey(m.site);
+    const zone = this.protocol.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
+    const where = `${zone.label}, ${spaceLabel(locateProbe(this.sim().scene, this.sim().pose))}`;
+    if (!siteReadable(m.observation)) {
+      this.publish(zone.id);
+      return `${where}: la ganancia satura la imagen y no se puede contar. Bájala y mide de nuevo.`;
+    }
+    // la zona vale su peor cuadro: otro clip con menos líneas no borra el anterior
+    const before = this.student.get(key);
+    this.student.set(key, {
+      count: Math.max(m.observation.count, before?.count ?? 0),
+      confluent: m.observation.confluent || !!before?.confluent,
+    });
+    const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
-    if (!readable) return `${zone.label}: la ganancia satura la imagen y no se puede contar. Bájala y mide de nuevo.`;
     // el conteo del detector puede pasar de 10 (un pulmón blanco en el sector completo): se muestra topado como en el mapa
     const n = Math.min(SITE_CAP, m.observation.count);
-    const found = `${zone.label}: ${plural(n)}${m.observation.confluent ? ', algunas juntas' : ''}.`;
-    return `${found} ${next ? `Sigue ${next.label}.` : 'Zonas completas.'}`;
+    const found = `${where}: ${plural(n)}${m.observation.confluent ? ', algunas juntas' : ''}.`;
+    const value = this.result().zones.find((z) => z.zone === zone)!.value;
+    const kept =
+      this.protocol.value === 'count' && typeof value === 'number' && value > n ? ` La zona sigue en ${value}, su peor clip.` : '';
+    return `${found}${kept} ${next ? `Sigue ${next.label}.` : 'Zonas completas.'}`;
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */

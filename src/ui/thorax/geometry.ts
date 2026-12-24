@@ -55,6 +55,20 @@ export function surfacePose(point: Vec3, torso: Torso, previous: ProbePose, posi
   return clampPose({ ...previous, phi, z: point[2] }, position);
 }
 
+/**
+ * Dónde corta un rayo la piel sin hundir (mm del paciente), por el lado que mira a su origen; null si no la toca. La malla dibujada
+ * lleva la huella de la sonda: seguir el cursor sobre ella hace saltar la sonda cuando el borde de la huella tapa su fondo.
+ */
+export function skinHit(origin: Vec3, dir: Vec3, torso: Torso): { point: Vec3; t: number } | null {
+  const [x, y, u, v] = [origin[0] / torso.a, origin[1] / torso.b, dir[0] / torso.a, dir[1] / torso.b];
+  const a = u * u + v * v;
+  const b = x * u + y * v;
+  const d = b * b - a * (x * x + y * y - 1);
+  if (a < 1e-12 || d < 0) return null;
+  const t = (-b - Math.sqrt(d)) / a;
+  return { point: [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t], t };
+}
+
 /** Base visual ortonormal: +x hacia el marcador, +y por el mango hacia fuera del paciente. */
 export function probeViewAxes(frame: ProbeFrame): { x: Vec3; y: Vec3; z: Vec3 } {
   const x = normalize(patientToView(frame.lateral));

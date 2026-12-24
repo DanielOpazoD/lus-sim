@@ -4,10 +4,16 @@ import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { locateProbe, locationParts, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import { START_POINTS } from '../app/startPoints';
 import { PROTOCOLS, protocolById, siteKey } from '../lus/protocols';
+import { SCAN_LIMITS } from '../ui/thorax/geometry';
 import { defaultPatient } from '../physiology/patientState';
 
 /** La ubicación de la sonda (decisión 56): lado, línea, espacio intercostal y zona, leídos de la parrilla del modelo. */
 const scene = new AnatomyScene(defaultPatient());
+const obeseWoman = () => {
+  const p = defaultPatient();
+  p.habitus = { ...p.habitus, chest: { build: 'obese', sex: 'female' } };
+  return p;
+};
 const eight = protocolById('zones8count');
 const locationLabel = (l: Parameters<typeof locationParts>[0]) => Object.values(locationParts(l)).join(' · ');
 const at = (id: string) => START_POINTS.find((p) => p.id === id)!;
@@ -68,6 +74,39 @@ describe('Ubicación de la sonda', () => {
     expect(locationLabel(locateProbe(scene, { phi: 1.5 * Math.PI, z: 40 }))).toBe('Línea media posterior · columna');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: -80 }))).toContain('bajo las costillas');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: 200 }))).toContain('fosa supraclavicular');
+  });
+
+  it('sobre la 1.ª costilla, por delante: bajo la clavícula (aún D1), la clavícula y la fosa supraclavicular', () => {
+    for (const patient of [defaultPatient(), obeseWoman()]) {
+      const s = new AnatomyScene(patient);
+      const phi = thoraxLinePhi('midclavicular', s.torso, -1);
+      const { z0, rise, radius } = s.ribCage.clavicle;
+      const d1 = eight.zones[0];
+      const [edge] = zoneHeights(s, zoneSpan(s, d1), Math.acos(Math.sin(phi)));
+      expect(edge).toBeGreaterThan(z0 - radius);
+      expect(edge).toBeLessThan(z0 + rise - radius);
+      expect(locationParts(locateProbe(s, { phi, z: edge - 2 })).place).toBe('bajo la clavícula · medioclavicular');
+      expect(zoneAt(s, eight, { phi, z: edge - 2 })?.id).toBe('right-ant-sup');
+      expect(locationParts(locateProbe(s, { phi, z: edge + radius })).place).toBe('clavícula · medioclavicular');
+      expect(zoneAt(s, eight, { phi, z: edge + radius })).toBeNull();
+      expect(locationParts(locateProbe(s, { phi, z: edge + 2 * radius + 2 })).place).toBe('fosa supraclavicular · medioclavicular');
+    }
+  });
+
+  it('donde alguna costilla no llega, el rótulo sigue siendo el de su altura', () => {
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 190 }))).toBe('Línea media anterior · escotadura yugular');
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: -80 }))).toBe('Línea media anterior · epigastrio');
+    // junto al manubrio, la 1.ª costilla acaba antes; junto a la columna, varias
+    expect(locateProbe(scene, { phi: 0.544 * Math.PI, z: 130 })).toMatchObject({ area: 'thorax', ics: 1 });
+    expect(locateProbe(scene, { phi: -0.417 * Math.PI, z: 70 }).area).toBe('thorax');
+    for (let z = SCAN_LIMITS.zMin; z <= SCAN_LIMITS.zMax; z += 15)
+      for (let phi = -0.5 * Math.PI; phi < 1.5 * Math.PI; phi += 0.04) {
+        const l = locateProbe(scene, { phi, z });
+        if (z < 0) expect(['above', 'notch', 'infraclavicular', 'clavicle', 'supraclavicular']).not.toContain(l.area);
+        if (z > 185 && l.region === 'anterior') expect(['notch', 'clavicle', 'supraclavicular']).toContain(l.area);
+        // el esternón no es de ninguna zona, tampoco donde se ensancha el manubrio
+        if (l.area === 'sternum') expect(zoneAt(scene, eight, { phi, z })).toBeNull();
+      }
   });
 
   it('fuera de las zonas dice cuál es la más próxima del mismo lado y hacia dónde queda', () => {

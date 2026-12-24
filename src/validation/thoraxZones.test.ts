@@ -4,9 +4,11 @@ import { AnatomyScene } from '../anatomy/scene';
 import { zoneAt, zoneSpan } from '../app/probeLocation';
 import { PROTOCOLS } from '../lus/protocols';
 import { defaultPatient } from '../physiology/patientState';
-import { defaultPose } from '../probe/probe';
+import { CONVEX_C35, defaultPose } from '../probe/probe';
 import { SCAN_LIMITS, VIEW_TARGET_Y, viewHalfHeight, viewToPatient } from '../ui/thorax/geometry';
-import { windowLabel } from '../ui/thorax/windowLabel';
+import { windowCenter, windowLabel } from '../ui/thorax/windowLabel';
+import { RespiratoryModel } from '../physiology/respiratory';
+import type { Simulator } from '../app/simulator';
 import { zoneMesh } from '../ui/thorax/zones';
 
 const scene = new AnatomyScene(defaultPatient());
@@ -41,6 +43,26 @@ describe('Las zonas del protocolo sobre la piel (decisión 57)', () => {
       expect(VIEW_TARGET_Y - half).toBeLessThan(SCAN_LIMITS.zMin / 1000);
       expect(half * aspect).toBeGreaterThan(scene.torso.a / 1000 + 0.05);
     }
+  });
+  it('el centro de la ventana es el de la imagen: en el borde del pulmón, la pleura solo llega al inspirar', () => {
+    const patient = defaultPatient();
+    const pose = { ...defaultPose(), phi: 0.9 * Math.PI, z: -40 };
+    const at = (pattern: typeof patient.respiratoryPattern, frozen = false, t = 0) => {
+      patient.respiratoryPattern = pattern;
+      const sample = { t, resp: new RespiratoryModel(patient).sample(t) };
+      const sim = { scene, transducer: CONVEX_C35, patient, frozen, displayedAcquisition: { pose, sample } };
+      return windowCenter(sim as unknown as Simulator);
+    };
+    expect(at('apnea-expiratory').pleuraMm).toBeNull();
+    const deep = at('apnea-inspiratory');
+    expect(deep.pleuraMm).toBeGreaterThan(8);
+    expect(deep.inspiration).toBeUndefined();
+    const breathing = at('quiet');
+    expect(breathing).toMatchObject({ content: 'lung', inspiration: true });
+    expect(windowLabel([1], breathing, 0)).toMatch(/pleura a \d,\d cm, solo al inspirar/);
+    // congelada, la del cuadro: al inicio del ciclo, espiración; al 40 %, inspiración
+    expect(at('quiet', true, 0).pleuraMm).toBeNull();
+    expect(at('quiet', true, 24 / patient.respiratoryRateMin).pleuraMm).toBeGreaterThan(8);
   });
   it('la ventana en palabras: contacto, centro y orientación, sin decir qué órgano se ve', () => {
     const full = new Array(10).fill(1);

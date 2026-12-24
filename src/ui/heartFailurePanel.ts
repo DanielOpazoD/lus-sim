@@ -44,7 +44,8 @@ const CSS = `
   border-radius: 6px; padding: 6px 8px; font: inherit; }
 .hf-status { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .hf-warn { color: var(--accent-2); font-size: 12px; line-height: 1.4; }
-.hf-map { width: 100%; height: auto; display: block; stroke: none; }
+.hf-body label.control { grid-template-columns: minmax(0, 1fr); }
+.hf-map { width: 100%; max-width: 400px; height: auto; display: block; stroke: none; }
 .hf-map text { font: 11px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
 .hf-map .hf-axis { fill: var(--muted); font-size: 10px; }
 .hf-totals { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 12px; font-size: 13px; }
@@ -73,11 +74,14 @@ function cellColor(v: number | null): string {
   return `color-mix(in srgb, var(--accent) ${Math.round(15 + 85 * t)}%, var(--panel-2))`;
 }
 
+/** Lo que muestran los mandos sin ninguno aplicado: una presión normal. */
+const START = { control: { kind: 'pcwp', mmHg: 12 }, phenotype: 'hfpef', rapMmHg: 6 } as const;
+
 export class HeartFailureControls {
-  private kind: ControlKind = 'pcwp';
-  private value = 12;
-  private phenotype: Phenotype = 'hfpef';
-  private rap = 6;
+  private kind: ControlKind = START.control.kind;
+  private value: number = START.control.mmHg;
+  private phenotype: Phenotype = START.phenotype;
+  private rap: number = START.rapMmHg;
   private readonly synced: Array<() => void> = [];
   private readonly status: HTMLElement;
   private readonly mapHost: HTMLElement;
@@ -152,8 +156,11 @@ export class HeartFailureControls {
       'el instante en que se mueve la presión: el agua sigue su cinética.';
     body.appendChild(warn);
     const water = (act: () => void) => () => {
+      const measured = this.exam.student.size > 0;
       act();
-      this.exam.truth = null;
+      // lo medido era de otra agua, y la zona guarda su peor clip
+      this.exam.clear();
+      this.hint.textContent = measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '';
       this.changed();
     };
     const r1 = row(body);
@@ -256,8 +263,7 @@ export class HeartFailureControls {
 
   /** El mando muestra lo que el caso trae puesto; sin él, los valores de partida. */
   showInput(): void {
-    const input = this.exam.water.input;
-    if (!input) return;
+    const input = this.exam.water.input ?? START;
     this.kind = input.control.kind;
     this.value = input.control.kind === 'evlwi' ? input.control.mlKg : input.control.mmHg;
     this.phenotype = input.phenotype;
@@ -321,9 +327,11 @@ export class HeartFailureControls {
     const icsList = [...new Set(sites.map((s) => s.ics))].sort((a, b) => a - b);
     const cw = 44;
     const ch = 30;
-    const sideW = LINE_ORDER.length * cw;
-    const W = 2 * sideW + 60;
-    const H = 30 + icsList.length * ch + 10;
+    // un lado sobre el otro: en una columna de 260 px, lado a lado los números no se leían
+    const axisW = 40;
+    const sideH = 34 + icsList.length * ch + 10;
+    const W = axisW + LINE_ORDER.length * cw;
+    const H = 2 * sideH;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', 'hf-map');
@@ -337,18 +345,17 @@ export class HeartFailureControls {
       e.textContent = t;
       svg.appendChild(e);
     };
-    // el lado derecho del paciente a la izquierda de la pantalla (como al mirarlo de frente); de la línea media hacia fuera
-    const x0 = (side: Site['side'], li: number) => (side === 'right' ? sideW - (li + 1) * cw : sideW + 60 + li * cw);
+    // en cada lado, de la línea media hacia fuera
+    const x0 = (li: number) => axisW + li * cw;
+    const y0 = (side: Site['side'], k: number) => (side === 'right' ? 0 : sideH) + 34 + k * ch;
     for (const side of ['right', 'left'] as const) {
-      text(side === 'right' ? sideW / 2 : sideW + 60 + sideW / 2, 8, side === 'right' ? 'Derecho' : 'Izquierdo', 'hf-axis');
-      LINE_ORDER.forEach((l, li) => text(x0(side, li) + cw / 2, 22, LINE_SHORT[l], 'hf-axis'));
+      text(W / 2, y0(side, 0) - 26, side === 'right' ? 'Derecho' : 'Izquierdo', 'hf-axis');
+      LINE_ORDER.forEach((l, li) => text(x0(li) + cw / 2, y0(side, 0) - 9, LINE_SHORT[l], 'hf-axis'));
+      icsList.forEach((n, k) => text(axisW / 2 - 2, y0(side, k) + ch / 2, `EIC ${n}`, 'hf-axis'));
     }
-    icsList.forEach((n, k) => text(sideW + 30, 30 + k * ch + ch / 2, `EIC ${n}`, 'hf-axis'));
     for (const s of sites) {
-      const li = LINE_ORDER.indexOf(s.line);
-      const k = icsList.indexOf(s.ics);
-      const x = x0(s.side, li);
-      const y = 30 + k * ch;
+      const x = x0(LINE_ORDER.indexOf(s.line));
+      const y = y0(s.side, icsList.indexOf(s.ics));
       const st = this.exam.student.get(siteKey(s));
       const tr = this.exam.truth?.get(siteKey(s));
       const half = (dx: number, o: SiteObservation | undefined) => {

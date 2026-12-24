@@ -5229,22 +5229,28 @@ espacios intercostales) y leerla sobre las costillas del modelo.
 piel: en la vuelta, entre las líneas del tórax; en altura, entre las líneas medias de las costillas, que bajan hacia delante como
 en el modelo. Son funciones puras de la escena y la pose.
 
-- **Anterior**, del borde del esternón a la axilar anterior: superior, EIC 1–3 (de la clavícula al 3.er espacio); inferior, EIC 4–5
-  a la derecha (hasta el diafragma) y EIC 4 a la izquierda, porque en el 5 está el corazón y un clip allí daría un 0 que no es del
-  pulmón. **Lateral**, de la axilar anterior a la posterior, por mitades: EIC 2–4 y 5–7. El consenso de 2026 no fija reparos para
-  separar superior e inferior: el corte es una elección del simulador.
+- **Anterior**, del borde del esternón a la axilar anterior: superior, del borde inferior de la clavícula al 3.er espacio; inferior,
+  EIC 4–5. El borde interno es el del manubrio, a 27 mm de la línea media y recto en toda la zona: la línea paraesternal pasa por
+  dentro de sus propios sitios, y seguir el borde real dejaría una cuña junto al cuerpo del esternón. **Lateral**, de la axilar
+  anterior a la posterior, por mitades: EIC 2–4 y 5–7. El consenso de 2026 no fija reparos para separar superior e inferior: el
+  corte es una elección del simulador.
+- En el EIC 5 izquierdo se busca solo en la medioclavicular. El sitio paraesternal cae sobre el corazón, que en el modelo llega a
+  60 mm de la línea media: un clip allí daría un 0 que no es del pulmón. Más afuera hay pulmón, y dejar fuera todo el espacio, como
+  se hizo primero, quitaba a I2 su peor sitio.
 - En los protocolos por sitios (28, Pivetta, estrés) el área es el entorno del sitio: hasta la mitad de la distancia a las líneas
   vecinas.
-- «Medir aquí» registra el clip en el sitio más próximo de la zona. Fuera de todas se conserva la regla de los 15 mm; más lejos, el
-  aviso dice cuál es la zona más próxima del mismo lado y cuánto falta hacia cada dirección.
+- «Medir aquí» registra el clip en el sitio de su espacio intercostal y, entre ellos, en el de la línea más próxima. En línea recta no
+  basta: las costillas bajan hacia delante, y junto a la axilar anterior el sitio más próximo a tres espacios de D4 es el mismo. El
+  aviso dice el espacio donde se midió. Fuera de todas se conserva la regla de los 15 mm; más lejos, el aviso dice cuál es la zona
+  más próxima del mismo lado y cuánto falta hacia cada dirección.
 
-**Consecuencias.** El valor de una zona sigue siendo el del peor de sus sitios medidos; dos clips junto al mismo sitio se
-sustituyen. La espalda no pertenece a ninguna zona de estos protocolos. El JS total pasa de 1038,6 a 1041,4 kB y su techo sube de
+**Consecuencias.** El valor de una zona es el de su peor clip: ni otro espacio ni repetir en el mismo sitio lo bajan; se empieza de
+nuevo con «Borrar medidas». Un clip con la ganancia saturada no se puede contar y no da la zona por hecha. La espalda no pertenece a ninguna zona de estos protocolos. El JS total pasa de 1038,6 a 1041,4 kB y su techo sube de
 1040 a 1050: quedaban 1,4 kB.
 
 **Verificación.** `probeLocation.test.ts`: los rótulos de cada protocolo son distintos y su centro se reconoce; en cada sitio, el
-espacio y la línea son los de la parrilla; las fronteras siguen la costilla y la axilar anterior; los puntos BLUE, la espalda, el
-esternón y el abdomen. `heartFailureModel.test.ts`: «Medir aquí» acepta el centro de las 8 zonas y rechaza el esternón y el abdomen.
+espacio y la línea son los de la parrilla; las fronteras siguen la costilla, la clavícula y la axilar anterior; los puntos BLUE, la
+espalda, el esternón y el abdomen. `exam.test.ts`: tres espacios de D4, repetir y el clip ilegible. `heartFailureModel.test.ts`: «Medir aquí» acepta el centro de las 8 zonas y rechaza el esternón y el abdomen.
 
 ## 57. Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre
 
@@ -5262,16 +5268,21 @@ la piel y decir en palabras dónde está la sonda; la sonda solo la mueve el alu
 **Decisión.** (c).
 
 - `ui/thorax/zones.ts` dibuja cada zona como una banda entre sus costillas, con el mismo cálculo que «Medir aquí» (56): lo que se ve
-  es lo que se acepta. La zona con la sonda, en azul; con un clip, en verde y con ✓; la propuesta, en ámbar. «Zonas» las oculta.
+  es lo que se acepta. Un borde oscuro de 2,2 mm las separa de la piel: el color solo no se distinguía. La zona con la sonda, en azul;
+  con un clip, en verde y con ✓; la propuesta, en ámbar. «Zonas» las oculta. Dos rótulos no se tapan: cede el menos importante.
 - El pie dice la zona, el espacio intercostal, la línea y la postura; y debajo, cómo está la ventana: contacto, profundidad de la
-  pleura o hueso en el centro, y orientación. No nombra el órgano ni el hallazgo: reconocerlo es la tarea.
-- `ZoneGuide` lleva del panel al tórax el protocolo, el avance y la zona propuesta. Proponerla gira la cámara y dice cuánto falta
+  pleura o hueso en el centro, y orientación. Usa la respiración de la imagen: junto al diafragma dice «solo al inspirar». Mientras la
+  sonda se mueve, el texto de antes queda atenuado. No nombra el órgano ni el hallazgo: reconocerlo es la tarea.
+- La sonda se agarra por la piel sin deformar y dentro de lo explorable: antes saltaba al cogerla de lado o al pasar tras el brazo.
+- `ZoneGuide`, que escribe el examen (58), lleva al tórax el protocolo, el avance y la zona propuesta. Proponerla gira la cámara y dice cuánto falta
   hacia cada lado; **no mueve la sonda**.
 - El encuadre se acerca: del cuello al ombligo, en vez de la cabeza y los brazos enteros. A 1440 × 900 un píxel pasa de 2,4 a 1,3 mm.
-  La postura y el modo comparten fila, y las vistas, otra: en el teléfono el tórax entero y su rótulo caben sin desplazar el panel.
+  La postura y el modo comparten fila, y las vistas, otra. El tórax entero y su rótulo caben sin desplazar el panel desde 1024 × 768 y
+  en un teléfono de 390 × 844. En pantallas más bajas (390 × 664, o un teléfono en horizontal) la imagen y sus mandos no se encogen
+  más: se desplaza la página.
 
 **Consecuencias.** La lectura de la ventana recorre el haz del centro (1–3 ms): se hace al parar la sonda, no en cada cuadro. Las
-zonas no participan en la selección de la piel. El chunk del tórax pasa de 540,9 a 548,7 kB; el techo del JS total, de 1050 a 1060.
+zonas no participan en la selección de la piel. El chunk del tórax pasa de 540,9 a 546,8 kB; el techo del JS total, de 1050 a 1060.
 
 **Verificación.** `thoraxZones.test.ts`: cada banda va a 1,5 mm de la piel, dentro de lo explorable, y su centro es de su zona; el
 encuadre abarca toda la piel explorable a cualquier proporción; los textos de la ventana. `e2e/navegacion3d.spec.ts`: el rótulo y la
@@ -5292,21 +5303,35 @@ las líneas B salen de la física y el alumno las mide.
 
 - `src/cases/`: cada caso da el estado del paciente, la presión que llena de agua su pulmón y lo que lee el alumno. La capa importa
   además `core`, por la evidencia de sus números. El selector y la ficha dicen el motivo de consulta, **nunca el diagnóstico**, que
-  está en la parte docente, plegada.
+  está plegado en «Respuesta». Los mandos del docente van en otro desplegable, y en los ajustes la sección se llama «Docencia»: abrir
+  los mandos no enseña la respuesta.
 - **Paciente 2**: 66 años, falta de aire, sentado; PCWP 26 mmHg con FE reducida y PAD 10. Se eligió barriendo la PCWP (24–34 mmHg),
-  la PAD y la postura con la GPU real y midiendo con el detector: D[4, 7, 5, 6] | I[4, 6, 5, 7], frente a D[4, 6, 6, no evaluable] |
-  I[4, 5, 6, 8] del caso 21 de la base; en las 7 zonas comparables, 38 y 39. En supino la misma presión deja las zonas anteriores sin
-  líneas: el caso empieza sentado, como llega ese paciente.
+  la PAD y la postura con la GPU real y midiendo con el detector: D[4, 7, 5, 7] | I[4, 8, 4, 8] (mediana de seis barridos, que suman
+  46–49), frente a D[4, 6, 6, no evaluable] | I[4, 5, 6, 8] del caso 21 de la base; en las 7 zonas comparables, 39–41 y 39.
+- **El ancla es un caso de la base cuyos valores son derivados, no una cohorte.** Contra las demás cifras el paciente 2 no calza: las 8
+  zonas suman el doble de la mediana de Imanishi con FE reducida y PCWP ≥ 25 (≈ 24, RIC 14–31, máximo de 35 en 116 pacientes, medidos
+  cerca del alta); los 28 sitios, 91 frente a los 35–45 que el caso 21 espera; y el EVLWI, 13 mL/kg frente a 19–24. La cadena de la
+  decisión 52 se calibró en supino. Con 24 o 25 mmHg, sentado, las 8 zonas bajan a 23 y 35. Se mantiene 26 porque el caso es un edema
+  pulmonar al ingreso, no un paciente cerca del alta; la cifra absoluta de líneas B no debe enseñarse como la de esa PCWP.
+- **El caso vale sentado.** Acostado, con el agua ya en equilibrio, el modelo da 14–15 líneas en las 8 zonas y 7 en los 28 sitios: el
+  agua baja a la espalda. En la insuficiencia cardiaca aguda ocurre lo contrario, un 25 % más en supino (Picano 2016). El caso empieza
+  sentado, como llega ese paciente, y la respuesta y `hf-partial-calibration` lo dicen.
 - `SimulationSession.loadPatient` cambia de paciente con la transacción que ya usaba «Restablecer paciente»: si algo falla, sigue el
-  anterior. Restablecer reconstruye el caso, con su agua y sin las medidas.
-- El examen (`app/exam.ts`, `ui/examPanel.ts`) es una columna junto a la imagen; en la tableta, una franja debajo; en el teléfono, un
-  bloque que se turna con el tórax y, plegado, conserva «Medir aquí». Tras medir, propone la siguiente zona sin medir y el tórax la
-  enseña (57). El mando hemodinámico, «Verdad del modelo» y el mapa pasan a la parte docente del mismo panel.
+  anterior. Restablecer reconstruye el caso, con su agua y sin las medidas, y conserva la postura (33): el equilibrio se calcula en la
+  del caso y se reparte desde ahí. Otro paciente empieza con las 8 zonas; cambiar el agua desde los mandos borra lo medido.
+- Cambiar de paciente mientras se hornea el corazón espera el latido que ya está en marcha; antes se quedaba quieto.
+- El examen (`app/exam.ts`, `ui/examPanel.ts`) es una columna junto a la imagen; por debajo de 1250 px, una franja bajo la imagen con
+  el tórax a toda la altura; en el teléfono, un bloque que se turna con el tórax. En los dos últimos se pliega a mano, y también al
+  congelar o abrir el modo M; plegado conserva «Medir aquí». Tras medir, propone la siguiente zona sin medir y el tórax la
+  enseña (57). El mando hemodinámico, «Verdad del modelo» y el mapa pasan a los mandos del docente del mismo panel; el mapa pone un
+  lado sobre el otro, porque en 260 px los números lado a lado medían 5,6 px.
 
 **Consecuencias.** El corazón, la vena cava y la ausencia de derrame son los del sano (`case-healthy-heart`). El conteo de cada clip
-depende de dónde se apoya la sonda dentro de la zona: en el 1.er espacio el paciente 2 puede dar 0–1 línea y en el 3.º, 4. Los chunks
+depende de dónde se apoya la sonda dentro de la zona: en el 1.er espacio el paciente 2 puede dar 0–1 línea y en el 3.º, 4. Con un clip
+en el centro de cada zona salen positivas las cuatro inferiores (dos por lado: difuso); buscando el peor espacio, las ocho. Los chunks
 `examPanel` (con los casos) y `probeLocation` son diferidos.
 
 **Verificación.** `cases.test.ts`: los textos del alumno no nombran el diagnóstico ni lo que va a encontrar, y la ficha coincide con
-el estado. `exam.test.ts`: el agua en equilibrio al empezar, el orden de las zonas, congelado, fuera de zona y restablecer.
-`e2e/paciente.spec.ts`: de la elección a la medida, sin tapar el tórax ni la barra del equipo, y restablecer conserva el caso.
+el estado. `exam.test.ts`: el agua en equilibrio al empezar, el orden de las zonas, congelado, fuera de zona, ilegible y restablecer,
+también acostado. `heartBake.test.ts`: cambiar de paciente a mitad del horneado. `e2e/paciente.spec.ts`: de la elección a la medida,
+sin tapar el tórax ni la barra del equipo, y restablecer conserva el caso; lo que se ve en seis pantallas, de 390 × 664 a 1280 × 720.

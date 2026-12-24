@@ -47,11 +47,12 @@ test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la 
   await page.locator('#settings-toggle').click();
   // el puntero quedó sobre la ⓘ de alguna sección y su ayuda (que se abre al pasar) tapa el botón de la de abajo
   await page.mouse.move(2, 2);
-  await page.getByRole('button', { name: 'Insuficiencia cardiaca', exact: true }).click();
-  await page.getByRole('button', { name: 'Abrir el panel de IC' }).click();
-  // la parte docente del examen, abierta (decisión 58)
+  await page.getByRole('button', { name: 'Docencia', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir los mandos del docente' }).click();
+  // los mandos, abiertos en la ficha del examen; la respuesta sigue plegada (decisión 58)
   const dialog = page.getByRole('complementary', { name: 'Examen del paciente' });
   await expect(dialog.getByRole('button', { name: 'Verdad del modelo' })).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.locator('.exam-answer')).toBeHidden();
   await dialog.getByRole('combobox', { name: 'Protocolo' }).selectOption('stress4');
   await dialog.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
   await dialog.getByRole('button', { name: 'Verdad del modelo' }).click();

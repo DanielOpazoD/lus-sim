@@ -396,6 +396,10 @@ kbd {
 .thorax-caption > .thorax-target {
   color: var(--accent-2);
 }
+/* se está midiendo la ventana nueva: el texto es el de la pose anterior */
+.thorax-caption > [data-stale] {
+  opacity: 0.45;
+}
 .thorax-caption > strong {
   color: var(--text);
   font-size: 16px;
@@ -893,6 +897,26 @@ input[type='range']:disabled {
   height: 112px;
 }
 
+/* sin sitio para tres columnas: el tórax conserva toda la altura y el examen va debajo de la imagen */
+@media (max-width: 1250px) and (min-width: 801px) {
+  .app.exam-open {
+    grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
+    grid-template-rows: 48px minmax(0, 1fr) auto 28px;
+  }
+  .app.exam-open > .navigator-pane {
+    grid-row: 2 / 4;
+  }
+  .exam-pane {
+    grid-column: 2;
+    grid-row: 3;
+    height: 38dvh;
+    min-height: 260px;
+  }
+  .exam-pane.folded {
+    height: auto;
+    min-height: 0;
+  }
+}
 @media (max-width: 1100px) and (min-width: 801px) {
   .app {
     grid-template-columns: 240px minmax(0, 1fr);
@@ -901,15 +925,14 @@ input[type='range']:disabled {
   }
   .app.exam-open {
     grid-template-columns: 240px minmax(0, 1fr);
-    grid-template-rows: 48px minmax(0, 1fr) minmax(0, 38%) 28px;
-  }
-  .exam-pane {
-    grid-column: 1 / -1;
-    grid-row: 3;
   }
   .topbar,
   .app-footer {
     margin-inline: -8px;
+  }
+  /* en 216 px cada línea del pie puede ocupar dos renglones: con el alto reservado, los botones de debajo no se mueven */
+  .thorax-caption {
+    min-height: 96px;
   }
   .modebar {
     gap: 6px;
@@ -953,7 +976,7 @@ input[type='range']:disabled {
     grid-template-rows: minmax(170px, 1fr) auto auto;
   }
   .app.exam-open #navigator-content {
-    max-height: min(42dvh, calc(100dvh - 524px));
+    max-height: max(200px, min(42dvh, calc(100dvh - 508px)));
   }
   .topbar,
   .app-footer {
@@ -986,8 +1009,8 @@ input[type='range']:disabled {
     font-size: 12px;
   }
   #navigator-content {
-    /* deja siempre a la vista la imagen (≥ 180 px) y los mandos de abajo, también en pantallas bajas */
-    max-height: min(42dvh, calc(100dvh - 470px));
+    /* deja a la vista la imagen (≥ 180 px) y los mandos de abajo; en pantallas bajas no baja de lo que ocupa el tórax */
+    max-height: max(200px, min(42dvh, calc(100dvh - 470px)));
     overflow-y: auto;
     padding-inline: 12px;
   }
@@ -998,8 +1021,8 @@ input[type='range']:disabled {
   /* el tórax y dónde está la sonda, a la vista sin desplazar el panel */
   .thorax-viewport {
     aspect-ratio: auto;
-    height: 23dvh;
-    min-height: 170px;
+    height: 21dvh;
+    min-height: 160px;
   }
   .center {
     grid-column: 1;
@@ -1085,6 +1108,44 @@ input[type='range']:disabled {
   .patient-picker {
     flex: 1;
     justify-content: flex-end;
+  }
+}
+/* pantalla baja (teléfono en horizontal, o zoom): no cabe todo, así que la página crece y se desplaza */
+@media (max-width: 800px) and (max-height: 669px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+  #navigator-content,
+  .app.exam-open #navigator-content {
+    max-height: 270px;
+  }
+  /* «Medir aquí» sigue a mano mientras se desplaza la página */
+  .exam-pane.folded {
+    position: fixed;
+    inset: auto 6px 4px;
+    z-index: 11;
+  }
+  .app.exam-open:has(> .exam-pane.folded) {
+    padding-bottom: 88px;
+  }
+}
+@media (min-width: 801px) and (max-height: 560px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+  .app {
+    height: 620px;
+  }
+  .app.exam-open {
+    height: 760px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

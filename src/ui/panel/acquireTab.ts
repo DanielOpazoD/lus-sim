@@ -11,7 +11,7 @@ export interface AcquireActions {
   setPosition: (position: PatientPosition) => void;
   onResetPatient: () => void;
   /** lus-sim (decisión 52): abre el panel de insuficiencia cardiaca (se carga al pedirlo). */
-  openHeartFailure: () => void;
+  openTeacher: () => void;
 }
 
 export function buildAcquireTab(ctx: PanelContext, p: HTMLElement, actions: AcquireActions): void {
@@ -56,7 +56,8 @@ export function buildAcquireTab(ctx: PanelContext, p: HTMLElement, actions: Acqu
   ctx.track(button(row(resp), 'Restablecer paciente', actions.onResetPatient));
   note(
     resp,
-    'Restablece la respiración y borra el cine. Conserva la ubicación de la sonda, la posición del paciente y los ajustes del equipo.',
+    'Restablece la respiración y el agua del pulmón, y borra el cine y las medidas del examen. Conserva la ubicación de la sonda, la ' +
+      'posición del paciente y los ajustes del equipo.',
   );
 
   const probe = ctx.section(p, 'Sonda', {
@@ -110,9 +111,10 @@ export function buildAcquireTab(ctx: PanelContext, p: HTMLElement, actions: Acqu
 
   // lus-sim (decisión 52): el mando hemodinámico y los protocolos de IC, en un panel que se carga al abrirlo. Al final de la
   // pestaña: su ayuda (ⓘ) abierta por el puntero no debe tapar los controles de arriba (la e2e de los mandos del equipo lo vio)
-  const hf = ctx.section(p, 'Insuficiencia cardiaca', {
+  // (decisión 58) sin nombrar la enfermedad: el alumno abre estos ajustes con un caso por resolver
+  const teacher = ctx.section(p, 'Docencia', {
     collapsed: true,
-    info: 'Elige una presión de llenado o el agua extravascular: el pulmón pierde aire donde se acumula el agua y las líneas B salen de la física. El mapa del protocolo cuenta lo que mide el detector sobre la imagen.',
+    info: 'Los mandos que cambian al paciente, los protocolos y lo que mide el modelo en cada sitio. Es para quien enseña: puede adelantar la respuesta de un caso.',
   });
-  ctx.track(button(row(hf), 'Abrir el panel de IC', actions.openHeartFailure));
+  ctx.track(button(row(teacher), 'Abrir los mandos del docente', actions.openTeacher));
 }

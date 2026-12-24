@@ -16,7 +16,6 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AnatomyScene } from '../../anatomy/scene';
-import { probeCenterContent } from '../../app/coverage';
 import { locateProbe, locationParts, nearestZone, offsetText, zoneAt } from '../../app/probeLocation';
 import type { Simulator } from '../../app/simulator';
 import type { ZoneGuide } from '../../app/zoneGuide';
@@ -39,7 +38,7 @@ import {
 import { bindThoraxInput } from './input';
 import { HumanTorso } from './humanTorso';
 import { ConvexProbe } from './convexProbe';
-import { windowLabel } from './windowLabel';
+import { windowCenter, windowLabel } from './windowLabel';
 import { ZoneOverlay } from './zones';
 
 export interface ThoraxNavigatorOptions {
@@ -167,8 +166,9 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   let lost = false;
   let lastState = '';
   let unavailable = false;
-  // (decisión 33) la posición con que se escribió el pie: al cambiarla, el aviso de «zona no explorable» ya no vale
+  // la postura (decisión 33) y la pose con que se escribió el aviso de «zona no explorable»: si cambian, ya no vale
   let unavailableFor = '';
+  const placeOf = ({ patient, pose: p }: Simulator) => [patient.position, p.phi, p.z, p.yaw, p.rock, p.tilt].join('|');
   const poseButtons: HTMLButtonElement[] = [];
   const abort = new AbortController();
   const button = (parent: HTMLElement, text: string, action: () => void) => {
@@ -236,7 +236,6 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     ribs.visible = !ribs.visible;
     skinMaterial.transparent = ribs.visible;
     skinMaterial.opacity = ribs.visible ? 0.23 : 1;
-    skinMaterial.depthWrite = !ribs.visible;
     skinMaterial.needsUpdate = true;
     ribButton.setAttribute('aria-pressed', String(ribs.visible));
     dirty = true;
@@ -375,9 +374,11 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         ...(ribs.visible ? ['huesos en reposo'] : []),
       ].join(' · '),
       windowText,
-      target && target !== zone
-        ? `Hacia ${target.label}: ${toTarget ? offsetText(toTarget) : `en el lado ${target.side === 'right' ? 'derecho' : 'izquierdo'}`}`
-        : '',
+      !target
+        ? ''
+        : target === zone
+          ? 'Ya estás en la zona que sigue: busca la pleura y mide'
+          : `Hacia ${target.label}: ${toTarget ? offsetText(toTarget) : `en el lado ${target.side === 'right' ? 'derecho' : 'izquierdo'}`}`,
     );
   }
 
@@ -397,14 +398,15 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       if (!rect.width || !rect.height) return null;
       scene.updateMatrixWorld(true);
       raycaster.setFromCamera(new Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2), camera);
-      return human.pick(raycaster, instrument.root.children, dragging);
+      return dragging ? human.dragPoint(raycaster) : human.pick(raycaster, instrument.root.children);
     },
     contact: () => {
       const rect = canvas.getBoundingClientRect();
       const p = human?.contactPoint();
       if (!p || !rect.width || !rect.height) return null;
       const world = new Vector3(...patientToView(p.point));
-      // de espaldas a la cámara el tronco lo tapa: no hay punto visible que conservar bajo el cursor
+      // de espaldas a la cámara el tronco lo tapa: no hay punto visible que conservar bajo el cursor. Si la mira, se ve siempre: la
+      // piel sin hundir es convexa
       if (camera.getWorldDirection(new Vector3()).dot(new Vector3(...patientToView(p.normal))) >= 0) return null;
       const s = world.project(camera);
       return [rect.left + ((s.x + 1) / 2) * rect.width, rect.top + ((1 - s.y) / 2) * rect.height];
@@ -416,7 +418,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     },
     unavailable: () => {
       unavailable = true;
-      unavailableFor = options.getSim().patient.position ?? 'supine';
+      unavailableFor = placeOf(options.getSim());
       dirty = true;
     },
   });
@@ -484,8 +486,10 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
           // (decisión 33) la posición del cuadro (el pie) y la de ahora (la ayuda)
           acquisition.position,
           sim.patient.position ?? 'supine',
+          sim.patient.respiratoryPattern,
         ].join('|');
-        if (unavailable && unavailableFor !== (sim.patient.position ?? 'supine')) unavailable = false;
+        // el aviso es del intento de ahora: se quita al mover la sonda por otra vía, al cambiar de postura y al congelar
+        if (unavailable && (sim.frozen || unavailableFor !== placeOf(sim))) unavailable = false;
         if (state !== lastState) {
           if (sim.frozen) unbindInput.cancel();
           lastState = state;
@@ -502,8 +506,6 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
           ].join('|');
           if (nextPose !== poseState) {
             poseState = nextPose;
-            windowText = '';
-            windowDue = performance.now() + 150;
             const axes = probeViewAxes(frame);
             const probe = instrument!.root;
             probe.matrixAutoUpdate = false;
@@ -517,6 +519,9 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
             planeState = nextPlane;
             replaceGeometry(sector.geometry, sectorMesh(frame, sim.transducer, depth));
           }
+          // el texto anterior se queda, atenuado, hasta tener el nuevo: si la línea se vaciara, los botones de debajo saltarían
+          aim.dataset.stale = 'true';
+          windowDue = performance.now() + 150;
           for (const b of poseButtons) b.disabled = sim.frozen;
           for (const { b, value } of positionButtons) b.setAttribute('aria-pressed', String(acquisition.position === value));
           dirty = true;
@@ -525,7 +530,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         if (windowDue && performance.now() >= windowDue) {
           windowDue = 0;
           const contact = probeContact(pose, sim.transducer, sim.scene.torso).contact;
-          windowText = windowLabel(contact, probeCenterContent(sim.scene, pose, sim.transducer), pose.yaw);
+          windowText = windowLabel(contact, windowCenter(sim), pose.yaw);
+          delete aim.dataset.stale;
           describe(sim);
         }
         const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);

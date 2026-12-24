@@ -748,7 +748,10 @@ export class UltrasoundRenderer {
    * capas es su tejido en telediástole. Un fallo deja el corazón quieto (la promesa lo rechaza).
    */
   bakeHeartBeat(c: CardiacRuntime, k0: number, k1: number): Promise<void> {
-    if (c !== this.heartBaked || !heartBaker || this.heartBake) return Promise.reject(new Error('heartBake: el latido sin su volumen'));
+    // otra escena del mismo corazón (se cambió de paciente a mitad): espera el latido que ya se está horneando
+    const now = this.heartBake;
+    if (now?.beat && now.c === c && now.k0 === k0 && now.k1 === k1) return now.promise;
+    if (c !== this.heartBaked || !heartBaker || now) return Promise.reject(new Error('heartBake: el latido sin su volumen'));
     let resolve!: () => void;
     let reject!: (e: unknown) => void;
     const promise = new Promise<void>((ok, ko) => {
