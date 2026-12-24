@@ -367,6 +367,9 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Corregido
 
+- El detector del sector ya no acepta un abanico con los bordes cruzados. En el giro de la respiración la imagen casi no cambia, la
+  máscara temporal dejaba solo unos trozos y el ápice salía ≈ 450 px más abajo; ahora se mide sobre lo encendido. Era el fallo
+  intermitente del banco de fidelidad en el CI.
 - El navegador 3D ya no rehace el cable ni el plano de la sonda con la sonda quieta: usa el contacto canónico que valida
   `HumanTorso`, en vez de restar al marco mostrado lo que lo movió la mano del operador (decisión 39), una cuenta que a veces
   pierde el último bit y pasaba por un cambio de pose. En `main`, de 16 a 18 reconstrucciones de más en 25 s; ahora, ninguna.

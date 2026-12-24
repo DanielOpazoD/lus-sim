@@ -20,7 +20,8 @@ async function boot(page: Page): Promise<string[]> {
 }
 
 test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la señal; el panel dibuja el mapa', async ({ page }) => {
-  test.setTimeout(600_000);
+  // 15 min: 6,2–6,6 min en los corredores habituales del CI y 9,9–10 en uno 1,6 veces más lento, que agotaba los 10 de antes
+  test.setTimeout(900_000);
   const errors = await boot(page);
   const r = await page.evaluate(() => {
     const t = window.__lusTest!;

@@ -447,8 +447,19 @@ export interface StackStats {
   height: number;
 }
 
-/** `detectSector` sobre la media y la σ temporal ya calculadas de la pila. */
+/**
+ * `detectSector` sobre la media y la σ temporal ya calculadas de la pila. Si con la máscara temporal los bordes salen cruzados (el
+ * izquierdo a la derecha del ápice: ningún abanico que se abre hacia abajo es así), la imagen casi no se movió en la pila (el giro
+ * de la respiración) y la máscara dejó solo unos trozos: se repite sobre lo encendido.
+ */
 export function detectSectorFromStats(stats: StackStats, scale: GreyScale = GREY_8BIT): SectorDetection {
+  const first = detectWithMask(stats, scale, true);
+  return first.maskSource === 'temporal' && crossedEdges(first.geometry) ? detectWithMask(stats, scale, false) : first;
+}
+
+const crossedEdges = (g: SectorGeometry): boolean => g.kind !== 'linear' && g.thetaLeft >= g.thetaRight;
+
+function detectWithMask(stats: StackStats, scale: GreyScale, allowTemporal: boolean): SectorDetection {
   const { width: W, height: H, mean, std } = stats;
   const span = scale.hi - scale.lo;
   // el fondo: la esquina más oscura (la mediana de cada esquina, 3 % del lado; una barra de título o de interfaz puede
@@ -488,7 +499,7 @@ export function detectSectorFromStats(stats: StackStats, scale: GreyScale = GREY
       litCount++;
       if (std[i] > tauAt(i)) varying++;
     }
-  const temporal = stats.frames >= 3 && varying >= 0.5 * litCount;
+  const temporal = allowTemporal && stats.frames >= 3 && varying >= 0.5 * litCount;
   const raw = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) if (lit[i] && (!temporal || std[i] > tauAt(i))) raw[i] = 1;
   // las componentes conexas grandes: la imagen; el texto, las escalas y los botones separados por negro, fuera
