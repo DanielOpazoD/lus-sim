@@ -132,7 +132,8 @@ describe('Entrada compuesta: sonda y atajos instalados como en main', () => {
       (p) => (pose = p),
       () => live,
     );
-    for (const target of [{ tagName: 'BUTTON' }, { tagName: 'TEXTAREA' }, { isContentEditable: true }]) {
+    const dialog = { tagName: 'BUTTON', closest: () => ({}) };
+    for (const target of [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { isContentEditable: true }, dialog]) {
       win.fire('keydown', key('w', target));
       input.tick(0.1);
     }
@@ -146,6 +147,26 @@ describe('Entrada compuesta: sonda y atajos instalados como en main', () => {
     live = true;
     input.tick(0.1);
     expect(pose).toBe(atFreeze);
+  });
+});
+
+describe('El foco en un botón', () => {
+  it('las letras de la sonda siguen moviéndola tras pulsar un botón; las flechas y ⇧ son de la navegación', () => {
+    for (const tagName of ['BUTTON', 'SUMMARY', 'A']) {
+      let pose = defaultPose();
+      const initial = pose;
+      const input = new ProbeInput(
+        new FakeTarget() as unknown as HTMLElement,
+        () => pose,
+        (p) => (pose = p),
+      );
+      for (const k of ['ArrowUp', 'ArrowLeft', 'Shift']) win.fire('keydown', key(k, { tagName }));
+      input.tick(0.1);
+      expect(pose).toBe(initial);
+      win.fire('keydown', key('w', { tagName }));
+      input.tick(0.1);
+      expect(pose.z).toBeGreaterThan(initial.z);
+    }
   });
 });
 

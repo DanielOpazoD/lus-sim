@@ -32,17 +32,16 @@ export class ProbeInput {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
       const target = e.target as HTMLElement | null;
-      if (
-        ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'SUMMARY', 'A'].includes(target?.tagName ?? '') ||
-        target?.isContentEditable ||
-        target?.closest?.('dialog[open]')
-      )
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target?.tagName ?? '') || target?.isContentEditable || target?.closest?.('dialog[open]'))
         return;
       // lus-sim (decisión 13): ⌘A, Ctrl+D… son del navegador, no de la sonda (mantener ⌘A la deslizaba)
       if (e.metaKey || e.ctrlKey || e.altKey || !this.live()) return;
       const key = e.key.toLowerCase();
       // Espacio pertenece a la congelación o a la activación nativa del botón, nunca a la sonda.
       if (!['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) return;
+      // lus-sim: un botón, un plegable o un enlace no usan las letras; si se las quedaran, la sonda dejaría de responder tras
+      // pulsar cualquiera (el foco sigue ahí). Las flechas y ⇧ sí son de la navegación con teclado.
+      if (['BUTTON', 'SUMMARY', 'A'].includes(target?.tagName ?? '') && key.length > 1) return;
       this.keys.add(key);
       if (key.startsWith('arrow')) e.preventDefault();
     });

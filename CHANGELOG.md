@@ -367,6 +367,9 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Corregido
 
+- Las letras que mueven la sonda (WASD, QE, RF) siguen funcionando después de pulsar un botón: antes el foco se quedaba en él y la
+  sonda dejaba de responder hasta pulsar la imagen. Las flechas siguen siendo de la navegación con teclado.
+- «Restablecer paciente» también olvida la insuficiencia cardiaca: antes, «Esperar 1 h» se la devolvía al paciente nuevo.
 - El detector del sector ya no acepta un abanico con los bordes cruzados. En el giro de la respiración la imagen casi no cambia, la
   máscara temporal dejaba solo unos trozos y el ápice salía ≈ 450 px más abajo; ahora se mide sobre lo encendido. Era el fallo
   intermitente del banco de fidelidad en el CI.
