@@ -59,6 +59,16 @@ test('paciente 2: elegir, medir una zona, seguir con la guía y restablecer', as
   await expect.poll(async () => (await patient(page)).phi).not.toBeCloseTo(phi, 4);
   await page.keyboard.up('d');
 
+  // cambiar el agua borra lo medido y lo dice donde estaba el resultado; abrir los mandos no enseña la respuesta y se queda el foco
+  await page.locator('#settings-toggle').click();
+  await page.getByRole('button', { name: 'Docencia', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir los mandos del docente' }).press('Enter');
+  await expect(exam.locator('summary', { hasText: 'Mandos del docente' })).toBeFocused();
+  await expect(exam.locator('.exam-answer')).toBeHidden();
+  await exam.getByRole('button', { name: 'Esperar 10 min' }).click();
+  await expect(exam.locator('.exam-hint')).toHaveText('El agua del pulmón cambió: se borraron las medidas.');
+  await expect(exam.locator('[data-zone="right-lat-bas"] > b')).toHaveText('—');
+
   // en el teléfono: plegado, «Medir aquí» a la vista y nada encima de la barra del equipo
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#navigator-toggle').click();
@@ -113,6 +123,7 @@ const seen = (page: Page) =>
       overlap,
       cut: [...document.querySelectorAll('.quick-toggle')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
       sideways: document.documentElement.scrollWidth > innerWidth,
+      card: (document.querySelector('.exam-body')?.clientHeight ?? 0) >= 100,
     };
   });
 
@@ -123,7 +134,7 @@ test('el examen cabe con el tórax y la imagen, del teléfono al portátil', asy
   await page.getByRole('combobox', { name: 'Paciente' }).selectOption('patient-2');
   const exam = page.getByRole('complementary', { name: 'Examen del paciente' });
   await expect(exam.getByRole('heading', { name: 'Paciente 2' })).toBeVisible({ timeout: 60_000 });
-  const all = { thorax: 1, caption: 1, measure: 1, freeze: 1, overlap: false, cut: 0, sideways: false };
+  const all = { thorax: 1, caption: 1, measure: 1, freeze: 1, overlap: false, cut: 0, sideways: false, card: true };
   for (const [width, height] of [
     [1280, 720],
     [1200, 800],
@@ -143,10 +154,12 @@ test('el examen cabe con el tórax y la imagen, del teléfono al portátil', asy
   expect((await box(cranial)).y).toBeCloseTo(before.y, 0);
   await nav.locator('.thorax-fine > summary').click();
 
-  // el teléfono: la ficha y el tórax se turnan; congelar pliega la ficha y «Reanudar» queda a la vista
+  // el teléfono: la ficha y el tórax se turnan; congelar, también con la tecla, pliega la ficha y «Reanudar» queda a la vista
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(exam.locator('.exam-body')).toBeVisible();
-  await page.locator('#freeze').click();
+  await exam.getByRole('heading', { name: 'Paciente 2' }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#live-chip')).toHaveText('Congelada');
   await expect(exam.locator('.exam-body')).toBeHidden();
   await expect.poll(() => seen(page), { timeout: 60_000 }).toMatchObject({ freeze: 1, measure: 1, sideways: false });
   await page.locator('#freeze').click();
@@ -156,12 +169,17 @@ test('el examen cabe con el tórax y la imagen, del teléfono al portátil', asy
       await page.locator('#navigator-toggle').click();
     await expect.poll(() => seen(page), { timeout: 60_000 }).toMatchObject({ thorax: 1, measure: 1, overlap: false, sideways: false });
   }
-  // tumbado, la página se desplaza y todo se alcanza
+  // tumbado, la página se desplaza y todo se alcanza; la ficha abierta se puede leer
   await page.setViewportSize({ width: 844, height: 390 });
   for (const part of ['.thorax-viewport', '#freeze', '.exam-measure > button']) {
     await page.locator(part).scrollIntoViewIfNeeded();
     await expect(page.locator(part)).toBeInViewport({ ratio: 0.9 });
   }
   expect((await seen(page)).sideways).toBe(false);
+  await exam.getByRole('button', { name: 'Ver ficha' }).click();
+  await expect.poll(async () => (await seen(page)).card).toBe(true);
+  // de vuelta en vertical con el tórax abierto, la ficha le cede el sitio
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(exam.locator('.exam-body')).toBeHidden();
   expect(errors).toEqual([]);
 });

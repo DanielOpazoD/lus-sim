@@ -95,7 +95,8 @@ export class HeartFailureControls {
     private readonly exam: Exam,
     private readonly frozen: () => boolean,
     /** Tras cambiar el agua, el protocolo o las medidas: el panel del alumno se vuelve a pintar. */
-    private readonly changed: () => void,
+    /** Algo cambió; con texto, lo que el examen dice en lugar del último resultado. */
+    private readonly changed: (message?: string) => void,
   ) {
     if (!document.getElementById('hf-style')) {
       const st = document.createElement('style');
@@ -160,8 +161,8 @@ export class HeartFailureControls {
       act();
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();
-      this.hint.textContent = measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '';
-      this.changed();
+      this.hint.textContent = '';
+      this.changed(measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '');
     };
     const r1 = row(body);
     const apply = (equilibrate: boolean) =>
@@ -198,7 +199,7 @@ export class HeartFailureControls {
       () => this.exam.protocol.id,
       (id: ProtocolId) => {
         this.exam.setProtocol(id);
-        this.changed();
+        this.changed('');
       },
     );
     this.hint = note(body);

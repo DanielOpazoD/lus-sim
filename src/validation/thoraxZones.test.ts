@@ -9,7 +9,7 @@ import { SCAN_LIMITS, VIEW_TARGET_Y, viewHalfHeight, viewToPatient } from '../ui
 import { windowCenter, windowLabel } from '../ui/thorax/windowLabel';
 import { RespiratoryModel } from '../physiology/respiratory';
 import type { Simulator } from '../app/simulator';
-import { zoneMesh } from '../ui/thorax/zones';
+import { outlineMesh, zoneMesh } from '../ui/thorax/zones';
 
 const scene = new AnatomyScene(defaultPatient());
 
@@ -44,6 +44,28 @@ describe('Las zonas del protocolo sobre la piel (decisión 57)', () => {
       expect(half * aspect).toBeGreaterThan(scene.torso.a / 1000 + 0.05);
     }
   });
+  it('I2 se dibuja como se acepta: sin el 5.º espacio junto al esternón, donde está el corazón', () => {
+    const zone = PROTOCOLS.find((p) => p.id === 'zones8count')!.zones.find((z) => z.id === 'left-ant-inf')!;
+    const span = zoneSpan(scene, zone);
+    const right = zoneSpan(
+      scene,
+      PROTOCOLS.find((p) => p.id === 'zones8count')!.zones.find((z) => z.id === 'right-ant-inf')!,
+    );
+    expect(zoneMesh(scene, span).positions).toHaveLength(zoneMesh(scene, right).positions.length);
+    for (const mesh of [zoneMesh(scene, span), outlineMesh(scene, span)])
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        const p = viewToPatient([mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]);
+        const pose = { phi: Math.atan2(p[1] / scene.torso.b, p[0] / scene.torso.a), z: p[2] };
+        expect(
+          zoneAt(
+            scene,
+            PROTOCOLS.find((x) => x.id === 'zones8count')!,
+            pose,
+          )?.id,
+          `${p.map((v) => v.toFixed(1)).join()}`,
+        ).toBe(zone.id);
+      }
+  });
   it('el centro de la ventana es el de la imagen: en el borde del pulmón, la pleura solo llega al inspirar', () => {
     const patient = defaultPatient();
     const pose = { ...defaultPose(), phi: 0.9 * Math.PI, z: -40 };
@@ -59,7 +81,7 @@ describe('Las zonas del protocolo sobre la piel (decisión 57)', () => {
     expect(deep.inspiration).toBeUndefined();
     const breathing = at('quiet');
     expect(breathing).toMatchObject({ content: 'lung', inspiration: true });
-    expect(windowLabel([1], breathing, 0)).toMatch(/pleura a \d,\d cm, solo al inspirar/);
+    expect(windowLabel([1], breathing, 0)).toMatch(/pleura a \d,\d cm al inspirar · /);
     // congelada, la del cuadro: al inicio del ciclo, espiración; al 40 %, inspiración
     expect(at('quiet', true, 0).pleuraMm).toBeNull();
     expect(at('quiet', true, 24 / patient.respiratoryRateMin).pleuraMm).toBeGreaterThan(8);

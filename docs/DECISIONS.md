@@ -5234,9 +5234,11 @@ en el modelo. Son funciones puras de la escena y la pose.
   dentro de sus propios sitios, y seguir el borde real dejaría una cuña junto al cuerpo del esternón. **Lateral**, de la axilar
   anterior a la posterior, por mitades: EIC 2–4 y 5–7. El consenso de 2026 no fija reparos para separar superior e inferior: el
   corte es una elección del simulador.
-- En el EIC 5 izquierdo se busca solo en la medioclavicular. El sitio paraesternal cae sobre el corazón, que en el modelo llega a
-  60 mm de la línea media: un clip allí daría un 0 que no es del pulmón. Más afuera hay pulmón, y dejar fuera todo el espacio, como
-  se hizo primero, quitaba a I2 su peor sitio.
+- En el EIC 5 izquierdo se busca solo en la medioclavicular, y allí la zona empieza a medio camino de la paraesternal (≈ 75 mm de la
+  línea media). Junto al esternón está el corazón, que en el modelo llega a 60 mm: un clip allí da 0 en el sano y de 0 a 8 en el
+  paciente 2, según el punto, cuando más afuera da 8–9. Dejar fuera todo el espacio, como se hizo primero, quitaba a I2 su peor sitio.
+  El mismo problema queda en el EIC 4 izquierdo, cuyo sitio paraesternal sí es de los protocolos: a 43 mm de la línea media el
+  paciente 2 suele dar 0. Lo corrige medir más afuera, porque vale el peor clip.
 - En los protocolos por sitios (28, Pivetta, estrés) el área es el entorno del sitio: hasta la mitad de la distancia a las líneas
   vecinas.
 - «Medir aquí» registra el clip en el sitio de su espacio intercostal y, entre ellos, en el de la línea más próxima. En línea recta no
@@ -5269,9 +5271,10 @@ la piel y decir en palabras dónde está la sonda; la sonda solo la mueve el alu
 
 - `ui/thorax/zones.ts` dibuja cada zona como una banda entre sus costillas, con el mismo cálculo que «Medir aquí» (56): lo que se ve
   es lo que se acepta. Un borde oscuro de 2,2 mm las separa de la piel: el color solo no se distinguía. La zona con la sonda, en azul;
-  con un clip, en verde y con ✓; la propuesta, en ámbar. «Zonas» las oculta. Dos rótulos no se tapan: cede el menos importante.
+  con un clip, en verde y con ✓; la propuesta, en ámbar. «Zonas» las oculta. Dos rótulos no se tapan: el segundo se corre lo justo, por el lado más
+  corto, sin salir de su zona.
 - El pie dice la zona, el espacio intercostal, la línea y la postura; y debajo, cómo está la ventana: contacto, profundidad de la
-  pleura o hueso en el centro, y orientación. Usa la respiración de la imagen: junto al diafragma dice «solo al inspirar». Mientras la
+  pleura o hueso en el centro, y orientación. Usa la respiración de la imagen: junto al diafragma dice «al inspirar». Mientras la
   sonda se mueve, el texto de antes queda atenuado. No nombra el órgano ni el hallazgo: reconocerlo es la tarea.
 - La sonda se agarra por la piel sin deformar y dentro de lo explorable: antes saltaba al cogerla de lado o al pasar tras el brazo.
 - `ZoneGuide`, que escribe el examen (58), lleva al tórax el protocolo, el avance y la zona propuesta. Proponerla gira la cámara y dice cuánto falta
@@ -5282,7 +5285,7 @@ la piel y decir en palabras dónde está la sonda; la sonda solo la mueve el alu
   más: se desplaza la página.
 
 **Consecuencias.** La lectura de la ventana recorre el haz del centro (1–3 ms): se hace al parar la sonda, no en cada cuadro. Las
-zonas no participan en la selección de la piel. El chunk del tórax pasa de 540,9 a 546,8 kB; el techo del JS total, de 1050 a 1060.
+zonas no participan en la selección de la piel. El chunk del tórax pasa de 540,9 a 547,1 kB; el techo del JS total, de 1050 a 1060.
 
 **Verificación.** `thoraxZones.test.ts`: cada banda va a 1,5 mm de la piel, dentro de lo explorable, y su centro es de su zona; el
 encuadre abarca toda la piel explorable a cualquier proporción; los textos de la ventana. `e2e/navegacion3d.spec.ts`: el rótulo y la
@@ -5311,7 +5314,7 @@ las líneas B salen de la física y el alumno las mide.
 - **El ancla es un caso de la base cuyos valores son derivados, no una cohorte.** Contra las demás cifras el paciente 2 no calza: las 8
   zonas suman el doble de la mediana de Imanishi con FE reducida y PCWP ≥ 25 (≈ 24, RIC 14–31, máximo de 35 en 116 pacientes, medidos
   cerca del alta); los 28 sitios, 91 frente a los 35–45 que el caso 21 espera; y el EVLWI, 13 mL/kg frente a 19–24. La cadena de la
-  decisión 52 se calibró en supino. Con 24 o 25 mmHg, sentado, las 8 zonas bajan a 23 y 35. Se mantiene 26 porque el caso es un edema
+  decisión 52 se calibró en supino. Con 24 o 25 mmHg, sentado, las 8 zonas bajan a 23–30 y 34–40. Se mantiene 26 porque el caso es un edema
   pulmonar al ingreso, no un paciente cerca del alta; la cifra absoluta de líneas B no debe enseñarse como la de esa PCWP.
 - **El caso vale sentado.** Acostado, con el agua ya en equilibrio, el modelo da 14–15 líneas en las 8 zonas y 7 en los 28 sitios: el
   agua baja a la espalda. En la insuficiencia cardiaca aguda ocurre lo contrario, un 25 % más en supino (Picano 2016). El caso empieza

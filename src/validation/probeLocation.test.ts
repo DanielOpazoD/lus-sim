@@ -117,4 +117,32 @@ describe('Ubicación de la sonda', () => {
     expect(back.zone.id).toBe('left-lat-bas');
     expect(offsetText(back)).toMatch(/^\d,\d cm hacia delante$/);
   });
+  it('junto al cuerpo del esternón, donde no llega ninguna costilla, dice «esternón» y no «epigastrio»', () => {
+    for (const side of [-1, 1])
+      for (const z of [5, 60, 100])
+        expect(locateProbe(scene, { phi: Math.acos((side * 14.6) / scene.torso.a), z }).area, `${side} ${z}`).toBe('sternum');
+  });
+  it('el 5.º espacio izquierdo junto al esternón, sobre el corazón, no es de I2: el aviso manda hacia fuera', () => {
+    const at = (x: number, z: number) => ({ phi: Math.acos(x / scene.torso.a), z });
+    for (const [x, z] of [
+      [28, 20],
+      [43, 16],
+      [54.5, 13.9],
+      [65, 11],
+    ]) {
+      expect(zoneAt(scene, eight, at(x, z)), `${x} mm`).toBeNull();
+      const near = nearestZone(scene, eight, at(x, z))!;
+      expect(near.zone.id, `${x} mm`).toBe('left-ant-inf');
+      expect(near.dorsalMm).toBeGreaterThan(75 - x - 5);
+      expect(Math.abs(near.cranialMm)).toBeLessThan(5);
+      // en el lado derecho no hay corazón
+      expect(zoneAt(scene, eight, at(-x, z))?.id).toBe('right-ant-inf');
+    }
+    for (const [x, z] of [
+      [80, 5],
+      [95, -3],
+      [54, 40],
+    ])
+      expect(zoneAt(scene, eight, at(x, z))?.id, `${x} mm`).toBe('left-ant-inf');
+  });
 });

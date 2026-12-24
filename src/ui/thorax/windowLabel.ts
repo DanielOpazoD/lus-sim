@@ -33,7 +33,7 @@ export function windowLabel(contact: readonly number[], center: WindowCenter, ya
     center.content === 'bone'
       ? 'hueso en el centro'
       : center.pleuraMm !== null
-        ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ', solo al inspirar' : ''}`
+        ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ' al inspirar' : ''}`
         : 'sin pleura en el centro';
   // ángulo del marcador con el eje del cuerpo, de 0 a 90°
   const deg = Math.abs((Math.atan2(Math.abs(Math.sin(yaw)), Math.abs(Math.cos(yaw))) * 180) / Math.PI);

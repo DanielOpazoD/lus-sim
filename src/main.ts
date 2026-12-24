@@ -151,10 +151,17 @@ const panel = new ControlPanel($('panel'), sim, store, dispatch, {
   // lus-sim (decisión 52): el panel de insuficiencia cardiaca, un chunk diferido
   openTeacher: () => {
     // el panel no es modal: el diálogo de ajustes (modal) se cierra para que no lo deje inerte
-    $<HTMLDialogElement>('acquisition-settings').close();
-    void exam()
-      .then((x) => x.open(true))
-      .catch((e: unknown) => errorLog.report('ui', e));
+    const settings = $<HTMLDialogElement>('acquisition-settings');
+    // al cerrarse, el diálogo devuelve el foco a «Ajustes»: los mandos lo toman después
+    settings.addEventListener(
+      'close',
+      () =>
+        void exam()
+          .then((x) => x.open(true))
+          .catch((e: unknown) => errorLog.report('ui', e)),
+      { once: true },
+    );
+    settings.close();
   },
 });
 session.equipment.subscribe(() => panel.sync());
@@ -238,6 +245,10 @@ function exam(): Promise<ExamPanel> {
             replaced = 'Paciente reiniciado';
             return error;
           },
+          onFrozen: (listener) =>
+            void store.subscribe((st, prev) => {
+              if (st.frozen && !prev.frozen) listener();
+            }),
           onReplaced: (listener) => void session.onSimulatorChanged(listener),
         },
         CASE_LIST[0].id,

@@ -15,7 +15,7 @@ const TAG_RISE_MM = 9;
 const SEGMENTS = 10;
 /** Alto de un rótulo, con su margen, y ancho: sus bordes y el de cada letra (px). */
 const TAG_HEIGHT_PX = 20;
-const tagWidthPx = (text: string): number => 11 + 7 * text.length;
+const tagWidthPx = (text: string): number => 15 + 7 * text.length;
 
 const onSkin = (scene: AnatomyScene, phi: number, z: number, lift = LIFT_MM): Vec3 => {
   const p = torsoSkinPoint(phi, z, scene.torso);
@@ -23,19 +23,39 @@ const onSkin = (scene: AnatomyScene, phi: number, z: number, lift = LIFT_MM): Ve
   return [p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift];
 };
 
+/**
+ * El borde de arriba y el de abajo de la zona, metidos `inset` mm, en `segments` + 1 ángulos. Donde la zona tiene un escalón (I2, junto
+ * al corazón) dos muestras comparten ángulo: así lo que se ve es lo que se acepta.
+ */
+function borders(
+  scene: AnatomyScene,
+  span: ZoneSpan,
+  segments: number,
+  inset: number,
+): Array<{ phi: number; top: number; bottom: number }> {
+  const shift = inset / Math.min(scene.torso.a, scene.torso.b);
+  const [from, to] = [span.thetaMin + shift, span.thetaMax - shift];
+  const { heartTheta: heart } = span;
+  const at = (theta: number, reference = theta) => {
+    const [top, bottom] = zoneHeights(scene, span, reference);
+    return { phi: spanPhi(span, theta), top: top - inset, bottom: bottom + inset };
+  };
+  const even = (n: number, a: number, b: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  if (heart === undefined) return even(segments, from, to).map((t) => at(t));
+  const inner = Math.max(1, Math.round(((heart - span.thetaMin) / (span.thetaMax - span.thetaMin)) * (segments - 1)));
+  return [
+    ...even(inner, from, heart + shift).map((t) => at(t, Math.min(t, heart - 1e-9))),
+    ...even(segments - 1 - inner, heart + shift, to).map((t) => at(t)),
+  ];
+}
+
 /** La zona sobre la piel: una banda entre sus dos costillas. En altura la piel es recta, así que basta una fila. */
 export function zoneMesh(scene: AnatomyScene, span: ZoneSpan, segments = SEGMENTS): MeshData {
   const positions: number[] = [];
   const indices: number[] = [];
-  const inset = GAP_MM / Math.min(scene.torso.a, scene.torso.b);
-  const [from, to] = [span.thetaMin + inset, span.thetaMax - inset];
-  for (let i = 0; i <= segments; i++) {
-    const theta = from + ((to - from) * i) / segments;
-    const phi = spanPhi(span, theta);
-    const [top, bottom] = zoneHeights(scene, span, theta);
-    for (const z of [top - GAP_MM, bottom + GAP_MM]) positions.push(...patientToView(onSkin(scene, phi, z)));
-    if (i < segments) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
-  }
+  for (const { phi, top, bottom } of borders(scene, span, segments, GAP_MM))
+    for (const z of [top, bottom]) positions.push(...patientToView(onSkin(scene, phi, z)));
+  for (let i = 0; i < segments; i++) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   return { positions, indices };
 }
 
@@ -43,18 +63,13 @@ export function zoneMesh(scene: AnatomyScene, span: ZoneSpan, segments = SEGMENT
 export function outlineMesh(scene: AnatomyScene, span: ZoneSpan, segments = SEGMENTS): MeshData {
   const positions: number[] = [];
   const indices: number[] = [];
-  const mean = Math.min(scene.torso.a, scene.torso.b);
-  const ring = (inset: number, cranial: boolean, i: number) => {
-    const [from, to] = [span.thetaMin + inset / mean, span.thetaMax - inset / mean];
-    const theta = from + ((to - from) * i) / segments;
-    const [top, bottom] = zoneHeights(scene, span, theta);
-    positions.push(...patientToView(onSkin(scene, spanPhi(span, theta), cranial ? top - inset : bottom + inset, LIFT_MM + 0.3)));
-  };
+  const rings = [GAP_MM, GAP_MM + EDGE_MM].map((inset) => borders(scene, span, segments, inset));
   // la vuelta: el borde de arriba hacia la espalda y el de abajo de regreso
-  for (let k = 0; k < 2 * (segments + 1); k++) {
-    const cranial = k <= segments;
-    for (const inset of [GAP_MM, GAP_MM + EDGE_MM]) ring(inset, cranial, cranial ? k : 2 * segments + 1 - k);
-  }
+  for (let k = 0; k < 2 * (segments + 1); k++)
+    for (const ring of rings) {
+      const { phi, top, bottom } = ring[k <= segments ? k : 2 * segments + 1 - k];
+      positions.push(...patientToView(onSkin(scene, phi, k <= segments ? top : bottom, LIFT_MM + 0.3)));
+    }
   const n = positions.length / 3;
   for (let i = 0; i < n; i += 2) indices.push(i, i + 1, (i + 2) % n, i + 1, (i + 3) % n, (i + 2) % n);
   return { positions, indices };
@@ -165,11 +180,16 @@ export class ZoneOverlay {
       zone.tag.hidden = !shown;
       if (!shown) continue;
       const p = zone.center.clone().project(camera);
-      const x = ((p.x + 1) / 2) * width;
+      let x = ((p.x + 1) / 2) * width;
       let y = ((1 - p.y) / 2) * height;
-      // con el tórax pequeño, dos zonas bajas seguidas quedan a menos de un rótulo: la segunda se corre hacia abajo
+      // con el tórax pequeño, dos rótulos vecinos no caben: el segundo se corre lo justo, por el lado más corto, sin salir de su zona
       const w = tagWidthPx(zone.tag.textContent);
-      for (const p of placed) if (Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - y) < TAG_HEIGHT_PX) y = p.y + TAG_HEIGHT_PX;
+      for (const p of placed) {
+        const [dx, dy] = [(p.w + w) / 2 - Math.abs(p.x - x), TAG_HEIGHT_PX - Math.abs(p.y - y)];
+        if (dx <= 0 || dy <= 0) continue;
+        if (dx < dy) x += x < p.x ? -dx : dx;
+        else y = p.y + TAG_HEIGHT_PX;
+      }
       placed.push({ x, y, w });
       zone.tag.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }

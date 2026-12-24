@@ -12,7 +12,7 @@ import { HeartFailureControls } from './heartFailurePanel';
  * tórax. Chunk diferido: se pide al elegir un paciente o al abrirlo desde los ajustes.
  */
 const CSS = `
-.exam-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
+.exam-pane { min-width: 0; display: flex; flex-direction: column; background: var(--panel);
   border: 1px solid var(--border); border-radius: 8px; }
 .exam-heading { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 4px 0 16px; }
 .exam-heading h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; outline: none; }
@@ -60,6 +60,7 @@ export interface ExamPanelOptions {
   frozen: () => boolean;
   /** Cambia el paciente del simulador (transaccional); devuelve el error, o null. */
   loadPatient: (make: () => PatientState) => unknown;
+  onFrozen: (listener: () => void) => void;
   /** Avisa cuando otro simulador ocupa el sitio del anterior («Restablecer paciente»). */
   onReplaced: (listener: () => void) => void;
 }
@@ -132,7 +133,10 @@ export class ExamPanel {
       details.append(Object.assign(document.createElement('summary'), { textContent: name }), content);
       body.append(details);
     }
-    this.controls = new HeartFailureControls(controls, this.exam, options.frozen, () => this.render());
+    this.controls = new HeartFailureControls(controls, this.exam, options.frozen, (message) => {
+      if (message !== undefined) this.hint.textContent = message;
+      this.render();
+    });
     this.host.append(heading, measure, body);
 
     options.onReplaced(() => {
@@ -144,12 +148,19 @@ export class ExamPanel {
       this.render();
     });
     // sin sitio para todo, la ficha cede a lo que crece con la imagen: el cine y la revisión, o la franja M
+    const yieldSpace = (): void => {
+      if (window.matchMedia('(max-width: 1250px)').matches) this.setFolded(true);
+    };
+    options.onFrozen(yieldSpace);
     document.querySelector('.modebar')!.addEventListener('click', (e) => {
-      if (window.matchMedia('(max-width: 1250px)').matches && (e.target as Element).closest('#freeze, .mmode-toggle')) this.setFolded(true);
+      if ((e.target as Element).closest('.mmode-toggle')) yieldSpace();
     });
     // en el teléfono, el tórax y la ficha se turnan: juntos no dejarían sitio a la imagen
     document.getElementById('navigator-toggle')!.addEventListener('click', (e) => {
       if ((e.currentTarget as HTMLElement).getAttribute('aria-expanded') === 'true') this.setFolded(true);
+    });
+    window.matchMedia('(max-width: 800px)').addEventListener('change', (e) => {
+      if (e.matches && document.getElementById('navigator-toggle')!.getAttribute('aria-expanded') === 'true') this.setFolded(true);
     });
     window.setInterval(() => {
       this.exam.tick();

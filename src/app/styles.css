@@ -917,6 +917,12 @@ input[type='range']:disabled {
     min-height: 0;
   }
 }
+/* el alto del pie, reservado: al cambiar de renglones, los botones de debajo no se mueven */
+@media (min-width: 801px) {
+  .thorax-caption {
+    min-height: 76px;
+  }
+}
 @media (max-width: 1100px) and (min-width: 801px) {
   .app {
     grid-template-columns: 240px minmax(0, 1fr);
@@ -930,9 +936,9 @@ input[type='range']:disabled {
   .app-footer {
     margin-inline: -8px;
   }
-  /* en 216 px cada línea del pie puede ocupar dos renglones: con el alto reservado, los botones de debajo no se mueven */
+  /* en 216 px cada línea del pie puede ocupar dos renglones */
   .thorax-caption {
-    min-height: 96px;
+    min-height: 130px;
   }
   .modebar {
     gap: 6px;
@@ -1125,8 +1131,12 @@ input[type='range']:disabled {
   .app.exam-open #navigator-content {
     max-height: 270px;
   }
+  .exam-pane {
+    min-height: 260px;
+  }
   /* «Medir aquí» sigue a mano mientras se desplaza la página */
   .exam-pane.folded {
+    min-height: 0;
     position: fixed;
     inset: auto 6px 4px;
     z-index: 11;
@@ -1145,6 +1155,17 @@ input[type='range']:disabled {
     height: 620px;
   }
   .app.exam-open {
+    height: 760px;
+  }
+}
+/* el examen abierto bajo la imagen, en una pantalla baja: la página crece para que quepan la barra del equipo y la ficha */
+@media (min-width: 801px) and (max-width: 1250px) and (max-height: 680px) {
+  html:has(.app.exam-open > .exam-pane:not(.folded)),
+  html:has(.app.exam-open > .exam-pane:not(.folded)) > body {
+    height: auto;
+    overflow: auto;
+  }
+  .app.exam-open:has(> .exam-pane:not(.folded)) {
     height: 760px;
   }
 }

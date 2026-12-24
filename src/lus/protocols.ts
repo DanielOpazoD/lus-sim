@@ -140,7 +140,8 @@ function blue28Zones(): Zone[] {
  *
  * Las áreas (decisión 56), de `docs/knowledge/clinical.md` §3.3: la anterior, de la clavícula al 3.er espacio y de ahí al diafragma;
  * la lateral, por mitades (el consenso de 2026 no fija reparos: cada zona, más o menos la mitad de los espacios visibles). En el
- * EIC 5 izquierdo no hay sitio paraesternal: allí está el corazón, que en el modelo llega a 60 mm de la línea media; más afuera, pulmón.
+ * EIC 5 izquierdo no hay sitio paraesternal, y el área empieza a medio camino de la medioclavicular: junto al esternón está el corazón,
+ * que en el modelo llega a 60 mm de la línea media, y un clip allí no cuenta las líneas B de esa zona del pulmón.
  */
 function zones8(): Zone[] {
   const out: Zone[] = [];

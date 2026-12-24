@@ -79,7 +79,11 @@ export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | '
     return { ...at, area: 'sternum' };
   const heights = Array.from({ length: 12 }, (_, i) => ribHeight(scene, i + 1, theta, side));
   const first = heights.findIndex((h) => h.reaches);
-  if (first < 0) return { ...at, area: region === 'posterior' ? 'spine' : pose.z > sternum.zTop ? 'notch' : 'epigastrium' };
+  // entre el cuerpo del esternón (que acaba en z 0) y los cartílagos queda 1 mm sin costilla: sigue siendo el esternón
+  if (first < 0) {
+    const front = pose.z > sternum.zTop ? 'notch' : pose.z >= 0 ? 'sternum' : 'epigastrium';
+    return { ...at, area: region === 'posterior' ? 'spine' : front };
+  }
   const half = scene.ribs[0].halfWidth;
   // las costillas de arriba que no llegan hasta aquí (junto al manubrio o a la columna) separan igual los espacios, a la altura de su
   // extremo; las de abajo, no: bajo el reborde ya no hay espacios
@@ -105,6 +109,8 @@ export interface ZoneSpan {
   icsMax: number;
   /** El borde de arriba es el inferior de la clavícula, no la costilla de `icsMin`. */
   fromClavicle?: boolean;
+  /** Por dentro de este ángulo la zona acaba un espacio antes: allí, junto al esternón, está el corazón. */
+  heartTheta?: number;
 }
 
 const SITE_LINES: readonly SiteLine[] = ['parasternal', 'midclavicular', 'anteriorAxillary', 'midaxillary', 'posteriorAxillary'];
@@ -118,7 +124,10 @@ export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
     const anterior = zone.extent.face === 'anterior';
     const [thetaMin, thetaMax] = anterior ? [sternal, T[2]] : [T[2], T[4]];
     const [icsMin, icsMax] = zone.extent.ics;
-    return { side: zone.side, thetaMin, thetaMax, icsMin, icsMax, fromClavicle: anterior && icsMin === 1 };
+    const span: ZoneSpan = { side: zone.side, thetaMin, thetaMax, icsMin, icsMax, fromClavicle: anterior && icsMin === 1 };
+    // el área sigue a los sitios: sin sitio paraesternal en el último espacio, ese espacio empieza a medio camino de la medioclavicular
+    if (anterior && !zone.sites.some((s) => s.line === 'parasternal' && s.ics === icsMax)) span.heartTheta = (T[0] + T[1]) / 2;
+    return span;
   }
   const used = zone.sites.map((s) => SITE_LINES.indexOf(s.line));
   const [lo, hi] = [Math.min(...used), Math.max(...used)];
@@ -135,7 +144,8 @@ export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
 /** Alturas (mm) del borde de arriba y del de abajo de la zona en θ: las líneas medias de sus costillas o, arriba, la clavícula. */
 export function zoneHeights(scene: AnatomyScene, span: ZoneSpan, theta: number): [number, number] {
   const top = span.fromClavicle ? clavicleHeights(scene, theta)[0] : ribHeight(scene, span.icsMin, theta, span.side).z;
-  return [top, ribHeight(scene, span.icsMax + 1, theta, span.side).z];
+  const last = theta < (span.heartTheta ?? 0) ? span.icsMax : span.icsMax + 1;
+  return [top, ribHeight(scene, last, theta, span.side).z];
 }
 
 /** El centro de la zona sobre la piel. */
@@ -161,11 +171,16 @@ function offsetTo(scene: AnatomyScene, zone: Zone, pose: Pick<ProbePose, 'phi' |
   // todos los protocolos tienen los dos lados: la zona más próxima se busca en el hemitórax de la sonda
   if (sideOf(pose.phi) !== zone.side) return null;
   const theta = thetaOf(pose.phi);
-  const target = Math.max(span.thetaMin, Math.min(span.thetaMax, theta));
-  const [top, bottom] = zoneHeights(scene, span, target);
-  const dorsalMm = skinArc(scene, target) - skinArc(scene, theta);
-  const cranialMm = Math.max(bottom, Math.min(top, pose.z)) - pose.z;
-  return { zone, dorsalMm, cranialMm, mm: Math.hypot(dorsalMm, cranialMm) };
+  const from = (min: number): ZoneOffset => {
+    const target = Math.max(min, Math.min(span.thetaMax, theta));
+    const [top, bottom] = zoneHeights(scene, span, target);
+    const dorsalMm = skinArc(scene, target) - skinArc(scene, theta);
+    const cranialMm = Math.max(bottom, Math.min(top, pose.z)) - pose.z;
+    return { zone, dorsalMm, cranialMm, mm: Math.hypot(dorsalMm, cranialMm) };
+  };
+  const near = from(span.thetaMin);
+  // bajo el escalón del corazón el camino más corto sube a otro punto que también está sobre él: se manda hacia fuera
+  return span.heartTheta !== undefined && theta < span.heartTheta && near.cranialMm > 0 ? { ...from(span.heartTheta), mm: near.mm } : near;
 }
 
 /** La zona del protocolo que contiene el centro de la sonda (`mm` 0) o, fuera de todas, la más próxima y cuánto falta. */
