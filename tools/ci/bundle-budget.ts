@@ -89,6 +89,8 @@
 // chunk del corazón, las tablas del latido de EchoTwin (`physiology/heart/cycleModel.ts`, ≈ 15 kB) y el horneado de la línea de
 // tiempo: de 106,4 a 120,2 kB (su límite propio, 140). El total, de 1018,7 a 1036,2. La entrada y el inicial suben a 335 kB y el
 // total a 1040.
+// 2026-12-24 (decisión 56): la ubicación de la sonda y el área de cada zona (`app/probeLocation.ts`, en el chunk diferido
+// `heartFailure`, que pasa de 18,3 a 20,5 kB) llevan el total de 1038,6 a 1041,4 kB. El inicial no cambia (331,3); el total sube a 1050.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -102,7 +104,7 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
 const INITIAL_JS_BUDGET = 335 * KB;
-const TOTAL_JS_BUDGET = 1040 * KB;
+const TOTAL_JS_BUDGET = 1050 * KB;
 const DEFERRED_JS = /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|heartFailurePanel|bLineClip)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */
 const TEST_ONLY = /^testHooks-.*\.js$/;

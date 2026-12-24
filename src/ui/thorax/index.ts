@@ -291,6 +291,16 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       raycaster.setFromCamera(new Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2), camera);
       return human.pick(raycaster, instrument.root.children, dragging);
     },
+    contact: () => {
+      const rect = canvas.getBoundingClientRect();
+      const p = human?.contactPoint();
+      if (!p || !rect.width || !rect.height) return null;
+      const world = new Vector3(...patientToView(p.point));
+      // de espaldas a la cámara el tronco lo tapa: no hay punto visible que conservar bajo el cursor
+      if (camera.getWorldDirection(new Vector3()).dot(new Vector3(...patientToView(p.normal))) >= 0) return null;
+      const s = world.project(camera);
+      return [rect.left + ((s.x + 1) / 2) * rect.width, rect.top + ((1 - s.y) / 2) * rect.height];
+    },
     orbit: (dx, dy) => {
       azimuth -= dx * 0.008;
       elevation = clamp(elevation + dy * 0.006, -0.65, 0.65);

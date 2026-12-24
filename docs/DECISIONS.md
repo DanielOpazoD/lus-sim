@@ -5211,3 +5211,37 @@ Al desactivar la selección del techo fallan las dos guardas del techo (producto
 u = −42 mm). `cupolaNormals`, en `e2e/imagen.spec.ts`, compara más de 1000 puntos materiales en TS y GPU
 (pared, ladera, ambos lados del techo y de cada nodo, eje), con error vectorial < 0,002. Las demás guardas de imagen,
 profundidad y cobertura mantienen sus umbrales.
+
+## 56. La zona entera vale: la ubicación de la sonda se lee de la parrilla
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** La evaluación de la navegación (O5) halló que la aplicación no dice en qué zona está la sonda y que «Medir aquí»
+rechazaba el centro de las 8 zonas: solo aceptaba la sonda a ≤ 15 mm de la pose ideal de un sitio, y el centro de una zona queda
+a 22–23 mm del más próximo. El alumno que apoya bien la sonda en D1 leía que no estaba sobre ningún sitio. La base define cada
+zona como un área (`docs/knowledge/clinical.md` §3.3), no como puntos.
+
+**Opciones.** (a) Subir la tolerancia a 25 mm: mezcla zonas vecinas y sigue sin decir dónde está la sonda. (b) Fijar las áreas en
+milímetros de piel: no seguirían a la parrilla de otro paciente. (c) Declarar el área de cada zona como dato del protocolo (cara y
+espacios intercostales) y leerla sobre las costillas del modelo.
+
+**Decisión.** (c). `Zone.extent` (`src/lus/protocols.ts`) da la cara y los espacios; `src/app/probeLocation.ts` los lleva a la
+piel: en la vuelta, entre las líneas del tórax; en altura, entre las líneas medias de las costillas, que bajan hacia delante como
+en el modelo. Son funciones puras de la escena y la pose.
+
+- **Anterior**, del borde del esternón a la axilar anterior: superior, EIC 1–3 (de la clavícula al 3.er espacio); inferior, EIC 4–5
+  a la derecha (hasta el diafragma) y EIC 4 a la izquierda, porque en el 5 está el corazón y un clip allí daría un 0 que no es del
+  pulmón. **Lateral**, de la axilar anterior a la posterior, por mitades: EIC 2–4 y 5–7. El consenso de 2026 no fija reparos para
+  separar superior e inferior: el corte es una elección del simulador.
+- En los protocolos por sitios (28, Pivetta, estrés) el área es el entorno del sitio: hasta la mitad de la distancia a las líneas
+  vecinas.
+- «Medir aquí» registra el clip en el sitio más próximo de la zona. Fuera de todas se conserva la regla de los 15 mm; más lejos, el
+  aviso dice cuál es la zona más próxima del mismo lado y cuánto falta hacia cada dirección.
+
+**Consecuencias.** El valor de una zona sigue siendo el del peor de sus sitios medidos; dos clips junto al mismo sitio se
+sustituyen. La espalda no pertenece a ninguna zona de estos protocolos. El JS total pasa de 1038,6 a 1041,4 kB y su techo sube de
+1040 a 1050: quedaban 1,4 kB.
+
+**Verificación.** `probeLocation.test.ts`: los rótulos de cada protocolo son distintos y su centro se reconoce; en cada sitio, el
+espacio y la línea son los de la parrilla; las fronteras siguen la costilla y la axilar anterior; los puntos BLUE, la espalda, el
+esternón y el abdomen. `heartFailureModel.test.ts`: «Medir aquí» acepta el centro de las 8 zonas y rechaza el esternón y el abdomen.

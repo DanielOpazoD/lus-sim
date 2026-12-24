@@ -24,6 +24,15 @@ export interface Zone {
   side: Side;
   /** Los sitios de la zona: su valor es el del peor (2026, D6_7.4; EACVI). */
   sites: Site[];
+  /** El área de la zona, si es más que sus sitios (decisión 56); sin ella, el entorno de su sitio. */
+  extent?: ZoneExtent;
+}
+
+/** El área de una zona sobre la piel: la cara (anterior, del esternón a la axilar anterior; lateral, a la posterior) y sus espacios. */
+export interface ZoneExtent {
+  face: 'anterior' | 'lateral';
+  /** El primer y el último espacio intercostal, incluidos. */
+  ics: [number, number];
 }
 
 /** Lo medido en un sitio (un clip, su peor cuadro): `measure/bLines.ts`. */
@@ -103,7 +112,7 @@ export interface ProtocolResult {
 export const SITE_CAP = 10;
 
 const site = (side: Side, line: SiteLine, ics: number): Site => ({ side, line, ics });
-const zone = (id: string, label: string, side: Side, sites: Site[]): Zone => ({ id, label, side, sites });
+const zone = (id: string, label: string, side: Side, sites: Site[], extent?: ZoneExtent): Zone => ({ id, label, side, sites, extent });
 const lines = (side: Side, ls: SiteLine[], ics: number[]): Site[] => ls.flatMap((l) => ics.map((n) => site(side, l, n)));
 
 /** Los 28 sitios (Jambrik 2004; Gargani y Volpicelli 2014): PSL, MCL, AAL y MAL × EIC 2–5 a la derecha y 2–4 a la izquierda. */
@@ -128,22 +137,43 @@ function blue28Zones(): Zone[] {
  * Las 8 zonas (Volpicelli 2006 y 2012; EACVI 2023): por lado, anterior superior e inferior (del esternón a la axilar anterior,
  * separadas hacia el EIC 2–3) y lateral superior y basal (de la axilar anterior a la posterior). Cada zona con los sitios donde
  * se busca su peor espacio intercostal.
+ *
+ * Las áreas (decisión 56), de `docs/knowledge/clinical.md` §3.3: la anterior, de la clavícula al 3.er espacio y de ahí al diafragma;
+ * la lateral, por mitades (el consenso de 2026 no fija reparos: cada zona, más o menos la mitad de los espacios visibles). A la
+ * izquierda la anterior inferior acaba en el EIC 4, como sus sitios: en el EIC 5 está el corazón, y un clip allí daría un 0 que no es
+ * del pulmón.
  */
 function zones8(): Zone[] {
   const out: Zone[] = [];
   for (const side of ['right', 'left'] as const) {
     const s = side === 'right' ? 'D' : 'I';
-    out.push(zone(`${side}-ant-sup`, `${s}1 anterior superior`, side, lines(side, ['parasternal', 'midclavicular'], [2, 3])));
+    out.push(
+      zone(`${side}-ant-sup`, `${s}1 anterior superior`, side, lines(side, ['parasternal', 'midclavicular'], [2, 3]), {
+        face: 'anterior',
+        ics: [1, 3],
+      }),
+    );
     out.push(
       zone(
         `${side}-ant-inf`,
         `${s}2 anterior inferior`,
         side,
         lines(side, ['parasternal', 'midclavicular'], side === 'right' ? [4, 5] : [4]),
+        { face: 'anterior', ics: side === 'right' ? [4, 5] : [4, 4] },
       ),
     );
-    out.push(zone(`${side}-lat-sup`, `${s}3 lateral superior`, side, lines(side, ['anteriorAxillary', 'midaxillary'], [3, 4])));
-    out.push(zone(`${side}-lat-bas`, `${s}4 lateral basal`, side, lines(side, ['midaxillary', 'posteriorAxillary'], [5, 6])));
+    out.push(
+      zone(`${side}-lat-sup`, `${s}3 lateral superior`, side, lines(side, ['anteriorAxillary', 'midaxillary'], [3, 4]), {
+        face: 'lateral',
+        ics: [2, 4],
+      }),
+    );
+    out.push(
+      zone(`${side}-lat-bas`, `${s}4 lateral basal`, side, lines(side, ['midaxillary', 'posteriorAxillary'], [5, 6]), {
+        face: 'lateral',
+        ics: [5, 7],
+      }),
+    );
   }
   return out;
 }

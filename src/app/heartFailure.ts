@@ -25,6 +25,7 @@ import {
 } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
 import { bLineClip } from './bLineClip';
+import { zoneAt } from './probeLocation';
 import type { Simulator } from './simulator';
 
 /**
@@ -193,13 +194,17 @@ export function measureProtocol(
   return { result: evaluateProtocol(protocol, obs), sites };
 }
 
-/** El sitio del protocolo más cercano a la sonda (a ≤ `maxMm` de su pose ideal en la piel), o null. */
+/**
+ * El sitio del protocolo que corresponde a la sonda: dentro de una zona, el más próximo de los suyos (la zona entera vale, no solo
+ * sus puntos: decisión 56); fuera de todas, el que esté a ≤ `maxMm` de su pose ideal en la piel; si no, null.
+ */
 export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Site | null {
   const t = sim.scene.torso;
   const here = torsoSkinPoint(sim.pose.phi, sim.pose.z, t);
+  const zone = zoneAt(sim.scene, protocol, sim.pose);
   let best: Site | null = null;
-  let dBest = maxMm;
-  for (const s of protocolSites(protocol)) {
+  let dBest = zone ? Infinity : maxMm;
+  for (const s of zone ? zone.sites : protocolSites(protocol)) {
     const p = sitePose(sim, s, protocol.orientation);
     const q = torsoSkinPoint(p.phi, p.z, t);
     const d = Math.hypot(q[0] - here[0], q[1] - here[1], q[2] - here[2]);

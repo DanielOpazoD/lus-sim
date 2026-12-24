@@ -50,6 +50,8 @@ function setup() {
     mode: 'move' as 'move' | 'orient',
     frozen: false,
     point: torsoSkinPoint(1.15 * Math.PI, 50, scene.torso) as Vec3 | 'probe' | 'blocked' | null,
+    contact: null as [number, number] | null,
+    picked: [] as number[][],
     orbits: [] as number[][],
     unavailable: 0,
     position: 'supine' as PatientPosition,
@@ -63,7 +65,11 @@ function setup() {
     },
     frozen: () => state.frozen,
     mode: () => state.mode,
-    pick: () => state.point,
+    pick: (x, y) => {
+      state.picked.push([x, y]);
+      return state.point;
+    },
+    contact: () => state.contact,
     orbit: (dx, dy) => {
       state.orbits.push([dx, dy]);
     },
@@ -201,6 +207,37 @@ describe('Gestos del navegador del tórax', () => {
     state.point = torsoSkinPoint(0.4 * Math.PI, 40, scene.torso);
     canvas.fire('pointermove');
     expect(state.pose.z).toBe(40);
+    dispose();
+  });
+  it('agarrada por el mango, la sonda sigue al cursor desde donde toca la piel, sin saltar bajo él', () => {
+    const { canvas, scene, state, dispose } = setup();
+    state.point = 'probe';
+    state.contact = [40, 90];
+    canvas.fire('pointerdown', { clientX: 60, clientY: 20 }); // 20 px a la derecha y 70 sobre el contacto
+    state.point = torsoSkinPoint(0.4 * Math.PI, 40, scene.torso);
+    canvas.fire('pointermove', { clientX: 61, clientY: 22 });
+    canvas.fire('pointermove', { clientX: 65, clientY: 30 });
+    expect(state.picked.slice(1)).toEqual([
+      [41, 92],
+      [45, 100],
+    ]);
+    canvas.fire('pointerup');
+    // un clic en la piel libre sí la lleva bajo el cursor, y arrastra desde ahí
+    state.picked.length = 0;
+    canvas.fire('pointerdown', { clientX: 200, clientY: 100 });
+    canvas.fire('pointermove', { clientX: 210, clientY: 110 });
+    expect(state.picked).toEqual([
+      [200, 100],
+      [210, 110],
+    ]);
+    canvas.fire('pointerup');
+    // con el contacto tapado por el tronco no hay punto visible: se sigue el cursor
+    state.picked.length = 0;
+    state.point = 'probe';
+    state.contact = null;
+    canvas.fire('pointerdown', { clientX: 60, clientY: 20 });
+    canvas.fire('pointermove', { clientX: 61, clientY: 22 });
+    expect(state.picked[1]).toEqual([61, 22]);
     dispose();
   });
   it('la sincronización puede cancelar al congelar aunque no llegue otro pointermove', () => {

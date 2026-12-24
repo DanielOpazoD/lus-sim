@@ -56,6 +56,8 @@ test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la 
   await dialog.getByRole('button', { name: 'Verdad del modelo' }).click();
   await expect(dialog.locator('.hf-totals')).toContainText(/Modelo/, { timeout: 120_000 });
   await expect(dialog.locator('svg.hf-map rect')).toHaveCount(2 * 4);
+  // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
+  await expect(dialog.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
   await expect(dialog).toContainText('predicción del modelo');
   expect(errors).toEqual([]);
 });
