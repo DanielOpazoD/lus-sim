@@ -7,6 +7,10 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Añadido
 
+- Accesos regionales en el navegador 3D (seguimiento de la 23): las vistas distinguen el lateral derecho del izquierdo y añaden
+  una supraclavicular, desde arriba; «Supino» y «Sentado» están junto al modelo, sin abrir los ajustes; «Costillas» pasa a
+  llamarse «Huesos», porque también muestra las clavículas y las escápulas. Las vistas solo giran la cámara: no mueven la sonda.
+
 - El modo M a la cadencia del reloj (54): entre dos cuadros la franja recibe las columnas de los pasos del reloj único (4 ms;
   hasta 4 por cuadro), con las pasadas B–K repetidas solo en la banda de la línea M y la transmisión del cuadro: 250
   columnas/s a 60 cuadros/s (antes, una por cuadro). La orilla de mar se mide sobre la señal (`rowLagCorrelation`,
