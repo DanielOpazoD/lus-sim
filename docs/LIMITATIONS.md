@@ -8,7 +8,7 @@ conservan su identificador (decisiones 10 y 11).
 ## Estado del proyecto
 
 - **Adquisición normal, alcance docente inicial** (`normal-acquisition-only`, decisión 23): modo B con un adulto
-  sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a cadencia de B y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
+  sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a la cadencia del reloj (decisión 54: hasta 250 columnas/s, no la frecuencia de repetición de pulsos de un ecógrafo) y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
   sin casos patológicos ni modo docente/examen. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
   —BLUE superior, BLUE inferior, frénico y PLAPS— y los tres paravertebrales, en los dos hemitórax) se sitúan con las manos del
   avatar promedio: no siguen a las variantes de hábito, sexo o edad, son el sitio donde empezar y no una garantía de obtener la
@@ -161,6 +161,10 @@ conservan su identificador (decisiones 10 y 11).
   Gray lo pone en la 6.ª articulación condroesternal, queda ≈ 15 mm más bajo. Hacia arriba, desde la decisión 27, el vértice
   es la cúpula pleural (`apex-cupola-wall`).
 - **La cúpula pleural es la pared que se cierra** (`apex-cupola-wall`, decisión 27): sobre la piel fija del tronco cilíndrico,
+  la normal acústica distingue techo y ladera (decisión 55), pero su selección usa distancias locales de primer orden;
+  permanece la arista entre ambas superficies. Corregir la normal no estrecha el cuello ni valida por sí solo la imagen
+  supraclavicular contra ecografía real. En el eje radial la normal no es única y se usa (0,1,0) como respaldo numérico.
+  En la geometría,
   por encima de la 1.ª costilla de cada columna las partes blandas del cuello y del hombro engruesan la pared (músculo genérico,
   sin escalenos, esternocleidomastoideo, vasos subclavios ni plexo braquial) y su cara interna, la pleura cervical, se curva hacia
   dentro hasta el techo de la cúpula (25 mm sobre el borde superior del tercio medial de la clavícula, Gray; 5 mm sobre la 1.ª
