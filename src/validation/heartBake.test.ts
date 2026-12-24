@@ -57,6 +57,34 @@ describe('el horneado del volumen del corazón', () => {
     },
   );
 
+  it(
+    'cambiar de paciente a mitad del horneado no deja su corazón quieto: la escena nueva espera el mismo latido',
+    { timeout: 300_000 },
+    async () => {
+      const rec = recordingGl({ width: 320, height: 240 });
+      const errors = () => errorLog.recent(50).filter((e) => e.source === 'gpu').length;
+      const before = errors();
+      const beatDraws = () => rec.draws.filter((d) => d.frag === beatFrag).length;
+      const until = async (done: () => boolean) => {
+        for (let i = 0; i < 2000 && !done(); i++) await macrotask();
+        expect(done()).toBe(true);
+      };
+      const first = new Simulator(clonePatient(defaultPatient()), rec.canvas);
+      await macrotask();
+      expect(beatDraws()).toBe(0);
+      // a mitad del volumen de telediástole, y otra vez a mitad del latido
+      const second = new Simulator(clonePatient(defaultPatient()), rec.canvas, first.renderer);
+      await until(() => beatDraws() > 0);
+      expect(second.scene.heart.beat).toBeNull();
+      const third = new Simulator(clonePatient(defaultPatient()), rec.canvas, first.renderer);
+      await until(() => third.scene.heart.beat !== null);
+      const nz = third.scene.heart.cardiac!.vol.dims[2];
+      expect(third.scene.heart.beat).toEqual({ k0: 0, k1: nz });
+      expect(bakeDraws(rec).length).toBe(2 * nz);
+      expect(errors()).toBe(before);
+    },
+  );
+
   it('un horneado fallido saca el corazón de la escena, se informa una vez y no se reintenta', async () => {
     const rec = recordingGl({ width: 320, height: 240 }, { fail: { frag: bakeFrag, stage: 'link' } });
     const reported = () => errorLog.recent(50).find((e) => e.source === 'gpu' && e.message.includes('heartBake'));

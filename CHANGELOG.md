@@ -7,6 +7,15 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Añadido
 
+- Un selector de pacientes y el primero con enfermedad (58): «Paciente 2 · 66 años, falta de aire», con su ficha, sus signos vitales,
+  las 8 zonas y «Medir aquí», que propone la siguiente. Sus líneas B salen de la presión de llenado, no de un número escrito. El
+  diagnóstico y los mandos hemodinámicos quedan plegados, cada uno en su apartado.
+- El panel de insuficiencia cardiaca ya no tapa el tórax: es parte del examen, en una columna junto a la imagen.
+- Las zonas del protocolo sobre la piel del navegador 3D y, debajo, dónde está la sonda (57): la zona, el espacio intercostal, la
+  línea y la postura, y cómo está la ventana (contacto, profundidad de la pleura o hueso en el centro, orientación). «Zonas» las
+  oculta. Revierte en parte la 47: la referencia vuelve; la sonda sigue moviéndola solo el alumno.
+- El tórax se ve casi al doble de tamaño: el encuadre va del cuello al ombligo y los botones ocupan menos filas.
+
 - Accesos regionales en el navegador 3D (seguimiento de la 23): las vistas distinguen el lateral derecho del izquierdo y añaden
   una supraclavicular, desde arriba; «Supino» y «Sentado» están junto al modelo, sin abrir los ajustes; «Costillas» pasa a
   llamarse «Huesos», porque también muestra las clavículas y las escápulas. Las vistas solo giran la cámara: no mueven la sonda.
@@ -370,6 +379,7 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 - «Medir aquí» vale en toda la zona del protocolo (56): antes rechazaba el centro de las 8 zonas, porque solo aceptaba la sonda a
   15 mm de un sitio. Fuera de las zonas dice cuál es la más próxima y cuánto falta («2,3 cm hacia los pies»).
 - La sonda ya no salta al agarrarla por el mango en el navegador 3D: el primer movimiento la llevaba bajo el cursor, unos 20 mm.
+- Restablecer al paciente mientras se hornea el corazón ya no lo deja quieto (58).
 - Las letras del mapa de los protocolos se leen: el trazo de los iconos las emborronaba.
 - Las letras que mueven la sonda (WASD, QE, RF) siguen funcionando después de pulsar un botón: antes el foco se quedaba en él y la
   sonda dejaba de responder hasta pulsar la imagen. Las flechas siguen siendo de la navegación con teclado.

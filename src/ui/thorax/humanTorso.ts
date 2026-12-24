@@ -11,6 +11,7 @@ import {
   loftMesh,
   patientToView,
   SCAN_LIMITS,
+  skinHit,
   tubeMesh,
   viewToPatient,
   type MeshData,
@@ -227,12 +228,23 @@ export class HumanTorso {
     }
   }
 
-  /** El punto de la piel de la pose mostrada, donde lo dibuja la compresión, y su normal. */
+  /** El punto de la piel bajo la sonda, sin hundir (el que devuelve `dragPoint`), y su normal. */
   contactPoint(): { point: Vec3; normal: Vec3 } | null {
     if (!this.acquisition) return null;
-    const { pose, sample } = this.acquisition;
-    const skin = torsoSkinPoint(pose.phi, pose.z, this.scene.torso);
-    return { point: this.deformation.toWorld(skin, sample.resp), normal: torsoNormal(skin, this.scene.torso) };
+    const { pose } = this.acquisition;
+    const point = torsoSkinPoint(pose.phi, pose.z, this.scene.torso);
+    return { point, normal: torsoNormal(point, this.scene.torso) };
+  }
+
+  /** El punto de la piel sin hundir bajo el cursor mientras se arrastra; la cabeza y los brazos tapan. */
+  dragPoint(raycaster: Raycaster): Vec3 | 'blocked' | null {
+    const { origin, direction } = raycaster.ray;
+    const skin = skinHit(viewToPatient(origin.toArray()), viewToPatient(direction.toArray()), this.scene.torso);
+    const occluder = raycaster.intersectObjects(this.occluders, false)[0];
+    if (!skin) return occluder ? 'blocked' : null;
+    // la elipse no acaba, la piel explorable sí: más allá está el cuello o el abdomen
+    const reachable = skin.point[2] >= SCAN_LIMITS.zMin && skin.point[2] <= SCAN_LIMITS.zMax;
+    return reachable && !(occluder && occluder.distance < skin.t) ? skin.point : 'blocked';
   }
 
   materialPoint(world: Vec3): Vec3 {
@@ -240,8 +252,8 @@ export class HumanTorso {
   }
 
   /** Primer impacto visible: ni cabeza/brazos ni la carcasa permiten seleccionar piel a través de ellos. */
-  pick(raycaster: Raycaster, probe: Object3D[], dragging = false): Vec3 | 'probe' | 'blocked' | null {
-    const hit = raycaster.intersectObjects([this.skin, ...this.occluders, ...(dragging ? [] : probe)], false)[0];
+  pick(raycaster: Raycaster, probe: Object3D[]): Vec3 | 'probe' | 'blocked' | null {
+    const hit = raycaster.intersectObjects([this.skin, ...this.occluders, ...probe], false)[0];
     if (!hit) return null;
     if (hit.object === this.skin) return this.materialPoint(viewToPatient(hit.point.toArray()));
     return this.occluders.includes(hit.object as typeof this.skin) ? 'blocked' : 'probe';

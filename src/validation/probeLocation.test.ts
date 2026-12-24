@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
-import { locateProbe, locationLabel, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
+import { locateProbe, locationParts, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import { START_POINTS } from '../app/startPoints';
 import { PROTOCOLS, protocolById, siteKey } from '../lus/protocols';
+import { SCAN_LIMITS } from '../ui/thorax/geometry';
 import { defaultPatient } from '../physiology/patientState';
 
 /** La ubicación de la sonda (decisión 56): lado, línea, espacio intercostal y zona, leídos de la parrilla del modelo. */
 const scene = new AnatomyScene(defaultPatient());
+const obeseWoman = () => {
+  const p = defaultPatient();
+  p.habitus = { ...p.habitus, chest: { build: 'obese', sex: 'female' } };
+  return p;
+};
 const eight = protocolById('zones8count');
+const locationLabel = (l: Parameters<typeof locationParts>[0]) => Object.values(locationParts(l)).join(' · ');
 const at = (id: string) => START_POINTS.find((p) => p.id === id)!;
 
 describe('Ubicación de la sonda', () => {
@@ -62,11 +69,44 @@ describe('Ubicación de la sonda', () => {
     expect(zoneAt(scene, eight, at('phrenic'))?.label).toBe('D4 lateral basal');
     for (const p of [at('plaps'), at('posteriorMiddle'), { phi: Math.PI / 2, z: 60 }, { phi: 0.6 * Math.PI, z: -80 }])
       expect(zoneAt(scene, eight, p)).toBeNull();
-    expect(locationLabel(locateProbe(scene, at('posteriorMiddle')))).toBe('derecho · posterior · 8.º espacio · paravertebral');
-    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 60 }))).toBe('esternón');
-    expect(locationLabel(locateProbe(scene, { phi: 1.5 * Math.PI, z: 40 }))).toBe('columna');
+    expect(locationLabel(locateProbe(scene, at('posteriorMiddle')))).toBe('Derecho posterior · 8.º espacio · paravertebral');
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 60 }))).toBe('Línea media anterior · esternón');
+    expect(locationLabel(locateProbe(scene, { phi: 1.5 * Math.PI, z: 40 }))).toBe('Línea media posterior · columna');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: -80 }))).toContain('bajo las costillas');
     expect(locationLabel(locateProbe(scene, { phi: 0.6 * Math.PI, z: 200 }))).toContain('fosa supraclavicular');
+  });
+
+  it('sobre la 1.ª costilla, por delante: bajo la clavícula (aún D1), la clavícula y la fosa supraclavicular', () => {
+    for (const patient of [defaultPatient(), obeseWoman()]) {
+      const s = new AnatomyScene(patient);
+      const phi = thoraxLinePhi('midclavicular', s.torso, -1);
+      const { z0, rise, radius } = s.ribCage.clavicle;
+      const d1 = eight.zones[0];
+      const [edge] = zoneHeights(s, zoneSpan(s, d1), Math.acos(Math.sin(phi)));
+      expect(edge).toBeGreaterThan(z0 - radius);
+      expect(edge).toBeLessThan(z0 + rise - radius);
+      expect(locationParts(locateProbe(s, { phi, z: edge - 2 })).place).toBe('bajo la clavícula · medioclavicular');
+      expect(zoneAt(s, eight, { phi, z: edge - 2 })?.id).toBe('right-ant-sup');
+      expect(locationParts(locateProbe(s, { phi, z: edge + radius })).place).toBe('clavícula · medioclavicular');
+      expect(zoneAt(s, eight, { phi, z: edge + radius })).toBeNull();
+      expect(locationParts(locateProbe(s, { phi, z: edge + 2 * radius + 2 })).place).toBe('fosa supraclavicular · medioclavicular');
+    }
+  });
+
+  it('donde alguna costilla no llega, el rótulo sigue siendo el de su altura', () => {
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: 190 }))).toBe('Línea media anterior · escotadura yugular');
+    expect(locationLabel(locateProbe(scene, { phi: Math.PI / 2, z: -80 }))).toBe('Línea media anterior · epigastrio');
+    // junto al manubrio, la 1.ª costilla acaba antes; junto a la columna, varias
+    expect(locateProbe(scene, { phi: 0.544 * Math.PI, z: 130 })).toMatchObject({ area: 'thorax', ics: 1 });
+    expect(locateProbe(scene, { phi: -0.417 * Math.PI, z: 70 }).area).toBe('thorax');
+    for (let z = SCAN_LIMITS.zMin; z <= SCAN_LIMITS.zMax; z += 15)
+      for (let phi = -0.5 * Math.PI; phi < 1.5 * Math.PI; phi += 0.04) {
+        const l = locateProbe(scene, { phi, z });
+        if (z < 0) expect(['above', 'notch', 'infraclavicular', 'clavicle', 'supraclavicular']).not.toContain(l.area);
+        if (z > 185 && l.region === 'anterior') expect(['notch', 'clavicle', 'supraclavicular']).toContain(l.area);
+        // el esternón no es de ninguna zona, tampoco donde se ensancha el manubrio
+        if (l.area === 'sternum') expect(zoneAt(scene, eight, { phi, z })).toBeNull();
+      }
   });
 
   it('fuera de las zonas dice cuál es la más próxima del mismo lado y hacia dónde queda', () => {
@@ -76,5 +116,33 @@ describe('Ubicación de la sonda', () => {
     const back = nearestZone(scene, eight, at('plapsLeft'))!;
     expect(back.zone.id).toBe('left-lat-bas');
     expect(offsetText(back)).toMatch(/^\d,\d cm hacia delante$/);
+  });
+  it('junto al cuerpo del esternón, donde no llega ninguna costilla, dice «esternón» y no «epigastrio»', () => {
+    for (const side of [-1, 1])
+      for (const z of [5, 60, 100])
+        expect(locateProbe(scene, { phi: Math.acos((side * 14.6) / scene.torso.a), z }).area, `${side} ${z}`).toBe('sternum');
+  });
+  it('el 5.º espacio izquierdo junto al esternón, sobre el corazón, no es de I2: el aviso manda hacia fuera', () => {
+    const at = (x: number, z: number) => ({ phi: Math.acos(x / scene.torso.a), z });
+    for (const [x, z] of [
+      [28, 20],
+      [43, 16],
+      [54.5, 13.9],
+      [65, 11],
+    ]) {
+      expect(zoneAt(scene, eight, at(x, z)), `${x} mm`).toBeNull();
+      const near = nearestZone(scene, eight, at(x, z))!;
+      expect(near.zone.id, `${x} mm`).toBe('left-ant-inf');
+      expect(near.dorsalMm).toBeGreaterThan(75 - x - 5);
+      expect(Math.abs(near.cranialMm)).toBeLessThan(5);
+      // en el lado derecho no hay corazón
+      expect(zoneAt(scene, eight, at(-x, z))?.id).toBe('right-ant-inf');
+    }
+    for (const [x, z] of [
+      [80, 5],
+      [95, -3],
+      [54, 40],
+    ])
+      expect(zoneAt(scene, eight, at(x, z))?.id, `${x} mm`).toBe('left-ant-inf');
   });
 });

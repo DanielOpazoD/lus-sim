@@ -13,8 +13,8 @@ import { registerBeatModel } from '../physiology/cardiacBeat';
  * se construye antes de tocar nada; si falla, sigue el anterior y se devuelve el error. El
  * renderizador (programas GLSL compilados) pasa al simulador nuevo con su escena.
  *
- * lus-sim (decisión 13): todavía no hay casos (fase 4): la sesión arranca con el paciente por omisión
- * (`defaultPatient`) y «Reiniciar paciente» lo vuelve a construir; sin el audio ni la cadena del PW de VExUS.
+ * lus-sim (decisión 58): la sesión arranca con el paciente por omisión (`defaultPatient`); `loadPatient` lo cambia por el de un
+ * caso y «Reiniciar paciente» vuelve a construir el vigente; sin el audio ni la cadena del PW de VExUS (decisión 13).
  */
 type Listener = (next: Simulator, prev: Simulator) => void;
 
@@ -25,7 +25,7 @@ export class SimulationSession {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly makePatient: () => PatientState = defaultPatient,
+    private makePatient: () => PatientState = defaultPatient,
   ) {
     this.current = new Simulator(makePatient(), canvas);
     this.equipment = new EquipmentController(defaultEquipment(), {
@@ -69,10 +69,24 @@ export class SimulationSession {
    * sonda y el equipo se conservan. Devuelve el error si no se pudo (el simulador anterior sigue activo).
    */
   resetPatient(): unknown {
+    return this.replace(this.makePatient, true);
+  }
+
+  /**
+   * Otro paciente (decisión 58), con su postura y la sonda en el punto de partida; el equipo se conserva. Si no se pudo construir,
+   * sigue el anterior, también para «Reiniciar paciente», y devuelve el error.
+   */
+  loadPatient(make: () => PatientState): unknown {
+    const error = this.replace(make, false);
+    if (!error) this.makePatient = make;
+    return error;
+  }
+
+  private replace(make: () => PatientState, samePatient: boolean): unknown {
     const prev = this.current;
     let next: Simulator;
     try {
-      next = new Simulator(this.makePatient(), this.canvas, prev.renderer);
+      next = new Simulator(make(), this.canvas, prev.renderer);
     } catch (e) {
       errorLog.report('caso', e);
       // si llegó a cambiarse la escena del renderizador compartido, vuelve a la del simulador anterior
@@ -86,8 +100,10 @@ export class SimulationSession {
       return e;
     }
     // lus-sim (decisión 33): la posición del paciente se conserva, como la ubicación de la sonda
-    next.patient.position = prev.patient.position;
-    next.setPose(prev.pose);
+    if (samePatient) {
+      next.patient.position = prev.patient.position;
+      next.setPose(prev.pose);
+    }
     next.equipment = this.equipment.state;
     next.frozen = prev.frozen;
     this.current = next;

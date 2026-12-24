@@ -91,6 +91,12 @@
 // total a 1040.
 // 2026-12-24 (decisión 56): la ubicación de la sonda y el área de cada zona (`app/probeLocation.ts`, en el chunk diferido
 // `heartFailure`, que pasa de 18,3 a 20,5 kB) llevan el total de 1038,6 a 1041,4 kB. El inicial no cambia (331,3); el total sube a 1050.
+// 2026-12-24 (decisión 57): las zonas sobre la piel y el rótulo de la ubicación, en el chunk del tórax (540,9 → 547,1 kB). Como el
+// tórax y el panel de IC comparten ahora `probeLocation` (10,0 kB, con los protocolos), Rollup lo separa en un chunk propio, que se
+// pide con cualquiera de los dos: es diferido. El inicial no cambia (331,7); el total pasa de 1041,4 a 1051,6 y sube a 1060.
+// 2026-12-24 (decisión 58): el selector de pacientes en la entrada (331,7 → 332,6 kB) y, en un chunk diferido que se pide al elegir
+// uno, el examen con su ficha, los casos y los mandos docentes (`examPanel`, 19,4 kB; sustituye a `heartFailurePanel`, 10,3). El total
+// pasa de 1051,6 a 1063,5 y sube a 1075.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -104,8 +110,8 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
 const INITIAL_JS_BUDGET = 335 * KB;
-const TOTAL_JS_BUDGET = 1050 * KB;
-const DEFERRED_JS = /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|heartFailurePanel|bLineClip)-.*\.js$/;
+const TOTAL_JS_BUDGET = 1075 * KB;
+const DEFERRED_JS = /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|examPanel|bLineClip|probeLocation)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */
 const TEST_ONLY = /^testHooks-.*\.js$/;
 

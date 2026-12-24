@@ -20,6 +20,13 @@ import {
 export const patientToView = (p: Vec3): Vec3 => [p[0] / 1000, p[2] / 1000, p[1] / 1000];
 export const viewToPatient = (p: Vec3): Vec3 => [p[0] * 1000, p[2] * 1000, p[1] * 1000];
 
+/**
+ * Encuadre del navegador (m): mira al centro de la piel explorable, y la vista abarca del cuello al ombligo y el mango de la sonda a
+ * cada lado (decisión 56). Antes entraban la cabeza y los brazos enteros, y el tronco medía un tercio del ancho.
+ */
+export const VIEW_TARGET_Y = 0.05;
+export const viewHalfHeight = (aspect: number): number => Math.max(0.275, 0.235 / aspect);
+
 const minimum = clampPose({ ...defaultPose(), phi: -Infinity, z: -Infinity });
 const maximum = clampPose({ ...defaultPose(), phi: Infinity, z: Infinity });
 /** El alcance en supino (el de siempre); la altura es la misma sentado. */
@@ -46,6 +53,20 @@ export function surfacePose(point: Vec3, torso: Torso, previous: ProbePose, posi
   const phi = [raw, raw + 2 * Math.PI, raw - 2 * Math.PI].find((p) => p >= arc.phiMin - 1e-9 && p <= arc.phiMax + 1e-9);
   if (phi === undefined || point[2] < SCAN_LIMITS.zMin - 1e-6 || point[2] > SCAN_LIMITS.zMax + 1e-6) return null;
   return clampPose({ ...previous, phi, z: point[2] }, position);
+}
+
+/**
+ * Dónde corta un rayo la piel sin hundir (mm del paciente), por el lado que mira a su origen; null si no la toca. La malla dibujada
+ * lleva la huella de la sonda: seguir el cursor sobre ella hace saltar la sonda cuando el borde de la huella tapa su fondo.
+ */
+export function skinHit(origin: Vec3, dir: Vec3, torso: Torso): { point: Vec3; t: number } | null {
+  const [x, y, u, v] = [origin[0] / torso.a, origin[1] / torso.b, dir[0] / torso.a, dir[1] / torso.b];
+  const a = u * u + v * v;
+  const b = x * u + y * v;
+  const d = b * b - a * (x * x + y * y - 1);
+  if (a < 1e-12 || d < 0) return null;
+  const t = (-b - Math.sqrt(d)) / a;
+  return { point: [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t], t };
 }
 
 /** Base visual ortonormal: +x hacia el marcador, +y por el mango hacia fuera del paciente. */

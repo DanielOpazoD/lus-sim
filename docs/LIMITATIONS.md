@@ -9,7 +9,7 @@ conservan su identificador (decisiones 10 y 11).
 
 - **Adquisición normal, alcance docente inicial** (`normal-acquisition-only`, decisión 23): modo B con un adulto
   sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a la cadencia del reloj (decisión 54: hasta 250 columnas/s, no la frecuencia de repetición de pulsos de un ecógrafo) y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
-  sin casos patológicos ni modo docente/examen. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
+  un solo caso con enfermedad (decisión 58) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
   —BLUE superior, BLUE inferior, frénico y PLAPS— y los tres paravertebrales, en los dos hemitórax) se sitúan con las manos del
   avatar promedio: no siguen a las variantes de hábito, sexo o edad, son el sitio donde empezar y no una garantía de obtener la
   ventana correcta, y en qué espacio intercostal caen lo da la parrilla del modelo (ninguna fuente lo mide). Cambiar la profundidad inicia un
@@ -388,11 +388,17 @@ conservan su identificador (decisiones 10 y 11).
   de llenado izquierda (`docs/HEART_FAILURE.md`, capa 0): la relación entre ellas no se investigó y la interfaz lo dice.
 - **La cadena de la presión al agua está calibrada a medias** (`hf-partial-calibration`, decisión 52): k (por fenotipo), la
   amortiguación de la gravedad y el gas por mL/kg se ajustaron con la GPU real a las anclas de Mayr (BL28 frente al EVLWI) y de
-  Imanishi (8 zonas frente a la PCWP), con un error que la decisión declara; las cinéticas, el suelo del sano, la postura (C-T31),
-  el ejercicio (P-T10) y las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
+  Imanishi (8 zonas frente a la PCWP), con un error que la decisión declara. **La postura va al revés que en el paciente** (C-T31):
+  sentado, el paciente 2 da 46–49 líneas en 8 zonas y, acostado, 14–15, cuando en la insuficiencia cardiaca aguda se describe un 25 %
+  más en supino [@picano-aguapulmonar-2016]. No sirve para enseñar el efecto de la postura. Las cinéticas, el suelo del sano, el
+  ejercicio (P-T10) y las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
 - **La verdad del modelo mueve la sonda** (`hf-truth-sweep`, decisión 52): «Verdad del modelo» mide cada sitio en su pose ideal con
   la misma física y el mismo detector, y para eso coloca la sonda y avanza el reloj unos segundos por sitio (el agua apenas
   cambia: minutos); al terminar la devuelve a donde estaba. Los cuadros quedan en el cine.
+- **El paciente 2 tiene el pulmón enfermo y lo demás sano** (`case-healthy-heart`, decisión 58): su presión de llenado llena de agua
+  el pulmón, pero el corazón y la vena cava son los de un adulto sano y no hay derrame pleural, que en su cuadro sería frecuente
+  (el caso 21 de la base lo pone en D4). No sirve para enseñar la función cardiaca, la congestión venosa ni el derrame; la respuesta
+  del panel lo dice. Su D4 se mide y suma, cuando en la base no es evaluable.
 - **Los sitios de los protocolos** (`hf-protocol-sites`, decisión 52): las zonas laterales basales se buscan en las axilares media y
   posterior en los EIC 5–6, con el paciente en la posición que tenga (supino o sentado); no hay decúbito lateral ni la sonda
   sectorial de 18 cm de Platz y del EACVI (solo la convexa del preajuste). **Los reparos de dos protocolos no están verificados**:

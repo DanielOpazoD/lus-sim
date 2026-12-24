@@ -18,8 +18,11 @@ export interface ProbeLocation {
   region: ThoraxRegion;
   /** La línea del tórax más próxima por la piel. */
   line: ThoraxLine;
-  /** `thorax`: sobre la parrilla; `sternum` y `spine`: en la línea media; `above`: sobre la 1.ª costilla; `below`: bajo el reborde. */
-  area: 'thorax' | 'sternum' | 'spine' | 'above' | 'below';
+  /**
+   * `thorax`: sobre la parrilla; `below`: bajo el reborde. En la línea media: `notch` (la escotadura yugular), `sternum`, `epigastrium`
+   * y `spine`. Sobre la 1.ª costilla: por delante, `infraclavicular`, `clavicle` y `supraclavicular`; en el resto, `above`.
+   */
+  area: 'thorax' | 'below' | 'notch' | 'sternum' | 'epigastrium' | 'spine' | 'infraclavicular' | 'clavicle' | 'supraclavicular' | 'above';
   /** El espacio intercostal que contiene el centro (entre las líneas medias de dos costillas); null fuera de la parrilla. */
   ics: number | null;
   /** La costilla cuyo ancho contiene el centro; null si está en el espacio. */
@@ -45,6 +48,14 @@ function ribHeight(scene: AnatomyScene, n: number, theta: number, side: Side): {
   return { z: ribTableZ(scene.ribCage, k, clamped), reaches: au === clamped };
 }
 
+/** Alturas (mm) del borde inferior y del superior de la clavícula en θ; más allá de sus extremos, las del extremo. */
+function clavicleHeights(scene: AnatomyScene, theta: number): [number, number] {
+  const c = scene.ribCage.clavicle;
+  const s = Math.max(0, Math.min(1, (skinArc(scene, theta) - c.u0) / (c.u1 - c.u0)));
+  const z = c.z0 + c.rise * s;
+  return [z - c.radius, z + c.radius];
+}
+
 export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | 'z'>): ProbeLocation {
   const side = sideOf(pose.phi);
   const theta = thetaOf(pose.phi);
@@ -66,20 +77,25 @@ export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | '
   const x = Math.abs(scene.torso.a * Math.cos(pose.phi));
   if (region === 'anterior' && pose.z <= sternum.zTop && pose.z >= sternum.zTip && x <= sternumHalfWidth(pose.z, scene.ribCage))
     return { ...at, area: 'sternum' };
-  const heights = Array.from({ length: 12 }, (_, i) => {
-    const h = ribHeight(scene, i + 1, theta, side);
-    return h.reaches ? h.z : null;
-  });
-  const first = heights.findIndex((h) => h !== null);
-  if (first < 0) return { ...at, area: region === 'posterior' ? 'spine' : 'below' };
+  const heights = Array.from({ length: 12 }, (_, i) => ribHeight(scene, i + 1, theta, side));
+  const first = heights.findIndex((h) => h.reaches);
+  // entre el cuerpo del esternón (que acaba en z 0) y los cartílagos queda 1 mm sin costilla: sigue siendo el esternón
+  if (first < 0) {
+    const front = pose.z > sternum.zTop ? 'notch' : pose.z >= 0 ? 'sternum' : 'epigastrium';
+    return { ...at, area: region === 'posterior' ? 'spine' : front };
+  }
   const half = scene.ribs[0].halfWidth;
-  let above: { n: number; z: number } | null = null;
-  for (let i = first; i < 12; i++) {
-    const z = heights[i];
-    if (z === null) continue;
-    if (Math.abs(pose.z - z) <= half) return { ...at, area: 'thorax', rib: i + 1, ics: pose.z > z && i > 0 ? i : i + 1 };
-    if (pose.z > z) return above ? { ...at, area: 'thorax', ics: above.n } : { ...at, area: 'above' };
-    above = { n: i + 1, z };
+  // las costillas de arriba que no llegan hasta aquí (junto al manubrio o a la columna) separan igual los espacios, a la altura de su
+  // extremo; las de abajo, no: bajo el reborde ya no hay espacios
+  for (let i = 0; i < 12; i++) {
+    const { z, reaches } = heights[i];
+    if (i > first && !reaches) continue;
+    if (reaches && Math.abs(pose.z - z) <= half) return { ...at, area: 'thorax', rib: i + 1, ics: pose.z > z && i > 0 ? i : i + 1 };
+    if (pose.z <= z) continue;
+    if (i > 0) return { ...at, area: 'thorax', ics: i };
+    if (region !== 'anterior') return { ...at, area: 'above' };
+    const [bottom, top] = clavicleHeights(scene, theta);
+    return { ...at, area: pose.z > top ? 'supraclavicular' : pose.z >= bottom ? 'clavicle' : 'infraclavicular' };
   }
   return { ...at, area: 'below' };
 }
@@ -91,6 +107,10 @@ export interface ZoneSpan {
   thetaMax: number;
   icsMin: number;
   icsMax: number;
+  /** El borde de arriba es el inferior de la clavícula, no la costilla de `icsMin`. */
+  fromClavicle?: boolean;
+  /** Por dentro de este ángulo la zona acaba un espacio antes: allí, junto al esternón, está el corazón. */
+  heartTheta?: number;
 }
 
 const SITE_LINES: readonly SiteLine[] = ['parasternal', 'midclavicular', 'anteriorAxillary', 'midaxillary', 'posteriorAxillary'];
@@ -98,10 +118,16 @@ const SITE_LINES: readonly SiteLine[] = ['parasternal', 'midclavicular', 'anteri
 /** El sector de una zona: su área (`Zone.extent`) o, en los protocolos por sitios, hasta la mitad de la distancia a las líneas vecinas. */
 export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
   const T = SITE_LINES.map((l) => lineTheta(scene, l));
-  const sternal = Math.asin(Math.min(1, scene.ribCage.sternum.halfWidthBody / scene.torso.a));
+  // por dentro, el borde del manubrio, lo más ancho del esternón (27 mm): la paraesternal (54 mm) dejaría sus sitios en el borde
+  const sternal = Math.asin(Math.min(1, scene.ribCage.sternum.halfWidthTop / scene.torso.a));
   if (zone.extent) {
-    const [thetaMin, thetaMax] = zone.extent.face === 'anterior' ? [sternal, T[2]] : [T[2], T[4]];
-    return { side: zone.side, thetaMin, thetaMax, icsMin: zone.extent.ics[0], icsMax: zone.extent.ics[1] };
+    const anterior = zone.extent.face === 'anterior';
+    const [thetaMin, thetaMax] = anterior ? [sternal, T[2]] : [T[2], T[4]];
+    const [icsMin, icsMax] = zone.extent.ics;
+    const span: ZoneSpan = { side: zone.side, thetaMin, thetaMax, icsMin, icsMax, fromClavicle: anterior && icsMin === 1 };
+    // el área sigue a los sitios: sin sitio paraesternal en el último espacio, ese espacio empieza a medio camino de la medioclavicular
+    if (anterior && !zone.sites.some((s) => s.line === 'parasternal' && s.ics === icsMax)) span.heartTheta = (T[0] + T[1]) / 2;
+    return span;
   }
   const used = zone.sites.map((s) => SITE_LINES.indexOf(s.line));
   const [lo, hi] = [Math.min(...used), Math.max(...used)];
@@ -115,9 +141,11 @@ export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
   };
 }
 
-/** Alturas (mm) del borde de arriba y del de abajo de la zona en θ: las líneas medias de sus costillas. */
+/** Alturas (mm) del borde de arriba y del de abajo de la zona en θ: las líneas medias de sus costillas o, arriba, la clavícula. */
 export function zoneHeights(scene: AnatomyScene, span: ZoneSpan, theta: number): [number, number] {
-  return [ribHeight(scene, span.icsMin, theta, span.side).z, ribHeight(scene, span.icsMax + 1, theta, span.side).z];
+  const top = span.fromClavicle ? clavicleHeights(scene, theta)[0] : ribHeight(scene, span.icsMin, theta, span.side).z;
+  const last = theta < (span.heartTheta ?? 0) ? span.icsMax : span.icsMax + 1;
+  return [top, ribHeight(scene, last, theta, span.side).z];
 }
 
 /** El centro de la zona sobre la piel. */
@@ -143,11 +171,16 @@ function offsetTo(scene: AnatomyScene, zone: Zone, pose: Pick<ProbePose, 'phi' |
   // todos los protocolos tienen los dos lados: la zona más próxima se busca en el hemitórax de la sonda
   if (sideOf(pose.phi) !== zone.side) return null;
   const theta = thetaOf(pose.phi);
-  const target = Math.max(span.thetaMin, Math.min(span.thetaMax, theta));
-  const [top, bottom] = zoneHeights(scene, span, target);
-  const dorsalMm = skinArc(scene, target) - skinArc(scene, theta);
-  const cranialMm = Math.max(bottom, Math.min(top, pose.z)) - pose.z;
-  return { zone, dorsalMm, cranialMm, mm: Math.hypot(dorsalMm, cranialMm) };
+  const from = (min: number): ZoneOffset => {
+    const target = Math.max(min, Math.min(span.thetaMax, theta));
+    const [top, bottom] = zoneHeights(scene, span, target);
+    const dorsalMm = skinArc(scene, target) - skinArc(scene, theta);
+    const cranialMm = Math.max(bottom, Math.min(top, pose.z)) - pose.z;
+    return { zone, dorsalMm, cranialMm, mm: Math.hypot(dorsalMm, cranialMm) };
+  };
+  const near = from(span.thetaMin);
+  // bajo el escalón del corazón el camino más corto sube a otro punto que también está sobre él: se manda hacia fuera
+  return span.heartTheta !== undefined && theta < span.heartTheta && near.cranialMm > 0 ? { ...from(span.heartTheta), mm: near.mm } : near;
 }
 
 /** La zona del protocolo que contiene el centro de la sonda (`mm` 0) o, fuera de todas, la más próxima y cuánto falta. */
@@ -183,24 +216,27 @@ export const lineLabel = (l: ThoraxLine): string => LINE_LABEL[l];
 /** «3.er espacio», «4.º espacio». */
 const ordinalSpace = (n: number): string => `${n}.${n === 1 || n === 3 ? 'er' : 'º'} espacio`;
 
-/** La ubicación en palabras, sin la zona: «derecho · anterior · 3.er espacio · medioclavicular». */
-export function locationLabel(l: ProbeLocation): string {
-  const side = l.side === 'right' ? 'derecho' : 'izquierdo';
-  const where =
-    l.area === 'sternum'
-      ? 'esternón'
-      : l.area === 'spine'
-        ? 'columna'
-        : l.area === 'above'
-          ? l.region === 'anterior'
-            ? 'fosa supraclavicular'
-            : 'sobre la 1.ª costilla'
-          : l.area === 'below'
-            ? 'bajo las costillas'
-            : ordinalSpace(l.ics!);
-  const parts = l.area === 'sternum' || l.area === 'spine' ? [where] : [side, l.region, where, lineLabel(l.line)];
-  return parts.join(' · ');
+/** La ubicación en palabras: la región («Derecho anterior») y lo que la precisa («3.er espacio · medioclavicular»). */
+export function locationParts(l: ProbeLocation): { region: string; place: string } {
+  const where = spaceLabel(l);
+  if (l.area === 'spine') return { region: 'Línea media posterior', place: where };
+  if (l.area === 'sternum' || l.area === 'notch' || l.area === 'epigastrium') return { region: 'Línea media anterior', place: where };
+  return { region: `${l.side === 'right' ? 'Derecho' : 'Izquierdo'} ${l.region}`, place: `${where} · ${lineLabel(l.line)}` };
 }
+
+const AREA_LABEL: Record<Exclude<ProbeLocation['area'], 'thorax'>, string> = {
+  below: 'bajo las costillas',
+  notch: 'escotadura yugular',
+  sternum: 'esternón',
+  epigastrium: 'epigastrio',
+  spine: 'columna',
+  infraclavicular: 'bajo la clavícula',
+  clavicle: 'clavícula',
+  supraclavicular: 'fosa supraclavicular',
+  above: 'sobre la 1.ª costilla',
+};
+/** La altura en palabras: el espacio intercostal o, fuera de la parrilla, el reparo. */
+export const spaceLabel = (l: ProbeLocation): string => (l.area === 'thorax' ? ordinalSpace(l.ics ?? 0) : AREA_LABEL[l.area]);
 
 /** «2 cm hacia la cabeza y 3 cm hacia la espalda»: cómo llegar a la zona. */
 export function offsetText(o: ZoneOffset): string {

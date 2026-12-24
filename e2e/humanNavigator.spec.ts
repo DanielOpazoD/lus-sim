@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { VIEW_TARGET_Y, viewHalfHeight } from '../src/ui/thorax/geometry';
 
 async function boot(page: Page) {
   const errors: string[] = [];
@@ -110,7 +111,11 @@ test('humano táctil: cuerpo de contexto no seleccionable y navegador sin desbor
     await page.locator('.thorax-canvas').scrollIntoViewIfNeeded();
     const box = (await page.locator('.thorax-canvas').boundingBox())!;
     const before = await page.evaluate(() => ({ ...window.__lusTest!.sim().pose }));
-    // Centro cefálico en el encuadre ortográfico, región no acústica: gesto real, no setter del motor.
+    // Las tres líneas de dónde está la sonda y el tórax entero, a la vista sin desplazar el panel (decisión 57)
+    const pane = (await page.locator('#navigator-content').boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(pane.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height);
+    // El cuello en el encuadre ortográfico, región no acústica: gesto real, no setter del motor.
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.13);
     await settle(page);
     expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
@@ -135,15 +140,15 @@ test('humano táctil: cuerpo de contexto no seleccionable y navegador sin desbor
 
 /**
  * Lus-sim (decisión 48): el punto de la piel del paciente (mm) en la pantalla, con la cámara ortográfica del navegador
- * (`ui/thorax/index.ts`: mira a (0, 0,13 m, 0) desde el acimut az y la elevación el; medio alto max(0,44, 0,305/aspecto)).
+ * (`ui/thorax/index.ts`: mira al centro del encuadre desde el acimut az y la elevación el).
  */
 function project(p: [number, number, number], az: number, el: number, box: { x: number; y: number; width: number; height: number }) {
-  const v = [p[0] / 1000, p[2] / 1000 - 0.13, p[1] / 1000];
+  const v = [p[0] / 1000, p[2] / 1000 - VIEW_TARGET_Y, p[1] / 1000];
   const forward = [-Math.cos(el) * Math.cos(az), -Math.sin(el), -Math.cos(el) * Math.sin(az)];
   const up = [-Math.sin(el) * Math.cos(az), Math.cos(el), -Math.sin(el) * Math.sin(az)];
   const right = [forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]];
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const half = Math.max(0.44, 0.305 / (box.width / box.height));
+  const half = viewHalfHeight(box.width / box.height);
   const scale = box.height / (2 * half);
   return { x: box.x + box.width / 2 + dot(v, right) * scale, y: box.y + box.height / 2 - dot(v, up) * scale };
 }

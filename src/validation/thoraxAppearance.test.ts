@@ -3,7 +3,7 @@ import { MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { AnatomyScene } from '../anatomy/scene';
 import { thoraxLinePhi, type ThoraxLine } from '../anatomy/thoraxLines';
 import { clavicleTopZ, COVERAGE } from '../app/coverage';
-import { torsoDepth, torsoSkinPoint } from '../anatomy/primitives';
+import { torsoDepth, torsoNormal, torsoSkinPoint } from '../anatomy/primitives';
 import { dist, dot, sub, type Vec3 } from '../core/vec3';
 import { defaultPatient } from '../physiology/patientState';
 import { PhysiologyEngine } from '../physiology/engine';
@@ -12,7 +12,7 @@ import { translateContact } from '../probe/operator';
 import { CONVEX_C35, defaultPose, pointOnLine } from '../probe/probe';
 import { HumanTorso, humanTorsoMeshes, raisedArmNodes } from '../ui/thorax/humanTorso';
 import { ConvexProbe, convexHousingMesh, convexLensMesh, convexMarkerLocal, cablePath } from '../ui/thorax/convexProbe';
-import { patientToView, probeViewAxes, SCAN_LIMITS, tubeMesh, viewToPatient, type MeshData } from '../ui/thorax/geometry';
+import { patientToView, probeViewAxes, SCAN_LIMITS, skinHit, tubeMesh, viewToPatient, type MeshData } from '../ui/thorax/geometry';
 
 const scene = new AnatomyScene(defaultPatient());
 const tr = CONVEX_C35;
@@ -209,12 +209,33 @@ describe('Maniquí procedural: geometría real, contacto e historial', () => {
     expect(human.pick(headRay, probe.root.children)).toBe('blocked');
     const probeRay = new Raycaster(new Vector3(0, 0.16, 0.5), new Vector3(0, 0, -1));
     expect(human.pick(probeRay, probe.root.children)).toBe('probe');
-    const point = human.pick(probeRay, probe.root.children, true);
+    // al arrastrar, la carcasa no tapa la piel, y la cabeza sí
+    const point = human.dragPoint(probeRay);
     expect(Array.isArray(point)).toBe(true);
     expect(Math.abs(torsoDepth(point as Vec3, scene.torso))).toBeLessThan(0.001);
+    expect(human.dragPoint(headRay)).toBe('blocked');
     human.dispose();
     probe.dispose();
     mat.dispose();
+  });
+  it('agarrar la sonda no la mueve: desde el punto de contacto se vuelve a la misma piel, también vista de refilón', () => {
+    const torso = scene.torso;
+    let seen = 0;
+    for (const az of [0, 0.25, 0.5, 0.67, 1, 1.5].map((k) => k * Math.PI))
+      for (const el of [-0.3, 0, 0.12, 0.65])
+        for (let phi = -0.2 * Math.PI; phi <= 1.2 * Math.PI; phi += 0.05) {
+          const toCamera = [Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)] as const;
+          const skin = torsoSkinPoint(phi, 50, torso);
+          const n = torsoNormal(skin, torso);
+          if (toCamera[0] * n[0] + toCamera[1] * n[1] <= 0) continue;
+          const origin: Vec3 = [skin[0] + 900 * toCamera[0], skin[1] + 900 * toCamera[1], skin[2] + 900 * toCamera[2]];
+          const hit = skinHit(origin, [-toCamera[0], -toCamera[1], -toCamera[2]], torso)!;
+          expect(Math.hypot(...hit.point.map((v, i) => v - skin[i]))).toBeLessThan(1e-3);
+          seen++;
+        }
+    expect(seen).toBeGreaterThan(500);
+    expect(skinHit([500, 500, 0], [0, 0, -1], torso)).toBeNull();
+    expect(skinHit([500, 0, 0], [0, 1, 0], torso)).toBeNull();
   });
   it('los brazos levantados (decisión 48): ni la pared lateral, ni la axila, ni la fosa supraclavicular quedan tapadas', () => {
     const mat = new MeshStandardMaterial();

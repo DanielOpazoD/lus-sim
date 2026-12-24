@@ -1,0 +1,42 @@
+import { BASELINE_INSTANT } from '../../anatomy/scene';
+import { probeCenterContent, type CenterContent } from '../../app/coverage';
+import type { Simulator } from '../../app/simulator';
+import { RespiratoryModel, type RespiratorySample } from '../../physiology/respiratory';
+
+export type WindowCenter = Pick<CenterContent, 'content' | 'pleuraMm'> & {
+  /** La pleura solo llega al centro al inspirar: la ventana está en el borde del pulmón. */
+  inspiration?: boolean;
+};
+
+/** Lo que hay en el centro del haz, con la respiración de la imagen: quieta, la suya; respirando, los dos extremos del ciclo. */
+export function windowCenter(sim: Pick<Simulator, 'scene' | 'transducer' | 'patient' | 'frozen' | 'displayedAcquisition'>): WindowCenter {
+  const { pose, sample } = sim.displayedAcquisition;
+  const at = (resp: RespiratorySample) =>
+    probeCenterContent(sim.scene, pose, sim.transducer, { ...BASELINE_INSTANT, diaphragmCaudalMm: resp.diaphragmCaudalMm }, resp);
+  if (sim.frozen || sim.patient.respiratoryPattern.startsWith('apnea')) return at(sample.resp);
+  const breath = new RespiratoryModel(sim.patient);
+  const expired = at(breath.sample(0));
+  if (expired.pleuraMm !== null || expired.content === 'bone') return expired;
+  // el volumen es máximo al 40 % del ciclo
+  const inspired = at(breath.sample((0.4 * 60) / sim.patient.respiratoryRateMin));
+  return inspired.pleuraMm === null ? expired : { ...inspired, inspiration: true };
+}
+
+/**
+ * La ventana en palabras (decisión 56): el contacto, lo que hay en el centro del haz y la orientación. Dice cómo está puesta la sonda,
+ * no qué se ve: un órgano en el centro queda en «sin pleura en el centro», y reconocerlo es tarea del alumno.
+ */
+export function windowLabel(contact: readonly number[], center: WindowCenter, yaw: number): string {
+  const touching = contact.filter((c) => c >= 0.5).length / contact.length;
+  const contactText = touching >= 0.95 ? 'Contacto completo' : touching > 0 ? 'Contacto parcial' : 'Sin contacto';
+  const centerText =
+    center.content === 'bone'
+      ? 'hueso en el centro'
+      : center.pleuraMm !== null
+        ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ' al inspirar' : ''}`
+        : 'sin pleura en el centro';
+  // ángulo del marcador con el eje del cuerpo, de 0 a 90°
+  const deg = Math.abs((Math.atan2(Math.abs(Math.sin(yaw)), Math.abs(Math.cos(yaw))) * 180) / Math.PI);
+  const orientation = deg <= 20 ? 'longitudinal' : deg >= 70 ? 'transversal' : 'oblicua';
+  return `${contactText} · ${touching > 0 ? `${centerText} · ` : ''}${orientation}`;
+}
