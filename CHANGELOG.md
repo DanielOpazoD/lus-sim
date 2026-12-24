@@ -357,6 +357,12 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
   `respiratory-field-vertical`, lo que el campo aún simplifica.
 - La limitación `sector-detector-moving-skin`: el detector del sector ya no se corre con la piel que se mueve (45).
 
+### Corregido
+
+- El navegador 3D ya no rehace el cable ni el plano de la sonda con la sonda quieta: usa el contacto canónico que valida
+  `HumanTorso`, en vez de restar al marco mostrado lo que lo movió la mano del operador (decisión 39), una cuenta que a veces
+  pierde el último bit y pasaba por un cambio de pose. En `main`, de 16 a 18 reconstrucciones de más en 25 s; ahora, ninguna.
+
 ## [0.1.0] — 2026-09-26 — fase 0: cimientos
 
 ### Añadido
