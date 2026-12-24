@@ -110,6 +110,20 @@ describe('El mando hemodinámico lleva el agua a la aireación del paciente (dec
     expect(sim.patient.lung).toBeDefined();
   });
 
+  it('«Restablecer paciente» construye otro simulador: «esperar» después no le pasa el agua del anterior', () => {
+    let sim = fakeSim();
+    const m = new HeartFailureModel(() => sim);
+    m.setInput({ control: { kind: 'pcwp', mmHg: 30 }, phenotype: 'hfpef', rapMmHg: 8 }, true);
+    expect(sim.patient.lung).toBeDefined();
+    sim = fakeSim();
+    m.wait(60);
+    expect(sim.patient.lung).toBeUndefined();
+    expect(m.input).toBeNull();
+    expect(m.evlwi().now).toBe(HEMODYNAMICS.params.evlwiNormal.value);
+    m.setInput({ control: { kind: 'pcwp', mmHg: 30 }, phenotype: 'hfpef', rapMmHg: 8 }, true);
+    expect(sim.patient.lung).toBeDefined();
+  });
+
   it('con el EVLWI como mando, el EVLWI global es el pedido', () => {
     const sim = fakeSim();
     const m = new HeartFailureModel(() => sim);

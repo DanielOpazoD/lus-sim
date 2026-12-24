@@ -47,8 +47,23 @@ export class HeartFailureModel {
   private depth: number[] = [];
   private lung: boolean[] = [];
   private position: 'supine' | 'sitting' | null = null;
+  /** El simulador al que pertenece el agua: «Restablecer paciente» construye otro. */
+  private owner: Simulator | null = null;
 
   constructor(private readonly sim: () => Simulator) {}
+
+  /** Con otro paciente (tras «Restablecer paciente»), el mando y el agua del anterior se olvidan: «esperar» no los resucita. */
+  private sync(): void {
+    const s = this.sim();
+    if (this.owner !== null && this.owner !== s) {
+      this.input = null;
+      this.minutesSinceChange = 0;
+      this.excess.fill(0);
+      this.target.fill(0);
+      this.position = null;
+    }
+    this.owner = s;
+  }
 
   /** Profundidad bajo la aurícula izquierda de cada nodo (con la posición del paciente) y si el nodo es pulmón. */
   private geometry(): void {
@@ -79,12 +94,14 @@ export class HeartFailureModel {
 
   /** El EVLWI global actual y el de equilibrio (mL/kg). */
   evlwi(): { now: number; steady: number } {
+    this.sync();
     this.geometry();
     return { now: globalEvlwi(this.excess, this.lung), steady: globalEvlwi(this.target, this.lung) };
   }
 
   /** Cambia el mando; con `equilibrate`, el agua salta a su equilibrio (el estado estable de la fuente). */
   setInput(input: HemodynamicInput, equilibrate = false): void {
+    this.sync();
     this.input = input;
     this.geometry();
     this.target = steadyExcess(input, this.depth, this.lung, this.calibration);
@@ -95,6 +112,7 @@ export class HeartFailureModel {
 
   /** Avanza el agua `seconds` segundos (el reloj del simulador o un salto de la interfaz). */
   step(seconds: number): void {
+    this.sync();
     if (seconds <= 0 || !this.input) return;
     this.geometry();
     this.target = steadyExcess(this.input, this.depth, this.lung, this.calibration);
