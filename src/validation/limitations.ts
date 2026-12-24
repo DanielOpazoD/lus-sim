@@ -37,6 +37,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'hf-partial-calibration',
   'hf-truth-sweep',
   'hf-protocol-sites',
+  'case-healthy-heart',
   // sonda
   'convex-probe-only',
   'probe-compression-kinematic',

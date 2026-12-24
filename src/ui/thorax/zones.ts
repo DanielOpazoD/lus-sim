@@ -23,6 +23,8 @@ const GAP_MM = 1.5;
 /** El rótulo va al pie de la zona: en el centro taparía la sonda apoyada en ella. */
 const TAG_RISE_MM = 9;
 const SEGMENTS = 12;
+/** Ancho y alto de un rótulo, con su margen (px). */
+const TAG_PX = [30, 20] as const;
 
 const onSkin = (scene: AnatomyScene, phi: number, z: number, lift = LIFT_MM): Vec3 => {
   const p = torsoSkinPoint(phi, z, scene.torso);
@@ -155,13 +157,19 @@ export class ZoneOverlay {
   place(camera: Camera, width: number, height: number): void {
     const crowded = this.zones.length > 8;
     const forward = camera.getWorldDirection(new Vector3());
+    const placed: Array<[number, number]> = [];
     for (const zone of this.zones) {
       const facing = forward.dot(zone.normal) < -0.3;
       const shown = this.root.visible && facing && (!crowded || zone.tag.dataset.state !== 'pending');
       zone.tag.hidden = !shown;
       if (!shown) continue;
       const p = zone.center.clone().project(camera);
-      zone.tag.style.transform = `translate(-50%, -50%) translate(${(((p.x + 1) / 2) * width).toFixed(1)}px, ${(((1 - p.y) / 2) * height).toFixed(1)}px)`;
+      const x = ((p.x + 1) / 2) * width;
+      let y = ((1 - p.y) / 2) * height;
+      // con el tórax pequeño, dos zonas bajas seguidas (I1 e I2) quedan a menos de un rótulo: el de abajo se corre
+      for (const [px, py] of placed) if (Math.abs(px - x) < TAG_PX[0] && Math.abs(py - y) < TAG_PX[1]) y = py + TAG_PX[1];
+      placed.push([x, y]);
+      zone.tag.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }
 

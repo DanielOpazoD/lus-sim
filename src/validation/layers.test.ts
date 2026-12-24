@@ -73,7 +73,8 @@ const ALLOWED: Record<string, readonly string[]> = {
   core: [],
   physiology: ['core'],
   anatomy: ['core', 'physiology'],
-  cases: ['physiology'],
+  // `core`, por la evidencia de los números de un caso (`defineParameters`)
+  cases: ['core', 'physiology'],
   lus: ['core', 'physiology'],
   probe: ['core', 'anatomy'],
   ultrasound: ['core', 'physiology', 'anatomy', 'probe'],

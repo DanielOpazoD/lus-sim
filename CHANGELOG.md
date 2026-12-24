@@ -7,6 +7,10 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Añadido
 
+- Un selector de pacientes y el primero con enfermedad (58): «Paciente 2 · 66 años, falta de aire», con su ficha, sus signos vitales,
+  las 8 zonas y «Medir aquí», que propone la siguiente. Sus líneas B salen de la presión de llenado, no de un número escrito. El
+  diagnóstico y los mandos hemodinámicos quedan en la parte docente, plegada.
+- El panel de insuficiencia cardiaca ya no tapa el tórax: es parte del examen, en una columna junto a la imagen.
 - Las zonas del protocolo sobre la piel del navegador 3D y, debajo, dónde está la sonda (57): la zona, el espacio intercostal, la
   línea y la postura, y cómo está la ventana (contacto, profundidad de la pleura o hueso en el centro, orientación). «Zonas» las
   oculta. Revierte en parte la 47: la referencia vuelve; la sonda sigue moviéndola solo el alumno.

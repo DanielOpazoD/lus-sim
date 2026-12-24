@@ -28,6 +28,7 @@ import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 import { FIDELITY_BENCH } from '../measure/fidelity/parameters';
 import { SUBPLEURAL_AERATION } from '../physiology/lungAeration';
 import { HEMODYNAMICS } from '../physiology/hemodynamics';
+import { DYSPNEA_66 } from '../cases';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { B_LINES } from '../ultrasound/bLines';
 import { B_LINE_DETECTOR } from '../measure/bLines';
@@ -79,4 +80,5 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   B_LINES,
   B_LINE_DETECTOR,
   HEMODYNAMICS,
+  DYSPNEA_66,
 ];

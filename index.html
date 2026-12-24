@@ -13,14 +13,19 @@
         <h1 class="title">lus-sim</h1>
         <span id="live-chip" class="chip live" role="status">En vivo</span>
         <span class="spacer"></span>
+        <div class="patient-picker">
+          <select id="patient-select" aria-label="Paciente"></select>
+          <button id="exam-toggle" class="secondary" aria-controls="exam-panel">Ficha</button>
+        </div>
         <details class="help-menu">
           <summary>Ayuda</summary>
           <div class="help-content">
             <h2>Adquirir una imagen</h2>
             <p>
-              Mueve el transductor sobre el tórax y ajusta la orientación. Las referencias BLUE aproximan la ubicación; afina la ventana
+              Mueve el transductor sobre el tórax y ajusta la orientación. Bajo el tórax se lee en qué zona está la sonda; afina la ventana
               sobre la imagen.
             </p>
+            <p>Elige un paciente arriba: su ficha aparece al lado de la imagen, con las zonas y «Medir aquí».</p>
             <p>Congela para revisar los cuadros del cine. Profundidad, ganancia y foco se ajustan junto a la imagen.</p>
             <button id="tech-report" class="secondary" title="Descargar el diagnóstico técnico del simulador">
               Descargar diagnóstico técnico
@@ -112,6 +117,8 @@
           <p id="acquisition-lock-note" class="lock-note" hidden>Imagen congelada. Reanuda para ajustar la adquisición.</p>
         </div>
       </main>
+
+      <aside id="exam-panel" class="exam-pane" aria-label="Examen del paciente" hidden></aside>
 
       <footer class="app-footer">Uso educativo. No es un dispositivo médico.</footer>
     </div>

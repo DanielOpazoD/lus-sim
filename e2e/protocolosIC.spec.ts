@@ -49,8 +49,9 @@ test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la 
   await page.mouse.move(2, 2);
   await page.getByRole('button', { name: 'Insuficiencia cardiaca', exact: true }).click();
   await page.getByRole('button', { name: 'Abrir el panel de IC' }).click();
-  const dialog = page.getByRole('dialog', { name: /Insuficiencia cardiaca/ });
-  await expect(dialog).toBeVisible({ timeout: 60_000 });
+  // la parte docente del examen, abierta (decisión 58)
+  const dialog = page.getByRole('complementary', { name: 'Examen del paciente' });
+  await expect(dialog.getByRole('button', { name: 'Verdad del modelo' })).toBeVisible({ timeout: 60_000 });
   await dialog.getByRole('combobox', { name: 'Protocolo' }).selectOption('stress4');
   await dialog.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
   await dialog.getByRole('button', { name: 'Verdad del modelo' }).click();

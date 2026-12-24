@@ -5276,3 +5276,37 @@ zonas no participan en la selección de la piel. El chunk del tórax pasa de 540
 **Verificación.** `thoraxZones.test.ts`: cada banda va a 1,5 mm de la piel, dentro de lo explorable, y su centro es de su zona; el
 encuadre abarca toda la piel explorable a cualquier proporción; los textos de la ventana. `e2e/navegacion3d.spec.ts`: el rótulo y la
 zona activa coinciden en tres zonas y «Zonas» las oculta. `e2e/humanNavigator.spec.ts`: el tórax entero cabe en el teléfono.
+
+## 58. Pacientes que se eligen: una causa y una ficha, con el examen al lado de la imagen
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** O4/O5. El simulador tenía un solo paciente, sano. La insuficiencia cardiaca estaba a cinco pasos (Ajustes → sección →
+panel → mando → «Aplicar en equilibrio»), con un panel que tapaba el tórax y sin historia clínica que explorar.
+
+**Opciones.** (a) Casos con sus líneas B escritas por zona: rompe la regla de que nada se dibuja (guía §5). (b) Dejar el mando
+hemodinámico como única puerta: es para el docente. (c) Un caso como causa (estado del paciente y presión de llenado) con su ficha;
+las líneas B salen de la física y el alumno las mide.
+
+**Decisión.** (c).
+
+- `src/cases/`: cada caso da el estado del paciente, la presión que llena de agua su pulmón y lo que lee el alumno. La capa importa
+  además `core`, por la evidencia de sus números. El selector y la ficha dicen el motivo de consulta, **nunca el diagnóstico**, que
+  está en la parte docente, plegada.
+- **Paciente 2**: 66 años, falta de aire, sentado; PCWP 26 mmHg con FE reducida y PAD 10. Se eligió barriendo la PCWP (24–34 mmHg),
+  la PAD y la postura con la GPU real y midiendo con el detector: D[4, 7, 5, 6] | I[4, 6, 5, 7], frente a D[4, 6, 6, no evaluable] |
+  I[4, 5, 6, 8] del caso 21 de la base; en las 7 zonas comparables, 38 y 39. En supino la misma presión deja las zonas anteriores sin
+  líneas: el caso empieza sentado, como llega ese paciente.
+- `SimulationSession.loadPatient` cambia de paciente con la transacción que ya usaba «Restablecer paciente»: si algo falla, sigue el
+  anterior. Restablecer reconstruye el caso, con su agua y sin las medidas.
+- El examen (`app/exam.ts`, `ui/examPanel.ts`) es una columna junto a la imagen; en la tableta, una franja debajo; en el teléfono, un
+  bloque que se turna con el tórax y, plegado, conserva «Medir aquí». Tras medir, propone la siguiente zona sin medir y el tórax la
+  enseña (57). El mando hemodinámico, «Verdad del modelo» y el mapa pasan a la parte docente del mismo panel.
+
+**Consecuencias.** El corazón, la vena cava y la ausencia de derrame son los del sano (`case-healthy-heart`). El conteo de cada clip
+depende de dónde se apoya la sonda dentro de la zona: en el 1.er espacio el paciente 2 puede dar 0–1 línea y en el 3.º, 4. Los chunks
+`examPanel` (con los casos) y `probeLocation` son diferidos.
+
+**Verificación.** `cases.test.ts`: los textos del alumno no nombran el diagnóstico ni lo que va a encontrar, y la ficha coincide con
+el estado. `exam.test.ts`: el agua en equilibrio al empezar, el orden de las zonas, congelado, fuera de zona y restablecer.
+`e2e/paciente.spec.ts`: de la elección a la medida, sin tapar el tórax ni la barra del equipo, y restablecer conserva el caso.

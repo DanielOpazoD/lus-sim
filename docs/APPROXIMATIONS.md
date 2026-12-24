@@ -259,6 +259,17 @@ Aproximaciones del modelo, además de los parámetros:
 - **Las ganancias de la pasada B** (`TRAP_RAW_GAIN_DB`, `DIFFUSE_RAW_GAIN_DB`) se midieron en el gemelo como la media de cinco
   realizaciones del moteado y de la reirradiación, para que la imagen dé `trapSourceDb` y `alveolarSourceDb`.
 
+## Pacientes virtuales (decisión 58)
+
+Los números de `src/cases/index.ts` que entran en el modelo. La historia, la presión arterial, la SpO₂ y la temperatura de la ficha
+son texto de un caso ficticio: no mueven nada.
+
+| Parámetro                                                            | Valor y rango                    | Por qué                                                                                                                                                                         | Cómo calibrar                                                                                    |
+| -------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `cases.dyspnea66.pcwp`                                               | 26 mmHg (25–27)                  | Sobre la bisagra de la FE reducida (Imanishi). Con 26, sentado, las 8 zonas dan 38 en las 7 que el caso 21 de la base evalúa (39). Medio mmHg mueve la suma entre 2 y 8 líneas. | Repetir el barrido con la GPU real si cambian las trampas, el detector o la cadena hemodinámica. |
+| `cases.dyspnea66.rap`                                                | 10 mmHg (8–16)                   | Alta por la congestión sistémica; baja la bisagra 0,6 mmHg.                                                                                                                     | Con la PCWP: el mismo barrido.                                                                   |
+| `cases.dyspnea66.heartRateBpm`, `cases.dyspnea66.respiratoryRateMin` | 98 lpm (90–110) y 24/min (22–30) | Taquicardia y taquipnea verosímiles: solo cambian la cadencia del latido y del deslizamiento.                                                                                   | Revisión clínica experta.                                                                        |
+
 ## Insuficiencia cardiaca (decisión 52)
 
 La cadena de la presión de llenado al agua y a la aireación (`src/physiology/hemodynamics.ts`; `docs/HEART_FAILURE.md`, capas 0–4).

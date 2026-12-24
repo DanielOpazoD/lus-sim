@@ -80,10 +80,13 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   // dónde está la sonda (decisión 56): la zona, lo que la sitúa y cómo está la ventana
   const caption = document.createElement('div');
   caption.className = 'thorax-caption';
-  const [place, detail, aim] = ['strong', 'span', 'span'].map((tag) => caption.appendChild(document.createElement(tag)));
+  const [place, toward, detail, aim] = ['strong', 'span', 'span', 'span'].map((tag) => caption.appendChild(document.createElement(tag)));
+  toward.className = 'thorax-target';
   aim.className = 'thorax-window';
-  const say = (main: string, second = '', third = '') => {
+  const say = (main: string, second = '', third = '', target = '') => {
     place.textContent = main;
+    toward.textContent = target;
+    toward.hidden = !target;
     detail.textContent = second;
     aim.textContent = third;
   };
@@ -371,9 +374,10 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         ...(sim.frozen ? [`cuadro congelado ${sample.t.toFixed(1)} s`] : []),
         ...(ribs.visible ? ['huesos en reposo'] : []),
       ].join(' · '),
+      windowText,
       target && target !== zone
         ? `Hacia ${target.label}: ${toTarget ? offsetText(toTarget) : `en el lado ${target.side === 'right' ? 'derecho' : 'izquierdo'}`}`
-        : windowText,
+        : '',
     );
   }
 

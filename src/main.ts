@@ -8,6 +8,7 @@ import { SimulationSession } from './app/session';
 import type { Simulator } from './app/simulator';
 import { Store } from './app/store';
 import { ZoneGuide } from './app/zoneGuide';
+import { CASE_LIST } from './cases/catalog';
 import { NonFiniteStateError } from './physiology/engine';
 import type { PatientPosition } from './probe/probe';
 import { Banner } from './ui/controllers/banner';
@@ -19,6 +20,7 @@ import { bindPopover } from './ui/disclosure';
 import { drawOverlay } from './ui/displays';
 import { bindKeyboardShortcuts } from './ui/keyboardShortcuts';
 import { MModeView } from './ui/mMode';
+import type { ExamPanel } from './ui/examPanel';
 import { ControlPanel } from './ui/panel';
 import { ProbeInput } from './ui/probeInput';
 import { createReview } from './ui/review';
@@ -32,7 +34,7 @@ import { compoundActive } from './ultrasound/compound';
  *
  * Modo B con el preajuste pulmonar y la sonda en BLUE superior, cine y una línea M opcional
  * adquirida de la misma envolvente. El navegador 3D comparte la adquisición efectiva y se carga
- * después de la primera imagen. Sin casos, Doppler, audio ni medición diagnóstica.
+ * después de la primera imagen; el examen de un paciente (`ui/examPanel.ts`), al elegirlo. Sin Doppler ni audio.
  * La e2e (`?e2e`) ve la misma aplicación y sus ganchos (`window.__lusTest`).
  */
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -45,7 +47,7 @@ const app = $<HTMLElement>('app');
 const glCanvas = $<HTMLCanvasElement>('gl');
 const overlay = $<HTMLCanvasElement>('overlay');
 const hud = { tl: $<HTMLElement>('hud-tl'), tr: $<HTMLElement>('hud-tr'), br: $<HTMLElement>('hud-br') };
-const PATIENT_LABEL = 'Paciente sintético';
+let patientLabel = `${CASE_LIST[0].name} · sintético`;
 const status = $<HTMLElement>('status');
 const liveChip = $<HTMLElement>('live-chip');
 const sectorWrap = $<HTMLElement>('sector-wrap');
@@ -150,8 +152,8 @@ const panel = new ControlPanel($('panel'), sim, store, dispatch, {
   openHeartFailure: () => {
     // el panel no es modal: el diálogo de ajustes (modal) se cierra para que no lo deje inerte
     $<HTMLDialogElement>('acquisition-settings').close();
-    void import('./ui/heartFailurePanel')
-      .then(({ openHeartFailurePanel }) => openHeartFailurePanel(sim, () => store.get().frozen))
+    void exam()
+      .then((x) => x.open(true))
       .catch((e: unknown) => errorLog.report('ui', e));
   },
 });
@@ -214,7 +216,61 @@ function afterReplaced(what: string): void {
   cine.sync();
   panel.sync();
 }
-session.onSimulatorChanged(() => afterReplaced('Paciente reiniciado'));
+let replaced = 'Paciente reiniciado';
+session.onSimulatorChanged(() => afterReplaced(replaced));
+
+// --- Paciente y examen (decisión 58) --------------------------------------------
+const patientSelect = $<HTMLSelectElement>('patient-select');
+for (const c of CASE_LIST) patientSelect.add(new Option(`${c.name} · ${c.reason}`, c.id));
+let examPanel: Promise<ExamPanel> | null = null;
+/** El panel del examen, en su chunk; un fallo de la descarga no lo deja roto para siempre: se vuelve a pedir. */
+function exam(): Promise<ExamPanel> {
+  examPanel ??= import('./ui/examPanel').then(
+    ({ ExamPanel: Panel }) =>
+      new Panel(
+        {
+          getSim: sim,
+          guide,
+          frozen: () => store.get().frozen,
+          loadPatient: (make) => {
+            replaced = 'Paciente nuevo';
+            const error = session.loadPatient(make);
+            replaced = 'Paciente reiniciado';
+            return error;
+          },
+          onReplaced: (listener) => void session.onSimulatorChanged(listener),
+        },
+        CASE_LIST[0].id,
+      ),
+    (e: unknown) => {
+      examPanel = null;
+      throw e;
+    },
+  );
+  return examPanel;
+}
+let loadedCase = CASE_LIST[0].id;
+patientSelect.addEventListener('change', () => {
+  const chosen = patientSelect.value;
+  const failed = (e: unknown): void => {
+    errorLog.report('caso', e);
+    patientSelect.value = loadedCase;
+    banner.show(`No se pudo cargar el paciente: ${errorMessage(e)}`, 6000);
+  };
+  void exam()
+    .then((x) => {
+      const error = x.choose(chosen);
+      if (error) return failed(error);
+      loadedCase = chosen;
+      patientLabel = `${CASE_LIST.find((c) => c.id === chosen)!.name} · sintético`;
+    })
+    .catch(failed);
+});
+$<HTMLButtonElement>('exam-toggle').addEventListener('click', () => {
+  void exam()
+    .then((x) => x.open())
+    .catch((e: unknown) => errorLog.report('ui', e));
+});
 
 // --- Controles de la barra ----------------------------------------------------
 const freezeBtn = $<HTMLButtonElement>('freeze');
@@ -246,7 +302,7 @@ store.subscribe((st, prev) => {
     liveChip.className = `chip ${st.frozen ? 'freeze' : 'live'}`;
     $('freeze-label').textContent = st.frozen ? 'Reanudar' : 'Congelar';
     freezeBtn.title = st.frozen ? 'Reanudar la adquisición (Espacio)' : 'Congelar la imagen (Espacio)';
-    renderLines(hud.tl, hudTopLeft(PATIENT_LABEL, st.frozen));
+    renderLines(hud.tl, hudTopLeft(patientLabel, st.frozen));
     panel.sync();
   }
 });
@@ -313,7 +369,7 @@ function frame(now: number, dt: number): void {
   if (s.frozen && acquired !== lastDisplayedAcquisition) panel.sync();
   lastDisplayedAcquisition = acquired;
   const h = hudText({
-    patientLabel: PATIENT_LABEL,
+    patientLabel,
     frozen: s.frozen,
     heartRateBpm: s.frozen ? 60 / acquired.sample.rr : heartRate.update(acquired.sample.rr, dt),
     atrialFibrillation: s.patient.rhythm === 'atrial-fibrillation',

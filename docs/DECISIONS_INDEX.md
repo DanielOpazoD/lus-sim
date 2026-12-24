@@ -61,3 +61,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [55](DECISIONS.md#L5175) | La normal acústica de la cúpula sigue el techo y la ladera, no el salto de cierre | vigente |
 | [56](DECISIONS.md#L5215) | La zona entera vale: la ubicación de la sonda se lee de la parrilla | vigente |
 | [57](DECISIONS.md#L5249) | Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre | vigente |
+| [58](DECISIONS.md#L5280) | Pacientes que se eligen: una causa y una ficha, con el examen al lado de la imagen | vigente |
