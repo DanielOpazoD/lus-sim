@@ -1,4 +1,5 @@
 import { lateralSigmaMm, type BeamParams } from '../ultrasound/beamModel';
+import { compoundedEnvelope } from '../ultrasound/frequencyCompound';
 import { applyLateralKernel, lateralKernelParts, pedestalShadowFactor, type ClutterParams } from '../ultrasound/clutter';
 
 /**
@@ -20,9 +21,8 @@ export interface LateralParityInputs {
   halfSector: number;
   beam: BeamParams;
   clutter: Pick<ClutterParams, 'sidelobeIslr' | 'sidelobeWidth'>;
-  /** Campo complejo de entrada de D (fila·líneas + línea). */
-  re: ArrayLike<number>;
-  im: ArrayLike<number>;
+  /** Campo complejo de entrada de D por subbanda (fila·líneas + línea). */
+  bands: ReadonlyArray<{ re: ArrayLike<number>; im: ArrayLike<number> }>;
   /** Acoplamiento por línea. */
   coupling: ArrayLike<number>;
   /** Transmisión dibujada de A (A o2.z) por fila gruesa·líneas + línea. */
@@ -39,9 +39,6 @@ export interface LateralParity {
   shadowedSamples: number;
   worst: { line: number; row: number; twinDb: number; gpuDb: number } | null;
 }
-
-/** Envolvente calibrada de D: E|z| de una gaussiana compleja unitaria es √π/2. */
-const ENVELOPE_GAIN = 1.1283792;
 
 /** Gemelo de D en (línea u, fila v), con o sin la atenuación del pedestal en sombra. */
 export function lateralTwin(inp: LateralParityInputs, u: number, v: number, shadow = true): number {
@@ -62,15 +59,18 @@ export function lateralTwin(inp: LateralParityInputs, u: number, v: number, shad
   };
   const clampLine = (l: number) => Math.min(lines - 1, Math.max(0, l));
   const tDest = tAt(u);
-  const [re, im] = applyLateralKernel(
-    parts,
-    (k) => {
-      const i = v * lines + clampLine(u + k);
-      return [inp.re[i], inp.im[i]];
-    },
-    (k) => (shadow ? pedestalShadowFactor(tDest, tAt(clampLine(u + k))) : 1),
+  return compoundedEnvelope(
+    inp.bands.map(({ re, im }) =>
+      applyLateralKernel(
+        parts,
+        (k) => {
+          const i = v * lines + clampLine(u + k);
+          return [re[i], im[i]];
+        },
+        (k) => (shadow ? pedestalShadowFactor(tDest, tAt(clampLine(u + k))) : 1),
+      ),
+    ),
   );
-  return Math.hypot(re, im) * ENVELOPE_GAIN;
 }
 
 /** Compara, cada `every` líneas y `rowEvery` filas, la envolvente de la GPU con el gemelo. */

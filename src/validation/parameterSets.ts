@@ -32,6 +32,7 @@ import { BONE_TRANSMISSION } from '../ultrasound/boneTransmission';
 import { NORMAL_CALIBRATION } from '../ultrasound/normalCalibration';
 import { PLEURA_TEXTURE } from '../ultrasound/pleuraTexture';
 import { RECEIVER } from '../ultrasound/receiver';
+import { FREQUENCY_COMPOUND } from '../ultrasound/frequencyCompound';
 import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 import { FIDELITY_BENCH } from '../measure/fidelity/parameters';
 import { SUBPLEURAL_AERATION } from '../physiology/lungAeration';
@@ -85,6 +86,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   NORMAL_CALIBRATION,
   PLEURA_TEXTURE,
   RECEIVER,
+  FREQUENCY_COMPOUND,
   DIAPHRAGM_EXCURSION,
   RESPIRATORY_WALL,
   FIDELITY_BENCH,

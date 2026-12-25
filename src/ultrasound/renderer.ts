@@ -30,6 +30,7 @@ import {
 import type { HeartBakeJob } from './heartBake';
 import { GpuPassTimer, summarizeGpuTimings, type GpuFrameTimings } from './gpuTimer';
 import { RECEIVER_NOISE } from './receiver';
+import { SUB_BAND_GAIN, SUB_BANDS, subBandPhase } from './frequencyCompound';
 import { ELEV_SIGMA0_MM, PLEURA_RT } from './pleura';
 import { CLUTTER, clutterParams, type ClutterParams } from './clutter';
 import { harmonicNearUniform, noiseGain, transientGain } from './harmonic';
@@ -577,7 +578,8 @@ export class UltrasoundRenderer {
     this.tMediumCore = createTarget(gl, LINES, FINE_DEPTH, [fn]);
     this.tMedium = createTarget(gl, LINES, FINE_DEPTH, [{ ...f2, filter: gl.NEAREST }]);
     this.tRaw = createTarget(gl, LINES, FINE_DEPTH, [f2]);
-    this.tAxial = createTarget(gl, LINES, FINE_DEPTH, [f2]);
+    // las cuatro subbandas de la recepción, dos campos complejos por textura (decisión 78)
+    this.tAxial = createTarget(gl, LINES, FINE_DEPTH, [f, f]);
     // anillo de miradas: K las lee con texelFetch, en la misma celda
     const f1n = { internal: gl.R32F, format: gl.RED, type: gl.FLOAT, filter: gl.NEAREST };
     this.tEnvLooks = profile.compound.order.map(() => createTarget(gl, LINES, FINE_DEPTH, [f1n]));
@@ -1518,7 +1520,8 @@ export class UltrasoundRenderer {
     p.tex('uMedium', 4, this.tMedium.textures[0]);
     // Ruido del receptor (receiver.ts): la misma escala con la que el shader omite el transitorio; en armónica
     // (decisión 77) sube respecto al eco y el transitorio, de banda fundamental, se rechaza
-    p.f('uNoise', RECEIVER_NOISE * noiseGain(inputs.bmode.harmonic));
+    // decisión 78: el ruido va referido a la imagen, así que no gana con la ganancia de las subbandas
+    p.f('uNoise', (RECEIVER_NOISE * noiseGain(inputs.bmode.harmonic)) / SUB_BAND_GAIN);
     p.f('uTransientGain', transientGain(inputs.bmode.harmonic));
     p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
     // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
@@ -1557,6 +1560,7 @@ export class UltrasoundRenderer {
     this.pAxial.tex('uField', 0, this.tRaw.textures[0]);
     const dz = depth / FINE_DEPTH;
     this.pAxial.f('uSigmaTexels', Math.max(0.6, AXIAL_SIGMA_MM / dz));
+    this.pAxial.f('uBandPhase', subBandPhase(0.5, dz));
     this.pAxial.v2('uTexel', 1 / this.lines, 1 / FINE_DEPTH);
     // réplicas de reverberación de la pared (decisión 76): desplazamiento entero en texeles; cada orden paga la
     // transmisión de ida y vuelta de la línea hasta la pared, la del camino de la mirada del cuadro
@@ -1575,7 +1579,8 @@ export class UltrasoundRenderer {
     // la envolvente de la mirada del cuadro va a su ranura del anillo; K la compone en tEnv
     bindTarget(gl, this.tEnvLooks[this.look?.index ?? 0]);
     this.pLateral.use();
-    this.pLateral.tex('uField', 0, this.tAxial.textures[0]);
+    this.pLateral.tex('uInner', 0, this.tAxial.textures[0]);
+    this.pLateral.tex('uOuter', 3, this.tAxial.textures[1]);
     this.pLateral.v2('uTexel', 1 / this.lines, 1 / FINE_DEPTH);
     this.pLateral.f('uDepth', depth);
     this.pLateral.f('uCurvR', tr.curvatureRadius);
@@ -1878,28 +1883,31 @@ export class UltrasoundRenderer {
 
   /**
    * lus-sim (decisión 20), solo pruebas: la entrada de la pasada D del último cuadro (el campo complejo tras la convolución
-   * axial de C, `re`/`im` por fila·líneas + línea), el acoplamiento por línea que leyó y los ecos parásitos con que se
+   * axial de C: por subbanda, en el orden de `SUB_BANDS`, `re`/`im` por fila·líneas + línea), el acoplamiento por línea que leyó y los ecos parásitos con que se
    * formó. La paridad de D con su gemelo (`applyLateralKernel`) los usa.
    */
   readLateralInputs(): {
     lines: number;
     samples: number;
-    re: Float32Array;
-    im: Float32Array;
+    bands: { re: Float32Array; im: Float32Array }[];
     coupling: Float32Array;
     clutter: ClutterParams;
   } {
     if (!this.lastClutter) throw new Error('readLateralInputs: aún no se ha dibujado ningún cuadro');
     const W = this.lines;
     const H = FINE_DEPTH;
-    const px = this.readRgba(this.tAxial, 0);
-    const re = new Float32Array(W * H);
-    const im = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      re[i] = px[i * 4];
-      im[i] = px[i * 4 + 1];
-    }
-    return { lines: W, samples: H, re, im, coupling: this.couplingData.slice(0, W), clutter: this.lastClutter };
+    const bands = SUB_BANDS.map((_, b) => {
+      const px = this.readRgba(this.tAxial, b >> 1);
+      const at = 2 * (b & 1);
+      const re = new Float32Array(W * H);
+      const im = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        re[i] = px[i * 4 + at];
+        im[i] = px[i * 4 + at + 1];
+      }
+      return { re, im };
+    });
+    return { lines: W, samples: H, bands, coupling: this.couplingData.slice(0, W), clutter: this.lastClutter };
   }
 
   /**

@@ -1,3 +1,4 @@
+import { SUB_BANDS_GLSL, SUB_BAND_ENVELOPE_GLSL } from '../frequencyCompound';
 import { TISSUE_COUNT } from '../../anatomy/tissues';
 import { ANATOMY_GLSL } from '../../anatomy/gpu/anatomy.glsl';
 import { APERTURE_GLSL, STEERED_APERTURE_GLSL } from '../aperture';
@@ -1067,21 +1068,26 @@ export const FRAG_RAWFIELD_STEERED = rawFieldShader('steered');
  * Pasada C: convolución axial gaussiana (pulso) sobre el campo complejo, más las réplicas de reverberación de la
  * pared (decisión 76, `clutter.ts`: `reverbGains`, `reverbGateWeight`): el mismo campo convolucionado, tomado W y 2W
  * texeles enteros más arriba (la réplica aparece más honda), solo de los ecos fuertes y con las ganancias de
- * `uReverb` por la transmisión de ida y vuelta de la línea hasta la pared (`uTrans`, una vez por orden).
+ * `uReverb` por la transmisión de ida y vuelta de la línea hasta la pared (`uTrans`, una vez por orden). El núcleo se
+ * demodula a las cuatro subbandas de la recepción (decisión 78, `frequencyCompound.ts`).
  */
 export const FRAG_AXIAL = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uField;
 uniform sampler2D uTrans; // transmisión de ida y vuelta de la mirada (A o0; o3 en las dirigidas), .x
 uniform float uSigmaTexels;
+uniform float uBandPhase; // media separación de las subbandas (rad por texel)
 uniform vec2 uTexel;
 uniform vec4 uReverb; // desplazamiento W en texeles (entero), ganancias de las réplicas a W y a 2W, fila más honda de sus fuentes
 in vec2 vUv;
-out vec2 oField;
+layout(location = 0) out vec4 oInner; // subbandas −½ y +½
+layout(location = 1) out vec4 oOuter; // −3/2 y +3/2
+${SUB_BANDS_GLSL}
+// solo reverberan los ecos fuertes (caras especulares): umbral suave sobre el módulo del campo en bruto
+vec2 gated(vec2 f) { return f * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f)); }
 void main() {
-  vec2 acc = vec2(0.0);
-  vec2 acc1 = vec2(0.0);
-  vec2 acc2 = vec2(0.0);
+  vec4 inner = vec4(0.0);
+  vec4 outer = vec4(0.0);
   float wsum = 0.0;
   int R = int(ceil(uSigmaTexels * 2.5));
   float row = vUv.y / uTexel.y - 0.5;
@@ -1089,31 +1095,35 @@ void main() {
   bool rep1 = uReverb.y > 0.0 && uReverb.x > 0.0 && row >= uReverb.x && row - uReverb.x <= uReverb.w;
   bool rep2 = uReverb.z > 0.0 && uReverb.x > 0.0 && row >= 2.0 * uReverb.x && row - 2.0 * uReverb.x <= uReverb.w;
   vec2 d1 = vec2(0.0, uReverb.x * uTexel.y);
+  // cada orden paga su viaje extra por la pared: tras una costilla o un gas no hay réplica en la sombra
+  float tW = rep1 || rep2 ? texture(uTrans, vec2(vUv.x, uReverb.x * uTexel.y)).x : 0.0;
   // Núcleo de energía unitaria (Σw² = 1): el nivel incoherente no depende de la
   // anchura del pulso; los ecos coherentes se ensanchan y ganan con ella.
   for (int k = -12; k <= 12; k++) {
     if (k < -R || k > R) continue;
     float w = exp(-0.5 * pow(float(k) / uSigmaTexels, 2.0));
     vec2 uv = vUv + vec2(0.0, float(k) * uTexel.y);
-    acc += w * texture(uField, uv).rg;
-    // solo reverberan los ecos fuertes (caras especulares): umbral suave sobre el módulo del campo en bruto
-    if (rep1) { vec2 f1 = texture(uField, uv - d1).rg; acc1 += w * f1 * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f1)); }
-    if (rep2) { vec2 f2 = texture(uField, uv - 2.0 * d1).rg; acc2 += w * f2 * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f2)); }
+    vec2 f = texture(uField, uv).rg;
+    if (rep1) f += uReverb.y * tW * gated(texture(uField, uv - d1).rg);
+    if (rep2) f += uReverb.z * tW * tW * gated(texture(uField, uv - 2.0 * d1).rg);
+    float ph = float(k) * uBandPhase;
+    inner += w * subBands(f, ph);
+    outer += w * subBands(f, 3.0 * ph);
     wsum += w * w;
   }
-  // cada orden paga su viaje extra por la pared: tras una costilla o un gas no hay réplica en la sombra
-  float tW = rep1 || rep2 ? texture(uTrans, vec2(vUv.x, uReverb.x * uTexel.y)).x : 0.0;
-  oField = (acc + uReverb.y * tW * acc1 + uReverb.z * tW * tW * acc2) / sqrt(wsum);
+  oInner = inner / sqrt(wsum);
+  oOuter = outer / sqrt(wsum);
 }
 `;
 
 /**
- * Pasada D: convolución lateral con anchura dependiente de profundidad y foco,
- * ruido electrónico y detección de envolvente.
+ * Pasada D: convolución lateral con anchura dependiente de profundidad y foco, detección de la envolvente de cada
+ * subbanda y su media (decisión 78).
  */
 export const FRAG_LATERAL = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uField;
+uniform sampler2D uInner; // subbandas −½ y +½ de la pasada C
+uniform sampler2D uOuter; // −3/2 y +3/2
 uniform vec2 uTexel;
 uniform float uDepth;
 uniform float uCurvR;
@@ -1127,7 +1137,9 @@ out float oEnv;
 ${LATERAL_PSF_GLSL}
 // pantalla de fase del pedestal (clutter.ts: SIDELOBE_PHASES), indexada por k + ${CLUTTER.lateralMaxLines}
 ${SIDELOBE_PHASE_GLSL}
-${PEDESTAL_SHADOW_GLSL}
+${PEDESTAL_SHADOW_GLSL}${SUB_BAND_ENVELOPE_GLSL}
+// dos campos complejos por la fase del pedestal
+vec4 turned(vec4 f, vec2 ph) { return ph.x * f + ph.y * vec4(-f.y, f.x, -f.w, f.z); }
 void main() {
   float r = vUv.y * uDepth;
   // lus-sim (decisión 20): cada vecina entra en el pedestal a través de lo que la apertura de esta línea tiene delante
@@ -1141,8 +1153,10 @@ void main() {
   int R = min(${CLUTTER.lateralMaxLines}, int(ceil(max(sigmaTex * 2.5, pedOn ? sigmaPed * 2.5 : 0.0))));
   // el principal (real) y el pedestal (con su fase) por separado: la amplitud del pedestal sale de las sumas
   // discretas (a² = ISLR·c²·Σgm²/Σgp²) y la energía del núcleo, de Σ|w|² = Σgm² + a²Σgp² + 2aΣgm·gp·cos φ
-  vec2 accM = vec2(0.0);
-  vec2 accP = vec2(0.0);
+  vec4 innerM = vec4(0.0);
+  vec4 innerP = vec4(0.0);
+  vec4 outerM = vec4(0.0);
+  vec4 outerP = vec4(0.0);
   float sm = 0.0;
   float sp = 0.0;
   float cx = 0.0;
@@ -1155,19 +1169,21 @@ void main() {
     float gm = exp(-0.5 * pow(kf / sigmaTex, 2.0));
     float gp = pedOn ? exp(-0.5 * pow(kf / sigmaPed, 2.0)) : 0.0;
     vec2 ph = PED_PHASE[k + ${CLUTTER.lateralMaxLines}];
-    vec2 f = texture(uField, vUv + vec2(kf * uTexel.x, 0.0)).rg;
-    accM += gm * f;
-    float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, vUv + vec2(kf * uTexel.x, 0.0)).z) : 0.0;
-    accP += gp * sh * vec2(ph.x * f.x - ph.y * f.y, ph.x * f.y + ph.y * f.x);
+    vec2 uv = vUv + vec2(kf * uTexel.x, 0.0);
+    vec4 fi = texture(uInner, uv);
+    vec4 fo = texture(uOuter, uv);
+    innerM += gm * fi;
+    outerM += gm * fo;
+    float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, uv).z) : 0.0;
+    innerP += gp * sh * turned(fi, ph);
+    outerP += gp * sh * turned(fo, ph);
     sm += gm * gm;
     sp += gp * gp;
     cx += gm * gp * ph.x;
   }
   float amp = pedOn ? coupling * sqrt(uSidelobe.x * sm / sp) : 0.0;
-  vec2 f = (accM + amp * accP) * inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);
-  // Envolvente calibrada: E|z| de una gaussiana compleja unitaria es √π/2, así
-  // que ×2/√π deja mean(envolvente) = amplitud de retrodispersión.
-  oEnv = length(f) * 1.1283792;
+  float norm = inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);
+  oEnv = subBandEnvelope((innerM + amp * innerP) * norm, (outerM + amp * outerP) * norm);
 }
 `;
 
