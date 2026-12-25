@@ -80,3 +80,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [74](DECISIONS.md#L6305) | La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica | vigente |
 | [75](DECISIONS.md#L6360) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
 | [76](DECISIONS.md#L6429) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
+| [77](DECISIONS.md#L6457) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |

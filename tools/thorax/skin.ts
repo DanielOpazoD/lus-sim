@@ -14,7 +14,7 @@ export interface Skin {
 }
 
 /** Hombro y codo del brazo en alto (lado izquierdo del paciente). */
-export const ARM = { shoulder: [162, -14, 176] as P3, elbow: [232, 14, 330] as P3 };
+export const ARM = { shoulder: [174, -10, 202] as P3, elbow: [232, 14, 330] as P3 };
 export const NIPPLE: P3 = [104, 87, 30];
 
 /** Eje de la clavícula, en S: la altura es la del modelo en cada línea; la planta, la habitual. */
@@ -215,7 +215,7 @@ function relief(x: number, y: number, z: number): number {
     h += back * 3.5 * bell(x - 38, 19) * smoothstep(-215, -150, z) * (1 - smoothstep(60, 130, z)); // erectores
     h += back * 7.5 * bell(x - 96, 30) * smoothstep(-80, 0, z) * (1 - smoothstep(60, 110, z)); // dorsal ancho
     h -= back * 1.8 * bell(x - 60 - 0.1 * (z - 90), 13) * smoothstep(15, 45, z) * (1 - smoothstep(135, 165, z)); // borde medial de la escápula
-    h -= back * 2.6 * bell(z - 140 - 0.18 * (x - 100), 10) * smoothstep(62, 85, x) * (1 - smoothstep(125, 145, x)); // bajo la espina de la escápula
+    h -= back * 1.2 * bell(z - 140 - 0.18 * (x - 100), 13) * smoothstep(62, 85, x) * (1 - smoothstep(125, 145, x)); // bajo la espina de la escápula
     const knobs = 0.5 + 0.5 * Math.cos(((z + 8) * 2 * Math.PI) / 23.3);
     h += back * (0.3 * knobs * knobs) * bell(x, 6) * smoothstep(-190, -150, z) * (1 - smoothstep(150, 185, z)); // apófisis espinosas
     h += back * 3.2 * bell(Math.hypot(x, z - 208), 9); // vértebra prominente
@@ -250,27 +250,32 @@ export function createSkin(profile: { rows: number; data: Float32Array }): Skin 
     const join = (e: number, k: number) => {
       d = smin(d, e, k);
     };
-    // pectoral mayor: el tendón hacia el húmero en alto; el vientre es la pared anterior (`CHEST`)
-    join(capsule(p, [100, 56, 102], [168, 18, 192], 31, 26), 34);
-    // dorsal ancho y redondo mayor: el pliegue axilar posterior
-    join(capsule(p, [120, -48, 24], [147, -42, 116], 25, 26), 30);
-    join(capsule(p, [143, -44, 108], [168, -24, 196], 26, 24), 24);
+    // pectoral mayor: el pliegue axilar anterior, hacia el húmero en alto; el vientre es la pared anterior (`CHEST`)
+    join(capsule(p, [100, 56, 102], [180, 12, 208], 31, 28), 34);
+    // dorsal ancho y redondo mayor: el pliegue axilar posterior, que sube seguido del costado al brazo y tapa la cabeza del húmero
+    join(capsule(p, [120, -48, 24], [146, -42, 108], 25, 22), 36);
+    join(capsule(p, [146, -42, 108], [172, -28, 174], 22, 34), 28);
     // la escápula y sus músculos, girada por el brazo en alto
-    join(ellipsoid(x, y, z, [96, -80, 102], [50, 30, 78], 0.3, 0.42), 18);
-    join(capsule(p, [62, -88, 142], [156, -42, 188], 15, 27), 26);
-    // cuello: la columna de atrás, el trapecio y el esternocleidomastoideo con sus dos cabezas
-    join(capsule(p, [20, -34, 330], [26, -44, 238], 34, 32), 20);
-    join(capsule(p, [26, -44, 238], [128, -34, 200], 31, 30), 34);
-    join(capsule(p, [13, 50, 168], [56, -30, 350], 6.5, 13), 11);
-    join(capsule(p, [38, 58, 174], [50, 0, 272], 5, 11), 14);
+    join(ellipsoid(x, y, z, [96, -77, 100], [51, 27, 77], 0.3, 0.42), 20);
+    join(capsule(p, [60, -70, 158], [156, -42, 188], 17, 28), 40);
+    join(capsule(p, [118, -58, 118], [158, -44, 170], 21, 30), 28); // infraespinoso y redondos, hasta el húmero
+    // cuello: la columna de atrás, el trapecio, los escalenos y el esternocleidomastoideo con sus dos cabezas
+    const q: P3 = [Math.hypot(x, 12), y, z]; // sin arista en la línea media
+    join(capsule(q, [18, -34, 340], [24, -42, 240], 35, 33), 30);
+    join(capsule(q, [20, -40, 284], [130, -35, 200], 24, 30), 50);
+    join(capsule(q, [34, -58, 208], [122, -48, 194], 24, 22), 30);
+    join(capsule(p, [54, 10, 204], [40, 0, 340], 22, 20), 44);
+    join(capsule(p, [12, 50, 169], [56, -8, 340], 6.5, 13), 20);
+    join(capsule(p, [38, 57, 175], [52, 6, 280], 5, 11), 24);
     join(ellipsoid(x, y, z, [0, 42, 264], [12, 13, 19]), 22); // laringe
     join(ellipsoid(x, y, z, [0, 38, 226], [15, 13, 30]), 20); // tráquea
-    // deltoides, bíceps y tríceps del brazo en alto
-    join(ellipsoid(x, y, z, [166, -14, 186], [48, 49, 56], 0, -0.4), 24);
-    join(capsule(p, ARM.shoulder, ARM.elbow, 45, 38), 22);
+    // el brazo en alto nace del costado como un cono: debajo no cuelga nada, y entre los dos pliegues queda el hueco de la axila
+    join(capsule(p, [130, -8, 90], ARM.shoulder, 23, 42), 28);
+    join(capsule(p, ARM.shoulder, ARM.elbow, 41, 37), 30);
+    join(capsule(p, [146, -38, 192], [204, -14, 262], 28, 27), 34); // deltoides, recogido sobre el acromion
     join(capsule(p, [132, 32, 176], [184, 16, 222], 24, 28), 26); // haz anterior del deltoides, que nace en la clavícula
-    join(capsule(p, [190, 14, 236], [222, 26, 312], 27, 27), 14);
-    join(capsule(p, [190, -34, 232], [224, -14, 316], 28, 27), 14);
+    join(capsule(p, [184, 10, 226], [222, 26, 312], 28, 27), 40);
+    join(capsule(p, [186, -30, 222], [224, -14, 316], 29, 27), 40);
     // el omohioideo, los escalenos y la grasa llenan el hueco de encima de la clavícula hasta el trapecio
     join(capsule(p, [40, 47, 184], [120, 10, 195], 19, 21), 30);
     join(capsule(p, [40, 24, 206], [112, -12, 207], 21, 22), 28);

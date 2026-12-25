@@ -25,10 +25,10 @@
     }
   },
   "sha256": {
-    "gzip": "ad05f8cb9f9219ada99298181d28228ad64d546a6ac193b5bc9d7ab67d4ab277",
-    "contenido": "b9fa4f527ec09ae09686234f3e9b9009301912eb407b3d1a69cf9c919d97d6c5"
+    "gzip": "08263314898587922a63dd7ddfc0c27b67ef266a4c1e62e78dad915051f0c9fb",
+    "contenido": "3768a3616f9003f099232bc6dd634e7643e82910108d93fc9ebf427f20060d85"
   },
-  "bytes": { "gzip": 760626, "contenido": 920356 },
+  "bytes": { "gzip": 755218, "contenido": 915616 },
   "triangulos": 188431,
   "registro": {
     "costillas2a12": { "n": 120, "media": 0.64, "p95": 2.16, "max": 2.8 },
@@ -37,9 +37,9 @@
   "mallas": [
     {
       "material": "bone",
-      "vertices": 47330,
+      "vertices": 47332,
       "triangulos": 95136,
-      "bytes": 464251,
+      "bytes": 464118,
       "errorDeReduccionMm": 0.79,
       "piezas": [
         ["xiphoid process", "bodyparts3d", 156],
@@ -136,7 +136,7 @@
       "material": "lung",
       "vertices": 14995,
       "triangulos": 29998,
-      "bytes": 141842,
+      "bytes": 141847,
       "errorDeReduccionMm": 0.59,
       "piezas": [
         ["left lower lobe", "s0028", 5998],
@@ -168,10 +168,10 @@
     },
     {
       "material": "skin",
-      "vertices": 23309,
+      "vertices": 23329,
       "triangulos": 45999,
-      "bytes": 207617,
-      "errorDeReduccionMm": 0.15,
+      "bytes": 203004,
+      "errorDeReduccionMm": 0.14,
       "piezas": [["skin", "propia", 45999]]
     }
   ]

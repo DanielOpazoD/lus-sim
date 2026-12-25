@@ -277,6 +277,30 @@ describe('El cuerpo realista que se publica', () => {
     }
   });
 
+  it('del costado al brazo la piel sube seguida: el hombro no cuelga sobre la axila (decisión 77)', () => {
+    const geometry = body.meshes.get('skin')!;
+    const index = geometry.getIndex()!;
+    const position = geometry.getAttribute('position');
+    let hanging = 0;
+    let armpit = 0;
+    for (let t = 0; t < index.count; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((e): Vec3 => {
+        const i = index.getX(t + e);
+        return [position.getX(i) * 1000, position.getZ(i) * 1000, position.getY(i) * 1000];
+      });
+      const z = (a[2] + b[2] + c[2]) / 3;
+      if (Math.abs(a[0] + b[0] + c[0]) / 3 < 120 || z < 90 || z > 190) continue;
+      const [u, v] = [b, c].map((p) => p.map((q, e) => q - a[e]));
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const area = Math.hypot(...n);
+      armpit += area / 200;
+      if (Math.abs(n[2]) > 0.7 * area) hanging += area / 200;
+    }
+    expect(armpit).toBeGreaterThan(400);
+    // cm² a más de 45° de la vertical; con el hombro anterior, una bola bajo el brazo, eran 34
+    expect(hanging).toBeLessThan(2);
+  });
+
   it('la tabla de alturas es la piel dibujada', () => {
     const position = body.meshes.get('skin')!.getAttribute('position');
     const errors: number[] = [];
