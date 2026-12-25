@@ -1,49 +1,75 @@
 import type { Simulator } from '../app/simulator';
 
+/** Lo que se dibuja sobre la imagen: la regla en gris; lo que marca el operador (foco, línea M, calibre) en ámbar. */
+export const MARK = '#ffc857';
+const RULER = '#8c99a3';
+const FONT = 'ui-monospace, "SF Mono", Menlo, monospace';
+export const overlayFont = (px: number, ratio: number): string => `${px * ratio}px ${FONT}`;
+
+export interface Ruler {
+  /** Borde derecho de la regla y alturas de la superficie y del fondo, en píxeles del lienzo. */
+  x: number;
+  top: number;
+  bottom: number;
+  depthMm: number;
+  focusMm?: number;
+  /** Píxeles del lienzo por píxel CSS. */
+  ratio: number;
+}
+
+/** Regla de profundidad: una raya por centímetro, las cifras cada 5 (cada 10 si no caben) y la del fondo, y el foco. La misma en B y en M. */
+export function drawRuler(ctx: CanvasRenderingContext2D, { x, top, bottom, depthMm, focusMm, ratio }: Ruler): void {
+  const y = (mm: number) => top + ((bottom - top) * mm) / depthMm;
+  const perCm = Math.abs(y(10) - y(0)) / ratio;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = RULER;
+  ctx.lineWidth = ratio;
+  ctx.font = overlayFont(11, ratio);
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const last = Math.floor(depthMm / 10);
+  // cifras cada 5 cm; en una franja muy baja, cada 10
+  const every = perCm * 5 < 13 ? 10 : 5;
+  for (let cm = 0; cm <= last; cm++) {
+    const big = cm % 5 === 0;
+    if (!big && perCm < 5) continue;
+    ctx.beginPath();
+    ctx.moveTo(x, y(cm * 10));
+    ctx.lineTo(x - (big ? 8 : 4) * ratio, y(cm * 10));
+    ctx.stroke();
+    // la última cifra, si no pisa la anterior
+    if (cm % every === 0 || (cm === last && (cm % every) * perCm > 16)) ctx.fillText(`${cm}`, x - 12 * ratio, y(cm * 10));
+  }
+  if (focusMm !== undefined) {
+    ctx.fillStyle = MARK;
+    ctx.beginPath();
+    ctx.moveTo(x - 1 * ratio, y(focusMm));
+    ctx.lineTo(x + 7 * ratio, y(focusMm) - 4.5 * ratio);
+    ctx.lineTo(x + 7 * ratio, y(focusMm) + 4.5 * ratio);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /**
- * Superposición de la imagen: regla de profundidad, marcador de orientación y foco.
+ * Superposición de la imagen: regla de profundidad, foco y marcador de orientación.
  *
  * lus-sim (decisión 13): solo el modo B; sin el cuadro y la escala del color, la línea M, el cursor del PW, el ECG
- * ni el espectrograma de VExUS.
+ * ni el espectrograma de VExUS. La regla va fija al borde derecho, a la altura del haz central.
  */
-export function drawOverlay(canvas: HTMLCanvasElement, sim: Simulator): void {
+export function drawOverlay(canvas: HTMLCanvasElement, sim: Simulator, ratio = canvas.width / (canvas.clientWidth || canvas.width)): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const W = canvas.width;
-  const H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const tr = sim.transducer;
-  const shown = sim.displayed;
-  const depth = shown.bmode.depthMm;
-  // Regla de profundidad (cada cm) en el borde derecho del sector
-  ctx.strokeStyle = '#9aa7b4';
-  ctx.fillStyle = '#9aa7b4';
-  ctx.lineWidth = 1;
-  ctx.font = '11px sans-serif';
-  const edgeTheta = -tr.halfSector;
-  for (let cm = 0; cm <= depth / 10; cm++) {
-    const r = cm * 10;
-    const p = sim.renderer.beamToPixel(edgeTheta, r, tr);
-    const big = cm % 5 === 0;
-    ctx.beginPath();
-    ctx.moveTo(p.x + 6, p.y);
-    ctx.lineTo(p.x + (big ? 14 : 10), p.y);
-    ctx.stroke();
-    if (big) ctx.fillText(`${cm}`, p.x + 17, p.y + 4);
-  }
-  // Marcador de orientación (izquierda de pantalla)
+  const { depthMm, focusMm } = sim.displayed.bmode;
+  const y = (r: number) => sim.renderer.beamToPixel(0, r, tr).y;
+  drawRuler(ctx, { x: canvas.width - 12 * ratio, top: y(0), bottom: y(depthMm), depthMm, focusMm, ratio });
+  // Marcador de orientación: a la izquierda de la pantalla, junto a la cara de la sonda
   const mk = sim.renderer.beamToPixel(tr.halfSector, 0, tr);
-  ctx.fillStyle = '#3fb6a8';
+  ctx.fillStyle = '#5fd3e8';
   ctx.beginPath();
-  ctx.arc(mk.x - 10, mk.y - 6, 5, 0, Math.PI * 2);
-  ctx.fill();
-  // Foco
-  const fp = sim.renderer.beamToPixel(edgeTheta, shown.bmode.focusMm, tr);
-  ctx.fillStyle = '#e0a33b';
-  ctx.beginPath();
-  ctx.moveTo(fp.x + 2, fp.y);
-  ctx.lineTo(fp.x - 5, fp.y - 4);
-  ctx.lineTo(fp.x - 5, fp.y + 4);
-  ctx.closePath();
+  ctx.arc(mk.x - 11 * ratio, Math.max(mk.y, 7 * ratio), 4 * ratio, 0, Math.PI * 2);
   ctx.fill();
 }

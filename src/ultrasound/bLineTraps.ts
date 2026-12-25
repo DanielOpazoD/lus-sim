@@ -1,14 +1,18 @@
 import {
   ALVEOLAR_SOURCE,
   B_LINES,
+  COHERENT_SALT,
   DIFFUSE_SALT,
+  DIFFUSE_WEIGHTS,
   DRAW_CELL_FRACTION,
   DRAW_PITCH_FRACTION,
   ETA_MAX,
   MIN_CHART_DET,
   MIN_TRAP_WEIGHT,
+  RING_COHERENCE_MM,
   RING_LATTICE_MM,
   RING_SALT,
+  RING_WEIGHTS,
   TRAP_SOURCE,
   WINDOW_SIGMAS,
 } from './bLines';
@@ -49,12 +53,8 @@ export function nodeWeights(t: number): [number, number] {
   return [(1 - f) * n, f * n];
 }
 
-/**
- * La reirradiación de la trampa de hash `h` a la profundidad aparente τ ≥ 0 (sin la caída): una señal aleatoria fija a la trampa,
- * con su correlación en τ del paso `RING_LATTICE_MM` (luego la de la pasada C).
- */
-export function ringDown(h: number, tau: number): [number, number] {
-  const x = tau / RING_LATTICE_MM;
+/** Una señal aleatoria fija a la trampa `h` en una retícula de paso unidad, en la coordenada `x` ≥ 0 (gemelo de `ringScale`). */
+function ringScale(h: number, x: number): [number, number] {
   const k = Math.floor(x);
   const [wa, wb] = nodeWeights(x - k);
   const a = gaussNode(pcgHash((h ^ pcgHash((k + RING_SALT) >>> 0)) >>> 0));
@@ -63,15 +63,23 @@ export function ringDown(h: number, tau: number): [number, number] {
 }
 
 /**
- * Campo difuso de la inundación alveolar en el punto (u, z) del mapa de la pleura a τ: fuentes por debajo de la resolución en una
- * retícula de `diffuseGrainMm` en el mapa, cada una con su reirradiación en τ al paso de las trampas (`RING_LATTICE_MM`), con los
- * pesos normalizados (`nodeWeights`) en los tres ejes.
+ * La reirradiación de la trampa de hash `h` a la profundidad aparente τ ≥ 0 (sin la caída), de energía media 2 (1 por componente): el tono de su
+ * resonancia (amplitud constante y fase propia), una parte lenta de paso `ringCoherenceMm` y el resto con el grano del moteado
+ * (`RING_LATTICE_MM`; luego, el de la pasada C).
  */
-export function diffuseField(u: number, z: number, tau: number, seedU: number): [number, number] {
+export function ringDown(h: number, tau: number): [number, number] {
+  const a = ((h & 0xffff) * 2 * Math.PI) / 65536;
+  const s = ringScale((h ^ COHERENT_SALT) >>> 0, tau / RING_COHERENCE_MM);
+  const g = ringScale(h, tau / RING_LATTICE_MM);
+  const [w0, w1, w2] = RING_WEIGHTS;
+  return [w0 * Math.cos(a) + w1 * s[0] + w2 * g[0], w0 * Math.sin(a) + w1 * s[1] + w2 * g[1]];
+}
+
+/** El campo difuso con la coordenada `t` en su retícula de profundidad de paso unidad (gemelo de `diffuseScale`). */
+function diffuseScale(u: number, z: number, t: number, seedU: number): [number, number] {
   const g = BP.diffuseGrainMm.value;
   const x = u / g;
   const y = z / g;
-  const t = tau / RING_LATTICE_MM;
   const [i0, j0, k0] = [Math.floor(x), Math.floor(y), Math.floor(t)];
   const wx = nodeWeights(x - i0);
   const wy = nodeWeights(y - j0);
@@ -93,6 +101,18 @@ export function diffuseField(u: number, z: number, tau: number, seedU: number): 
         im += w * v[1];
       }
   return [re, im];
+}
+
+/**
+ * Campo difuso de la inundación alveolar en el punto (u, z) del mapa de la pleura a τ: fuentes por debajo de la resolución en una
+ * retícula de `diffuseGrainMm` en el mapa, cada una con su reirradiación en τ (una parte lenta y otra con el grano del moteado), con los
+ * pesos normalizados (`nodeWeights`) en los tres ejes.
+ */
+export function diffuseField(u: number, z: number, tau: number, seedU: number): [number, number] {
+  const s = diffuseScale(u, z, tau / RING_COHERENCE_MM, (seedU ^ COHERENT_SALT) >>> 0);
+  const g = diffuseScale(u, z, tau / RING_LATTICE_MM, seedU);
+  const [w0, w1] = DIFFUSE_WEIGHTS;
+  return [w0 * s[0] + w1 * g[0], w0 * s[1] + w1 * g[1]];
 }
 
 /**

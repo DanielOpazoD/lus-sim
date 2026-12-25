@@ -1,6 +1,6 @@
 // @tier slow
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SLIDING_DB, SLIDING_EFOLD_MM, WALL_COPY_FACE_GAIN_RANGE, edgeWidth1090Mm } from '../ultrasound/pleura';
+import { PLEURA_RT, SLIDING_DB, SLIDING_EFOLD_MM, WALL_COPY_FACE_GAIN_RANGE, edgeWidth1090Mm } from '../ultrasound/pleura';
 import {
   LINES,
   envAt,
@@ -155,12 +155,14 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
     const mirror = hazeOf({ ...none, series: true, mirror: true });
     const forward = hazeOf({ ...none, series: true, forward: true });
     // gemelo (main 83b7544, R_t 0,1): la pared −12,4 dB sobre el hígado; neblina −12,7, deslizamiento −13,0, espejo −31,3 y
-    // réplica −36,2. El espejo paga χ² (−17,7 dB) y la réplica 2·χ·R_t (−23 dB) frente a la pared
+    // réplica −36,2. El espejo paga χ² (−17,7 dB) y la réplica 2·χ·R_t (−23 dB) frente a la pared; con otro R_t la réplica baja lo
+    // que baje él (con 0,05, 6 dB: −29,6), y sus límites van con R_t
+    const rtDb = 20 * Math.log10(0.1 / PLEURA_RT);
     expect(Math.abs(all - sliding)).toBeLessThan(1.5);
     expect(wallDb - mirror).toBeGreaterThan(15);
     expect(wallDb - mirror).toBeLessThan(23);
-    expect(wallDb - forward).toBeGreaterThan(20);
-    expect(wallDb - forward).toBeLessThan(28);
+    expect(wallDb - forward).toBeGreaterThan(20 + rtDb);
+    expect(wallDb - forward).toBeLessThan(28 + rtDb);
   });
 
   it('el deslizamiento se ve a SLIDING_DB del hígado junto a la pleura (la ganancia de C y D, calibrada)', () => {
@@ -173,7 +175,7 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
       (D) => D + 3,
       (u, r) => levelDbAt(envAt(o, u, r), r, liver) + (20 * (r - o.D[u])) / SLIDING_EFOLD_MM / Math.LN10,
     );
-    // gemelo: −7,5 dB con SLIDING_DB −8
+    // gemelo: a 0,5 dB de SLIDING_DB (−7,5 con −8)
     expect(Math.abs(median(v) - SLIDING_DB)).toBeLessThan(1.5);
   });
 

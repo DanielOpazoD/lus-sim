@@ -326,14 +326,17 @@ describe('Límites del shader con margen para crecer', () => {
   // línea: su reirradiación bajo la pleura (`bl.xy`), lo que quitan a cada reflexión en ella (χ por ρ = `bl.z`, también la línea
   // pleural) y el punto material de la pleura calculado una vez para ellas y el deslizamiento (`slidingFieldAt`); con el pulmón
   // normal (`lungMayOpen` falso) ρ = 1 y las cuentas son las de antes. Después (cc7ac3c98daa86b1 → la de abajo), solo el comentario
-  // renumerado de la decisión 50 a la 51.
+  // renumerado de la decisión 50 a la 51. Después (083c790b2d89fcb6 → la de abajo, obra «motor de imagen»), la superficie del aire de
+  // la línea puede ser la del pulmón tras líquido o tras pulmón sin aire (`lungSurface.ts`): su incidencia, la coherencia (`surf.x`),
+  // la línea (`surf.y`, `seriesIncidence`, `surfaceDelta`), los haces (`surf.z`) y el punto de sus trampas (`shredTrapPoint`). Sin
+  // lesiones el tipo es 3 y son productos por 1: la imagen es la de antes salvo el último bit (`e2e/lesiones.spec.ts`).
   it('el main de los programas de la mirada 0 es, letra a letra, el de antes de la composición', () => {
     const mainOf = (src: string): string => src.slice(src.lastIndexOf('\nvoid main() {'));
     const print = (src: string): string => createHash('sha256').update(mainOf(src)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(LOOK_PAIRS.map((p) => [p.name, print(p.look0)]))).toEqual({
       FRAG_TRANS_PREFIX: '96cbff76912bf550',
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
-      FRAG_RAWFIELD: '083c790b2d89fcb6',
+      FRAG_RAWFIELD: '03529bfa9eb4e825',
     });
     // y el resto de B es el mismo texto en los dos programas: solo cambian sus entradas y su main
     const inputs0 = 'uniform sampler2D uTrans0;\nuniform sampler2D uTrans1;\n';

@@ -126,6 +126,14 @@ describe('rowLagCorrelation y decorrelationOnsetMm', () => {
     expect(onset).toBeGreaterThanOrEqual(19);
     expect(onset).toBeLessThanOrEqual(21);
   });
+  it('una fila sola que cambia en la pared no es el inicio: baja las 5 filas que la miran, y hacen falta 6', () => {
+    const { columns, times } = seashore(200, 0.02);
+    // la junta entre el músculo y la pleura, que entra y sale de la fila con la respiración: clara y oscura cada 0,5 s (el retardo)
+    const seam = columns.map((c, i) => c.map((g, r) => (r === 25 ? (Math.floor(i / 25) % 2 ? 0 : 3000) : g)));
+    const corr = rowLagCorrelation(seam, times, 0.5);
+    expect(corr.slice(23, 28).every((c) => c < 0.5)).toBe(true);
+    expect(decorrelationOnsetMm(corr, 50)).toBe(decorrelationOnsetMm(rowLagCorrelation(columns, times, 0.5), 50));
+  });
   it('una franja quieta no empieza a decorrelar (NaN) y las guardas avisan', () => {
     const columns = Array.from({ length: 50 }, () => tex.slice(0, 100));
     const times = columns.map((_, i) => i * 0.02);

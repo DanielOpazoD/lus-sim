@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Los protocolos de insuficiencia cardiaca (lus-sim, decisión 52): el mando hemodinámico lleva el agua a la aireación del paciente
- * y los protocolos se miden con el detector de líneas B sobre la imagen formada en la pose ideal de cada sitio; y el panel de IC,
+ * y los protocolos se miden con el detector de líneas B sobre la imagen formada en la pose ideal de cada sitio; y el cajón «Docente»,
  * un chunk diferido, se abre desde los ajustes y dibuja el mapa del protocolo.
  */
 async function boot(page: Page): Promise<string[]> {
@@ -43,23 +43,101 @@ test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la 
   expect(r['sobre la bisagra'].total, tag).toBeGreaterThanOrEqual(6);
   expect(r['sobre la bisagra'].evlwi, tag).toBeGreaterThan(r['bajo la bisagra'].evlwi);
 
-  // el panel: se carga al abrirlo, aplica el mando y mide la verdad del modelo del protocolo de 4 sitios de estrés
+  // el cajón: se carga al abrirlo, aplica el mando y mide la verdad del modelo del protocolo de 4 sitios de estrés
   await page.locator('#settings-toggle').click();
-  // el puntero quedó sobre la ⓘ de alguna sección y su ayuda (que se abre al pasar) tapa el botón de la de abajo
-  await page.mouse.move(2, 2);
-  await page.getByRole('button', { name: 'Docencia', exact: true }).click();
-  await page.getByRole('button', { name: 'Abrir los mandos del docente' }).click();
-  // los mandos, abiertos en la ficha del examen; la respuesta sigue plegada (decisión 58)
-  const dialog = page.getByRole('complementary', { name: 'Examen del paciente' });
-  await expect(dialog.getByRole('button', { name: 'Verdad del modelo' })).toBeVisible({ timeout: 60_000 });
-  await expect(dialog.locator('.exam-answer')).toBeHidden();
-  await dialog.getByRole('combobox', { name: 'Protocolo' }).selectOption('stress4');
-  await dialog.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
-  await dialog.getByRole('button', { name: 'Verdad del modelo' }).click();
-  await expect(dialog.locator('.hf-totals')).toContainText(/Modelo/, { timeout: 120_000 });
-  await expect(dialog.locator('svg.hf-map rect')).toHaveCount(2 * 4);
+  await page.getByRole('button', { name: /^Docente/ }).click();
+  const teacher = page.getByRole('dialog', { name: 'Docente' });
+  await expect(teacher.getByRole('heading', { name: 'Docente' })).toBeFocused({ timeout: 60_000 });
+  await teacher.getByRole('combobox', { name: 'Zonas que se miden' }).selectOption('stress4');
+  await teacher.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
+  await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · en equilibrio/);
+  await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
+  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: 120_000 });
+  await expect(teacher.locator('.totals')).toContainText(/Modelo.*Total/);
+  await expect(teacher.locator('svg.hf-map rect')).toHaveCount(2 * 4);
   // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
-  await expect(dialog.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
-  await expect(dialog).toContainText('predicción del modelo');
+  await expect(teacher.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
+  await expect(teacher).toContainText('No hay una conversión validada');
+  // el protocolo elegido son las zonas del examen
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 4 zonas');
+  // y se vuelve por donde se vino
+  await teacher.getByRole('button', { name: 'Volver a Ajustes' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible();
+  await expect(teacher).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+/**
+ * La ley postural (decisión 52 bis) y el derrame que sigue a la congestión, medidos con el detector sobre la imagen formada en
+ * cuatro sitios del paciente 2 (no en todo el protocolo: en SwiftShader cada sitio cuesta lo suyo). Las comprobaciones son
+ * relaciones entre medidas, no cifras absolutas: el conteo depende del renderizador, el orden entre regiones y posturas no.
+ */
+const SITIOS = [
+  ['vértice derecho', -98, 54],
+  ['base anterior derecha', -98, 26],
+  ['base posterior derecha', -371, -6],
+  ['vértice izquierdo', 98, 54],
+] as const;
+
+test('IC: la postura mueve las líneas B (y el derrame va muy por detrás del agua)', async ({ page }) => {
+  // cuatro sitios en cinco estados: en el CI por software cada medida cuesta como un sitio del barrido de arriba
+  test.setTimeout(900_000);
+  const errors = await boot(page);
+  const r = await page.evaluate((sitios) => {
+    const t = window.__lusTest!;
+    const sim = t.sim();
+    const mando = { control: { kind: 'pcwp' as const, mmHg: 26 }, phenotype: 'hfref' as const, rapMmHg: 10 };
+    const medir = (): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const [k, u, z] of sitios) {
+        t.goToPleura(u, z);
+        out[k] = t.bLineClip({ frames: 2 }).clip.count;
+      }
+      return out;
+    };
+    const estados: Record<string, Record<string, number>> = {};
+    sim.patient.position = 'sitting';
+    t.setLungLesions(null, 'sitting');
+    t.setHeartFailure(mando, { equilibrate: true });
+    estados.sentado = medir();
+    sim.patient.position = 'supine';
+    t.setHeartFailure(mando, { equilibrate: false, waitMin: 15 });
+    estados['supino 15 min'] = medir();
+    t.setHeartFailure(mando, { equilibrate: false, waitMin: 345 });
+    estados['supino 6 h'] = medir();
+    // el derrame del paciente 2, sentado: el líquido se ve en la base posterior y las líneas B siguen ahí
+    sim.patient.position = 'sitting';
+    t.setLungLesions({ effusion: { rightMl: 350, leftMl: 170 } }, 'sitting');
+    t.setHeartFailure(mando, { equilibrate: true });
+    estados['con derrame'] = medir();
+    const liquidoMm = sim.scene.lungFill.fill.maxFluid;
+    const derrame0 = { ...sim.patient.lesions!.effusion! };
+    // y con el mando descongestionado, el agua se va en horas y el derrame no
+    t.setHeartFailure({ ...mando, control: { kind: 'pcwp', mmHg: 18 } }, { equilibrate: false, waitMin: 360 });
+    estados['6 h después del diurético'] = medir();
+    const derrame6h = { ...sim.patient.lesions!.effusion! };
+    t.setHeartFailure(null);
+    t.setLungLesions(null, 'supine');
+    return { estados, liquidoMm, derrame0, derrame6h };
+  }, SITIOS);
+  const tag = JSON.stringify(r);
+  console.log(`POSTURA IC: ${tag}`);
+  const suma = (k: string): number => Object.values(r.estados[k]).reduce((a, b) => a + b, 0);
+  const s = r.estados.sentado;
+  // sentado: de arriba abajo hay más líneas, y atrás más que delante (Mazzola 2021)
+  expect(s['base anterior derecha'], tag).toBeGreaterThan(s['vértice derecho']);
+  expect(s['base posterior derecha'], tag).toBeGreaterThan(s['vértice derecho']);
+  // simetría razonable entre los dos vértices: el modelo no tiene lado preferido
+  expect(Math.abs(s['vértice derecho'] - s['vértice izquierdo']), tag).toBeLessThanOrEqual(3);
+  // al acostarlo hay más líneas en un cuarto de hora, y a las horas las de delante no se han secado
+  expect(suma('supino 15 min'), tag).toBeGreaterThan(suma('sentado'));
+  expect(r.estados['supino 6 h']['vértice derecho'], tag).toBeGreaterThanOrEqual(s['vértice derecho']);
+  // el derrame ocupa la base posterior sin borrar las líneas B de las zonas de encima
+  expect(r.liquidoMm, tag).toBeGreaterThan(10);
+  expect(r.estados['con derrame']['base anterior derecha'], tag).toBeGreaterThan(0);
+  // seis horas de diurético: las líneas B caen mucho y el derrame apenas (τ diez veces mayor)
+  expect(suma('6 h después del diurético'), tag).toBeLessThan(suma('con derrame') / 2);
+  expect(r.derrame6h.rightMl, tag).toBeGreaterThan(r.derrame0.rightMl * 0.7);
+  expect(r.derrame6h.rightMl, tag).toBeLessThan(r.derrame0.rightMl);
   expect(errors).toEqual([]);
 });

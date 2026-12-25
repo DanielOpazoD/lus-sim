@@ -3,16 +3,21 @@ import {
   HEMODYNAMICS,
   aerationFromExcess,
   DEFAULT_CALIBRATION,
-  depthBelowLaCm,
+  fillingPressureMmHg,
+  gravityMmHg,
+  regionDepth,
   globalEvlwi,
   hingeMmHg,
   regionalExcessSs,
   regionalPressure,
+  effusionTargetMl,
+  relaxEffusion,
   relaxExcess,
   softHinge,
   steadyExcess,
 } from '../physiology/hemodynamics';
 import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES } from '../physiology/lungAeration';
+import { bodyUp } from '../physiology/posture';
 import {
   PROTOCOLS,
   SITE_CAP,
@@ -74,25 +79,28 @@ describe('Capa 2: la cinética', () => {
 });
 
 describe('Capa 3: la gravedad', () => {
-  it('las regiones declives (detrás en supino, abajo sentado) tienen más presión y más agua', () => {
-    const back = depthBelowLaCm(-100, 0, 'supine');
-    const front = depthBelowLaCm(100, 0, 'supine');
-    expect(back).toBeGreaterThan(0);
-    expect(front).toBeLessThan(0);
-    expect(regionalPressure(22, back)).toBeGreaterThan(regionalPressure(22, front));
-    expect(depthBelowLaCm(0, -100, 'sitting')).toBeGreaterThan(depthBelowLaCm(0, 200, 'sitting'));
-    const ex = steadyExcess({ control: { kind: 'pcwp', mmHg: 22 }, phenotype: 'hfpef', rapMmHg: 6 }, [back, front], [true, true]);
+  it('las regiones declives (detrás en supino, abajo en los dos) tienen más presión y más agua', () => {
+    const back = regionDepth(-100, 0);
+    const front = regionDepth(100, 0);
+    expect(back.dorsalCm).toBeGreaterThan(0);
+    expect(front.dorsalCm).toBeLessThan(0);
+    expect(regionalPressure(22, back, 'supine')).toBeGreaterThan(regionalPressure(22, front, 'supine'));
+    expect(regionDepth(0, -100).apexBaseCm).toBeGreaterThan(regionDepth(0, 200).apexBaseCm);
+    const ex = steadyExcess({ control: { kind: 'pcwp', mmHg: 22 }, phenotype: 'hfpef', rapMmHg: 6 }, [back, front], [true, true], 'supine');
     expect(ex[0]).toBeGreaterThan(ex[1]);
   });
 
   it('con el EVLWI como mando, el reparto da ese EVLWI global', () => {
-    const depths = Array.from({ length: SUBPLEURAL_NODES }, (_, i) => ((i % 25) - 12) * 0.8);
+    const depths = Array.from({ length: SUBPLEURAL_NODES }, (_, i) => regionDepth(0, 60 - ((i % 25) - 12) * 8));
     for (const e of [10, 15, 20]) {
-      const ex = steadyExcess({ control: { kind: 'evlwi', mlKg: e }, phenotype: 'hfpef', rapMmHg: 6 }, depths, allLung);
+      const ex = steadyExcess({ control: { kind: 'evlwi', mlKg: e }, phenotype: 'hfpef', rapMmHg: 6 }, depths, allLung, 'sitting');
       expect(globalEvlwi(ex, allLung)).toBeCloseTo(e, 2);
     }
     expect(
-      globalEvlwi(steadyExcess({ control: { kind: 'evlwi', mlKg: 5 }, phenotype: 'hfpef', rapMmHg: 6 }, depths, allLung), allLung),
+      globalEvlwi(
+        steadyExcess({ control: { kind: 'evlwi', mlKg: 5 }, phenotype: 'hfpef', rapMmHg: 6 }, depths, allLung, 'sitting'),
+        allLung,
+      ),
     ).toBe(HP.evlwiNormal.value);
   });
 });
@@ -100,11 +108,14 @@ describe('Capa 3: la gravedad', () => {
 describe('Capa 4: del agua a la aireación subpleural', () => {
   it('sin agua de más, la aireación normal; con más, menos gas, con su suelo', () => {
     const g0 = SUBPLEURAL_AERATION.params.normalGasFraction.value;
-    expect(aerationFromExcess(flat).gas.every((g) => g === g0)).toBe(true);
-    const a = aerationFromExcess(flat.map((_, i) => i / 10));
+    expect(aerationFromExcess(flat, 'sitting').gas.every((g) => g === g0)).toBe(true);
+    const a = aerationFromExcess(
+      flat.map((_, i) => i / 10),
+      'sitting',
+    );
     for (let i = 1; i < SUBPLEURAL_NODES; i++) expect(a.gas[i]).toBeLessThanOrEqual(a.gas[i - 1]);
     expect(Math.min(...a.gas)).toBeGreaterThanOrEqual(0.05);
-    expect(() => aerationFromExcess([1, 2])).toThrow(RangeError);
+    expect(() => aerationFromExcess([1, 2], 'sitting')).toThrow(RangeError);
   });
 });
 
@@ -129,31 +140,75 @@ describe('Los valores de la cadena, fijados (g, β, k, la bisagra y las cinétic
     expect(regionalExcessSs(18, 'hfpef', 18)).toBeCloseTo(2.82113, 4);
   });
 
-  it('la gravedad: 0,77 mmHg/cm sin amortiguar, y la profundidad bajo la aurícula izquierda', () => {
-    expect(regionalPressure(20, 10)).toBeCloseTo(27.7, 9);
-    expect(regionalPressure(20, -10)).toBeCloseTo(12.3, 9);
-    expect(regionalPressure(20, 10, { ...DEFAULT_CALIBRATION, gravityDamping: 0.5 })).toBeCloseTo(23.85, 9);
-    // supino: de delante atrás desde y = −20 mm; sentado: hacia abajo desde z = 60 mm
-    expect(depthBelowLaCm(-100, 0, 'supine')).toBeCloseTo(8, 9);
-    expect(depthBelowLaCm(-100, 0, 'sitting')).toBeCloseTo(6, 9);
-    expect(depthBelowLaCm(0, -100, 'sitting')).toBeCloseTo(16, 9);
-    // la región a 10 cm bajo la aurícula, con PCWP 22 en FE preservada: Pc = 29,7
-    const ex = steadyExcess({ control: { kind: 'pcwp', mmHg: 22 }, phenotype: 'hfpef', rapMmHg: 6 }, [10], [true]);
-    expect(ex[0]).toBeCloseTo(12.84144, 4);
+  it('la gravedad por ejes (0,77 mmHg/cm, 0,45 de transmisión, 45° y 75° de tronco) y la presión de llenado de cada postura', () => {
+    // un punto de la pleura dorsal, 8 cm detrás de la aurícula y 6 cm por debajo: 0,77 × 0,45 × (cos·6 + sen·0,30·8)
+    const back = regionDepth(-100, 0);
+    expect([back.apexBaseCm, back.dorsalCm]).toEqual([6, 8]);
+    expect(gravityMmHg(back, 'sitting')).toBeCloseTo(2.058105, 6);
+    expect(gravityMmHg(back, 'supine')).toBeCloseTo(1.341349, 6);
+    // y uno anterior y bajo: sentado pesa más que acostado, porque el eje vértice-base manda de pie
+    const low = regionDepth(0, -40);
+    expect([low.apexBaseCm, low.dorsalCm]).toEqual([10, -2]);
+    expect(gravityMmHg(low, 'sitting')).toBeCloseTo(2.303117, 6);
+    expect(gravityMmHg(low, 'supine')).toBeCloseTo(0.695992, 6);
+    // el eje vértice-base no desaparece acostado (Schober 1985): las bases siguen pesando más que los vértices
+    expect(gravityMmHg(regionDepth(0, -40), 'supine')).toBeGreaterThan(gravityMmHg(regionDepth(0, 160), 'supine') + 1);
+    expect(fillingPressureMmHg(20, 'supine')).toBeCloseTo(20.25, 9);
+    expect(fillingPressureMmHg(20, 'sitting')).toBeCloseTo(20, 9);
+    expect(regionalPressure(20, back, 'supine')).toBeCloseTo(20.25 + 1.341349, 6);
+  });
+
+  it('la vertical del cuerpo es una: la del agua y la del líquido pleural', () => {
+    expect(bodyUp('sitting').y).toBeCloseTo(Math.SQRT1_2, 9);
+    expect(bodyUp('sitting').z).toBeCloseTo(Math.SQRT1_2, 9);
+    expect(bodyUp('supine').y).toBeCloseTo(0.965926, 6);
+    expect(bodyUp('supine').z).toBeCloseTo(0.258819, 6);
+  });
+
+  it('acostado el mismo tejido lleva menos gas: la capacidad residual perdida (λ = 0,045)', () => {
+    const uno = (e: number, position: 'supine' | 'sitting'): number =>
+      aerationFromExcess(
+        flat.map((_, i) => (i === 0 ? e : 0)),
+        position,
+      ).gas[0];
+    expect(uno(0, 'sitting')).toBeCloseTo(0.8, 9);
+    // φ′ = (1 − λ)φ / (1 − λφ): el pulmón sano acostado sigue muy por encima del umbral de las trampas (0,72)
+    expect(uno(0, 'supine')).toBeCloseTo(0.792531, 6);
+    expect(uno(5, 'sitting')).toBeCloseTo(0.625, 9);
+    expect(uno(5, 'supine')).toBeCloseTo(0.614148, 6);
+  });
+
+  it('el derrame sigue a la congestión y se reabsorbe diez veces más despacio que el agua', () => {
+    const base = { rightMl: 350, leftMl: 170 };
+    // el volumen de equilibrio es el de la ficha escalado por el agua de más que pide el mando
+    expect(effusionTargetMl(base, 5, 2.5)).toEqual({ rightMl: 175, leftMl: 85 });
+    expect(effusionTargetMl(base, 5, 0)).toEqual({ rightMl: 0, leftMl: 0 });
+    expect(effusionTargetMl(base, 5, 20)).toEqual({ rightMl: 525, leftMl: 255 });
+    // sin congestión de referencia no hay nada que escalar: el derrame es un dato del caso
+    expect(effusionTargetMl(base, 0, 9)).toBe(base);
+    // en 3 h el agua del pulmón ha caído un 30 % (τ 500 min) y el derrame, un 10 % (τ 1800 min)
+    expect(relaxEffusion(base, { rightMl: 0, leftMl: 0 }, 10800).rightMl).toBeCloseTo(316.693096, 5);
+    expect(relaxExcess([10], [0], 10800)[0]).toBeCloseTo(6.976763, 5);
+    expect(HEMODYNAMICS.params.effusionTauDownMin.value / HEMODYNAMICS.params.tauDownMin.value).toBeGreaterThanOrEqual(3);
   });
 
   it('el gas que quita cada mL/kg (β = 0,035) y el suelo de 0,05', () => {
     const g0 = SUBPLEURAL_AERATION.params.normalGasFraction.value;
-    const a = aerationFromExcess(flat.map((_, i) => (i === 0 ? 5 : i === 1 ? 10 : i === 2 ? 40 : 0)));
+    const a = aerationFromExcess(
+      flat.map((_, i) => (i === 0 ? 5 : i === 1 ? 10 : i === 2 ? 40 : 0)),
+      'sitting',
+    );
     expect(a.gas[0]).toBeCloseTo(g0 - 0.035 * 5, 9);
     expect(a.gas[1]).toBeCloseTo(g0 - 0.35, 9);
     expect(a.gas[2]).toBe(0.05);
-    expect(DEFAULT_CALIBRATION).toMatchObject({ gravityDamping: 1, gasPerEvlwi: 0.035, slopeScale: 1 });
+    expect(DEFAULT_CALIBRATION).toMatchObject({ gasPerEvlwi: 0.035, slopeScale: 1 });
   });
 
-  it('las constantes de tiempo: 15 min de subida y 180 min de bajada', () => {
+  it('las constantes de tiempo: 15 min de subida y 500 min de bajada', () => {
     expect(relaxExcess([0], [10], 900)[0]).toBeCloseTo(6.321206, 5);
-    expect(relaxExcess([10], [0], 10800)[0]).toBeCloseTo(3.678794, 5);
+    expect(relaxExcess([10], [0], 10800)[0]).toBeCloseTo(6.976763, 5);
+    // la de bajada se puede barrer sin recompilar (la calibración), que es como se volvió a medir contra Cortellaro
+    expect(relaxExcess([10], [0], 10800, { ...DEFAULT_CALIBRATION, tauDownMin: 180 })[0]).toBeCloseTo(3.678794, 5);
   });
 });
 

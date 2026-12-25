@@ -44,14 +44,14 @@ import { RESPIRATORY_INVERSE } from '../deformation';
 import { ORGAN_MODULES } from '../organs';
 import { RIB_TABLE_BASE } from '../organs/ribcage';
 import { HILUM_VESSELS_GLSL } from '../organs/vessels';
-import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from '../organs/subpleural';
+import { LUNG_FILL_BASE, LUNG_FILL_GLSL, LUNG_FILL_TEXELS } from '../organs/lungFill';
 import { MAX_RIBS, SCENE_UNIFORMS_GLSL } from './sceneUniforms';
 
 export const SCENE_TEX_W = 256;
 /** Primer téxel de la tabla de compresión de la sonda (decisión 63): sin tubos, el primero de la textura. */
 export const COMPRESSION_BASE = 0;
 if (RIB_TABLE_BASE < COMPRESSION_BASE + PROBE_COMPRESSION.nodes) throw new Error('la tabla costal pisa la de la compresión');
-export const SCENE_TEX_H = Math.ceil((SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS) / SCENE_TEX_W);
+export const SCENE_TEX_H = Math.ceil((LUNG_FILL_BASE + LUNG_FILL_TEXELS) / SCENE_TEX_W);
 export { MAX_RIBS } from './sceneUniforms';
 
 const TISSUE_DEFINES = Object.entries(TISSUE_GLSL_NAME)
@@ -202,6 +202,9 @@ float sdDome(vec3 p, out vec3 n) {
 // Módulos de órgano (anatomy/organs/*): gemelos GLSL de sus funciones TS
 ${ORGAN_MODULES.map((o) => o.glsl).join('\n')}
 
+// Lo que ocupa el sitio del aire: líquido pleural y pulmón sin aire (organs/lungFill.ts)
+float insideWallMm(vec3 m);
+${LUNG_FILL_GLSL}
 // Los vasos del hilio (lus-sim, decisión 46: organs/vessels.ts)
 ${HILUM_VESSELS_GLSL}
 
@@ -410,8 +413,8 @@ float organSurfaceSd(vec3 m, bool spleen) {
   return -min(min(-d, dDia), wallSide);
 }
 
-// withCurtain = false: sin la cortina (decisión 61), lo de detrás de la lámina; gemelo classify(m, cal, false)
-Cls classifyWith(vec3 m, bool withCurtain) {
+// La anatomía sana. withCurtain = false: sin la cortina (decisión 61), lo de detrás de la lámina; gemelo classify(m, cal, false)
+Cls classifyAired(vec3 m, bool withCurtain) {
   Cls c;
   float depth;
   vec3 tn;
@@ -494,6 +497,56 @@ Cls classifyWith(vec3 m, bool withCurtain) {
   return c;
 }
 
+// Lo que ocupa el sitio del aire (organs/lungFill.ts; gemelo: classifyFilled de AnatomyScene): donde la anatomía sana pone pulmón,
+// líquido pleural o pulmón sin aire; y bajo el borde del pulmón, el líquido del seno costofrénico, que aparta el diafragma
+void classifyFilled(vec3 m, inout Cls c) {
+  float inside = insideWallMm(m);
+  if (inside < 0.0) return;
+  bool wet = LF_MAX_FLUID > 0.0;
+  if (c.tissue == T_LUNG) {
+    bool near = inside <= LF_MAX_AIRLESS + LF_MAX_FLUID + LF_LIP * LB_LUNG_CAP;
+    bool low = wet && m.z <= uCurtain.w + LF_MAX_FLUID + LF_MAX_AIRLESS + LF_LIP * LB_LUNG_CAP;
+    if (!near && !low) return;
+    float fluid = wet ? pleuralFluidMm(m) : 0.0;
+    vec3 dn = vec3(0.0, 0.0, -1.0);
+    float u = wallArc(m);
+    // sobre la cúpula; la lámina de la cortina que baja delante de ella solo mira la pared, y donde el seno ya la ha apartado no
+    // hay cúpula entre los dos líquidos
+    float d = low ? sdDome(m, dn) : -1e3;
+    float over = d < 0.0 && (fluid <= 0.0 || inside >= sulcusFluidMm(fluid, m.z, lungBorderAt(u).y)) ? -d : 1e3;
+    vec3 q = lungFillQuery(m, u, inside, over, fluid);
+    c.bd = max(0.0, min(c.bd, q.y));
+    if (q.x < 0.5) return;
+    c.tissue = q.x > 1.5 ? T_PLEURAL_FLUID : T_AIRLESS;
+    c.iface = IF_PLEURAL_FACE; c.ifd = q.z;
+    c.n = inside <= over ? wallInnerNormal(m) : dn;
+    return;
+  }
+  if (!wet || c.tissue == T_VERTEBRA) return;
+  float fluid = pleuralFluidMm(m);
+  if (fluid <= 0.0 || inside > fluid + zoaThicknessMm(uResp.x) + LF_FLUID_LIP * BOWEL_BD_CAP_MM) return;
+  vec3 dn;
+  float below = sdDome(m, dn);
+  if (below < 0.0) return;
+  float zR = lungBorderAt(wallArc(m)).y;
+  vec3 q = sulcusQuery(fluid, m.z, zR, inside, below);
+  if (q.x < 0.5) { c.bd = max(0.0, min(c.bd, q.y)); return; }
+  c.bd = q.y; c.iface = IF_PLEURAL_FACE; c.ifd = q.z; c.kc = 0.0; c.vessel = -1;
+  c.tissue = q.x < 2.5 ? T_PLEURAL_FLUID : T_DIAPHRAGM;
+  // la normal de su cara: la pared o el diafragma apartado, que se separa de ella con la pendiente del líquido (el gradiente, sin
+  // normalizar: faceGradient pasa la distancia a la de su normal)
+  c.n = wallInnerNormal(m);
+  if (q.x < 2.5 && q.z == inside) return;
+  float r = fluid / max((m.z - zR) * LF_SULCUS, 1e-3);
+  float r4 = r * r * r * r;
+  c.n += pow(1.0 + r4, -1.25) * (pleuralFluidSlope(m) + vec3(0.0, 0.0, r * r4 * LF_SULCUS));
+}
+Cls classifyWith(vec3 m, bool withCurtain) {
+  Cls c = classifyAired(m, withCurtain);
+  if (LF_MAX_AIRLESS + LF_MAX_FLUID > 0.0) classifyFilled(m, c);
+  return c;
+}
+
 Cls classify(vec3 m) { return classifyWith(m, true); }
 
 // Distancia de la cúpula sin su normal (el gradiente numérico de faceGradient)
@@ -524,7 +577,7 @@ vec4 faceGradient(Cls c, vec3 m) {
   if (c.tissue == T_DIAPHRAGM && c.kc > 0.5) {
     // la cara abdominal de la ZOA (decisión 18): la de su lámina, paralela a la pared
     sel = 0;
-  } else if (c.tissue == T_DIAPHRAGM) {
+  } else if (c.tissue == T_DIAPHRAGM && c.iface != IF_PLEURAL_FACE) {
     sel = 1;
   } else if (c.iface == IF_LIVER_CAPSULE || c.iface == IF_SPLEEN_CAPSULE) {
     // lus-sim (decisión 37): las cápsulas del hígado y del bazo, la distancia que decide la clasificación en su cara
@@ -540,7 +593,9 @@ vec4 faceGradient(Cls c, vec3 m) {
     // organs/ribcage.ts: la que contiene el punto o el hueso más cercano)
     sel = 4;
   } else {
-    // tejidos sin cara (normal unitaria)
+    // tejidos sin cara (normal unitaria) y las caras del líquido pleural y del pulmón sin aire (organs/lungFill.ts): el gradiente
+    // que ya da la clasificación. Van por aquí y no con una salida propia: la pasada B no tiene margen, y con algo más de código la
+    // GPU de Apple (ANGLE sobre Metal) deja muestras sueltas al azar, distintas en cada cuadro del mismo instante (e2e/lesiones.spec.ts)
     float l = length(c.n);
     return l > 0.0 ? vec4(c.n / l, l) : vec4(0.0, 1.0, 0.0, 1.0);
   }

@@ -47,7 +47,7 @@ test('modo M a la cadencia del reloj: 5 columnas por cuadro y la orilla de mar e
   // real: 0,73 frente a 0,27 con 300 columnas)
   expect(r.wallCorrelation, tag).toBeGreaterThan(0.6);
   expect(r.lungCorrelation, tag).toBeLessThan(r.wallCorrelation - 0.3);
-  // F-T10: la decorrelación empieza bajo la pleura, hoy 1–3 mm por debajo (GPU real: 1,22; la meta, ±1 mm, aún no se cumple)
+  // F-T10: la decorrelación empieza bajo la pleura, hoy 1–3 mm por debajo (GPU real: 1,35; la meta, ±1 mm, aún no se cumple)
   expect(r.onsetMinusPleuraMm, tag).toBeGreaterThan(1);
   expect(r.onsetMinusPleuraMm, tag).toBeLessThan(3);
   expect(errors).toEqual([]);

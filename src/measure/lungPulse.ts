@@ -101,9 +101,11 @@ export function rowLagCorrelation(columns: readonly MColumn[], times: readonly n
 /**
  * Profundidad (mm) a la que empieza la decorrelación temporal (F-T10): la primera fila, desde la cara, cuya correlación
  * (`rowLagCorrelation`) baja de `threshold` y se queda por debajo en las `run` filas siguientes; NaN si ninguna. Las filas
- * por encima de `fromMm` (el transitorio de la cara) no cuentan.
+ * por encima de `fromMm` (el transitorio de la cara) no cuentan. `run` es 6 porque la correlación de una fila usa sus 5 vecinas
+ * (`halfRows` 2): una sola fila que cambia, como la junta oscura de 0,7 mm entre el músculo y la pleura, baja hasta 5 seguidas y
+ * no es el inicio de la arena.
  */
-export function decorrelationOnsetMm(rowCorr: readonly number[], depthMm: number, threshold = 0.5, run = 3, fromMm = 2): number {
+export function decorrelationOnsetMm(rowCorr: readonly number[], depthMm: number, threshold = 0.5, run = 6, fromMm = 2): number {
   const n = rowCorr.length;
   for (let r = 0; r + run <= n; r++) {
     const d = ((r + 0.5) / n) * depthMm;

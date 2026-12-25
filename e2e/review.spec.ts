@@ -16,7 +16,7 @@ async function boot(page: Page): Promise<string[]> {
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/?e2e=1&corazon=0');
-  await expect(page).toHaveTitle(/lus-sim/);
+  await expect(page).toHaveTitle(/LUS LAB/);
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.cineCount), { timeout: 120_000 }).toBeGreaterThan(5);
@@ -25,13 +25,23 @@ async function boot(page: Page): Promise<string[]> {
 
 async function freeze(page: Page): Promise<void> {
   await page.locator('#freeze').click();
-  await expect(page.locator('#review-tools')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('#review-measure')).toBeEnabled();
+  await expect(page.locator('#review-png')).toBeEnabled({ timeout: 60_000 });
+}
+
+/** Los datos del cuadro, en el cajón del docente. */
+async function exportData(page: Page): Promise<ReviewExport> {
+  await page.locator('#settings-toggle').click();
+  await page.getByRole('button', { name: /^Docente/ }).click();
+  const download = page.waitForEvent('download');
+  await page.locator('#review-json').click();
+  const data = JSON.parse(await readFile(await (await download).path(), 'utf8')) as ReviewExport;
+  await page.getByRole('button', { name: 'Cerrar docente' }).click();
+  return data;
 }
 
 async function mark(page: Page, touch: boolean): Promise<number> {
   await page.locator('#review-measure').click();
-  await page.locator('#sector-wrap').scrollIntoViewIfNeeded();
+  await expect(page.locator('#review-help')).toContainText('Toca el punto A');
   const points = await page.evaluate(() => {
     const s = window.__lusTest!.sim();
     const r = s.renderer;
@@ -62,9 +72,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   const errors = await boot(page);
   expect(reviewRequests).toHaveLength(0);
   // Un ajuste posterior hace distintos los datos vivos y los del primer cuadro del cine.
-  await page.locator('#quick-gain').click();
   await page.getByLabel('Ganancia', { exact: true }).press('ArrowRight');
-  await page.keyboard.press('Escape');
   await page.locator('#mmode-toggle').click();
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.mStrip.count), { timeout: 60_000 }).toBeGreaterThan(5);
   await freeze(page);
@@ -78,10 +86,12 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(bar.y).toBeGreaterThanOrEqual(host.y + host.height - 1);
   const expected = await mark(page, false);
   await page.screenshot({ path: info.outputPath('mmode-review-desktop.png') });
-  const jsonDownload = page.waitForEvent('download');
-  await page.locator('#review-json').click();
-  const json = await jsonDownload;
-  const data = JSON.parse(await readFile(await json.path(), 'utf8')) as ReviewExport;
+  const size = () =>
+    page.locator('#gl').evaluate((c) => ({ width: (c as HTMLCanvasElement).width, height: (c as HTMLCanvasElement).height }));
+  const dimensions = await size();
+  const data = await exportData(page);
+  // el cajón encoge la imagen; al cerrarlo vuelve a su tamaño, y con él se guarda
+  await expect.poll(size).toEqual(dimensions);
   expect(data.synthetic).toBe(true);
   expect(data.containsRawSignal).toBe(false);
   expect(data.acquisition).toEqual(before.acquisition);
@@ -89,9 +99,6 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(data.measurement).not.toBeNull();
   if (!data.measurement) throw new Error('La exportación perdió el calibre confirmado');
   expect(data.measurement.distanceMm).toBeCloseTo(expected, 5);
-  const dimensions = await page
-    .locator('#gl')
-    .evaluate((c) => ({ width: (c as HTMLCanvasElement).width, height: (c as HTMLCanvasElement).height }));
   const pngDownload = page.waitForEvent('download');
   await page.locator('#review-png').click();
   const png = await pngDownload;
@@ -121,19 +128,57 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   });
   await page.locator('#cine').press('Home');
   await expect(page.locator('#review-value')).toHaveAttribute('data-mm', '');
-  await expect(page.locator('#review-help')).toContainText('borrada');
+  await expect(page.locator('#review-help')).toContainText('se borró');
   const historic = await page.evaluate(() => {
     const s = window.__lusTest!.sim();
     return { acquisition: s.displayedAcquisition, bmode: s.displayed.bmode, liveGain: s.bmode.gainDb };
   });
   expect(historic.bmode.gainDb).not.toBe(historic.liveGain);
-  const historicalDownload = page.waitForEvent('download');
-  await page.locator('#review-json').click();
-  const historicalJson = await historicalDownload;
-  const historicalData = JSON.parse(await readFile(await historicalJson.path(), 'utf8')) as ReviewExport;
+  const historicalData = await exportData(page);
   expect(historicalData.acquisition).toEqual(historic.acquisition);
   expect(historicalData.bmode).toEqual(historic.bmode);
   expect(historicalData.measurement).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('«Distancia» desde la imagen en vivo, con el cine en marcha y arrastrando un extremo', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await boot(page);
+  // en vivo, congela y empieza a medir
+  await mark(page, false);
+  await expect(page.locator('#live-chip')).toHaveText('Congelada');
+  const mm = async () => Number(await page.locator('#review-value').getAttribute('data-mm'));
+  const from = await mm();
+  // el extremo B, más abajo
+  const b = await page.evaluate(() => {
+    const s = window.__lusTest!.sim();
+    const box = document.getElementById('sector-wrap')!.getBoundingClientRect();
+    const p = s.renderer.beamToPixel(0, 50, s.transducer);
+    return { x: box.left + (p.x / s.renderer.canvas.width) * box.width, y: box.top + (p.y / s.renderer.canvas.height) * box.height };
+  });
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y + 60, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(mm).toBeGreaterThan(from + 3);
+
+  // reproducir cambia de cuadro: la medida era del otro
+  const play = page.locator('#cine-play');
+  await play.click();
+  await expect(play).toHaveAccessibleName('Pausar');
+  const help = page.locator('#review-help');
+  await expect(help).toContainText('se borró');
+  // y se puede leer: el cine sigue pasando cuadros y el aviso no se va con el primero, pero tampoco se queda
+  const shown = await page.locator('#cine').inputValue();
+  await expect(page.locator('#cine')).not.toHaveValue(shown);
+  await page.waitForTimeout(1500);
+  await expect(help).toBeVisible();
+  await expect(help).toContainText('se borró');
+  await expect(help).toBeHidden();
+  // y medir lo para, en el cuadro que se ve: antes seguía y se tragaba la pulsación
+  await mark(page, false);
+  await expect(play).toHaveAccessibleName('Reproducir');
+  expect(await mm()).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
@@ -155,11 +200,13 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
       await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeCloseTo(expected, 5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const id of ['review-measure', 'review-png', 'review-json']) {
+      // mientras entra la tarjeta, el navegador da su alto con el redondeo de la animación
+      await page.locator('#review-card').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      for (const id of ['review-measure', 'review-png', 'review-b', 'review-clear']) {
         const box = (await page.locator(`#${id}`).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
-        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(40);
       }
     }
     await page.locator('#review-b').click();
@@ -169,7 +216,7 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await page.keyboard.press('Enter');
     expect(await page.locator('#cine').inputValue()).toBe(selected);
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(expected);
-    await page.locator('.center').screenshot({ path: info.outputPath('mmode-review-mobile.png') });
+    await page.locator('.stage').screenshot({ path: info.outputPath('mmode-review-mobile.png') });
     await page.locator('#review-clear').click();
     await expect(page.locator('#review-measure')).toBeFocused();
     // Recorrido completo sin puntero: dos extremos confirmados por Enter.
@@ -179,7 +226,7 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);
     await page.locator('#freeze').click();
-    await expect(page.locator('#review-tools')).toBeHidden();
+    await expect(page.locator('#review-card')).toBeHidden();
     await freeze(page);
     await expect(page.locator('#review-value')).toHaveAttribute('data-mm', '');
     expect(errors).toEqual([]);

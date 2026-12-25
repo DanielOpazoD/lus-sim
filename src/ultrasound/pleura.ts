@@ -4,8 +4,10 @@ import { IFACE_SHIFT_MM, interfaceEchoField, roughnessCoherence } from './interf
 import { NORMAL_CALIBRATION } from './normalCalibration';
 import { RECEIVER_NOISE, glslFloat } from './receiver';
 import { scattererField } from './speckleField';
+import { BRONCHOGRAM_GLSL } from '../anatomy/organs/bronchogram';
 import { SUBPLEURAL_GLSL } from '../anatomy/organs/subpleural';
 import { B_LINES_GLSL } from './bLines';
+import { LUNG_SURFACE_GLSL } from './lungSurface';
 
 /**
  * Pleura parietal y cortina pulmonar (decisión 61): lo que la pasada B dibuja bajo la pared cuando el haz
@@ -54,7 +56,7 @@ import { B_LINES_GLSL } from './bLines';
 export const PLEURA_RP = interfaceReflectivity(Interface.PleuraWall);
 /**
  * Reflexión efectiva de amplitud de la cara de la sonda y la piel, R_t: fija la ganancia de cada ida
- * y vuelta de la reverberación (líneas A y copias directas de la pared). Estimación heredada; valor,
+ * y vuelta de la reverberación (líneas A y copias directas de la pared). Estimación; valor,
  * rango y fundamento en `normalCalibration.ts`, compartidos por este gemelo y el GLSL.
  */
 export const PLEURA_RT = NORMAL_CALIBRATION.params.pleuraRt.value;
@@ -78,11 +80,15 @@ export const CURTAIN_CONTIGUOUS_SEGMENTS = 1;
 /** Fracción de aire por debajo de la cual la línea no tiene cortina (y por encima de 1 − esto, ni tejido detrás). */
 export const CURTAIN_MIN_AIR = 1e-3;
 /**
- * Deslizamiento: nivel mostrado junto a la pleura respecto al moteado del hígado a esa profundidad (dB) [ESTIMADO −8 a
- * −12]. El tope del rango: su grano alargado sostiene la anisotropía de la neblina (gemelo: 2,57 con −8; 2,50 con −9).
+ * Deslizamiento: nivel mostrado junto a la pleura respecto al moteado del hígado a esa profundidad (dB) [ESTIMADO −12 a 0].
+ * Este campo hace de neblina subpleural, que en la realidad es el espejo de la pared en la pleura (decisión 41): su nivel lo
+ * acota la propia pared. Dos reflexiones en el pulmón inflado (0,1–0,2 MRayl) pierden 2,3–4,7 dB, así que la neblina va esos dB
+ * por debajo de la pared. Con 0 queda 1,3, 3,3 y 6,7 dB por debajo en las tres vistas de medida (mediana 3,3; GPU real,
+ * `truthLevelsDb`); con −8, el valor anterior, 8,7–12,9: bajo la pleura no se veía casi nada. El rango de antes, −12 a −8, era una
+ * estimación sin fuente; por encima de 0 la neblina alcanzaría a la pared, que ningún espejo puede.
  */
-export const SLIDING_DB = -8;
-export const SLIDING_DB_RANGE = [-12, -8] as const;
+export const SLIDING_DB = 0;
+export const SLIDING_DB_RANGE = [-12, 0] as const;
 /**
  * Ganancia coherente (dB) que las pasadas C y D dan al campo del deslizamiento sobre la que dan al moteado del
  * hígado: su grano es más largo que la PSF (3 mm a lo largo de la pleura frente a ~1,4 mm de FWHM lateral),
@@ -407,7 +413,7 @@ export const PLEURA_CAP_GLSL = /* glsl */ `
 float pleuraCapMm(float D, float step) { return (max(ceil(D / step - 0.5) - 1.0, 0.0) + 0.5) * step; }
 `;
 
-export const PLEURA_GLSL = /* glsl */ `${CURTAIN_AIR_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}
+export const PLEURA_GLSL = /* glsl */ `${CURTAIN_AIR_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}${BRONCHOGRAM_GLSL}${LUNG_SURFACE_GLSL}
 uniform sampler2D uTrans2; // A o2: rayo único (x la mirada 0, y la dirigida): tope de la transmisión sin la lámina
 const float PLEURA_RP = ${glslFloat(PLEURA_RP)};
 uniform float uPleuraRt; // R_t (normalCalibration.ts); el barrido de calibración la cambia
@@ -461,6 +467,8 @@ vec2 mediumField(vec3 p, vec3 dir, float r, float se, bool withCurtain) {
   vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
   float clump = uTissueClump4[c.tissue / 4][c.tissue % 4];
   if (clump > 0.0) field *= anchoredClump(m, se, clump, float(c.tissue) * TISSUE_SALT_STEP);
+  // el pulmón sin aire y los bronquios con aire que lo cruzan (organs/bronchogram.ts), anclados al pulmón
+  if (c.tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m));
   return field + vec2(interfaceEcho(c, m, dir, r, se, w), 0.0);
 }
 // La pared que copia la serie (decisión 61) en p, con el camino en dir: el prefijo de la pared de classify (piel,
@@ -480,7 +488,11 @@ vec2 wallField(vec3 p, vec3 dir, float se, Warp w) {
   vec3 tn;
   float wallMm;
   float wallU;
-  if (!classifyWall(m, c, depth, tn, wallMm, wallU)) { c.tissue = T_FAT; c.n = tn; }
+  if (!classifyWall(m, c, depth, tn, wallMm, wallU)) {
+    // más hondo que la pared solo hay copia si algo aparta el pulmón de ella (organs/lungFill.ts): líquido, anecoico
+    if (-depth - wallMm > 1.0) return vec2(0.0);
+    c.tissue = T_FAT; c.n = tn;
+  }
   vec2 field = fieldForBase(m, se, c.tissue, normalize(p - uCurvC), w);
   float clump = uTissueClump4[c.tissue / 4][c.tissue % 4];
   if (clump > 0.0) field *= anchoredClump(m, se, clump, float(c.tissue) * TISSUE_SALT_STEP);

@@ -1,23 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnatomyScene } from '../anatomy/scene';
-import { torsoSkinPoint } from '../anatomy/primitives';
-import type { Vec3 } from '../core/vec3';
-import { defaultPatient } from '../physiology/patientState';
-import { clampPose, defaultPose, type PatientPosition } from '../probe/probe';
-import { bindThoraxInput } from '../ui/thorax/input';
+import { bindGestures } from '../ui/thorax/input';
 
 type Handler = (event: never) => void;
+/** Un lienzo de mentira: oyentes, captura del puntero y atributos. */
 class Target {
   readonly handlers = new Map<string, Set<Handler>>();
   readonly captured = new Set<number>();
+  readonly dataset: Record<string, string> = {};
   clientHeight = 240;
-  addEventListener(type: string, handler: Handler): void {
+  addEventListener(type: string, handler: Handler, options?: { signal?: AbortSignal }): void {
     if (!this.handlers.has(type)) this.handlers.set(type, new Set());
     this.handlers.get(type)!.add(handler);
+    options?.signal?.addEventListener('abort', () => this.handlers.get(type)!.delete(handler));
   }
-  removeEventListener(type: string, handler: Handler): void {
-    this.handlers.get(type)?.delete(handler);
+  removeAttribute(): void {
+    delete this.dataset['gesture'];
   }
+  focus(): void {}
   setPointerCapture(id: number): void {
     this.captured.add(id);
   }
@@ -27,246 +26,181 @@ class Target {
   releasePointerCapture(id: number): void {
     this.captured.delete(id);
   }
-  fire(type: string, event: Record<string, unknown> = {}): void {
-    for (const handler of this.handlers.get(type) ?? [])
-      handler({
-        pointerId: 1,
-        button: 0,
-        clientX: 10,
-        clientY: 10,
-        preventDefault: () => undefined,
-        ...event,
-      } as never);
+  get listeners(): number {
+    return [...this.handlers.values()].reduce((n, set) => n + set.size, 0);
+  }
+  fire(type: string, event: Record<string, unknown> = {}): { prevented: boolean } {
+    const out = { prevented: false };
+    const full = { pointerId: 1, button: 0, pointerType: 'mouse', clientX: 10, clientY: 10, timeStamp: 0, deltaMode: 0, ...event };
+    for (const handler of [...(this.handlers.get(type) ?? [])]) handler({ ...full, preventDefault: () => (out.prevented = true) } as never);
+    return out;
   }
 }
 
-function setup() {
+function setup({ probe = [100, 100] as [number, number], frozen = false, zoomable = true } = {}) {
   const win = new Target();
   vi.stubGlobal('window', win);
   const canvas = new Target();
-  const scene = new AnatomyScene(defaultPatient());
-  const state = {
-    pose: defaultPose(),
-    mode: 'move' as 'move' | 'orient',
-    frozen: false,
-    point: torsoSkinPoint(1.15 * Math.PI, 50, scene.torso) as Vec3 | 'probe' | 'blocked' | null,
-    contact: null as [number, number] | null,
-    picked: [] as number[][],
-    orbits: [] as number[][],
-    unavailable: 0,
-    position: 'supine' as PatientPosition,
-  };
-  const dispose = bindThoraxInput(canvas as unknown as HTMLCanvasElement, {
-    getPose: () => state.pose,
-    getTorso: () => scene.torso,
-    getPosition: () => state.position,
-    setPose: (p) => {
-      state.pose = clampPose(p, state.position);
+  const log: string[] = [];
+  const state = { frozen, zoomable };
+  const at = (name: string) => (x: number, y: number) => void log.push(`${name} ${Math.round(x)},${Math.round(y)}`);
+  const binding = bindGestures(canvas as unknown as HTMLElement, {
+    onProbe: (x, y, reach) => Math.hypot(x - probe[0], y - probe[1]) <= reach,
+    grab: (x, y) => {
+      log.push(`${state.frozen ? 'congelada' : 'agarra'} ${x},${y}`);
+      return !state.frozen;
     },
-    frozen: () => state.frozen,
-    mode: () => state.mode,
-    pick: (x, y) => {
-      state.picked.push([x, y]);
-      return state.point;
+    drag: at('mueve'),
+    drop: () => void log.push('suelta'),
+    orbit: (dx, dy) => void ((dx || dy) && log.push(`gira ${dx},${dy}`)),
+    fling: (vx, vy) => void log.push(`inercia ${vx.toFixed(2)},${vy.toFixed(2)}`),
+    tap: at('toca'),
+    doubleTap: at('dos toques'),
+    zoom: (factor) => {
+      log.push(`acerca ${factor.toFixed(2)}`);
+      return state.zoomable;
     },
-    contact: () => state.contact,
-    orbit: (dx, dy) => {
-      state.orbits.push([dx, dy]);
-    },
-    unavailable: () => {
-      state.unavailable++;
-    },
+    hover: (over) => void log.push(over ? 'encima' : 'fuera'),
   });
-  return { win, canvas, scene, state, dispose };
+  const take = () => log.splice(0);
+  return { win, canvas, state, binding, take };
 }
-
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Gestos del navegador del tórax', () => {
-  it('coloca y desliza con un puntero capturado; no acepta un segundo arrastre simultáneo', () => {
-    const { canvas, scene, state, dispose } = setup();
-    canvas.fire('pointerdown');
-    expect(state.pose.phi).toBeCloseTo(1.15 * Math.PI, 12);
-    expect(canvas.captured.has(1)).toBe(true);
-    state.point = torsoSkinPoint(0.25 * Math.PI, 80, scene.torso);
-    canvas.fire('pointerdown', { pointerId: 2 });
-    canvas.fire('pointermove', { pointerId: 2 });
-    expect(state.pose.z).toBe(50);
-    canvas.fire('pointermove');
-    expect([state.pose.phi, state.pose.z]).toEqual([0.25 * Math.PI, 80]);
-    canvas.fire('pointerup');
-    expect(canvas.captured.size).toBe(0);
-    dispose();
-  });
-
-  it('zona posterior no alcanzable deja la sonda donde estaba y avisa', () => {
-    const { canvas, scene, state, dispose } = setup();
-    const before = state.pose;
-    state.point = torsoSkinPoint(-Math.PI / 2, 50, scene.torso);
-    canvas.fire('pointerdown');
-    expect(state.pose).toEqual(before);
-    expect(state.unavailable).toBe(1);
-    dispose();
-  });
-
-  it('sentado (decisión 33) la misma espalda es alcanzable: el arrastre llega a la línea media posterior y la cruza', () => {
-    const { canvas, scene, state, dispose } = setup();
-    state.position = 'sitting';
-    state.point = torsoSkinPoint(1.3776 * Math.PI, 18.4, scene.torso);
-    canvas.fire('pointerdown');
-    expect(state.pose.phi).toBeCloseTo(1.3776 * Math.PI, 12);
-    expect(state.pose.z).toBeCloseTo(18.4, 9);
-    for (const phi of [1.49 * Math.PI, -0.49 * Math.PI, -0.4 * Math.PI]) {
-      state.point = torsoSkinPoint(phi, 18.4, scene.torso);
-      canvas.fire('pointermove', { clientX: 20 });
-      expect(state.pose.phi).toBeCloseTo(phi, 12);
-    }
-    canvas.fire('pointerup');
-    expect(state.unavailable).toBe(0);
-    dispose();
-  });
-
-  it('Orientar cambia ángulos, usa ajuste fino y permite rotar con rueda', () => {
-    const { canvas, state, dispose } = setup();
-    state.mode = 'orient';
-    canvas.fire('pointerdown');
-    canvas.fire('pointermove', { clientX: 20, clientY: 30 });
-    expect(state.pose.rock).toBeCloseTo(0.04);
-    expect(state.pose.tilt).toBeCloseTo(0.08);
-    canvas.fire('pointermove', { clientX: 30, clientY: 40, shiftKey: true });
-    expect(state.pose.rock).toBeCloseTo(0.05);
-    expect(state.pose.tilt).toBeCloseTo(0.09);
-    const prevented = vi.fn();
-    canvas.fire('wheel', { deltaY: 1, deltaMode: 1, preventDefault: prevented });
-    expect(state.pose.yaw).toBeCloseTo(16 * 0.0015);
-    expect(prevented).toHaveBeenCalledOnce();
-    state.mode = 'move';
-    canvas.fire('wheel', { deltaY: 200, deltaMode: 0, preventDefault: prevented });
-    expect(prevented).toHaveBeenCalledOnce();
-    dispose();
-  });
-
-  it('fondo o Alt giran la cámara; congelar bloquea la sonda también durante un arrastre', () => {
-    const { canvas, state, dispose } = setup();
-    const before = state.pose;
-    canvas.fire('pointerdown', { altKey: true });
-    canvas.fire('pointermove', { clientX: 20, clientY: 25 });
-    expect(state.orbits).toEqual([[10, 15]]);
-    expect(state.pose).toEqual(before);
-    canvas.fire('pointerup');
-    state.mode = 'orient';
-    canvas.fire('pointerdown');
-    state.frozen = true;
-    canvas.fire('pointermove', { clientX: 100, clientY: 100 });
-    canvas.fire('wheel', { deltaY: 200, deltaMode: 0 });
-    expect(state.pose).toEqual(before);
-    canvas.fire('pointerup');
-    canvas.fire('pointerdown');
-    canvas.fire('pointermove', { clientX: 30, clientY: 40 });
-    expect(state.orbits).toEqual([
-      [10, 15],
-      [20, 30],
-    ]);
-    dispose();
-  });
-
-  it('cancelación, blur y dispose sueltan captura y oyentes sin seguir moviendo la sonda', () => {
-    const { canvas, win, state, dispose } = setup();
-    state.point = null;
-    canvas.fire('pointerdown');
-    canvas.fire('pointercancel');
-    canvas.fire('pointermove', { clientX: 20 });
-    expect(state.orbits).toEqual([]);
-    canvas.fire('pointerdown');
-    win.fire('blur');
-    expect(canvas.captured.size).toBe(0);
-    canvas.fire('pointermove', { clientX: 20 });
-    expect(state.orbits).toEqual([]);
-    dispose();
-    for (const handlers of canvas.handlers.values()) expect(handlers.size).toBe(0);
-    for (const handlers of win.handlers.values()) expect(handlers.size).toBe(0);
-  });
-  it('el cuerpo de contexto bloquea la selección y no inicia un arrastre a través de él', () => {
-    const { canvas, state, dispose } = setup();
-    const before = state.pose;
-    state.point = 'blocked';
-    canvas.fire('pointerdown');
-    canvas.fire('pointermove', { clientX: 35 });
-    expect(state.pose).toEqual(before);
-    expect(state.unavailable).toBe(1);
-    expect(canvas.captured.size).toBe(0);
-    expect(state.orbits).toEqual([]);
-    dispose();
-  });
-  it('agarrar la sonda no la teletransporta; el arrastre continúa sobre piel válida', () => {
-    const { canvas, scene, state, dispose } = setup();
-    const before = state.pose;
-    state.point = 'probe';
-    canvas.fire('pointerdown');
-    expect(state.pose).toEqual(before);
-    state.point = torsoSkinPoint(0.4 * Math.PI, 40, scene.torso);
-    canvas.fire('pointermove');
-    expect(state.pose.z).toBe(40);
-    dispose();
-  });
-  it('agarrada por el mango, la sonda sigue al cursor desde donde toca la piel, sin saltar bajo él', () => {
-    const { canvas, scene, state, dispose } = setup();
-    state.point = 'probe';
-    state.contact = [40, 90];
-    canvas.fire('pointerdown', { clientX: 60, clientY: 20 }); // 20 px a la derecha y 70 sobre el contacto
-    state.point = torsoSkinPoint(0.4 * Math.PI, 40, scene.torso);
-    canvas.fire('pointermove', { clientX: 61, clientY: 22 });
-    canvas.fire('pointermove', { clientX: 65, clientY: 30 });
-    expect(state.picked.slice(1)).toEqual([
-      [41, 92],
-      [45, 100],
-    ]);
-    canvas.fire('pointerup');
-    // un clic en la piel libre sí la lleva bajo el cursor, y arrastra desde ahí
-    state.picked.length = 0;
+describe('Gestos sobre el tórax 3D', () => {
+  it('empezando en la sonda, la mueve; empezando en otra parte, gira la vista y nunca la sonda', () => {
+    const { canvas, take, binding } = setup();
+    canvas.fire('pointerdown', { clientX: 112, clientY: 100 });
+    expect(binding.dragging).toBe(true);
+    canvas.fire('pointermove', { clientX: 140, clientY: 90 });
+    canvas.fire('pointerup', { clientX: 140, clientY: 90, timeStamp: 900 });
+    expect(take()).toEqual(['agarra 112,100', 'mueve 140,90', 'suelta']);
     canvas.fire('pointerdown', { clientX: 200, clientY: 100 });
-    canvas.fire('pointermove', { clientX: 210, clientY: 110 });
-    expect(state.picked).toEqual([
-      [200, 100],
-      [210, 110],
-    ]);
-    canvas.fire('pointerup');
-    // con el contacto tapado por el tronco no hay punto visible: se sigue el cursor
-    state.picked.length = 0;
-    state.point = 'probe';
-    state.contact = null;
-    canvas.fire('pointerdown', { clientX: 60, clientY: 20 });
-    canvas.fire('pointermove', { clientX: 61, clientY: 22 });
-    expect(state.picked[1]).toEqual([61, 22]);
-    dispose();
+    canvas.fire('pointermove', { clientX: 230, clientY: 104, timeStamp: 400 });
+    canvas.fire('pointermove', { clientX: 240, clientY: 104, timeStamp: 460 });
+    canvas.fire('pointerup', { clientX: 240, clientY: 104, timeStamp: 1000 });
+    expect(take()).toEqual(['gira 30,4', 'gira 10,0']);
   });
-  it('la sincronización puede cancelar al congelar aunque no llegue otro pointermove', () => {
-    const { canvas, state, dispose } = setup();
-    state.mode = 'orient';
-    canvas.fire('pointerdown');
-    state.frozen = true;
-    dispose.cancel();
-    expect(canvas.captured.size).toBe(0);
-    state.frozen = false;
-    const before = state.pose;
-    canvas.fire('pointermove', { clientX: 100 });
-    expect(state.pose).toEqual(before);
-    dispose();
+  it('pasar sobre la sonda durante un giro no la agarra', () => {
+    const { canvas, take } = setup();
+    canvas.fire('pointerdown', { clientX: 200, clientY: 100 });
+    canvas.fire('pointermove', { clientX: 100, clientY: 100, timeStamp: 100 });
+    canvas.fire('pointermove', { clientX: 60, clientY: 100, timeStamp: 200 });
+    expect(take()).toEqual(['gira -100,0', 'gira -40,0']);
   });
-  it('Escape y congelar durante el gesto cancelan sin reactivar un arrastre viejo', () => {
-    const { canvas, win, state, dispose } = setup();
-    state.mode = 'orient';
-    canvas.fire('pointerdown');
-    win.fire('keydown', { key: 'Escape' });
+  it('un toque lleva la sonda; un temblor del dedo sigue siendo un toque; uno largo, no', () => {
+    const { canvas, take } = setup();
+    const finger = { pointerType: 'touch' };
+    canvas.fire('pointerdown', { ...finger, clientX: 200, clientY: 50 });
+    canvas.fire('pointermove', { ...finger, clientX: 206, clientY: 54, timeStamp: 60 });
+    canvas.fire('pointerup', { ...finger, clientX: 206, clientY: 54, timeStamp: 120 });
+    expect(take()).toEqual(['toca 200,50']);
+    canvas.fire('pointerdown', { ...finger, clientX: 200, clientY: 50, timeStamp: 2000 });
+    canvas.fire('pointerup', { ...finger, clientX: 200, clientY: 50, timeStamp: 2700 });
+    expect(take()).toEqual([]);
+  });
+  it('junto a la sonda, un toque también la lleva; un ajuste corto, no', () => {
+    const { canvas, take } = setup();
+    canvas.fire('pointerdown', { pointerType: 'touch', clientX: 130, clientY: 120 });
+    canvas.fire('pointerup', { pointerType: 'touch', clientX: 131, clientY: 120, timeStamp: 90 });
+    expect(take()).toEqual(['agarra 130,120', 'suelta', 'toca 130,120']);
+    canvas.fire('pointerdown', { pointerType: 'touch', clientX: 130, clientY: 120, timeStamp: 1000 });
+    canvas.fire('pointermove', { pointerType: 'touch', clientX: 136, clientY: 120, timeStamp: 1040 });
+    canvas.fire('pointermove', { pointerType: 'touch', clientX: 131, clientY: 120, timeStamp: 1080 });
+    canvas.fire('pointerup', { pointerType: 'touch', clientX: 131, clientY: 120, timeStamp: 1100 });
+    expect(take()).toEqual(['agarra 130,120', 'mueve 136,120', 'mueve 131,120', 'suelta']);
+  });
+  it('dos toques seguidos centran; lejos o tarde son dos toques sueltos', () => {
+    const { win, canvas, take } = setup();
+    const tap = (x: number, t: number) => {
+      canvas.fire('pointerdown', { clientX: x, clientY: 50, timeStamp: t });
+      canvas.fire('pointerup', { clientX: x, clientY: 50, timeStamp: t + 60 });
+    };
+    tap(200, 0);
+    tap(204, 200);
+    expect(take()).toEqual(['toca 200,50', 'dos toques 204,50']);
+    tap(200, 1000);
+    tap(290, 1200);
+    tap(290, 1800);
+    expect(take()).toEqual(['toca 200,50', 'toca 290,50', 'toca 290,50']);
+    // tocar un botón entre medias los separa
+    tap(200, 5000);
+    win.fire('pointerdown', { target: null });
+    tap(200, 5150);
+    expect(take()).toEqual(['toca 200,50', 'toca 200,50']);
+  });
+  it('soltar en movimiento da inercia; parar antes de soltar, no', () => {
+    const { canvas, take } = setup();
+    canvas.fire('pointerdown', { clientX: 200, clientY: 100 });
+    for (let i = 1; i <= 5; i++) canvas.fire('pointermove', { clientX: 200 + 10 * i, clientY: 100, timeStamp: 16 * i });
+    canvas.fire('pointerup', { clientX: 250, clientY: 100, timeStamp: 90 });
+    expect(take().at(-1)).toBe('inercia 0.63,0.00');
+    canvas.fire('pointerdown', { clientX: 200, clientY: 100, timeStamp: 1000 });
+    canvas.fire('pointermove', { clientX: 250, clientY: 100, timeStamp: 1040 });
+    canvas.fire('pointerup', { clientX: 250, clientY: 100, timeStamp: 1400 });
+    expect(take()).toEqual(['gira 50,0']);
+  });
+  it('Alt o el botón derecho giran la vista aunque se empiece sobre la sonda', () => {
+    for (const how of [{ altKey: true }, { button: 2 }]) {
+      const { canvas, take } = setup();
+      canvas.fire('pointerdown', { clientX: 100, clientY: 100, ...how });
+      canvas.fire('pointermove', { clientX: 108, clientY: 100, timeStamp: 20 });
+      expect(take()).toEqual(['gira 8,0']);
+    }
+  });
+  it('con la imagen congelada el mismo arrastre gira la vista y la sonda se queda', () => {
+    const { canvas, take, binding } = setup({ frozen: true });
+    canvas.fire('pointerdown', { clientX: 100, clientY: 100 });
+    canvas.fire('pointermove', { clientX: 130, clientY: 100, timeStamp: 20 });
+    expect(binding.dragging).toBe(false);
+    expect(take()).toEqual(['congelada 100,100', 'gira 30,0']);
+  });
+  it('congelar a medio arrastre, Escape o perder el foco lo sueltan; un movimiento posterior no lo reanuda', () => {
+    for (const stop of ['cancel', 'blur', 'Escape'] as const) {
+      const { win, canvas, take, binding } = setup();
+      canvas.fire('pointerdown', { clientX: 100, clientY: 100 });
+      if (stop === 'cancel') binding.cancel();
+      else win.fire(stop === 'blur' ? 'blur' : 'keydown', { key: stop });
+      canvas.fire('pointermove', { clientX: 180, clientY: 100, buttons: 1 });
+      expect(
+        take().filter((l) => /mueve|gira/.test(l)),
+        stop,
+      ).toEqual([]);
+      expect(canvas.captured.size, stop).toBe(0);
+    }
+  });
+  it('dos dedos acercan y giran, sueltan la sonda y no cuentan como toque; el que queda sigue sin salto', () => {
+    const { canvas, take, binding } = setup();
+    const a = { pointerType: 'touch', pointerId: 1 };
+    const b = { pointerType: 'touch', pointerId: 2 };
+    canvas.fire('pointerdown', { ...a, clientX: 100, clientY: 100 });
+    canvas.fire('pointerdown', { ...b, clientX: 200, clientY: 100 });
+    expect(binding.dragging).toBe(false);
+    canvas.fire('pointermove', { ...b, clientX: 250, clientY: 100 });
+    expect(take()).toEqual(['agarra 100,100', 'suelta', 'acerca 1.50', 'gira 25,0']);
+    canvas.fire('pointerup', { ...b, clientX: 250, clientY: 100, timeStamp: 80 });
+    canvas.fire('pointermove', { ...a, clientX: 104, clientY: 100, timeStamp: 100 });
+    canvas.fire('pointerup', { ...a, clientX: 104, clientY: 100, timeStamp: 200 });
+    expect(take().filter((l) => !l.startsWith('inercia'))).toEqual(['gira 4,0']);
+    // un tercer dedo no entra
+    canvas.fire('pointerdown', { ...a, clientX: 10, clientY: 10 });
+    canvas.fire('pointerdown', { ...b, clientX: 60, clientY: 10 });
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 3, clientX: 100, clientY: 100 });
+    expect(canvas.captured.has(3)).toBe(false);
+  });
+  it('la rueda acerca; en el límite, la página vuelve a desplazarse', () => {
+    const { canvas, state, take } = setup();
+    expect(canvas.fire('wheel', { deltaY: -100 }).prevented).toBe(true);
+    expect(take()).toEqual(['acerca 1.17']);
+    state.zoomable = false;
+    expect(canvas.fire('wheel', { deltaY: 100 }).prevented).toBe(false);
+  });
+  it('al deshacerse no queda ningún oyente ni puntero capturado', () => {
+    const { win, canvas, binding } = setup();
+    expect(canvas.listeners).toBeGreaterThan(6);
+    canvas.fire('pointerdown', { clientX: 100, clientY: 100 });
+    binding.dispose();
+    expect(canvas.listeners + win.listeners).toBe(0);
     expect(canvas.captured.size).toBe(0);
-    canvas.fire('pointerdown');
-    state.frozen = true;
-    canvas.fire('pointermove');
-    expect(canvas.captured.size).toBe(0);
-    state.frozen = false;
-    const before = state.pose;
-    canvas.fire('pointermove', { clientX: 100 });
-    expect(state.pose).toEqual(before);
-    dispose();
   });
 });

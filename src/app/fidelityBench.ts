@@ -75,6 +75,8 @@ export interface FidelityBenchReport {
     gainDb: number;
     dynamicRangeDb: number;
     greyCurve: number;
+    /** Codo del mapa de grises (1: sin codo, `calibrationOverride({ greyKnee: 1 })`). */
+    greyKnee: number;
     blackLevelDb: number;
   };
   geometry: {
@@ -172,11 +174,11 @@ function envelopeSpread(env: EnvelopeFrame, inside: (line: number, sample: numbe
   return { patches: hi.length, sdDb: median(sds), p90p50Db: median(hi), p50p10Db: median(lo), asymmetry: median(asym) };
 }
 
-/** dB sobre el blanco de un gris de 8 bits (inversa de la curva de grises); null en el negro. */
-function greyToDisplayDb(grey: number, dynamicRangeDb: number): number | null {
+/** dB sobre el blanco nominal de un gris de 8 bits (inversa del mapa de grises con su codo); null en el negro. */
+function greyToDisplayDb(grey: number, dynamicRangeDb: number, knee: number): number | null {
   if (!Number.isFinite(grey)) return Number.NaN;
   if (grey < 0.5) return null;
-  return dynamicRangeDb * (levelOfGrey(Math.min(grey, 255) / 255, GREY_CURVE) - 1);
+  return dynamicRangeDb * (levelOfGrey(Math.min(grey, 255) / 255, GREY_CURVE, knee) - 1);
 }
 
 export function fidelityBench(
@@ -231,7 +233,8 @@ function measureFidelity(
   const lay = sim.renderer.display;
   const mmPerPx = 1 / lay.scale;
   const fB = sim.profile.bEffectiveMHz;
-  const blackLevelDb = -b.dynamicRangeDb * (1 - levelOfGrey(0.5 / 255, GREY_CURVE));
+  const calib = sim.renderer.calibration;
+  const blackLevelDb = -b.dynamicRangeDb * (1 - levelOfGrey(0.5 / 255, GREY_CURVE, calib.greyKnee));
   // geometría verdadera (la del lienzo: `sectorLayout`) y detectada
   const truth: SectorGeometry = {
     kind: 'convex',
@@ -384,7 +387,11 @@ function measureFidelity(
     }
     return median(v);
   };
-  const lv = (grey: number, envelopeDb: number): DbLevel => ({ grey, displayDb: greyToDisplayDb(grey, b.dynamicRangeDb), envelopeDb });
+  const lv = (grey: number, envelopeDb: number): DbLevel => ({
+    grey,
+    displayDb: greyToDisplayDb(grey, b.dynamicRangeDb, calib.greyKnee),
+    envelopeDb,
+  });
   const peakU = (k: number): number => (Number.isFinite(st.aLines[k - 1]?.u) ? st.aLines[k - 1].u : k);
   const levelsDb = {
     wall: lv(m0.levels.wall.grey, bandEnvelope(bands.wall)),
@@ -398,7 +405,7 @@ function measureFidelity(
   // caída por orden: pantalla (gris invertido de los picos del perfil) y envolvente (picos por columna)
   const orders = st.aLines
     .slice(0, 5)
-    .map((p) => ({ k: p.k, displayDb: greyToDisplayDb(p.grey, b.dynamicRangeDb), envelopeDb: peakEnvelope(peakU(p.k)) }));
+    .map((p) => ({ k: p.k, displayDb: greyToDisplayDb(p.grey, b.dynamicRangeDb, calib.greyKnee), envelopeDb: peakEnvelope(peakU(p.k)) }));
   const withDrop = orders.map((o, i) => {
     const next = orders[i + 1];
     return {
@@ -409,7 +416,6 @@ function measureFidelity(
   });
   // F-T02: −20·log10|R_p·χ·R_t| − 20·log10 T(D) − compensación nominal en D, por línea intercostal del gemelo, con la
   // calibración con que dibujó la pasada B (la del registro, o la del barrido: decisión 35)
-  const calib = sim.renderer.calibration;
   const k0 = (2 * Math.PI) / sim.profile.beam.lambdaMm;
   const step = b.depthMm / COARSE_DEPTH;
   const scene = sim.scene;
@@ -459,6 +465,7 @@ function measureFidelity(
       gainDb: b.gainDb,
       dynamicRangeDb: b.dynamicRangeDb,
       greyCurve: GREY_CURVE,
+      greyKnee: calib.greyKnee,
       blackLevelDb,
     },
     geometry: {

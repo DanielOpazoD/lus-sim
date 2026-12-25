@@ -339,12 +339,18 @@ describe('Eco de interfaz en la distancia por la normal (|∇| de la cara)', () 
     const glsl = ANATOMY_GLSL.replace(/\s+/g, ' ');
     expect(glsl).toContain('vec4 faceGradient(Cls c, vec3 m)');
     // lus-sim (decisión 43): la distancia de cada cara en un bucle de seis evaluaciones (faceSdAt), compilada una vez
-    expect(glsl).toContain('} else if (c.tissue == T_DIAPHRAGM) { sel = 1;');
+    expect(glsl).toContain('} else if (c.tissue == T_DIAPHRAGM && c.iface != IF_PLEURAL_FACE) { sel = 1;');
     expect(glsl).toContain('v[i] = faceSdAt(sel, m + o, c.iface, k, sp);');
     expect(glsl).toContain('} else if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) {');
     expect(glsl).toContain('} else if (c.iface == IF_RIB || c.iface == IF_PERICHONDRIUM) {');
     expect(glsl).toContain('if (lg > 0.0) return vec4(g / lg, lg / (2.0 * FACE_GRAD_EPS));');
     expect(glsl).toContain('return l > 0.0 ? vec4(c.n / l, l) : vec4(0.0, 1.0, 0.0, 1.0);');
+    // obra «motor de imagen»: las caras del líquido pleural salen por esa misma vuelta, sin otra salida anticipada. La pasada B no
+    // tiene margen: cuando su programa crece un poco más, la GPU de Apple (M4, ANGLE sobre Metal) deja muestras sueltas al azar,
+    // distintas en cada cuadro del mismo instante y también sin lesiones (lo vigila e2e/lesiones.spec.ts)
+    const body = glsl.slice(glsl.indexOf('vec4 faceGradient(Cls c, vec3 m)'));
+    const beforeLoop = body.slice(0, body.indexOf('for ('));
+    expect(beforeLoop.match(/return /g)?.length).toBe(1);
     expect(ANATOMY_GLSL.replace(/\/\/.*$/gm, '')).not.toMatch(
       /liverInner|kidneyOuterGradient|perirenalOuterGradient|gallbladderSdf|tubeQuery/,
     );

@@ -20,8 +20,9 @@ import {
 /**
  * Las líneas B en la imagen formada (decisión 51): el gemelo B → C → D de la pleura (`support/pleuraTwin.ts`) con la población
  * de trampas de producción, con el foco en la pleura (28 mm) y 120 mm de profundidad, medidas con el detector
- * (`measure/bLines.ts`) sobre lo que se ve (el nivel con el recorte de la pantalla y la pleura 1 dB bajo el blanco, como el
- * preajuste) en una ventana de ±12° (≈ 37 mm de pleura, un espacio intercostal ancho). Metas de `docs/knowledge/physics.md` §3.3
+ * (`measure/bLines.ts`) sobre el nivel con el recorte de una pantalla sin codo y la pleura 1 dB bajo el blanco (la
+ * aplicación mide la señal sin ese techo, y una prueba lo comprueba), en una ventana de ±12° (≈ 37 mm de pleura, un espacio
+ * intercostal ancho). Metas de `docs/knowledge/physics.md` §3.3
  * (F-T13, T17, T18, T22, T26 y T27) y la calibración de la reirradiación. **Cada meta se mide en cinco realizaciones de la
  * población de trampas** (semillas 921, 1, 2, 3 y 77) y con el moteado de otra semilla en cada una: se exigen medianas y
  * proporciones, no lo que dé una sola realización.
@@ -214,8 +215,13 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
       expect(med(i, (d) => d.discrete)).toBeGreaterThanOrEqual(2);
       expect(med(i, (d) => d.whiteFraction)).toBeLessThan(0.5);
     }
-    // ≤ 35 % (y ya con 45 %): confluentes en toda la ventana
-    for (const i of [4, 5]) for (const d of runs[i]) expect(d.confluent && d.whiteFraction > 0.9).toBe(true);
+    // ≤ 35 %: confluentes en toda la ventana, en cada realización (la meta). Con 45 %, que la meta aún deja a las verticales,
+    // confluentes en todas y la mediana sobre el 90 %. Hasta la decisión del codo se exigía también a cada una (medido 0,91–1,00); con
+    // R_t 0,05 la reverberación bajo la pleura es menor y alguna columna suelta no llega al umbral: 0,90 solo con R_t, 0,91 solo con
+    // la neblina a 0 dB y 0,88–0,99 con las dos
+    for (const d of runs[5]) expect(d.confluent && d.whiteFraction > 0.9).toBe(true);
+    expect(runs[4].every((d) => d.confluent)).toBe(true);
+    expect(med(4, (d) => d.whiteFraction)).toBeGreaterThan(0.9);
     // el número del sitio (con el tope de 10 de la regla) y el blanco crecen al perder aire
     for (let i = 1; i < gases.length; i++) {
       expect(med(i, (d) => Math.min(10, d.count))).toBeGreaterThanOrEqual(med(i - 1, (d) => Math.min(10, d.count)));
@@ -344,6 +350,46 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
       expect(d.saturated).toBe(false);
       expect(d.count).toBe(0);
     }
+  }, 900_000);
+
+  it('sin blanco que recorte (la señal, como mide la aplicación) la ganancia no cambia nada: ni el conteo ni las posiciones', () => {
+    // el mapa de grises con codo no recorta y `bLineClip` no pasa `whiteDb`: subir la ganancia suma los mismos dB a todo
+    const signal = (o: PleuraTwinOut, gainDb: number): BLineFrame => {
+      const lv = new Float32Array(o.nv * WINDOW.length);
+      for (let v = 0; v < o.nv; v++)
+        WINDOW.forEach((u, k) => {
+          // el suelo es el negro de la pantalla: con más ganancia baja con respecto a la señal
+          const db = levelDbAt(o.env[v * LINES + u], (v + 0.5) * o.dr, liver) + gainDb;
+          lv[v * WINDOW.length + k] = Math.max(white - 70, db);
+        });
+      return detectBLines({
+        lines: WINDOW.length,
+        samples: o.nv,
+        sampleMm: o.dr,
+        level: lv,
+        apexMm: RC,
+        lineStepRad: (2 * HALF) / (LINES - 1),
+        gainOverPresetDb: gainDb,
+      });
+    };
+    for (const ts of SEEDS)
+      for (const [name, o] of [
+        ['normal', normalOf(ts)],
+        ['φ 0,54', twin({ gas: 0.54, trapSeed: ts })],
+        ['φ 0,35', twin({ gas: 0.35, trapSeed: ts })],
+      ] as const) {
+        const base = signal(o, 0);
+        // el mismo conteo que con el recorte de antes, con la pleura 1 dB bajo el blanco
+        expect(base.count, `${name}, trampas ${ts}`).toBe(detect(o).count);
+        for (const g of [10, 25]) {
+          const d = signal(o, g);
+          expect([d.count, d.confluent, d.positions], `${name}, +${g} dB, trampas ${ts}`).toEqual([
+            base.count,
+            base.confluent,
+            base.positions,
+          ]);
+        }
+      }
   }, 900_000);
 
   it('el pulmón congestivo con +15, +20 y +25 dB sigue legible y da sus líneas (la saturación no esconde la patología)', () => {

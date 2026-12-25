@@ -1,10 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESENT_MIN_DB } from '../src/app/mirrorBench';
+import { GREY_CURVE, GREY_KNEE, greyOfLevel } from '../src/ultrasound/greyMap';
 import { PLEURA_RT_RANGE } from '../src/ultrasound/pleura';
+import { displayLevelDb } from '../src/ultrasound/renderer';
 import { START_POINTS } from '../src/app/startPoints';
 
 /** Muestras mínimas de la cara de la luz de los vasos del hilio en la comparación de cápsulas (decisión 46: con SwiftShader, 160 de la vena y 123 de la arteria). */
 const VESSEL_FACE_MIN = 60;
+
+/** El gris (0–255) con que se ve un nivel en la pantalla (dB sobre el blanco nominal) con el rango dinámico del cuadro. */
+const shownGrey = (db: number, dynamicRangeDb: number): number => 255 * greyOfLevel(1 + db / dynamicRangeDb);
+/**
+ * Lo más claro que puede verse la línea pleural en el núcleo de una sombra costal: menos que el fondo del pulmón sano (20–23 de
+ * gris a 3,5 veces la pleura), lo más oscuro que un médico dio por bueno en la imagen. Hasta aquí se pedía el negro exacto, y se
+ * cumplía por la ganancia y no por la sombra: con −20 dB en el preajuste quedaba 1–5 dB bajo el negro. Con −10 dB la misma
+ * sombra (−68…−72 dB de la pleura intercostal, igual que antes; ese límite no cambia) mide 7–16 de gris en su peor línea.
+ */
+const SHADOW_CORE_GREY = 18;
 
 /**
  * Formación de imagen en la GPU (fase 1, paso B2a, decisión 12), con Chromium y SwiftShader: con `/?e2e=1` la
@@ -425,6 +437,69 @@ test('el moteado del músculo de la pared tiene estadística de Rayleigh', async
   expect(errors).toEqual([]);
 });
 
+test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del negro a la línea pleural', async ({ page }) => {
+  // el gris mostrado de cada píxel frente a la envolvente interpolada en su (θ, r) con la cuenta de la CPU (`displayLevelDb` y
+  // `greyOfLevel`): la imagen, sin pasada de por medio, dice si la GLSL y el TS se separan
+  test.setTimeout(300_000);
+  const errors = await openBench(page);
+  for (const greyKnee of [null, 1]) {
+    const q = await page.evaluate((knee) => {
+      const hooks = window.__lusTest!;
+      const sim = hooks.sim();
+      hooks.goToMeasurementView('blueUpper');
+      hooks.calibrationOverride(knee === null ? null : { greyKnee: knee });
+      try {
+        sim.render();
+        const r = sim.renderer;
+        const env = r.readEnvelope();
+        const shown = r.readDisplay();
+        const depth = sim.bmode.depthMm;
+        const half = sim.transducer.halfSector;
+        const at = (l: number, s: number) =>
+          env.data[Math.min(env.samples - 1, Math.max(0, s)) * env.lines + Math.min(env.lines - 1, Math.max(0, l))];
+        const px: [number, number, number][] = [];
+        for (let y = 2; y < shown.height; y += 5)
+          for (let x = 2; x < shown.width; x += 5) {
+            const b = r.pixelToBeam(x + 0.5, y + 0.5, sim.transducer, depth);
+            if (!b || Math.abs(b.theta) > 0.97 * half || b.r < 1 || b.r > depth - 1) continue;
+            const u = ((b.theta + half) / (2 * half)) * env.lines - 0.5;
+            const v = (b.r / depth) * env.samples - 0.5;
+            const l = Math.floor(u);
+            const s = Math.floor(v);
+            const near = at(l, s) + (at(l + 1, s) - at(l, s)) * (u - l);
+            const far = at(l, s + 1) + (at(l + 1, s + 1) - at(l, s + 1)) * (u - l);
+            // el negro lo da casi cualquier mapa: solo cuentan los píxeles con señal
+            const g = shown.gray[y * shown.width + x];
+            if (g > 0) px.push([near + (far - near) * (v - s), b.r, g]);
+          }
+        return { px, bmode: sim.bmode, fMHz: sim.profile.bEffectiveMHz, knee: r.calibration.greyKnee };
+      } finally {
+        hooks.calibrationOverride(null);
+      }
+    }, greyKnee);
+    const diffs = q.px.map(([e, r, g]) => {
+      const level = 1 + displayLevelDb(20 * Math.log10(Math.max(e, 1e-7)), r, q.bmode, q.fMHz) / q.bmode.dynamicRangeDb;
+      return { g, d: Math.abs(255 * greyOfLevel(level, GREY_CURVE, q.knee) - g) };
+    });
+    const sorted = diffs.map((x) => x.d).sort((a, b) => a - b);
+    const tag = JSON.stringify({
+      codo: q.knee,
+      n: diffs.length,
+      p50: sorted[sorted.length >> 1],
+      p99: sorted[Math.floor(0.99 * sorted.length)],
+    });
+    console.log(`MAPA GPU/TS ${tag}`);
+    expect(q.knee, tag).toBe(greyKnee ?? GREY_KNEE);
+    expect(diffs.length, tag).toBeGreaterThan(5000);
+    // hay píxeles por encima del codo (gris 57): la prueba lo ejercita
+    expect(diffs.filter((x) => x.g > 100).length, tag).toBeGreaterThan(100);
+    // medio escalón de 8 bits, y en el 1 % que cruza un borde brusco, los pesos de 8 bits del filtro de la textura
+    expect(sorted[sorted.length >> 1], tag).toBeLessThan(0.5);
+    expect(sorted[Math.floor(0.99 * sorted.length)], tag).toBeLessThan(1.5);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada (F-T01) y separadas por la profundidad de la pleura', async ({
   page,
 }) => {
@@ -453,7 +528,7 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
   for (const compound of [false, true])
     for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const) {
       // F-T01 es la geometría de la serie y no depende de R_t: se mide con R_t en el borde de arriba de su rango (0,5,
-      // decisión 35), con el que se ven los órdenes 1–4. Con el preajuste (0,1) cada orden cae ≈ 30 dB y el 3.º queda bajo
+      // decisión 35), con el que se ven los órdenes 1–4. Con el del simulador (0,05) cada orden cae ≈ 35 dB y el 3.º queda bajo
       // el ruido; el orden 2 con el preajuste lo comprueba `fidelidad.spec.ts`
       const a = await page.evaluate(
         ([id, c, rt]) => {
@@ -547,7 +622,7 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
   // línea (`ribShadow`), con la sombra clasificada con los datos de la pasada A: las líneas que cruzan hueso antes de la
   // pleura, la sombra completa (todas las tomas de sus conos de apertura cruzan hueso) y las líneas libres (ninguna toma
   // cruza hueso), cuyo eco pleural es la referencia. Lo que se ve se juzga en la pantalla, con el nivel del equipo del
-  // cuadro (`displayLevelDb`) y el negro de 8 bits de la curva de grises (`blackLevelDb`, −69,7 dB con 70 de rango).
+  // cuadro (`displayLevelDb`), su gris (`greyMap.ts`) y el negro de 8 bits (`blackLevelDb`, −69,7 dB con 70 de rango).
   //
   // La penumbra es física (decisión 20): una línea bajo el borde de la costilla ve la pleura vecina por las tomas de su
   // cono de emisión que pasan junto a la costilla o por su borde redondo, que es fino (el semiancho del cono en la
@@ -555,8 +630,8 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
   // núcleo de la sombra son las líneas de la sombra completa más allá de esa penumbra (25–36 por punto de partida). Medido
   // con GPU real (Apple M4) y con SwiftShader, en apnea espiratoria, con la parrilla del paso C1 y la pared por región del C2,
   // relativo al eco pleural intercostal (ciclo 2, 27-09-2026):
-  //  - la línea pleural intercostal, sin saturar con el preajuste (consenso: Demi 2023): −0,9…−8,6 dB en la pantalla
-  //    (antes, con 0 dB de ganancia, +12,4…+20,1 dB: saturada);
+  //  - la línea pleural intercostal, sin saturar con el preajuste (consenso: Demi 2023): hoy, +2,7…+9,0 dB sobre el blanco
+  //    nominal, que el mapa de grises comprime a 157–176 de gris (−0,9…−8,6 dB con el preajuste de −20 dB de entonces);
   //  - la intensidad media de cada sombra en la ventana D − 1 … 2·D + 1 mm, −38,0…−42,9 dB (−27,0 la sombra parcial del
   //    borde del sector del BLUE inferior; F-T08 pide −20);
   //  - la pleura a más de −40 dB solo dentro de la penumbra, a 6–8 líneas de su límite;
@@ -595,10 +670,12 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
     // cada punto de partida corta costillas enteras (el signo del murciélago; desde el paso C1, también el BLUE superior)
     expect(bone.length, tag).toBeGreaterThan(50);
     expect(core.length, tag).toBeGreaterThan(20);
-    // la línea pleural intercostal no satura con el preajuste y sigue siendo lo más brillante (consenso, decisión 20)
-    const freeShown = free.map((x) => x.pleuraDisplayDb);
-    expect(Math.max(...freeShown), `línea pleural intercostal saturada (${tag})`).toBeLessThanOrEqual(0);
-    expect(Math.max(...freeShown), tag).toBeGreaterThan(-3);
+    // la línea pleural intercostal no satura con el preajuste (consenso, decisión 20): el mapa ya no tiene un blanco duro, así que
+    // se juzga en gris. El techo, 190: con la pleura en 192–195 un médico rechazó la imagen por exceso de ganancia. El suelo es el
+    // de antes (3 dB bajo el blanco nominal, 149 de gris): sigue siendo lo más brillante
+    const brightest = shownGrey(Math.max(...free.map((x) => x.pleuraDisplayDb)), s.dynamicRangeDb);
+    expect(brightest, `línea pleural intercostal saturada (${tag})`).toBeLessThan(190);
+    expect(brightest, tag).toBeGreaterThan(shownGrey(-3, s.dynamicRangeDb));
     // F-T08: la intensidad media de cada sombra (sus líneas con hueso, contiguas), ≥ 20 dB bajo el eco pleural intercostal
     const runs: (typeof bone)[] = [];
     for (const x of s.lines) {
@@ -617,8 +694,10 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
       // la costilla apaga la pleura y oscurece el núcleo de la sombra
       expect(x.pleuraDb - ref, tag).toBeLessThanOrEqual(-60);
       expect(x.belowDb - s.intercostalWindowDb, tag).toBeLessThanOrEqual(-60);
-      // F-T08 en la pantalla: bajo la costilla no hay línea pleural ni línea A (el negro de la pantalla)
-      expect(x.pleuraDisplayDb, `F-T08, línea pleural en la pantalla, línea ${x.line} (${tag})`).toBeLessThanOrEqual(s.blackLevelDb);
+      // F-T08 en la pantalla: bajo la costilla no hay línea pleural (`SHADOW_CORE_GREY`) ni línea A (el negro de la pantalla)
+      expect(shownGrey(x.pleuraDisplayDb, s.dynamicRangeDb), `F-T08, línea pleural en la pantalla, línea ${x.line} (${tag})`).toBeLessThan(
+        SHADOW_CORE_GREY,
+      );
     }
     // y la línea A no se ve en ninguna línea de la sombra completa
     for (const x of fully)

@@ -188,6 +188,8 @@ export interface PolarFrame {
    * `maxGainOverPresetDb` o varía más de `maxTgcSpreadDb` en ese tramo, el cuadro está fuera de su rango de operación.
    */
   gainOverPresetDb?: number | ArrayLike<number>;
+  /** La inclinación de la sonda fuera del plano (rad), si la cadena la da: `lungSolid.ts` no concluye tejido con el haz oblicuo. */
+  tiltRad?: number;
 }
 
 export interface BLineFrame {
@@ -295,8 +297,11 @@ export function outOfGainRange(f: PolarFrame, pleuraMm: readonly number[]): bool
   return max > P.maxGainOverPresetDb.value || max - min > P.maxTgcSpreadDb.value;
 }
 
-/** Detecta las líneas B de un cuadro. */
-export function detectBLines(f: PolarFrame): BLineFrame {
+/**
+ * Detecta las líneas B de un cuadro. `skip`: las líneas donde lo primero bajo la pared es tejido o líquido (`measure/lungSolid.ts`);
+ * ahí no hay línea pleural con aire, y los haces que bajan del borde de una consolidación no son líneas B.
+ */
+export function detectBLines(f: PolarFrame, skip?: readonly boolean[]): BLineFrame {
   const lv = (l: number, s: number): number => f.level[s * f.lines + l];
   const unreadable = (by: 'gain' | 'wall'): BLineFrame => ({
     discrete: Number.NaN,
@@ -315,7 +320,7 @@ export function detectBLines(f: PolarFrame): BLineFrame {
   if (f.gainOverPresetDb !== undefined && outOfGainRange(f, pl.mm)) return unreadable('gain');
   const pitch = (l: number): number => (f.apexMm > 0 ? (f.apexMm + Math.max(pl.mm[l], 0)) * f.lineStepRad : f.lineStepRad);
   const bottom = f.samples * f.sampleMm;
-  const visible = pl.visible.map((v, l) => v && pl.mm[l] + P.startMm.value + 0.5 * P.bandMm.value < bottom);
+  const visible = pl.visible.map((v, l) => v && !skip?.[l] && pl.mm[l] + P.startMm.value + 0.5 * P.bandMm.value < bottom);
   const threshold = pl.levelDb - P.marginDb.value;
   const column = new Array<number>(f.lines).fill(Number.NaN);
   const wall = new Array<number>(f.lines).fill(Number.NaN);

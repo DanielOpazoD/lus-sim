@@ -233,6 +233,8 @@ export function probeCenterContent(
     const t = at(r);
     if (PASS_TISSUES.has(t)) continue;
     if (t === Tissue.Lung) return { ...none, content: crossing ? 'lung' : 'none', pleuraMm: crossing ? crossing.D : null };
+    // la ventana sigue siendo la del pulmón donde lo que hay bajo la pleura es líquido o pulmón sin aire (`organs/lungFill.ts`)
+    if (t === Tissue.PleuralFluid || t === Tissue.AirlessLung) return { ...none, content: 'lung', pleuraMm: crossing?.D ?? r };
     if (t === Tissue.Bone || t === Tissue.Vertebra) return { ...none, content: 'bone' };
     // el corazón (decisión 49: el de EchoTwin; su tapón de grasa en la ventana es como la de la pared)
     if (CARDIAC_TISSUES.has(t)) return { ...none, content: 'heart' };

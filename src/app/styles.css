@@ -1,1178 +1,1456 @@
-/* Adquisición: dos superficies, equipo junto a la imagen y ajustes contextuales.
-   Conserva el tema oscuro y las primitivas de interfaz portadas de VExUS. */
+/* LUS LAB (decisión 59): carril claro a la izquierda y la imagen, sobre negro, en todo lo demás. Sin fuentes descargadas. */
+:root {
+  --ink: #0f1b24;
+  --ink-2: #52616d;
+  --ink-3: #616f7a;
+  --line: #e4e9ed;
+  /* el contorno de un mando: 3:1 sobre el blanco y sobre `--soft` */
+  --edge: #7f8e99;
+  --soft: #f3f6f8;
+  --accent: #006d85;
+  --accent-ink: #00566a;
+  --accent-soft: #e4f2f5;
+  /* grados LUS: el color nunca va solo, la cifra está siempre */
+  --g0: #1f9d6b;
+  --g1: #d99a00;
+  --g2: #e06a1b;
+  --g3: #cf3a3a;
+  --glass: rgba(16, 26, 36, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --sans: ui-sans-serif, -apple-system, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  /* por escalones y en píxeles enteros: con un ancho fraccionario la imagen empezaría a medio píxel */
+  --rail: 320px;
+  --pad: 16px;
+  --ease: 160ms cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light;
+}
+@media (min-width: 1200px) {
+  :root {
+    --rail: 346px;
+  }
+}
+@media (min-width: 1400px) {
+  :root {
+    --rail: 388px;
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --rail: 420px;
+  }
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+}
 [hidden] {
   display: none !important;
 }
-:root {
-  --bg: #0b0e12;
-  --panel: #12161c;
-  --panel-2: #181d25;
-  --panel-3: #212833;
-  --border: #29313c;
-  --text: #d8dde5;
-  --muted: #9aa5b5;
-  --faint: #818d9e;
-  --accent: #5cc8ff;
-  --accent-soft: rgba(92, 200, 255, 0.12);
-  --accent-ink: #06121c;
-  --accent-2: #ffc857;
-  --ok: #57d38c;
-  --warn: #ffb347;
-  --bad: #ff6b6b;
-  --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
-  color-scheme: dark;
-}
-* {
-  box-sizing: border-box;
-}
 html,
 body {
-  margin: 0;
   height: 100%;
-  background: var(--bg);
-  color: var(--text);
-  font: 14px/1.45 var(--font);
+  overflow: hidden;
+  overscroll-behavior: none;
 }
-button,
-input,
-summary {
+body {
+  color: var(--ink);
+  background: #fff;
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+button,
+select,
+input {
+  color: inherit;
+  font: inherit;
+}
 button {
-  min-height: 44px;
-  padding: 8px 12px;
-  font: 500 13px/1.3 var(--font);
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0;
+  background: none;
   cursor: pointer;
+  touch-action: manipulation;
 }
-button:hover {
-  background: var(--panel-3);
-}
-button.on,
-button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-button.primary {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-button.primary:hover {
-  background: #85d6ff;
-}
-button:disabled,
-button:disabled:hover,
-button[aria-disabled='true'] {
-  color: var(--faint);
-  background: var(--panel);
-  border-color: var(--border);
-  cursor: not-allowed;
-}
-button.secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: transparent;
-}
-button.secondary:hover {
-  background: var(--panel-2);
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-button svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
+button:disabled {
+  cursor: default;
 }
 svg {
-  stroke: currentColor;
   fill: none;
+  stroke: currentcolor;
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-kbd {
-  padding: 1px 4px;
-  color: var(--text);
-  background: var(--panel-3);
-  border-radius: 3px;
-  font: 12px/1.5 var(--mono);
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-.spacer {
-  flex: 1;
+/* reciben el foco para leerse o desplazarse, no para usarse */
+:is(h2, .verdict, .sheet, .sheet-body):focus-visible {
+  outline: none;
 }
-.icon-btn {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-}
-.note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-/* Encabezado y pie discretos: las métricas técnicas quedan en Ayuda. */
-.app {
-  display: grid;
-  grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
-  grid-template-rows: 48px minmax(0, 1fr) 28px;
-  gap: 12px;
-  height: 100%;
-  height: 100dvh;
-  padding: 0 12px;
-}
-.topbar {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  position: relative;
-  z-index: 20;
-  padding: 0 20px;
-  margin-inline: -12px;
-  border-bottom: 1px solid var(--border);
-}
-.title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.chip::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-.chip.freeze::before {
-  background: var(--accent-2);
-}
-.app-footer {
-  grid-column: 1 / -1;
-  margin-inline: -12px;
-  padding: 4px 20px;
-  border-top: 1px solid var(--border);
-  color: var(--faint);
-  font-size: 11px;
-}
-.patient-picker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.patient-picker > select {
-  min-width: 0;
-  max-width: 280px;
-  min-height: 36px;
-  padding: 4px 8px;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: 500 13px/1.3 var(--font);
-  text-overflow: ellipsis;
-}
-.patient-picker > button {
-  min-height: 36px;
-}
-.app.exam-open #exam-toggle {
-  display: none;
-}
-/* el examen: una columna junto a la imagen, nunca encima del tórax (decisión 58) */
-.exam-pane {
-  grid-column: 3;
-  grid-row: 2;
-}
-.app.exam-open {
-  grid-template-columns: minmax(240px, 28%) minmax(0, 1fr) minmax(290px, 23%);
-}
-.help-menu {
-  position: relative;
-}
-.help-menu > summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 8px;
-  font-size: 13px;
-  cursor: pointer;
-  list-style: none;
-}
-.help-menu > summary::-webkit-details-marker {
-  display: none;
-}
-.help-content {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 8px);
-  right: 0;
-  width: min(360px, calc(100vw - 32px));
-  padding: 20px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #0008;
-}
-.help-content h2 {
-  margin: 0 0 12px;
-  font-size: 16px;
-}
-.help-content p {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.help-content .secondary {
-  width: 100%;
-  margin: 4px 0 12px;
-}
-.build-info,
-.technical-status {
-  display: block;
-  overflow-wrap: anywhere;
-  font: 11px/1.6 var(--mono);
-  color: var(--faint);
-}
 
-/* Navegador: el modelo 3D ocupa esta superficie, sin una tercera consola. */
-.navigator-pane {
-  grid-column: 1;
+/* --- Estructura ------------------------------------------------------------ */
+.app {
+  position: relative;
+  display: grid;
+  height: 100vh;
+  height: 100dvh;
+  /* sin desplazamiento posible: ni el foco ni un campo que se asoma la mueven */
+  overflow: clip;
+  grid-template:
+    'rail stage side' minmax(0, 1fr)
+    'rail bar bar' 64px / var(--rail) minmax(0, 1fr) auto;
+}
+.rail {
+  grid-area: rail;
+  display: grid;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  scrollbar-width: thin;
+  background: #fff;
+  grid-template: 'head' 56px 'patient' auto 'vitals' auto 'three' minmax(0, 1fr) 'exam' auto / minmax(0, 1fr);
 }
-.navigator-heading {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 52px;
-  padding: 4px 12px 0 16px;
+.stage {
+  grid-area: stage;
+  container: stage / inline-size;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+  grid-template-rows: minmax(0, 1fr);
 }
-.navigator-heading h2 {
-  margin: 0;
-  font-size: 16px;
+.mmode .stage {
+  grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.bar {
+  grid-area: bar;
+}
+
+/* --- Botones y mandos -------------------------------------------------------- */
+.btn,
+.pri,
+.sec {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-weight: 600;
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+}
+.btn {
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.pri {
+  color: #fff;
+  background: var(--accent);
+}
+.pri:disabled,
+.sec:disabled,
+.btn:disabled {
+  color: var(--ink-3);
+  background: var(--soft);
+}
+.pri[aria-busy='true'] {
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+.ib {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink-2);
+  transition: background-color var(--ease);
+}
+.ib svg,
+.gh svg {
+  width: 20px;
+  height: 20px;
+}
+.link {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--accent-ink);
   font-weight: 600;
 }
-#navigator-toggle {
-  display: none;
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 11px;
+  background: var(--soft);
 }
-#navigator-content {
-  padding: 0 12px 12px;
+.seg button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+}
+.seg button[aria-pressed='true'] {
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 27, 36, 0.16);
+}
+.seg button:disabled:not([aria-pressed='true']) {
+  color: #98a4ad;
+}
+.seg.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (hover: hover) {
+  .btn:hover:enabled,
+  .sec:hover:enabled,
+  .ib:hover:enabled,
+  .link:hover:enabled {
+    background: #e8edf1;
+  }
+  .pri:hover:enabled {
+    background: var(--accent-ink);
+  }
+  .seg button:hover:enabled {
+    color: var(--ink);
+  }
+}
+
+input[type='range'] {
+  --track: linear-gradient(to right, var(--edge) var(--o, 0%), var(--accent) var(--o, 0%) var(--p, 0%), var(--edge) var(--p, 0%));
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  /* un dedo que pasa por encima desplaza los ajustes, no el mando */
+  touch-action: pan-y;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 27, 36, 0.2);
+  appearance: none;
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: #fff;
+}
+@media (pointer: coarse) {
+  input[type='range'] {
+    height: 40px;
+  }
+}
+input[type='range']:focus-visible {
+  border-radius: 6px;
+}
+input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sl {
+  display: grid;
+  align-items: center;
+  grid-template: 'l o' auto 'i i' auto / 1fr auto;
+}
+.sl label,
+.field label {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.sl output,
+.cine output {
+  font: 500 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.sl input {
+  grid-area: i;
+}
+
+/* --- Cabecera y paciente ------------------------------------------------------ */
+.head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 var(--pad);
+}
+.logo rect {
+  stroke: none;
+}
+.logo {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.live {
+  margin-right: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #0a6b43;
+  background: #e6f6ee;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.frozen .live {
+  color: #1c5a75;
+  background: #e2eef6;
+}
+.patient {
+  position: relative;
+  z-index: 6;
+  grid-area: patient;
+  padding: 2px var(--pad) 0;
+}
+#patient-button {
+  display: grid;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 40px 8px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  text-align: left;
+  align-content: center;
+  transition: background-color var(--ease);
+}
+#patient-button strong {
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+#patient-reason {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#patient-button svg {
+  position: absolute;
+  top: calc(50% + 1px);
+  right: calc(var(--pad) + 12px);
+  width: 20px;
+  height: 20px;
+  color: var(--ink-3);
+  transform: translateY(-50%);
+}
+.options {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: var(--pad);
+  left: var(--pad);
+  max-height: 60dvh;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 27, 36, 0.2);
+  animation: drop 140ms ease-out;
+}
+.option {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.option > span {
+  flex: 1;
+}
+.option strong,
+.option small {
+  display: block;
+  line-height: 1.35;
+}
+.option strong {
+  font-weight: 600;
+}
+.option small {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.option svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+  visibility: hidden;
+}
+.option[aria-selected='true'] svg {
+  visibility: visible;
+}
+.option:focus {
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+.vitals {
+  grid-area: vitals;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 calc(var(--pad) - 8px) 0 calc(var(--pad) + 2px);
+}
+.vitals dl {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+  padding-right: 8px;
+}
+.vitals dt {
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.3;
+}
+sub {
+  font-size: 0.75em;
+  line-height: 0;
+}
+.vitals dd {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- Tórax --------------------------------------------------------------------- */
+.three {
+  position: relative;
+  grid-area: three;
+  min-height: 0;
+  overflow: hidden;
+  color: #e9f0f5;
+  background: radial-gradient(120% 90% at 50% 30%, #22313f 0, #121c26 55%, #0b131b 100%);
 }
 #thorax-navigator {
-  min-width: 0;
-}
-.thorax-toolbar,
-.thorax-position,
-.thorax-views,
-.thorax-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-}
-/* la postura y el modo, en la misma fila; en el panel estrecho, una debajo de otra */
-.thorax-modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px 12px;
-}
-.thorax-views {
-  margin: 6px 0;
-}
-.thorax-toolbar > button,
-.thorax-position > button,
-.thorax-views > button {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 6px;
-}
-.thorax-views > button {
-  flex: 1 1 auto;
-  padding-inline: 3px;
-  font-size: 11.5px;
-}
-/* las zonas del protocolo: los rótulos no reciben el puntero, la piel de debajo sí */
-.thorax-zone-tags {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+}
+.three-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  place-items: center;
+  color: #a9b7c2;
+  font-size: 13px;
+  text-align: center;
   pointer-events: none;
 }
-.thorax-zone-tags > span {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: #0c151ea6;
-  color: #e6edf5;
-  font: 600 11px/1.5 var(--font);
-  white-space: nowrap;
+#thorax-navigator[data-ready] + .three-loading {
+  display: none;
 }
-.thorax-zone-tags > span[data-state='active'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.thorax-zone-tags > span[data-state='target'] {
-  background: var(--accent-2);
-  color: #221;
-}
-.thorax-zone-tags > span[data-state='done'] {
-  background: var(--ok);
-  color: #06210f;
-}
-.thorax-viewport {
-  position: relative;
-  width: 100%;
-  /* la proporción del encuadre (`viewHalfHeight`): más alto que esto solo añade fondo */
-  aspect-ratio: 0.86;
-  min-height: 240px;
-  max-height: 46dvh;
-  min-width: 0;
-  overflow: hidden;
-}
-.thorax-center {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  font-size: 18px;
-  line-height: 1;
-  background: #0c151ecc;
-  border-color: transparent;
-}
-.thorax-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-}
-/* dónde está la sonda: la zona se lee de un vistazo; reserva sus tres líneas para que los botones no salten al arrastrar */
-.thorax-caption {
-  display: grid;
-  align-content: start;
-  min-height: 62px;
-  margin: 8px 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-}
-.thorax-caption > .thorax-target {
-  color: var(--accent-2);
-}
-/* se está midiendo la ventana nueva: el texto es el de la pose anterior */
-.thorax-caption > [data-stale] {
-  opacity: 0.45;
-}
-.thorax-caption > strong {
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.thorax-help {
-  margin: 8px 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.thorax-tools > button {
-  flex: 1;
-}
-.thorax-fine {
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
-}
-.thorax-fine > summary {
-  min-height: 44px;
-  padding: 12px 4px;
-  font-size: 12px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.thorax-fine button {
-  margin: 2px;
-  font-size: 12px;
-}
-.thorax-steps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-}
-.thorax-fine > p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.menu {
-  z-index: 40;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 32px #0008;
-}
-.popover {
-  position: fixed;
-  top: 106px;
-  left: 20px;
-  width: min(380px, calc(100vw - 40px));
-  max-height: calc(100dvh - 126px);
-  overflow-y: auto;
-  padding: 16px;
-  font-size: 12px;
-}
-.popover h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-}
-.popover h3:not(:first-child) {
-  margin-top: 16px;
-}
-.popover p {
-  margin: 0;
-  color: var(--muted);
-}
-.keys {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-}
-.keys kbd + kbd {
-  margin-left: 2px;
+.three :focus-visible,
+.stage :focus-visible {
+  outline-color: #9fe3ef;
 }
 
-/* Ecografía: sin avisos ni datos de depuración encima del sector. */
-.center {
-  grid-column: 2;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 0;
-  min-width: 0;
-  background: #000;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+/* --- Examen --------------------------------------------------------------------- */
+.exam {
+  grid-area: exam;
+  container: exam / inline-size;
+  padding: 12px var(--pad) var(--pad);
+  background: #fff;
 }
-.display-wrap {
+.exam h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 650;
+}
+.exam h2 span {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.zones-head {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 4px;
+  color: var(--ink-3);
+  font-size: 11px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.exam:has(.zones:not([data-protocol='lus12'])) .zones-head {
+  visibility: hidden;
+}
+.zones {
+  display: grid;
+  gap: 6px;
+  max-height: 154px;
+  min-height: 102px;
+  /* sitio para el contorno del foco, que el desplazamiento cortaría */
+  margin: -4px;
+  padding: 4px;
+  overflow: auto;
+  align-content: start;
+  grid-template-columns: repeat(var(--columns, 6), minmax(0, 1fr));
+}
+.cta {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  grid-template-columns: 1.5fr 1fr;
+}
+.cta button {
+  padding: 0 8px;
+}
+.cta span {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.cta small {
+  display: none;
+}
+
+/* --- Imagen ----------------------------------------------------------------------- */
+.sector {
   position: relative;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
+  cursor: grab;
   touch-action: none;
-  border-radius: 8px 8px 0 0;
+  user-select: none;
 }
-.display-wrap:focus-visible {
-  outline-offset: -3px;
+.sector:active {
+  cursor: grabbing;
 }
-.display-wrap canvas {
+.frozen .sector {
+  cursor: default;
+}
+.sector.measuring {
+  cursor: crosshair;
+}
+.sector:focus-visible {
+  outline-offset: -2px;
+}
+.sector canvas {
   position: absolute;
   inset: 0;
-  display: block;
   width: 100%;
   height: 100%;
-  border-radius: 8px 8px 0 0;
 }
-#overlay {
+#overlay,
+#caliper-layer {
   pointer-events: none;
 }
-.img-hud {
+.hud {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  font: 12px/1.4 var(--mono);
-  color: #aab6c4;
+  color: #b4c0c9;
+  font: 12px/1.55 var(--mono);
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  text-shadow: 0 0 4px #000;
 }
-.img-hud > div {
-  position: absolute;
-  display: grid;
-  gap: 2px;
-  max-width: calc(100% - 16px);
-}
-.img-hud > div > span {
+.tl > *,
+.tr > * {
   display: block;
-  padding: 2px 6px;
-  width: fit-content;
-  max-width: 100%;
-  background: #0008;
-  border-radius: 4px;
-  overflow-wrap: anywhere;
 }
-.hud-tl {
-  left: 8px;
-  top: 8px;
+.tl {
+  top: 14px;
+  left: 16px;
 }
-.hud-tr {
-  right: 8px;
-  top: 8px;
-  justify-items: end;
+.tl > :nth-child(2) {
+  color: #9fe3ef;
+}
+.tr {
+  top: 14px;
+  right: 48px;
   text-align: right;
 }
-.hud-br {
-  right: 8px;
-  bottom: 8px;
-  justify-items: end;
+/* con los ajustes abiertos la imagen se estrecha: profundidad y ganancia, que ya están en la barra, caerían sobre el sector */
+@container stage (max-width: 700px) {
+  .tr > :last-child {
+    display: none;
+  }
 }
-.cine-bar {
-  position: absolute;
-  left: 50%;
+.br {
+  right: 48px;
   bottom: 12px;
-  transform: translateX(-50%);
-  width: min(420px, calc(100% - 32px));
+  color: #8c99a3;
+  font: 11px/1.4 var(--sans);
+}
+.glass {
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  color: #e9f0f5;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+}
+.cards {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: grid;
+  width: min(380px, calc(100% - 28px));
+  gap: 8px;
+  pointer-events: none;
+}
+.card {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 12px;
-  background: #12161ce8;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  cursor: default;
+  pointer-events: auto;
+  animation: rise 160ms ease-out;
 }
-.cine-bar input {
+.card .grade {
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+}
+.card-text {
   flex: 1;
   min-width: 0;
+  padding: 2px 0;
+  line-height: 1.4;
 }
-.cine-bar span {
-  min-width: 56px;
-  text-align: right;
-  font: 12px/1.3 var(--mono);
+.card-text > * {
+  display: block;
 }
-.app.frozen .hud-br {
-  bottom: 66px;
+.card-text strong,
+.card-text output {
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.card-text span,
+.card-text p {
+  color: #b9c6d0;
+  font-size: 13px;
+}
+.card-btn {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#review-card {
+  gap: 6px;
+}
+/* una tarjeta cada vez: al medir una distancia, la lectura espera */
+.cards:has(#review-card:not([hidden])) #reading {
+  display: none;
+}
+.card-close {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  margin-left: -8px;
+  place-items: center;
+  border-radius: 10px;
+  color: #b9c6d0;
+}
+.card-close svg {
+  width: 18px;
+  height: 18px;
 }
 .banner {
   position: absolute;
   z-index: 5;
+  top: 14px;
   left: 50%;
-  top: 56px;
-  transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 24px);
-  padding: 8px 12px;
-  background: var(--accent-2);
-  color: #221;
-  border-radius: 6px;
-  font-size: 12px;
-}
-.error {
-  color: var(--bad);
-  padding: 24px;
-  font-size: 14px;
-}
-
-/* Barra compacta: los valores siguen al cuadro mostrado; un solo ajuste se abre cada vez. */
-.modebar {
-  position: relative;
-  z-index: 10;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 8px 8px;
-  background: var(--panel);
-}
-.freeze-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 56px;
-}
-.equipment-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  min-width: 0;
-}
-.quick-control {
-  position: relative;
-  min-width: 0;
-}
-.quick-toggle {
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  min-height: 56px;
-  width: 100%;
-  padding: 8px 12px;
-  text-align: left;
-}
-.quick-toggle > span {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.quick-toggle > strong {
-  font: 500 15px/1.2 var(--font);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.quick-toggle[aria-expanded='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.quick-popover {
-  position: absolute;
-  z-index: 12;
-  bottom: calc(100% + 24px);
-  left: 50%;
+  max-width: min(440px, calc(100% - 28px));
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: #221a05;
+  background: #ffd98a;
+  font-size: 13px;
   transform: translateX(-50%);
-  width: 280px;
-  padding: 16px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 32px #0008;
-}
-.quick-close {
-  display: block;
-  margin: 8px 0 0 auto;
-  min-height: 36px;
-  padding: 4px 12px;
-}
-.settings-button {
-  min-height: 56px;
-}
-.lock-note {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--accent-2);
-  font-size: 12px;
-  line-height: 1.4;
 }
 
-/* Diálogo nativo: foco contenido y restituido; la consola no ocupa espacio permanente. */
-.settings-dialog {
-  inset: 64px 16px auto auto;
-  margin: 0;
-  width: min(440px, calc(100vw - 32px));
-  max-height: calc(100dvh - 80px);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--text);
-  background: var(--panel);
-  box-shadow: 0 24px 80px #0008;
-}
-.settings-dialog[open] {
+/* --- Modo M ------------------------------------------------------------------------- */
+.mpane {
   display: flex;
   flex-direction: column;
-}
-.settings-dialog::backdrop {
-  background: #0008;
-}
-.settings-heading {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px 8px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.settings-heading h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-}
-.settings-dialog > .lock-note {
-  padding: 12px 20px 0;
-}
-#settings-content {
   min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  border-top: 1px solid #1d2933;
+  color: #b4c0c9;
 }
-.console-scroll {
-  padding: 0 20px 16px;
-}
-.tab-panel {
-  display: grid;
-}
-.section {
-  border-bottom: 1px solid var(--border);
-}
-.section:last-child {
-  border-bottom: 0;
-}
-.section-head {
-  position: relative;
+.mpane-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 56px;
+  gap: 16px;
+  padding: 6px 10px 6px 16px;
 }
-.section-title {
+.mpane-head p {
   flex: 1;
-  min-width: 0;
-  margin: 0;
-  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
 }
-.section-toggle {
+.mpane .sl {
+  display: flex;
+  gap: 8px;
+  width: 210px;
+}
+.mpane .sl input {
+  order: 1;
+}
+.mpane .sl output {
+  order: 2;
+  min-width: 34px;
+}
+.mpane .sl label {
+  color: inherit;
+}
+.mpane .seg {
+  background: #17222c;
+}
+.mpane .seg button {
+  color: #b4c0c9;
+}
+.mpane .seg button[aria-pressed='true'] {
+  color: #fff;
+  background: #33434f;
+}
+.mpane canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+/* --- Barra ----------------------------------------------------------------------------- */
+.bar {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 8px 0;
-  text-align: left;
-  font-size: 14px;
-  background: transparent;
-  border-color: transparent;
+  min-width: 0;
+  padding: 0 14px;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  container: bar / inline-size;
 }
-.section-toggle:hover {
-  background: transparent;
-  color: var(--accent);
+.modes button {
+  min-width: 44px;
 }
-.chevron {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin: 0 4px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
+.sliders {
+  display: flex;
+  flex: 1;
+  gap: 24px;
+  min-width: 0;
+  padding: 0 10px;
 }
-[aria-expanded='false'] > .chevron {
-  transform: rotate(-45deg);
+.sliders .sl {
+  flex: 1;
+  max-width: 260px;
+  grid-template: 'l o' 18px 'i i' auto / 1fr auto;
 }
-.section-body {
-  display: grid;
-  gap: 12px;
-  padding: 0 0 20px;
-}
-.section.collapsed .section-body {
+.values {
   display: none;
 }
-.info {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: transparent;
-  color: var(--muted);
-  border: 0;
-  font:
-    italic 700 13px/1 Georgia,
-    serif;
-}
-.info::before {
-  content: '';
-  position: absolute;
-  inset: 12px;
-  border: 1px solid var(--muted);
-  border-radius: 50%;
-}
-.info:hover,
-.info.show {
-  color: var(--accent);
-  background: transparent;
-}
-.tip {
-  display: none;
-  position: absolute;
-  z-index: 6;
-  top: 48px;
-  left: 0;
-  right: 0;
-  padding: 12px;
-  font-size: 12px;
-  line-height: 1.5;
-  background: var(--panel-3);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px #0008;
-}
-.info:hover + .tip,
-.info:focus-visible + .tip,
-.info.show + .tip,
-.tip:hover {
-  display: block;
-}
-.info.dismissed + .tip {
-  display: none;
-}
-.control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.cine {
+  display: flex;
+  flex: 1;
   align-items: center;
-  gap: 2px 8px;
+  gap: 8px;
+  min-width: 0;
 }
-.control label {
-  color: var(--muted);
-  font-size: 13px;
-}
-.control output {
-  font: 12px/1.4 var(--mono);
-  color: var(--text);
+.cine output {
+  min-width: 56px;
   text-align: right;
 }
-.control input[type='range'] {
-  grid-column: 1 / -1;
+.frozen .sliders,
+.frozen .values {
+  display: none;
 }
-input[type='range'] {
-  width: 100%;
-  min-height: 40px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-input[type='range']:disabled {
-  opacity: 0.45;
-}
-.row {
-  display: flex;
-  flex-wrap: wrap;
+.gh,
+.freeze,
+.values {
+  flex: none;
+  align-items: center;
   gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.seg {
-  display: inline-flex;
-  gap: 6px;
-}
-.seg button {
-  color: var(--muted);
-}
-.seg.grid2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.seg.grid2 button {
-  padding: 8px;
-  font-size: 12px;
-}
-.tgc {
+.gh,
+.freeze {
   display: flex;
-  justify-content: space-between;
-  gap: 4px;
+  transition: background-color var(--ease);
 }
-.tgc-band {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
+.gh {
+  color: var(--ink-2);
 }
-.tgc-band label {
-  color: var(--muted);
-  font: 12px/1.4 var(--mono);
+.gh[aria-pressed='true'],
+.gh[aria-expanded='true'],
+.values[aria-expanded='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
 }
-.tgc input {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 28px;
-  height: 112px;
+.freeze {
+  min-width: 128px;
+  justify-content: center;
+  color: #fff;
+  background: var(--ink);
 }
-
-/* sin sitio para tres columnas: el tórax conserva toda la altura y el examen va debajo de la imagen */
-@media (max-width: 1250px) and (min-width: 801px) {
-  .app.exam-open {
-    grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
-    grid-template-rows: 48px minmax(0, 1fr) auto 28px;
+.freeze svg {
+  width: 20px;
+  height: 20px;
+}
+.frozen .freeze {
+  background: var(--accent);
+}
+.i-live path {
+  fill: currentcolor;
+}
+.app:not(.frozen) .i-live,
+.frozen .i-freeze {
+  display: none;
+}
+@media (hover: hover) {
+  .gh:hover {
+    background: var(--soft);
   }
-  .app.exam-open > .navigator-pane {
-    grid-row: 2 / 4;
+  .freeze:hover {
+    background: #24333f;
   }
-  .exam-pane {
-    grid-column: 2;
-    grid-row: 3;
-    height: 38dvh;
-    min-height: 260px;
+  .frozen .freeze:hover {
+    background: var(--accent-ink);
   }
-  .exam-pane.folded {
-    height: auto;
-    min-height: 0;
+  #patient-button:hover {
+    background: #e8edf1;
   }
 }
-/* el alto del pie, reservado: al cambiar de renglones, los botones de debajo no se mueven */
-@media (min-width: 801px) {
-  .thorax-caption {
-    min-height: 76px;
-  }
-}
-@media (max-width: 1100px) and (min-width: 801px) {
-  .app {
-    grid-template-columns: 240px minmax(0, 1fr);
-    gap: 8px;
-    padding-inline: 8px;
-  }
-  .app.exam-open {
-    grid-template-columns: 240px minmax(0, 1fr);
-  }
-  .topbar,
-  .app-footer {
-    margin-inline: -8px;
-  }
-  /* en 216 px cada línea del pie puede ocupar dos renglones */
-  .thorax-caption {
-    min-height: 130px;
-  }
-  .modebar {
-    gap: 6px;
-    padding: 8px;
-  }
-  .quick-toggle {
-    padding: 6px 8px;
-  }
-  .settings-button {
-    padding-inline: 8px;
-  }
-  .settings-button svg {
+@container bar (max-width: 860px) {
+  .gh span {
     display: none;
   }
-  .freeze-button {
-    padding-inline: 8px;
-  }
 }
-@media (max-width: 800px) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 48px auto minmax(180px, 1fr) 28px;
-    gap: 6px;
-    padding-inline: 6px;
+@container bar (max-width: 620px) {
+  .values {
+    display: grid;
+    align-content: center;
+    padding: 0 10px;
+    gap: 0;
+    background: var(--soft);
+    font: 600 12px/1.35 var(--mono);
+    font-variant-numeric: tabular-nums;
   }
-  .app.exam-open {
-    grid-template-columns: minmax(0, 1fr);
-    /* la imagen y sus mandos no se encogen: en una pantalla muy baja la página se desplaza */
-    grid-template-rows: 48px auto minmax(290px, 1fr) auto 28px;
-  }
-  .exam-pane {
-    grid-column: 1;
-    grid-row: 4;
-    max-height: 44dvh;
-  }
-  .exam-pane.folded {
-    max-height: none;
-  }
-  /* con el tórax y el examen a la vista, la imagen cede; «Ocultar tórax» se la devuelve entera */
-  .app.exam-open > .center {
-    grid-template-rows: minmax(170px, 1fr) auto auto;
-  }
-  .app.exam-open #navigator-content {
-    max-height: max(200px, min(42dvh, calc(100dvh - 508px)));
-  }
-  .topbar,
-  .app-footer {
-    margin-inline: -6px;
-  }
-  .topbar {
-    gap: 16px;
-    padding-inline: 12px;
-  }
-  .title {
-    font-size: 18px;
-  }
-  .navigator-pane {
-    grid-column: 1;
-    grid-row: 2;
-    overflow: visible;
-  }
-  .navigator-heading {
-    min-height: 44px;
-    padding: 0 4px 0 12px;
-  }
-  .navigator-heading h2 {
-    font-size: 14px;
-  }
-  #navigator-toggle {
-    display: inline-flex;
-    min-height: 40px;
-    padding: 4px 8px;
-    border-color: transparent;
-    font-size: 12px;
-  }
-  #navigator-content {
-    /* deja a la vista la imagen (≥ 180 px) y los mandos de abajo; en pantallas bajas no baja de lo que ocupa el tórax */
-    max-height: max(200px, min(42dvh, calc(100dvh - 470px)));
-    overflow-y: auto;
-    padding-inline: 12px;
-  }
-  .thorax-modes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  /* el tórax y dónde está la sonda, a la vista sin desplazar el panel */
-  .thorax-viewport {
-    aspect-ratio: auto;
-    height: 21dvh;
-    min-height: 160px;
-  }
-  .center {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .modebar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 8px;
-    padding: 8px;
-  }
-  .freeze-button {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 44px;
-  }
-  .settings-button {
-    grid-column: 2;
-    grid-row: 1;
-    min-height: 44px;
-  }
-  .equipment-controls {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    gap: 6px;
-  }
-  .quick-control {
-    position: static;
-  }
-  .quick-toggle {
-    min-height: 48px;
-    gap: 3px;
-    padding: 6px 10px;
-  }
-  .quick-toggle > strong {
-    font-size: 14px;
-  }
-  .quick-popover {
-    left: 8px;
-    right: 8px;
+  .sliders {
+    position: absolute;
+    right: 10px;
     bottom: calc(100% + 8px);
-    width: auto;
-    transform: none;
+    left: 10px;
+    display: none;
+    padding: 14px 18px 10px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(15, 27, 36, 0.28);
   }
-  .img-hud {
-    font-size: 10px;
+  .sliders.open {
+    display: flex;
   }
-  .hud-tl {
-    top: 6px;
-    left: 6px;
+  .gh:last-of-type {
+    margin-left: auto;
   }
-  .hud-tr {
-    top: 30px;
-    right: 6px;
+  #review-measure {
+    margin-left: auto;
   }
-  .app-footer {
-    padding: 5px 12px;
-    font-size: 10px;
-  }
-  .settings-dialog {
-    inset: auto 8px 8px;
-    width: calc(100vw - 16px);
-    max-height: 85dvh;
-    border-radius: 12px;
-  }
-  .popover {
-    top: 100px;
-    left: 12px;
-    width: calc(100vw - 24px);
-  }
-  .lock-note {
-    font-size: 11px;
+  .frozen .modes,
+  .frozen #settings-toggle {
+    display: none;
   }
 }
-@media (max-width: 480px) {
-  /* el estado queda en el punto de color y en «Congelar» / «Reanudar»; el texto, para el lector de pantalla */
-  .topbar {
+@container bar (max-width: 460px) {
+  .gh {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .modes button {
+    min-width: 36px;
+    padding: 0 8px;
+  }
+  .freeze {
+    min-width: 0;
+    padding: 0 12px;
+  }
+  .freeze span {
+    font-size: 13px;
+  }
+  .cine {
+    gap: 4px;
+  }
+  /* el instante, sobre la imagen, junto a «Congelada»; en modo M, por encima de la franja (`--strip`, su alto) */
+  .cine output {
+    position: absolute;
+    bottom: calc(100% + 5px + var(--strip, 0px));
+    left: 78px;
+    min-width: 0;
+    color: #9fe3ef;
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .frozen .gh {
+    margin-left: 0 !important;
+  }
+}
+@container bar (max-width: 352px) {
+  .freeze {
+    width: 48px;
+    padding: 0;
+  }
+  .freeze span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+/* «Congelar» no puede faltar: «Distancia», que también congela, aparece al hacerlo */
+@container bar (max-width: 299px) {
+  .app:not(.frozen) #review-measure {
+    display: none;
+  }
+  .modes button {
+    min-width: 32px;
+    padding: 0 4px;
+  }
+  .values {
+    padding: 0 5px;
+  }
+  .sliders {
+    flex-direction: column;
     gap: 8px;
   }
-  .topbar .chip {
-    gap: 0;
-    font-size: 0;
-  }
-  .patient-picker {
-    flex: 1;
-    justify-content: flex-end;
+}
+
+/* --- Cajones ------------------------------------------------------------------------------ */
+.sheet {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+}
+.sheet[data-place='rail'],
+.sheet[data-place='side'] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: max(var(--rail), 320px);
+  border-right: 1px solid var(--line);
+  animation: from-left 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 56px;
+  gap: 4px;
+  padding: 0 8px 0 20px;
+}
+.sheet-head:has(.ib:first-child) {
+  padding-left: 8px;
+}
+.sheet-head h2 {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sheet-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sheet-body > p + p {
+  margin-top: 10px;
+}
+.sheet-foot {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+.sheet-foot button {
+  flex: 1;
+  padding: 0 8px;
+}
+.sheet h3 {
+  margin: 24px 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.scrim {
+  position: absolute;
+  z-index: 19;
+  inset: 0;
+  background: rgba(8, 14, 19, 0.5);
+  animation: fade 160ms ease-out;
+}
+@media (min-width: 1100px) and (min-height: 521px) and (orientation: landscape) {
+  .sheet[data-place='side'] {
+    position: static;
+    grid-area: side;
+    width: 340px;
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    animation-name: fade;
   }
 }
-/* pantalla baja (teléfono en horizontal, o zoom): no cabe todo, así que la página crece y se desplaza */
-@media (max-width: 800px) and (max-height: 669px) {
-  html,
-  body {
-    height: auto;
+
+/* --- Teléfono: cabecera en una fila ----------------------------------------------------------- */
+@media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
+  .app {
+    --pad: 10px;
+  }
+  .head,
+  .vitals {
+    display: contents;
+  }
+  .vitals dl,
+  h1 {
+    display: none;
+  }
+  .live {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .logo {
+    margin: 0 8px 0 10px;
+    align-self: center;
+    grid-area: logo;
+  }
+  #help-toggle {
+    margin-right: 4px;
+    align-self: center;
+    grid-area: help;
+  }
+  #history-toggle {
+    align-self: center;
+    grid-area: history;
+  }
+  .patient {
+    align-self: center;
+    min-width: 0;
+    padding: 0;
+  }
+  #patient-button {
+    min-height: 40px;
+    padding: 2px 34px 2px 10px;
+    border-radius: 10px;
+  }
+  #patient-button strong {
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+  #patient-reason {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  #patient-button svg {
+    top: 50%;
+    right: 8px;
+  }
+  .options {
+    right: auto;
+    left: -38px;
+    width: min(300px, calc(100vw - 20px));
+  }
+  .exam {
+    padding: 8px var(--pad) max(10px, env(safe-area-inset-bottom));
+  }
+  .exam h2 {
+    font-size: 13px;
+  }
+  .zones-head {
+    display: none;
+  }
+  .zones {
+    gap: 4px;
+    max-height: 100px;
+    min-height: 100px;
+    margin-top: 2px;
+  }
+  .cta {
+    margin-top: 8px;
+  }
+  .hud {
+    font-size: 11px;
+  }
+  .tl > :first-child,
+  .tr > :last-child,
+  .hud .wide {
+    display: none;
+  }
+  .tl {
+    top: auto;
+    bottom: 5px;
+    left: 10px;
+  }
+  .tr {
+    top: 8px;
+    right: auto;
+    left: 10px;
+    text-align: left;
+  }
+  .br {
+    right: 40px;
+    bottom: 5px;
+    font-size: 11px;
+  }
+  .cards {
+    bottom: 24px;
+    left: 10px;
+    width: min(360px, calc(100% - 46px));
+  }
+  .card {
+    padding: 6px 8px 6px 10px;
+    border-radius: 12px;
+    gap: 10px;
+  }
+  .card .grade {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+  .card-text strong,
+  .card-text output {
+    font-size: 14px;
+  }
+  .card-text span,
+  .card-text p {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .bar {
+    gap: 6px;
+    padding: 0 10px;
+    border-left: 0;
+  }
+  .mpane-head {
+    gap: 10px;
+    padding: 4px 8px 4px 10px;
+  }
+  .mpane .sl {
+    width: 120px;
+  }
+  .mpane .sl label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .mmode .stage {
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 370px) {
+  .mpane-head {
+    justify-content: space-between;
+  }
+  .mpane-head p {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+/* sin sitio para la marca: antes el paciente */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+  .logo {
+    width: 0;
+    margin-right: 0;
+  }
+  .options {
+    left: 0;
+  }
+}
+
+/* --- En vertical: imagen arriba, barra, tórax y examen ------------------------------------------ */
+@media (orientation: portrait) {
+  .rail {
+    display: contents;
+  }
+  .bar {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  /* debajo de la barra; con los ajustes abiertos, que la taparían, encima */
+  .app:not(:has(> [data-place='side']:not([hidden]))) .sliders {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+  .sheet[data-place='rail'],
+  .sheet[data-place='side'] {
+    width: auto;
+    right: 0;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    animation-name: from-below;
+  }
+  .sheet[data-place='rail'] {
+    top: auto;
+    height: min(86dvh, 760px);
+  }
+  .sheet[data-place='side'] {
+    position: relative;
+    top: auto;
+    margin-top: -1px;
+    border-radius: 0;
+    box-shadow: 0 -8px 24px rgba(15, 27, 36, 0.12);
+    grid-column: 1 / -1;
+    grid-row: 4 / -1;
+  }
+  .sheet[data-place='rail'] .sheet-head {
+    touch-action: none;
+  }
+  .sheet[data-place='rail']::before {
+    position: absolute;
+    top: 7px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cdd6dc;
+    content: '';
+  }
+  .sheet-foot {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: portrait) and (max-width: 639px) {
+  .app {
+    --stage: min(72vw, 40dvh);
+    grid-template:
+      'logo patient history help' 52px
+      'stage stage stage stage' var(--stage)
+      'bar bar bar bar' 56px
+      'three three three three' minmax(0, 1fr)
+      'exam exam exam exam' auto / auto minmax(0, 1fr) auto auto;
+  }
+  .app.mmode {
+    --stage: 46dvh;
+    --strip: 21dvh;
+  }
+}
+@media (orientation: portrait) and (max-width: 639px) and (max-height: 720px) {
+  .app {
+    --stage: min(72vw, 36dvh);
+    grid-template-rows: 46px var(--stage) 50px minmax(0, 1fr) auto;
+  }
+  .app.mmode {
+    --stage: 44dvh;
+    --strip: 20dvh;
+  }
+}
+/* bajas: el progreso va en «Concluir» */
+@media (orientation: portrait) and (max-width: 639px) and (max-height: 720px), (orientation: landscape) and (max-height: 520px) {
+  .exam h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .cta small {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .cta button {
+    line-height: 1.2;
+  }
+  .zones {
+    max-height: 92px;
+    min-height: 92px;
+    margin: -4px;
+  }
+}
+/* tableta */
+@media (orientation: portrait) and (min-width: 640px) {
+  .app {
+    grid-template:
+      'head head' 56px
+      'stage stage' min(66vw, 50dvh)
+      'bar bar' 64px
+      'three patient' auto
+      'three vitals' auto
+      'three exam' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .patient {
+    padding-top: 14px;
+  }
+  .sheet[data-place='rail'] {
+    right: auto;
+    left: 50%;
+    width: min(100%, 600px);
+    translate: -50%;
+  }
+}
+
+/* --- Teléfono en horizontal ------------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app {
+    --rail: 270px;
+    grid-template-rows: minmax(0, 1fr) 50px;
+  }
+  .mmode {
+    --strip: calc((100dvh - 50px) / 2.2);
+  }
+  .rail {
+    grid-template:
+      'logo patient history help' 46px
+      'three three three three' minmax(0, 1fr)
+      'exam exam exam exam' auto / auto minmax(0, 1fr) auto auto;
+  }
+  .cta button {
+    min-height: 40px;
+  }
+  .sheet-head {
+    min-height: 46px;
+  }
+  .sheet-foot {
+    padding-block: 8px;
+  }
+  .options {
+    max-height: calc(100dvh - 60px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 780px) {
+  .app {
+    --rail: 320px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 600px) {
+  .app {
+    --rail: 240px;
+  }
+}
+/* más pequeño no cabe: la página se desplaza, y todo sigue a mano */
+@media (max-width: 259px),
+  (max-height: 279px),
+  (orientation: portrait) and (max-height: 459px),
+  (orientation: landscape) and (max-width: 479px) {
+  html {
     overflow: auto;
+  }
+  body {
+    overflow: visible;
   }
   .app {
-    height: auto;
-    min-height: 100dvh;
-  }
-  #navigator-content,
-  .app.exam-open #navigator-content {
-    max-height: 270px;
-  }
-  .exam-pane {
-    min-height: 260px;
-  }
-  /* «Medir aquí» sigue a mano mientras se desplaza la página */
-  .exam-pane.folded {
-    min-height: 0;
-    position: fixed;
-    inset: auto 6px 4px;
-    z-index: 11;
-  }
-  .app.exam-open:has(> .exam-pane.folded) {
-    padding-bottom: 88px;
+    min-width: 260px;
+    min-height: 460px;
   }
 }
-@media (min-width: 801px) and (max-height: 560px) {
-  html,
-  body {
-    height: auto;
-    overflow: auto;
-  }
+@media (orientation: landscape) and (max-width: 479px), (orientation: landscape) and (max-height: 279px) {
   .app {
-    height: 620px;
-  }
-  .app.exam-open {
-    height: 760px;
+    min-width: 480px;
+    min-height: 280px;
   }
 }
-/* el examen abierto bajo la imagen, en una pantalla baja: la página crece para que quepan la barra del equipo y la ficha */
-@media (min-width: 801px) and (max-width: 1250px) and (max-height: 680px) {
-  html:has(.app.exam-open > .exam-pane:not(.folded)),
-  html:has(.app.exam-open > .exam-pane:not(.folded)) > body {
-    height: auto;
-    overflow: auto;
+
+/* --- Movimiento ---------------------------------------------------------------------------------------- */
+@keyframes fade {
+  from {
+    opacity: 0;
   }
-  .app.exam-open:has(> .exam-pane:not(.folded)) {
-    height: 760px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes from-below {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes pulse {
+  to {
+    background-color: #2b8ba0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
+}
+.error {
+  max-width: 480px;
+  margin: 20vh auto 0;
+  padding: 24px;
+  font-size: 16px;
 }

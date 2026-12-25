@@ -3,135 +3,174 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Simulador de ecografía pulmonar en navegador. Uso educativo; no es un dispositivo médico." />
-    <title>lus-sim · Simulador de ecografía pulmonar</title>
+    <meta name="description" content="Simulador de ecografía pulmonar en el navegador. Uso educativo; no es un dispositivo médico." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>LUS LAB · Simulador de ecografía pulmonar</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-linecap='round'%3E%3Crect width='32' height='32' rx='9' fill='%23006d85'/%3E%3Cpath d='M8 9.5a14 14 0 0 1 16 0' stroke='%23fff' stroke-width='2.4'/%3E%3Cpath d='M12 13.5 10 25M16 12.8V26M20 13.5 22 25' stroke='%239fe3ef' stroke-width='2'/%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="/src/app/styles.css" />
   </head>
   <body>
     <div id="app" class="app">
-      <header class="topbar">
-        <h1 class="title">lus-sim</h1>
-        <span id="live-chip" class="chip live" role="status">En vivo</span>
-        <span class="spacer"></span>
-        <div class="patient-picker">
-          <select id="patient-select" aria-label="Paciente"></select>
-          <button id="exam-toggle" class="secondary" aria-controls="exam-panel">Ficha</button>
-        </div>
-        <details class="help-menu">
-          <summary>Ayuda</summary>
-          <div class="help-content">
-            <h2>Adquirir una imagen</h2>
-            <p>
-              Mueve el transductor sobre el tórax y ajusta la orientación. Bajo el tórax se lee en qué zona está la sonda; afina la ventana
-              sobre la imagen.
-            </p>
-            <p>Elige un paciente arriba: su ficha aparece al lado de la imagen, con las zonas y «Medir aquí».</p>
-            <p>Congela para revisar los cuadros del cine. Profundidad, ganancia y foco se ajustan junto a la imagen.</p>
-            <button id="tech-report" class="secondary" title="Descargar el diagnóstico técnico del simulador">
-              Descargar diagnóstico técnico
-            </button>
-            <span id="build-info" class="build-info" title="Versión y commit" data-testid="build"></span>
-            <span id="status" class="technical-status" aria-live="off"></span>
-          </div>
-        </details>
-      </header>
-
-      <aside class="navigator-pane" aria-label="Navegación anatómica">
-        <div class="navigator-heading">
-          <h2>Ubicación</h2>
-          <span class="spacer"></span>
-          <button id="navigator-toggle" class="secondary" aria-expanded="false" aria-controls="navigator-content">Mostrar tórax</button>
-          <button id="nav-help" class="icon-btn" title="Cómo mover la sonda" aria-label="Cómo mover la sonda">
+      <div class="rail">
+        <header class="head">
+          <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#006d85" />
+            <path d="M8 9.5a14 14 0 0 1 16 0" stroke="#fff" stroke-width="2.4" />
+            <path d="M12 13.5 10 25M16 12.8V26M20 13.5 22 25" stroke="#9fe3ef" stroke-width="2" />
+          </svg>
+          <h1>LUS LAB</h1>
+          <span id="live-chip" class="live" role="status">En vivo</span>
+          <button id="help-toggle" class="ib" aria-label="Ayuda" title="Ayuda" aria-haspopup="dialog" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
-              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3M12 17h.01" />
+              <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.3M12 17h.01" />
             </svg>
           </button>
+        </header>
+        <div class="patient">
+          <button id="patient-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="patient-list">
+            <span class="sr">Paciente: </span>
+            <strong id="patient-name"></strong>
+            <span id="patient-reason"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4" /></svg>
+          </button>
+          <div id="patient-list" class="options" role="listbox" aria-label="Pacientes" hidden></div>
         </div>
-        <div id="nav-help-pop" class="menu popover" role="region" aria-label="Cómo mover la sonda" hidden>
-          <h3>Sobre el tórax</h3>
-          <p>
-            Arrastra el transductor para deslizarlo. Orientar permite bascular e inclinar. Las vistas cambian la cámara, sin mover la sonda.
-          </p>
-          <h3>Sobre la imagen</h3>
-          <p>Arrastra para deslizar; botón derecho o <kbd>⌥</kbd> para orientar; rueda para rotar.</p>
-          <h3>Teclado</h3>
-          <ul class="keys">
-            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> deslizar</li>
-            <li><kbd>Q</kbd><kbd>E</kbd> rotar</li>
-            <li><kbd>←</kbd><kbd>→</kbd> bascular</li>
-            <li><kbd>↑</kbd><kbd>↓</kbd> inclinar</li>
-            <li><kbd>R</kbd><kbd>F</kbd> contacto</li>
-            <li><kbd>⇧</kbd> ajuste fino</li>
-            <li><kbd>[</kbd><kbd>]</kbd> profundidad</li>
-            <li><kbd>−</kbd><kbd>+</kbd> ganancia</li>
-            <li><kbd>Espacio</kbd> congelar / reanudar</li>
-            <li><kbd>←</kbd><kbd>→</kbd> cine al congelar</li>
-          </ul>
+        <div class="vitals">
+          <dl id="vitals"></dl>
+          <button id="history-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>Historia</button>
         </div>
-        <div id="navigator-content">
+        <section class="three" aria-label="Tórax y sonda">
           <div id="thorax-navigator"></div>
-        </div>
-      </aside>
+          <p class="three-loading">Preparando el tórax…</p>
+        </section>
+        <section class="exam" aria-labelledby="exam-title">
+          <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
+          <div class="zones-head" aria-hidden="true"><span>Anterior</span><span>Lateral</span><span>Posterior</span></div>
+          <div id="zones" class="zones" role="group" aria-label="Zonas del examen"></div>
+          <div class="cta">
+            <button id="measure" class="pri" disabled>Medir zona</button>
+            <button id="conclude" class="sec" aria-haspopup="dialog" aria-expanded="false" disabled>Concluir</button>
+          </div>
+        </section>
+      </div>
 
-      <main class="center" aria-label="Ecografía y equipo">
+      <main class="stage" aria-label="Ecografía">
         <div
-          class="display-wrap"
           id="sector-wrap"
+          class="sector"
           tabindex="0"
-          aria-label="Área de adquisición. Arrastra para mover la sonda; Espacio para congelar."
+          role="group"
+          aria-label="Imagen ecográfica. Arrastra para mover la sonda; Espacio congela."
         >
           <canvas id="gl" role="img" aria-label="Imagen ecográfica en modo B"></canvas>
           <canvas id="overlay" aria-hidden="true"></canvas>
-          <div class="img-hud">
-            <div class="hud-tl" id="hud-tl"></div>
-            <div class="hud-tr" id="hud-tr"></div>
-            <div class="hud-br" id="hud-br"></div>
+          <div id="hud-tl" class="hud tl"></div>
+          <div id="hud-tr" class="hud tr"></div>
+          <div class="hud br">
+            <span>Uso educativo<span class="wide">. No es un dispositivo médico</span></span>
           </div>
-          <div id="cine-bar" class="cine-bar" hidden>
-            <input type="range" id="cine" min="0" max="0" step="1" value="0" aria-label="Cuadro del cine (← →)" />
-            <span id="cine-time" aria-hidden="true">0,00 s</span>
-          </div>
-        </div>
-        <div class="modebar" aria-label="Equipo">
-          <button id="freeze" class="primary freeze-button" title="Congelar o reanudar la imagen (Espacio)" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
-              <path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2" />
-            </svg>
-            <span id="freeze-label">Congelar</span>
-          </button>
-          <div id="panel" class="equipment-controls" role="group" aria-label="Ajustes básicos de la imagen"></div>
-          <button
-            id="settings-toggle"
-            class="secondary settings-button"
-            aria-haspopup="dialog"
-            aria-controls="acquisition-settings"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h16M4 17h16M8 4v6M16 14v6" />
-            </svg>
-            Ajustes
-          </button>
-          <p id="acquisition-lock-note" class="lock-note" hidden>Imagen congelada. Reanuda para ajustar la adquisición.</p>
+          <div id="cards" class="cards"></div>
         </div>
       </main>
 
-      <aside id="exam-panel" class="exam-pane" aria-label="Examen del paciente" hidden></aside>
-
-      <footer class="app-footer">Uso educativo. No es un dispositivo médico.</footer>
-    </div>
-    <dialog id="acquisition-settings" class="settings-dialog" aria-labelledby="settings-title">
-      <div class="settings-heading">
-        <h2 id="settings-title">Ajustes de adquisición</h2>
-        <button id="settings-close" class="icon-btn" aria-label="Cerrar ajustes" autofocus>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      <div class="bar" role="group" aria-label="Equipo">
+        <div class="seg modes" role="group" aria-label="Modo">
+          <button id="mode-2d" aria-pressed="true" title="Imagen en dos dimensiones">2D</button>
+          <button id="mmode-toggle" aria-pressed="false" aria-label="Modo M" title="Modo M: una línea a lo largo del tiempo">M</button>
+        </div>
+        <button id="image-toggle" class="values" aria-label="Profundidad y ganancia" aria-expanded="false" aria-controls="image-controls">
+          <span id="image-depth"></span><span id="image-gain"></span>
+        </button>
+        <div id="image-controls" class="sliders" role="group" aria-label="Imagen"></div>
+        <div id="cine-bar" class="cine" role="group" aria-label="Cine" hidden>
+          <button id="cine-play" class="ib" aria-label="Reproducir" title="Reproducir o pausar (P)"></button>
+          <input type="range" id="cine" min="0" max="0" step="1" value="0" aria-label="Cuadro del cine (← →)" />
+          <output id="cine-time" for="cine">0,00 s</output>
+          <button id="review-png" class="ib" aria-label="Guardar imagen" title="Guardar la imagen (PNG)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4 4.5 4.5L16.5 11M5 19.5h14" /></svg>
+          </button>
+        </div>
+        <button id="review-measure" class="gh" aria-label="Distancia" title="Medir una distancia sobre la imagen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 19v-4.5M5 19h4.5M19 5v4.5M19 5h-4.5" /></svg>
+          <span>Distancia</span>
+        </button>
+        <button
+          id="settings-toggle"
+          class="gh"
+          aria-label="Ajustes"
+          title="Sonda, respiración e imagen"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="9" cy="17" r="2" />
+          </svg>
+          <span>Ajustes</span>
+        </button>
+        <button id="freeze" class="freeze" title="Congelar la imagen (Espacio)">
+          <svg class="i-freeze" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+          </svg>
+          <svg class="i-live" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+          <span id="freeze-label">Congelar</span>
         </button>
       </div>
-      <p id="settings-lock-note" class="lock-note" hidden>Imagen congelada. Reanuda para cambiar la sonda, el equipo o la respiración.</p>
-      <div id="settings-content"></div>
-    </dialog>
+      <div id="scrim" class="scrim" hidden></div>
+    </div>
+
+    <template id="help-content">
+      <h3>Mover la sonda</h3>
+      <dl class="keys">
+        <dt>Sobre el tórax</dt>
+        <dd>Arrastra la sonda, o toca una zona para llevarla allí.</dd>
+        <dt>Sobre la imagen</dt>
+        <dd>Arrastra para deslizarla. Con dos dedos, o con el botón derecho, báscula e inclinación. La rueda la gira.</dd>
+        <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt>
+        <dd>Deslizar</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd></dt>
+        <dd>Rotar</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt>
+        <dd>Bascular e inclinar</dd>
+        <dt><kbd>R</kbd> <kbd>F</kbd></dt>
+        <dd>Más o menos presión</dd>
+        <dt><kbd>⇧</kbd></dt>
+        <dd>Con cualquiera de ellas, movimiento fino</dd>
+      </dl>
+      <h3>Imagen</h3>
+      <dl class="keys">
+        <dt><kbd>Espacio</kbd></dt>
+        <dd>Congelar o reanudar</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt>
+        <dd>Profundidad</dd>
+        <dt><kbd>−</kbd> <kbd>+</kbd></dt>
+        <dd>Ganancia</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>P</kbd></dt>
+        <dd>Congelada: recorrer y reproducir el cine</dd>
+      </dl>
+      <h3>Grado de cada zona</h3>
+      <dl class="keys grades">
+        <dt><b class="grade g0">0</b></dt>
+        <dd>Líneas A; menos de 3 líneas B</dd>
+        <dt><b class="grade g1">1</b></dt>
+        <dd>3 o más líneas B, en la mitad de la pleura o menos</dd>
+        <dt><b class="grade g2">2</b></dt>
+        <dd>Líneas B en más de la mitad de la pleura</dd>
+        <dt><b class="grade g3">3</b></dt>
+        <dd>Consolidación</dd>
+      </dl>
+      <p>Vale el peor espacio de la zona: puedes medir varios.</p>
+      <button id="hints-again" class="btn">Ver las pistas de nuevo</button>
+      <h3>Acerca de</h3>
+      <p>LUS LAB es un simulador para aprender. No es un dispositivo médico y sus pacientes son ficticios.</p>
+      <p class="mono"><span id="build-info" data-testid="build"></span> · <span id="status"></span></p>
+      <button id="tech-report" class="btn">Descargar diagnóstico técnico</button>
+    </template>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

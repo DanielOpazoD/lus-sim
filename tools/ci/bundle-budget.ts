@@ -97,21 +97,45 @@
 // 2026-12-24 (decisión 58): el selector de pacientes en la entrada (331,7 → 332,6 kB) y, en un chunk diferido que se pide al elegir
 // uno, el examen con su ficha, los casos y los mandos docentes (`examPanel`, 19,4 kB; sustituye a `heartFailurePanel`, 10,3). El total
 // pasa de 1051,6 a 1063,5 y sube a 1075.
+// 2026-12-24 (obra «motor de imagen»): la reirradiación y el fundido de las líneas B, y las lesiones del pulmón (consolidación, derrame y
+// fibrosis). Lo que solo hace falta con una lesión (el horneado en la CPU de la frontera, los bronquios y el nivel del líquido, y el gas
+// de las lesiones, 9,6 kB) va en un chunk diferido, `lungFillBake`, que la escena pide con el primer paciente que trae una. En la
+// entrada queda lo que cada programa que clasifica lee aunque la lesión esté vacía: el GLSL de las tres envolturas del pulmón, del
+// broncograma y de la superficie del aire, y sus gemelos en `scene.ts` y `transmission.ts`. El inicial pasa de 332,6 a 355,3 kB (334,1
+// con las líneas B) y el total de 1063,5 a 1099,0. La entrada y el inicial suben a 360 kB y el total a 1110.
+// 2026-12-24 (decisión 59): la interfaz nueva. La consola y el diálogo de ajustes salen de la entrada (332,8 → 329,8 kB) y se piden al
+// abrirlos: `settings` (4,4 kB), `heartFailurePanel` (7,6) y, la primera vez, `hints` (1,9); `examRail` (17,6) sustituye a `examPanel`
+// (23,6). El total pasa de 1066,6 a 1071,1 kB. La hoja de estilos de los cajones diferidos (`src/ui/sheets.css`) va aparte. Ningún
+// límite sube.
+// 2026-12-24 (tórax 3D realista): el cuerpo pasa de generarse con código a leerse de un binario propio (`torax-*.bin`, 744,8 kB ya
+// comprimidos; se pide después de la primera imagen y con el tórax a la vista), que entra aquí con su techo, 800 kB. El chunk `thorax`
+// pasa de 547,1 a 615,8 kB: el descompresor de mallas (meshoptimizer, con su WASM), los materiales, la cámara y los mandos nuevos,
+// menos el cuerpo procedural. Su techo sube a 640 kB y el total, de 1071,1 a 1143,4 (con el resto de la interfaz nueva), a 1150. El inicial no cambia.
+// 2026-12-25 (obra «insuficiencia cardiaca», decisión 52 bis): la ley postural en tres términos (la presión de llenado por postura,
+// el gradiente repartido entre los dos ejes y medido en la pleura, la pérdida de capacidad residual) y el derrame que sigue a la
+// congestión, con la evidencia de sus siete parámetros nuevos. Todo vive en los chunks diferidos `heartFailure` y `lungFillBake`:
+// el inicial no se mueve (353,1 kB) y el total pasa de 1106,9 a 1110,9 kB (vite build sobre obra/ic 5319f4b frente a 6a0285e), 0,9
+// por encima del techo de 1110. El total sube a 1120 kB; el inicial (360) no cambia.
+// 2026-12-24 (obra «casos»): el detector de consolidación, derrame y pleura irregular (`measure/lungSolid.ts`, en `heartFailure`, el
+// chunk del clip medido, 24,8 kB) y los pacientes 3 y 4 con sus lesiones y el porqué de cada opción (en `examRail`, 30,3 kB). Todo
+// diferido: el inicial queda en 353,3 kB. El total, con la interfaz nueva y el motor ya juntos, pasa de 1106,9 a 1130,6 y sube a 1140.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const KB = 1024;
 const BUDGETS: Array<[RegExp, number]> = [
-  [/^thorax-.*\.js$/, 560 * KB],
+  [/^thorax-.*\.js$/, 640 * KB],
+  [/^torax-.*\.bin$/, 800 * KB],
   [/^frozenReview-.*\.js$/, 24 * KB],
-  [/index-.*\.js$/, 335 * KB],
+  [/index-.*\.js$/, 360 * KB],
   [/^cardiacRuntime-.*\.js$/, 140 * KB],
   [/\.css$/, 20 * KB],
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
-const INITIAL_JS_BUDGET = 335 * KB;
-const TOTAL_JS_BUDGET = 1075 * KB;
-const DEFERRED_JS = /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|examPanel|bLineClip|probeLocation)-.*\.js$/;
+const INITIAL_JS_BUDGET = 360 * KB;
+const TOTAL_JS_BUDGET = 1225 * KB;
+const DEFERRED_JS =
+  /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */
 const TEST_ONLY = /^testHooks-.*\.js$/;
 

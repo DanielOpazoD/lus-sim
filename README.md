@@ -22,9 +22,9 @@ convenciones y el motor de VExUS, portado con registro de procedencia.
 La rama principal forma la ecografía del pulmón normal con el motor TypeScript/WebGL2 y añade un navegador
 3D del tórax para mover y orientar la sonda (decisión 23). La imagen, el contacto efectivo y el cine comparten
 la misma adquisición. Profundidad, ganancia y foco se editan desde una barra compacta; orientación fina,
-respiración y procesamiento están en ajustes contextuales. En móvil el navegador se puede plegar. La decisión 25 incorpora un maniquí humano procedural y una
-sonda convexa con lente, mango, marcador y cable, sin modificar la anatomía acústica; Centrar modelo
-restablece solamente la cámara.
+respiración y procesamiento están en ajustes contextuales. El cuerpo del navegador parte de datos abiertos (huesos de
+BodyParts3D, © The Database Center for Life Science; órganos de TotalSegmentator; los dos CC BY 4.0, `docs/PROVENANCE.md`), ajustado a la
+parrilla del modelo; es solo presentación y no modifica la anatomía acústica.
 
 El alcance es modo B con una línea M opcional, un adulto sintético y un transductor convexo. La navegación
 representa la anatomía paramétrica del motor; no constituye un atlas anatómico segmentado ni valida por sí
@@ -46,7 +46,7 @@ Ya existe:
   (`src/anatomy/gpu/anatomy.glsl.ts`) y el preajuste pulmonar (`src/ultrasound/lungPreset.ts`), probada en la e2e
   (`e2e/imagen.spec.ts`): equivalencia TS ↔ GLSL, moteado de Rayleigh y líneas A a múltiplos de la pleura;
 - (fase 1, paso B2b) la aplicación (`src/main.ts`): la imagen a la vista con la sonda libre, los puntos de partida
-  BLUE, la consola del equipo, el HUD y la recuperación de la pérdida del contexto WebGL (`e2e/smoke.spec.ts`);
+  BLUE, los mandos del equipo, el HUD y la recuperación de la pérdida del contexto WebGL (`e2e/smoke.spec.ts`);
 - (decisión 23) navegador torácico 3D con transductor, marcador y plano de corte coherentes; controles
   contextuales y cine con estado espacial y respiratorio histórico;
 - vista B + M con selección de línea, teclado, barrido 4/8 s y revisión por el cine; sin mezclar
@@ -70,12 +70,15 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 
 ## Uso
 
-En la aplicación, activa **B + M**, coloca la línea en el sector y mantén la sonda quieta para registrar
-su movimiento. Congelar permite revisar la franja con el mismo cine de B. El ajuste fino de línea está
-plegado de inicio y puede manejarse con teclado; el modo B permanece como vista inicial.
+Elige un paciente, lee su historia y lleva la sonda a cada una de las 12 zonas: arrastrándola sobre el tórax o tocando la zona. **Medir
+zona** da el grado de lo que se ve (0–3) y **Concluir** hace la pregunta del caso y compara tu examen con lo esperado.
 
-Al congelar, **Medir distancia** permite colocar dos extremos con toques o teclado. **Guardar PNG**
-y **Datos JSON** exportan el cuadro B mostrado y sus metadatos históricos. Cambiar de cuadro o
+**M** muestra una línea de la imagen a lo largo del tiempo: arrástrala o toca donde la quieras, y mantén la sonda quieta. **Congelar**
+permite recorrer el cine, medir una distancia y guardar la imagen. En **Ajustes** están la postura, la respiración, la orientación de la
+sonda y los mandos del equipo; dentro, **Docente** cambia la presión de llenado y enseña lo que mide el modelo.
+
+**Distancia** congela la imagen y permite colocar dos extremos con toques o teclado. **Guardar imagen** descarga el cuadro B mostrado (PNG)
+y, en **Docente**, **Datos del cuadro congelado (JSON)**, sus metadatos históricos. Cambiar de cuadro o
 reanudar borra el calibre; redimensionar conserva su geometría. Uso, contratos y límites en
 `docs/REVIEW.md`. Es una distancia manual en la imagen, no una medida clínica validada.
 

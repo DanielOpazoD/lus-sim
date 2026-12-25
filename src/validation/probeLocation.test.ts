@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scapulaSd } from '../anatomy/organs/ribcage';
 import { AnatomyScene } from '../anatomy/scene';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { locateProbe, locationParts, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
@@ -24,6 +25,8 @@ describe('Ubicación de la sonda', () => {
       const labels = p.zones.map((z) => {
         const c = zoneCenter(scene, zoneSpan(scene, z));
         expect(zoneAt(scene, p, c)?.id, `${p.id} ${z.label}`).toBe(z.id);
+        // al ir a una zona se ve pulmón, no hueso
+        expect(locateProbe(scene, c), `${p.id} ${z.label}`).toMatchObject({ area: 'thorax', rib: null });
         return `${z.label} · ${locationLabel(locateProbe(scene, c))}`;
       });
       expect(new Set(labels).size, p.id).toBe(p.zones.length);
@@ -144,5 +147,25 @@ describe('Ubicación de la sonda', () => {
       [54, 40],
     ])
       expect(zoneAt(scene, eight, at(x, z))?.id, `${x} mm`).toBe('left-ant-inf');
+  });
+  it('al ir a la zona posterior superior la escápula no tapa la imagen; a media anchura de la zona, sí', () => {
+    /** Lo más cerca que pasa la escápula (mm; negativo, dentro) bajo la huella de la sonda, vertical, de 5 a 45 mm de hondo. */
+    const nearest = (phi: number, z: number): number => {
+      let sd = Infinity;
+      const { a, b } = scene.torso;
+      for (let dz = -20; dz <= 20; dz += 5)
+        for (let d = 5; d <= 45; d += 2)
+          sd = Math.min(sd, scapulaSd([(a - d) * Math.cos(phi), (b - d) * Math.sin(phi), z + dz], scene.torso, scene.ribCage));
+      return sd;
+    };
+    for (const id of ['right-post-sup', 'left-post-sup']) {
+      const zone = protocolById('lus12').zones.find((x) => x.id === id)!;
+      const span = zoneSpan(scene, zone);
+      const c = zoneCenter(scene, span);
+      expect(locateProbe(scene, c), id).toMatchObject({ line: 'paravertebral', rib: null });
+      expect(nearest(c.phi, c.z), id).toBeGreaterThan(5);
+      const middle = zoneCenter(scene, { ...span, restTheta: undefined });
+      expect(nearest(middle.phi, middle.z), id).toBeLessThan(0);
+    }
   });
 });

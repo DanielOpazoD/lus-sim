@@ -1,11 +1,30 @@
 import { defineParameters } from '../core/evidence';
-import { smoothstep, type Vec3 } from '../core/vec3';
+import { normalize, smoothstep, type Vec3 } from '../core/vec3';
 import type { PatientState } from '../physiology/patientState';
 import type { LungAeration } from '../physiology/lungAeration';
+import { hasLesions, type LungLesions } from '../physiology/lungLesions';
 import { subpleuralTable } from './organs/subpleural';
+import {
+  LUNG_EDGE_PROBE_MM,
+  LUNG_FILL,
+  LUNG_FILL_LIP,
+  LUNG_FLUID_LIP,
+  lungFillAt,
+  lungFillQuery,
+  lungMapZ,
+  pleuralFluidMm,
+  pleuralFluidSlope,
+  sulcusFluidMm,
+  sulcusWeights,
+  sulcusQuery,
+  type LungFill,
+  emptyLungFill,
+} from './organs/lungFill';
+import { loadLungLesions, lungLesionRuntime } from './organs/lungLesionRuntime';
 import {
   sdSpine,
   sdDiaphragm,
+  diaphragmHeight,
   torsoDepth,
   torsoSkinPoint,
   type Dome,
@@ -22,7 +41,9 @@ import {
   LUNG_BD_CAP_MM,
   LUNG_BORDER,
   buildLungBorder,
+  lungBorderAt,
   lungEdgeZ,
+  lungSlideMm,
   zoaDistance,
   zoaGap,
   zoaThicknessMm,
@@ -66,7 +87,17 @@ import {
   wallLayersAt,
   type ChestWall,
 } from './organs/chestWall';
-import { preperitonealMm, wallArc, wallDepths, wallFace, wallFaceSd, wallLayers, wallTotalMm } from './organs/wall';
+import {
+  phiAtWallArc,
+  preperitonealMm,
+  wallArc,
+  wallDepths,
+  wallFace,
+  wallFaceSd,
+  wallInnerNormal,
+  wallLayers,
+  wallTotalMm,
+} from './organs/wall';
 import { CUPOLA_CAP_MM, LUNG_APEX, lungApexColumns } from './organs/lungApex';
 import { SPINE, spinousSd, type SpinousSpec } from './organs/spine';
 import {
@@ -293,6 +324,13 @@ export class AnatomyScene {
    * cambio y el renderizador vuelve a subir la tabla.
    */
   readonly subpleural: { table: Float32Array; version: number };
+  /**
+   * Lo que ocupa el sitio del aire (`organs/lungFill.ts`): el líquido pleural y el pulmón sin aire de las lesiones del paciente,
+   * horneados en su bloque de la textura de escena para la postura del paciente (`setLungLesions`); `version`, como la de arriba.
+   */
+  readonly lungFill: { fill: LungFill; version: number };
+  /** El agua (`patient.lung`), las lesiones y la postura con las que se hornearon las dos tablas. */
+  private lungState: { water: LungAeration | undefined; lesions: LungLesions | undefined; position: 'supine' | 'sitting' };
 
   constructor(patient: PatientState, ribOptions: RibCageOptions = {}) {
     const fat = patient.habitus.subcutaneousFatMm;
@@ -461,13 +499,82 @@ export class AnatomyScene {
     ];
     // el margen pasa del tope de la distancia del «resto» (`BOWEL_BD_CAP_MM`, 5 mm): fuera de la esfera la pared queda más lejos
     this.vesselBounds = this.vessels.map((v) => tubeBoundingSphere(v.tube, v.wallMm + VESSEL_BOUND_MARGIN_MM));
-    this.subpleural = { table: subpleuralTable(patient.lung), version: 0 };
+    // las lesiones, si su código ya está cargado; si no, llegan con `syncLungLesions`
+    this.lungState = {
+      water: patient.lung,
+      lesions: lungLesionRuntime() ? patient.lesions : undefined,
+      position: patient.position ?? 'supine',
+    };
+    this.lungFill = { fill: this.bakeFill(), version: 0 };
+    this.subpleural = { table: this.bakeAeration(), version: 0 };
   }
 
-  /** Cambia la aireación subpleural (la del paciente, decisión 51); sin argumento, la normal. */
+  /**
+   * Cambia la aireación subpleural del agua del paciente (decisión 51); sin argumento, la normal. El gas de sus lesiones se
+   * compone encima (`bakeAeration`): quien mueve el agua (el modelo de insuficiencia cardiaca) no las borra.
+   */
   setLungAeration(lung: LungAeration | undefined): void {
-    this.subpleural.table = subpleuralTable(lung);
+    this.lungState.water = lung;
+    this.subpleural.table = this.bakeAeration();
     this.subpleural.version++;
+  }
+
+  /**
+   * Cambia las lesiones del paciente (consolidación, derrame, fibrosis) y la postura, que reparte el líquido. Con lesiones necesita
+   * su código cargado (`loadLungLesions`).
+   */
+  setLungLesions(lesions: LungLesions | undefined, position: 'supine' | 'sitting' = 'supine'): void {
+    if (hasLesions(lesions) && !lungLesionRuntime())
+      throw new Error('setLungLesions: falta cargar el código de las lesiones (loadLungLesions)');
+    this.lungState = { water: this.lungState.water, lesions, position };
+    this.lungFill.fill = this.bakeFill();
+    this.lungFill.version++;
+    this.setLungAeration(this.lungState.water);
+  }
+
+  /**
+   * Pone la escena al día con las lesiones y la postura del paciente (el simulador lo llama en cada cuadro: compara por referencia
+   * y solo hornea si cambiaron; la postura solo mueve el derrame). La primera lesión pide su código (`lungLesionRuntime.ts`) y
+   * sale cuando llega. Devuelve si algo cambió.
+   */
+  syncLungLesions(patient: Pick<PatientState, 'lesions' | 'position'>): boolean {
+    const position = patient.position ?? 'supine';
+    const s = this.lungState;
+    if (patient.lesions === s.lesions && (position === s.position || !s.lesions?.effusion)) return false;
+    if (hasLesions(patient.lesions) && !lungLesionRuntime()) {
+      void loadLungLesions();
+      return false;
+    }
+    this.setLungLesions(patient.lesions, position);
+    return true;
+  }
+
+  /** La tabla de la aireación: el agua del paciente y, encima, el gas de sus lesiones (`composeAeration`). */
+  private bakeAeration(): Float32Array {
+    const { water, lesions } = this.lungState;
+    return subpleuralTable(hasLesions(lesions) ? lungLesionRuntime()!.composeAeration(water, lesions) : water);
+  }
+
+  private bakeFill(): LungFill {
+    const t = this.torso;
+    if (!hasLesions(this.lungState.lesions)) return emptyLungFill();
+    return lungLesionRuntime()!.bakeLungFill(this.lungState.lesions, this.lungState.position, {
+      point: (u, z, inside) => {
+        const s = torsoSkinPoint(phiAtWallArc(u, t), z, t);
+        const r = Math.hypot(s[0], s[1]);
+        const k = 1 - (wallTotalMm(s, t) + inside) / r;
+        return [s[0] * k, s[1] * k, z];
+      },
+      arc: (m) => wallArc(m, t),
+      border: (u) => {
+        const b = lungBorderAt(this.lungBorder, u);
+        return [b[0], b[1]];
+      },
+      topZ: this.chestWall.apexMinZ,
+      domeZ: (x, y) => diaphragmHeight(x, y, this.diaphragm, t),
+      insideWallMm: (m) => this.insideWallMm(m),
+      hila: LUNG_HILA,
+    });
   }
 
   /**
@@ -595,6 +702,111 @@ export class AnatomyScene {
    * La clasificación sigue siendo binaria: la fracción de aire del haz es de la imagen, no de la anatomía.
    */
   classify(m: Vec3, instant: SceneInstant, withCurtain = true): Classification {
+    const c = this.classifyAired(m, instant, withCurtain);
+    // mientras se construye la escena (el hilio del bazo se busca clasificando) aún no hay lesiones
+    const f = this.lungFill?.fill;
+    return f && f.maxAirless + f.maxFluid > 0 ? this.classifyFilled(c, m, instant, f) : c;
+  }
+
+  /**
+   * Lo que ocupa el sitio del aire (`organs/lungFill.ts`; gemelo GLSL en `classifyWith`): donde la anatomía sana pone pulmón, líquido
+   * pleural o pulmón sin aire; y bajo el borde del pulmón, el líquido del seno costofrénico, que aparta el diafragma de la pared.
+   */
+  private classifyFilled(c: Classification, m: Vec3, instant: SceneInstant, f: LungFill): Classification {
+    const caudal = instant.diaphragmCaudalMm;
+    const inside = this.insideWallMm(m);
+    if (inside < 0) return c;
+    const wet = f.maxFluid > 0;
+    if (c.tissue === Tissue.Lung) {
+      const near = inside <= f.maxAirless + f.maxFluid + LUNG_FILL_LIP * LUNG_BD_CAP_MM;
+      const low = wet && m[2] <= this.domeTopZ + f.maxFluid + f.maxAirless + LUNG_FILL_LIP * LUNG_BD_CAP_MM;
+      if (!near && !low) return c;
+      const fluid = pleuralFluidMm(f, m, caudal);
+      const u = wallArc(m, this.torso);
+      // sobre la cúpula; la lámina de la cortina que baja delante de ella solo mira la pared, y donde el seno ya la ha apartado no
+      // hay cúpula entre los dos líquidos
+      const d = low ? sdDiaphragm(m, this.diaphragm, this.torso) : -1e3;
+      const over = d < 0 && (fluid <= 0 || inside >= sulcusFluidMm(fluid, m[2], lungBorderAt(this.lungBorder, u)[1])) ? -d : 1e3;
+      const q = lungFillQuery(f, u, lungMapZ(m, lungSlideMm(this.lungBorder, m, this.torso, caudal), inside), inside, over, fluid);
+      const boundaryDistance = Math.max(0, Math.min(c.boundaryDistance, q.bd));
+      if (q.kind === 0) return { ...c, boundaryDistance };
+      return {
+        ...NONE,
+        tissue: q.kind === 2 ? Tissue.PleuralFluid : Tissue.AirlessLung,
+        boundaryDistance,
+        interface: Interface.PleuralFace,
+        interfaceDistance: q.face,
+        boundaryNormal: this.fillNormal(m, inside, over),
+      };
+    }
+    if (!wet || c.tissue === Tissue.Vertebra) return c;
+    const fluid = pleuralFluidMm(f, m, caudal);
+    if (fluid <= 0 || inside > fluid + zoaThicknessMm(caudal) + LUNG_FLUID_LIP * BOWEL_BD_CAP_MM) return c;
+    const q = this.sulcusAt(m, inside, fluid, caudal);
+    // sobre la cúpula, el corazón
+    if (!q) return c;
+    if (q.kind === 0) return { ...c, boundaryDistance: Math.max(0, Math.min(c.boundaryDistance, q.bd)) };
+    // la normal de su cara: la pared o el diafragma apartado, que se separa de ella con la pendiente del líquido (sin normalizar)
+    const n = wallInnerNormal(m, this.torso);
+    const sulcus = LUNG_FILL.params.sulcusSlope.value;
+    const zR = lungBorderAt(this.lungBorder, wallArc(m, this.torso))[1];
+    const layer = pleuralFluidSlope(f, m);
+    const [wl, wo] = sulcusWeights(fluid, m[2], zR);
+    const slope: Vec3 = [wl * layer[0], wl * layer[1], wl * layer[2] + wo * sulcus];
+    const atWall = q.kind === 2 && q.face === inside;
+    return {
+      ...NONE,
+      tissue: q.kind === 2 ? Tissue.PleuralFluid : Tissue.Diaphragm,
+      boundaryDistance: q.bd,
+      interface: Interface.PleuralFace,
+      interfaceDistance: q.face,
+      boundaryNormal: atWall ? n : [n[0] + slope[0], n[1] + slope[1], n[2] + slope[2]],
+    };
+  }
+
+  /** El líquido del seno en m (`sulcusQuery`), o null sobre la cúpula. */
+  private sulcusAt(m: Vec3, inside: number, fluid: number, caudalMm: number): ReturnType<typeof sulcusQuery> | null {
+    const below = sdDiaphragm(m, this.diaphragm, this.torso);
+    if (below < 0) return null;
+    return sulcusQuery(fluid, m[2], lungBorderAt(this.lungBorder, wallArc(m, this.torso))[1], inside, below, caudalMm);
+  }
+
+  /** La normal de la cara del líquido o del pulmón sin aire: la de la pared o la de la cúpula, la más cercana. */
+  private fillNormal(m: Vec3, inside: number, overDome: number): Vec3 {
+    if (inside <= overDome) return wallInnerNormal(m, this.torso);
+    // la de la cúpula en la vertical de m (como `sdDome` en la GLSL), también lejos de ella: el líquido la separa del pulmón unos cm
+    const h = 0.5;
+    const at = (x: number, y: number): number => diaphragmHeight(x, y, this.diaphragm, this.torso);
+    const gx = (at(m[0] + h, m[1]) - at(m[0] - h, m[1])) / (2 * h);
+    const gy = (at(m[0], m[1] + h) - at(m[0], m[1] - h)) / (2 * h);
+    return normalize([gx, gy, -1]);
+  }
+
+  /**
+   * La normal (unitaria) de la superficie del pulmón bajo el líquido, en m: la de la pared o la cúpula, inclinada con el espesor de
+   * la capa. Una cara casi paralela al haz apenas devuelve eco (gemelo GLSL en `surfaceHit`, A0).
+   */
+  fluidSurfaceNormal(m: Vec3): Vec3 {
+    const inside = this.insideWallMm(m);
+    const n = this.fillNormal(m, inside, -sdDiaphragm(m, this.diaphragm, this.torso));
+    const g = pleuralFluidSlope(this.lungFill.fill, m);
+    return normalize([n[0] + g[0], n[1] + g[1], n[2] + g[2]]);
+  }
+
+  /**
+   * El borde del pulmón que asoma a la rodaja en la cara interna de la pared (a `dz` mm de m, `lungEdgeMm`) está lleno de líquido o
+   * sin aire: ahí no hay cortina de aire (gemelo GLSL `lungEdgeFilled`, A0).
+   */
+  lungEdgeFilled(m: Vec3, dz: number, instant: SceneInstant): boolean {
+    const f = this.lungFill.fill;
+    if (f.maxAirless + f.maxFluid <= 0) return false;
+    const caudal = instant.diaphragmCaudalMm;
+    const e: Vec3 = [m[0], m[1], m[2] + Math.max(0, -dz) + LUNG_EDGE_PROBE_MM];
+    const z = lungMapZ(e, lungSlideMm(this.lungBorder, e, this.torso, caudal), 0);
+    return pleuralFluidMm(f, e, caudal) + lungFillAt(f, wallArc(e, this.torso), z)[0] > 1;
+  }
+
+  private classifyAired(m: Vec3, instant: SceneInstant, withCurtain: boolean): Classification {
     const torso = this.torso;
     const depth = torsoDepth(m, torso);
     if (m[2] < torso.zMin || m[2] > torso.zMax || depth > 0) return NONE;
@@ -926,6 +1138,12 @@ export class AnatomyScene {
           return { normal: [gradient[0] / l, gradient[1] / l, gradient[2] / l], norm: l, curvature };
         }
       }
+      // el líquido y el pulmón sin aire (organs/lungFill.ts): la pared o la cúpula, la normal que ya da la clasificación
+      if (iface === Interface.PleuralFace) {
+        const g = this.classify(m, instant).boundaryNormal;
+        const l = Math.hypot(g[0], g[1], g[2]);
+        return { normal: [g[0] / l, g[1] / l, g[2] / l], norm: l, curvature: 0 };
+      }
       face = faceGeometryOf(iface);
       // la cara abdominal del diafragma en la ZOA (decisión 18) es la de su lámina, no la de la cúpula
       if (face === 'dome' && this.inZoa(m, instant)) face = 'zoa';
@@ -1039,6 +1257,12 @@ export class AnatomyScene {
     return bd === null ? null : { ...NONE, tissue: Tissue.Lung, boundaryDistance: bd };
   }
 }
+
+/** Los hilios (derecho, izquierdo), hacia los que convergen los bronquios: a la altura de T5–T7, a 3–4 cm de la línea media [SUPUESTO]. */
+const LUNG_HILA = [
+  [-35, -10, 75],
+  [40, -10, 80],
+] as const satisfies readonly [Vec3, Vec3];
 
 /** Clasificación «nada» (aire fuera del cuerpo): base de todas las demás. */
 const NONE: Classification = Object.freeze({

@@ -33,26 +33,26 @@ async function boot(page: Page): Promise<string[]> {
 }
 const tOf = (s: string | null) => Number(/t ([\d.]+) s/.exec(s ?? '')?.[1] ?? 0);
 /**
- * La línea pleural en la pantalla: casi blanca y por encima del HUD y la regla (~200). Gris 243–249 medido con el preajuste
- * de entonces; con R_t 0,1 (decisión 35), 227 tras bajar 2 dB la ganancia del preajuste (GPU real, 02-10-2026). El pico
- * de la línea pleural del banco de fidelidad no cambia con R_t (217/197/225 en los tres puntos); el máximo de la pantalla es
- * el de todo el cuadro.
+ * La línea pleural en la pantalla, lo más brillante del cuadro: 171–175 de gris con el preajuste (GPU real). Con el codo del mapa
+ * de grises la pleura va 6–8 dB sobre el blanco nominal sin llegar a él; antes, con el recorte duro y −20 dB, 227.
  */
-const PLEURA_GREY = 220;
+const PLEURA_GREY = 150;
+/** El techo: con la línea pleural en 192–195 un médico rechazó la imagen por exceso de ganancia; con el preajuste mide 171–175. */
+const PLEURA_GREY_MAX = 190;
 /** Espera dos cuadros de la página: el bucle de la aplicación (también en `requestAnimationFrame`) ya pintó uno. */
 const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 /**
- * Lo que se ve en el lienzo de la imagen: una captura de su recuadro en la pantalla (con la superposición y el HUD
- * encima, que son finos y grises). `max` es el gris más brillante (la línea pleural; el HUD y la regla no pasan de ~200) y
- * `lit`, la fracción de píxeles con gris > 40. lus-sim (decisión 20): con el preajuste pulmonar la línea pleural no satura
- * (consenso: Demi 2023) y queda a 1–2 dB del blanco, gris 243–249. La captura se decodifica en Node y no en la página
+ * Lo que se ve en el lienzo de la imagen: una captura de su recuadro en la pantalla, sin lo que va encima (la regla, el HUD y las
+ * tarjetas: desde la decisión 59 sus letras son blancas). `max` es el gris más brillante (la línea pleural) y
+ * `lit`, la fracción de píxeles con gris > 40. Con el preajuste pulmonar la línea pleural no satura (consenso: Demi 2023): el
+ * mapa de grises comprime los ecos fuertes (`greyMap.ts`) y queda en 171–175. La captura se decodifica en Node y no en la página
  * (decisión 30): en el CI, con la imagen en vivo, decodificarla en la página (una imagen y un lienzo 2D que la GPU de
  * SwiftShader, ocupada con los cuadros, tiene que devolver) tarda 19–41 s, y en Node 0,02 s.
  */
 async function screen(page: Page): Promise<{ max: number; lit: number; mean: number; png: string }> {
-  const buf = await page.locator('#gl').screenshot();
+  const buf = await page.locator('#gl').screenshot({ style: '#overlay, .hud, .cards { visibility: hidden }' });
   const d = PNG.sync.read(buf).data;
   let max = 0;
   let lit = 0;
@@ -70,21 +70,20 @@ async function screen(page: Page): Promise<{ max: number; lit: number; mean: num
 test('arranca, dibuja cuadros con el reloj en marcha, se presenta y avisa de que no es un dispositivo médico', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await boot(page);
-  await expect(page).toHaveTitle(/lus-sim/);
-  await expect(page.getByRole('heading', { name: 'lus-sim' })).toBeVisible();
-  await expect(page.getByText('No es un dispositivo médico')).toBeVisible();
+  await expect(page).toHaveTitle('LUS LAB · Simulador de ecografía pulmonar');
+  await expect(page.getByRole('heading', { name: 'LUS LAB' })).toBeVisible();
+  await expect(page.locator('.stage').getByText('No es un dispositivo médico')).toBeVisible();
   await expect(page.getByTestId('build')).toContainText(`v${version}`);
   // la imagen es la del preajuste pulmonar: 12 cm y la frecuencia del transductor en el HUD
-  await expect(page.locator('#hud-tr')).toContainText('12,0 cm · 3,5 MHz');
+  await expect(page.locator('#hud-tr > *')).toHaveText([/^FC \d+ lpm$/, '3,5 MHz', /^12 cm · G −\d+ dB$/]);
   const t1 = tOf(await page.locator('#status').textContent());
   await expect.poll(async () => tOf(await page.locator('#status').textContent()), { timeout: 60_000 }).toBeGreaterThan(t1);
-  // en la pantalla hay imagen (no un rectángulo negro): la línea pleural casi blanca pero sin saturar (el preajuste del
-  // consenso, decisión 20: 243 medido) y la pared encendida (el 3 % de los píxeles sobre 40 de gris; con la línea pleural
-  // saturada y 0 dB de ganancia, antes, más del 5 %)
+  // en la pantalla hay imagen (no un rectángulo negro): la línea pleural brillante y sin saturar, y la pared encendida (el 8 % de
+  // los píxeles sobre 40 de gris)
   const s = await screen(page);
   const tag = JSON.stringify({ max: s.max, lit: s.lit, mean: s.mean });
   expect(s.max, tag).toBeGreaterThanOrEqual(PLEURA_GREY);
-  expect(s.max, `línea pleural saturada (${tag})`).toBeLessThan(255);
+  expect(s.max, `línea pleural saturada (${tag})`).toBeLessThan(PLEURA_GREY_MAX);
   expect(s.lit, tag).toBeGreaterThan(0.02);
   expect(errors).toEqual([]);
 });
@@ -94,19 +93,19 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
   const errors = await boot(page);
   const hud = page.locator('#hud-tr');
   const initialGain = await page.evaluate(() => window.__lusTest!.sim().equipment.bmode.gainDb);
-  await expect(hud).toContainText('12,0 cm');
+  await expect(hud).toContainText('12 cm');
   await page.locator('#sector-wrap').click({ position: { x: 5, y: 5 } }); // foco en la página, no en un control
   await page.keyboard.press(']');
-  await expect(hud).toContainText('13,0 cm');
+  await expect(hud).toContainText('13 cm');
   await page.keyboard.press('-');
   // El atajo baja 2 dB desde el preajuste vigente; el HUD debe reflejar el nuevo valor.
-  await expect(hud).toContainText(`G ${initialGain - 2} dB`);
-  // la consola: el deslizador de la profundidad sigue al equipo
+  await expect(hud).toContainText(`G −${Math.abs(initialGain - 2)} dB`);
+  // el deslizador de la profundidad sigue al equipo
   await expect(page.getByLabel('Profundidad', { exact: true })).toHaveValue('130');
   // Espacio congela (el reloj se detiene)
   await page.keyboard.press(' ');
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
-  await expect(page.locator('#hud-tl')).toContainText('congelada');
+  await expect(page.locator('#hud-tl')).toContainText('Congelada');
   const frozenT = await page.evaluate(() => window.__lusTest!.sim().physiology.clock.t);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__lusTest!.sim().physiology.clock.t)).toBe(frozenT);
@@ -125,8 +124,8 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
   await page.keyboard.press(']');
   await twoFrames(page);
   await twoFrames(page);
-  await expect(hud).toContainText('13,0 cm');
-  await expect(hud).not.toContainText('14,0 cm');
+  await expect(hud).toContainText('13 cm');
+  await expect(hud).not.toContainText('14 cm');
   // cambiar el tamaño de la ventana congelada vuelve a dibujar el cuadro (no deja el lienzo negro)
   await page.setViewportSize({ width: 1100, height: 700 });
   await twoFrames(page);
@@ -142,19 +141,17 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
   await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 - 40, { steps: 4 });
   await page.mouse.up();
   expect(await pose()).toEqual(p0);
-  // el diálogo permite consultar valores, con maniobras y ajustes deshabilitados
+  // los ajustes se pueden consultar, con maniobras y controles deshabilitados
   await page.locator('#settings-toggle').click();
-  await page.getByRole('button', { name: 'Sonda', exact: true }).click();
-  await expect(page.getByLabel('Rotación', { exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Apnea espiratoria' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Cerrar ajustes' }).click();
+  await expect(page.getByLabel('Rotar', { exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Apnea al espirar' })).toBeDisabled();
   // reanudar conserva el equipo: el atajo no dejó un cambio pendiente
-  await page.getByRole('button', { name: 'Reanudar' }).click();
+  await page.locator('#acquisition-settings').getByRole('button', { name: 'Reanudar' }).click();
   await expect(page.locator('#live-chip')).toHaveText('En vivo');
   await expect(page.locator('#cine-bar')).toBeHidden();
-  await expect(hud).toContainText('13,0 cm');
+  await expect(hud).toContainText('13 cm');
   expect(await page.evaluate(() => window.__lusTest!.sim().bmode.depthMm)).toBe(130);
-  await expect(page.getByLabel('Rotación', { exact: true })).toBeEnabled();
+  await expect(page.getByLabel('Rotar', { exact: true })).toBeEnabled();
   expect(errors).toEqual([]);
 });
 
@@ -178,7 +175,7 @@ test('«Restablecer paciente» vuelve a la respiración de su definición y el i
   test.setTimeout(240_000);
   const errors = await boot(page);
   await page.locator('#settings-toggle').click();
-  await page.getByRole('button', { name: 'Apnea espiratoria' }).click();
+  await page.getByRole('button', { name: 'Apnea al espirar' }).click();
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().patient.respiratoryPattern)).toBe('apnea-expiratory');
   await page.evaluate(() => ((window.__lusTest!.sim() as unknown as { mark?: number }).mark = 1));
   await page.getByRole('button', { name: 'Restablecer paciente' }).click();
@@ -192,7 +189,7 @@ test('«Restablecer paciente» vuelve a la respiración de su definición y el i
   await expect.poll(async () => tOf(await page.locator('#status').textContent()), { timeout: 120_000 }).toBeGreaterThan(t2 + 0.6);
   // el informe técnico: un JSON con el formato, la versión y el equipo (sin datos del usuario)
   await page.getByRole('button', { name: 'Cerrar ajustes' }).click();
-  await page.locator('.help-menu > summary').click();
+  await page.getByRole('button', { name: 'Ayuda', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.locator('#tech-report').click();
   const d = await download;

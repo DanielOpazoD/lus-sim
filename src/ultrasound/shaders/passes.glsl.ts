@@ -3,7 +3,15 @@ import { ANATOMY_GLSL } from '../../anatomy/gpu/anatomy.glsl';
 import { APERTURE_GLSL, STEERED_APERTURE_GLSL } from '../aperture';
 import { COMPOUND, COMPOUND_GLSL } from '../compound';
 import { IFACE_REACH_MM, INTERFACE_ECHO_GLSL } from '../interfaceEcho';
-import { BONE_CHORD_GLSL, BONE_ENTRY_DB, GAS_DB_PER_CM, MIRROR_BISECTION_STEPS, STEERED_PREFIX_GLSL } from '../transmission';
+import { LUNG_SURFACE_HIT_GLSL, SURFACE_EDGE_MM } from '../lungSurface';
+import {
+  BONE_CHORD_GLSL,
+  BONE_ENTRY_DB,
+  FILL_CONTIGUOUS_SEGMENTS,
+  GAS_DB_PER_CM,
+  MIRROR_BISECTION_STEPS,
+  STEERED_PREFIX_GLSL,
+} from '../transmission';
 import {
   CURTAIN_AIR_GLSL,
   CURTAIN_CONTIGUOUS_SEGMENTS,
@@ -18,6 +26,7 @@ import { SPECKLE_LOOK_GLSL, SPECKLE_TISSUE_GLSL } from '../speckleField';
 import { WALL_FACE_ECHO_GLSL, WALL_TEXTURE_GLSL } from '../wallTexture';
 import { CLUTTER, PEDESTAL_SHADOW_GLSL, SIDELOBE_PHASE_GLSL } from '../clutter';
 import { RECEIVER_GLSL, glslFloat } from '../receiver';
+import { GREY_MAP_GLSL } from '../greyMap';
 import { HARMONIC_GLSL } from '../harmonic';
 import { STEERING_GLSL } from '../steering';
 import { M_SAMPLES } from '../mmode';
@@ -167,11 +176,12 @@ precision highp float;
 precision highp int;
 ${ANATOMY_GLSL}
 ${BEAM_GLSL}
+${LUNG_SURFACE_HIT_GLSL}
 uniform float uCoarseN;
 in vec2 vUv;
 layout(location = 0) out vec4 h0; // (segmento del espejo, del primer gas, del primer hueso, tipo de gas)
 layout(location = 1) out vec4 h1; // (dirección reflejada, r del espejo)
-layout(location = 2) out vec4 h2; // pleura parietal (decisión 61): (D, dz, ΔL dB, 3 + 4·(último seg. de la cortina + 1))
+layout(location = 2) out vec4 h2; // pleura parietal (decisión 61): (D, dz, ΔL dB, tipo + 4·(último seg. de la cortina + 1)); tipo 3, o 2 y 1 (surfaceHit, lungSurface.ts)
 layout(location = 3) out vec4 h3; // lus-sim (decisión 20): entrada y salida exactas del primer tramo de hueso (mm; −1)
 // dB ida y vuelta del segmento con la regla de A1
 float segmentDb(int t, float step) {
@@ -191,6 +201,10 @@ void main() {
   bool entered = false;
   bool curtainRun = false;
   bool crossed = false;
+  // lo que llenaba la muestra anterior (organs/lungFill.ts: 1 pulmón sin aire, 2 líquido, 0 nada), si ese tramo empezó pegado a la
+  // pared y el tipo de la superficie del aire que hay detrás (3, la pleura con el pulmón pegado)
+  float prevFill = 0.0, pleuraKind = ${glslFloat(CURTAIN_GAS_KIND)};
+  bool fillAtWall = false, anyFill = false;
   // lus-sim (decisión 20): la entrada y la salida exactas del primer tramo de hueso antes del espejo (la cuerda de la
   // costilla de la línea, que da la fase de su toma en el cono de A), con la bisección del espejo en las vueltas que
   // siguen a la muestra que cruza el borde (boneBis vueltas, sin avanzar la muestra)
@@ -266,12 +280,18 @@ void main() {
     // solo si su pleura está registrada y el pulmón empieza pegado a ella (si el cruce cae fuera de la huella, o
     // la línea roza el borde y llega al pulmón del receso mucho más hondo, el modelo de antes: el espejo)
     curtainRun = c.tissue == T_LUNG && mirrorSeg < 0.0 && (curtainRun || (pleuraD >= 0.0 && float(s) * step <= pleuraD + ${glslFloat(CURTAIN_CONTIGUOUS_SEGMENTS)} * step && inLungRecess(m, insideWallMm(m))));
+    float fill = c.tissue == T_AIRLESS ? 1.0 : (c.tissue == T_PLEURAL_FLUID ? 2.0 : 0.0);
+    if (fill > 0.0 && prevFill == 0.0 && mirrorSeg < 0.0) {
+      fillAtWall = insideWallMm(m) <= ${glslFloat(FILL_CONTIGUOUS_SEGMENTS)} * step;
+      anyFill = anyFill || fillAtWall;
+    }
     if (flag > 0.5 && flag < 1.5) {
       if (curtainRun) {
         // ni espejo ni impacto de gas; en la lámina, la vuelta siguiente clasifica lo de detrás (ΔL). Fuera de ella
         // (el pulmón del tórax que le sigue pegado) classifyWith sin la cortina da el mismo pulmón: ΔL 0, sin vuelta
         lungDb = segmentDb(c.tissue, step);
         curtainLast = float(s);
+        prevFill = 0.0;
         behind = lungCurtainDistance(m, insideWallMm(m), wallArc(m)) >= 0.0;
         continue;
       }
@@ -285,6 +305,15 @@ void main() {
           float mid = 0.5 * (lo + hi);
           Cls cm = classify(toMaterial(origin + dir * mid));
           if (cm.tissue == T_LUNG) hi = mid; else lo = mid;
+        }
+        // la superficie del aire tras líquido o pulmón sin aire: la «pleura» de la línea, no un espejo. El líquido que no toca la
+        // pared (el subpulmonar, visto desde el abdomen) sigue siendo el espejo de la base
+        if (prevFill == 1.0 || (prevFill == 2.0 && fillAtWall)) {
+          if (curtainLast < 0.0) { pleuraD = 0.5 * (lo + hi); pleuraDz = ${glslFloat(SURFACE_EDGE_MM)}; pleuraKind = prevFill; }
+          curtainRun = true;
+          curtainLast = float(s);
+          prevFill = 0.0;
+          continue;
         }
         // la normal de la cúpula en la última muestra de pulmón (la del gemelo, faceGradient 'dome'): classify no la da
         // por encima de la cúpula más alta (lus-sim, decisión 18) ni en la lámina de la cortina
@@ -300,13 +329,17 @@ void main() {
       continue;
     }
     if (flag > 1.5 && boneSeg < 0.0) boneSeg = float(s);
+    prevFill = mirrorSeg < 0.0 ? fill : 0.0;
   }
+  // lo que llena la pleura sin aire detrás es tejido, y la rodaja que asoma a un borde del pulmón lleno tampoco ve aire
+  if (pleuraD >= 0.0 && curtainLast < 0.0 && (anyFill || lungEdgeFilled(toMaterial(origin + dir0 * pleuraD), pleuraDz))) pleuraD = -1.0;
   h0 = vec4(mirrorSeg, gasSeg, boneSeg, gasKind);
   h1 = vec4(dir, hitR);
   // un tramo que sigue hasta el espejo o el final de la línea acaba en el borde de su última muestra de hueso
   if (boneIn >= 0.0 && boneOut < 0.0) boneOut = boneLast + 0.5 * step;
   h3 = boneIn >= 0.0 ? vec4(boneIn, boneOut, 0.0, 0.0) : vec4(-1.0, -1.0, 0.0, 0.0);
-  h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, curtainDb, ${glslFloat(CURTAIN_GAS_KIND)} + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);
+  h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, curtainDb, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);
+  if (pleuraD >= 0.0) h2 = surfaceHit(h2, pleuraKind, toMaterial(origin + dir0 * pleuraD), lineTheta(vUv.x));
 }
 `;
 
@@ -528,9 +561,10 @@ const float PLEURA_STEER_GUESS_MM = ${glslFloat(PLEURA_STEER_GUESS_MM)};
 // fieldFor y sampleSide con la fase de la mirada por nodo (speckleField.ts, variantes …Ph); b0, la dirección de la
 // mirada 0 en el punto del mundo (la radial desde el centro de curvatura); w, la jacobiana de la compresión
 vec2 fieldForPhBase(vec3 m, float se, int tissue, float ph0, vec3 g, vec3 b0, Warp w) {
+  if (tissue == T_AIRLESS) m = lungAnchor(m);
   vec2 f = speckleFieldPh(m, uLattice, se, float(tissue) * TISSUE_SALT_STEP, ph0, g);
   float het = 1.0;
-  if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS) het = hetGain(m);
+  if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS || tissue == T_AIRLESS) het = hetGain(m);
   // textura de la pared (decisión 62) con la dirección de esta mirada: b_k = b_0 + g/k2 (g = k2·(b_k − b_0))
   if (tissue == T_FAT || tissue == T_MUSCLE) het *= wallTexture(m, tissue, normalize(b0 + g / uSteer.w), w);
   return f * tissueBack(tissue) * het;
@@ -576,6 +610,7 @@ vec2 mediumFieldPh(vec3 p, vec3 dir, float r, float se, bool withCurtain, float 
   vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
   float clump = uTissueClump4[c.tissue / 4][c.tissue % 4];
   if (clump > 0.0) field *= anchoredClump(m, se, clump, float(c.tissue) * TISSUE_SALT_STEP);
+  if (c.tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m));
   return field + vec2(interfaceEcho(c, m, dir, r, se, w), 0.0);
 }
 vec2 wallFieldPh(vec3 p, vec3 dir, float se, float ph0, vec3 g, Warp w) {
@@ -585,7 +620,7 @@ vec2 wallFieldPh(vec3 p, vec3 dir, float se, float ph0, vec3 g, Warp w) {
   vec3 tn;
   float wallMm;
   float wallU;
-  if (!classifyWall(m, c, depth, tn, wallMm, wallU)) { c.tissue = T_FAT; c.n = tn; }
+  if (!classifyWall(m, c, depth, tn, wallMm, wallU)) { if (-depth - wallMm > 1.0) return vec2(0.0); c.tissue = T_FAT; c.n = tn; }
   vec2 field = fieldForPhBase(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);
   float clump = uTissueClump4[c.tissue / 4][c.tissue % 4];
   if (clump > 0.0) field *= anchoredClump(m, se, clump, float(c.tissue) * TISSUE_SALT_STEP);
@@ -642,7 +677,11 @@ vec2 steeredField() {
   Warp wD = noWarp();
   if (curtain) wD = warpAt(pD);
   float cosI = curtain ? abs(dot(normalize(warpNormal(wD, wallInnerNormal(toMaterial(pD)))), dirK)) : 1.0;
-  float chi = pleuraCoherence(cosI);
+  // la superficie del aire (lungSurface.ts), como en la mirada 0
+  float kind = surfaceKind(h2);
+  if (curtain) cosI = surfaceIncidence(h2, kind, cosI, steerBeta(uCurvR + h2.x, a));
+  vec3 surf = curtain ? lungSurface(h2, kind, cosI) : vec3(1.0);
+  float chi = pleuraCoherence(cosI) * surf.x;
   float G = pleuraRoundTrip(tD, chi);
   vec3 ser = under ? pleuraSeriesDepths(s, sD) : vec3(0.0);
   float gn = seriesPow(G, ser.x);
@@ -701,7 +740,7 @@ vec2 steeredField() {
   if (curtain) {
     // el pulmón con la incidencia de esta mirada; el deslizamiento con su sal (cada mirada, otro disparo)
     float k = aLineOrder(s, sD);
-    air += vec2(uSeriesParts.w * seriesPow(G, k - 1.0) * tD * pleuraSeriesEcho(cosI, k * sD - s), 0.0);
+    air += vec2(uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * sD - s, kind)), 0.0);
     if (under && slidingAmplitude(s - sD) * tD * coupling > PLEURA_SERIES_FLOOR) air += uSeriesParts.z * slidingField(pD, s - sD, uLookSalt) * tD;
     out2 += air * (fAir * coupling);
   }
@@ -782,10 +821,11 @@ vec2 speckleField(vec3 m, float h, float se, float salt) {
 // Campo de dispersores de un punto material con clasificación conocida. Cada tejido es otra
 // población: su propia semilla (el moteado no continúa a través de un borde).
 vec2 fieldForBase(vec3 m, float se, int tissue, vec3 dir, Warp w) {
+  if (tissue == T_AIRLESS) m = lungAnchor(m);
   vec2 f = speckleField(m, uLattice, se, float(tissue) * TISSUE_SALT_STEP);
   // Heterogeneidad lenta y continua del parénquima (desviación 1,15 dB a ~1,6 ciclos/cm) [EXTRAPOLACIÓN PROPIA]
   float het = 1.0;
-  if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS) het = hetGain(m);
+  if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS || tissue == T_AIRLESS) het = hetGain(m);
   // Textura de la pared (decisión 62, wallTexture.ts): septos de la grasa y estrías del músculo, anclados al
   // material; dir, la dirección del haz de la mirada 0 en el punto del mundo (la radial desde el centro de
   // curvatura) y w, la jacobiana de la compresión de la sonda (decisión 63) que lleva la lámina al mundo
@@ -873,8 +913,14 @@ void main() {
   bool traps = curtain && r > D - ${IFACE_REACH_MM.toFixed(4)} && lungMayOpen();
   bool needM = traps || (under && slidingAmplitude(r - D) * tD * coupling > PLEURA_SERIES_FLOOR);
   vec3 mD = needM ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);
+  float kind = surfaceKind(h2);
+  if (traps) mD = shredTrapPoint(mD, h2, kind);
   vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);
-  float chi = pleuraCoherence(cosI) * bl.z;
+  // la superficie del aire (lungSurface.ts): la pleura; el pulmón bajo líquido; o la frontera en jirones del pulmón sin aire, cuyas
+  // facetas miran a todos lados
+  if (curtain) cosI = surfaceIncidence(h2, kind, cosI, 0.0);
+  vec3 surf = curtain ? lungSurface(h2, kind, cosI) : vec3(1.0);
+  float chi = pleuraCoherence(cosI) * bl.z * surf.x;
   float G = pleuraRoundTrip(tD, chi);
   vec3 ser = under ? pleuraSeriesDepths(r, D) : vec3(0.0);
   float gn = seriesPow(G, ser.x);
@@ -931,9 +977,9 @@ void main() {
     // El pulmón, con peso fAir: línea pleural y réplicas (líneas A), la serie (arriba), el deslizamiento y, lus-sim (decisión
     // 50), la reirradiación de las trampas (las líneas B)
     float k = aLineOrder(r, D);
-    air += vec2(uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * pleuraSeriesEcho(cosI, k * D - r), 0.0);
+    air += vec2(uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * D - r, kind)), 0.0);
     if (under && slidingAmplitude(r - D) * tD * coupling > PLEURA_SERIES_FLOOR) air += uSeriesParts.z * slidingFieldAt(mD, r - D, 0.0) * tD;
-    air += bl.xy * tD;
+    air += bl.xy * (tD * surf.z);
     out2 += air * (fAir * coupling);
   }
   // Campo cercano: transitorio del transductor, anclado a la sonda (línea, r), no al tejido. Desde
@@ -1134,9 +1180,8 @@ uniform float uRefDb;
 uniform float uNominalTgcDbPerCm; // compensación nominal del equipo (tejido de referencia)
 uniform float uTgcCapDb;          // techo de compensación nominal + TGC
 uniform float uDynRange;
-uniform float uGreyCurve;
 uniform float uTgc[8];
-float tgcAt(float r) {
+${GREY_MAP_GLSL}float tgcAt(float r) {
   float x = clamp(r / uDepth, 0.0, 0.9999) * 7.0;
   int i = int(floor(x));
   float f = x - float(i);
@@ -1146,10 +1191,7 @@ float displayGrey(float env, float r) {
   // TGC nominal + TGC del usuario: amplifican ecos y ruido por igual (E.2/E.4).
   float comp = min(uTgcCapDb, tgcAt(r) + uNominalTgcDbPerCm * (r / 10.0));
   float db = 20.0 * (log(max(env, 1e-7)) / 2.302585093) + uGainDb + comp + uRefDb;
-  float y = clamp((db + uDynRange) / uDynRange, 0.0, 1.0);
-  // Mapa «clínico»: expansión exponencial del extremo brillante (la desviación
-  // del gris crece con el nivel en imágenes reales; EchoTwin decisión 90).
-  return (exp(y * log(1.0 + uGreyCurve)) - 1.0) / uGreyCurve;
+  return greyOfLevel((db + uDynRange) / uDynRange);
 }
 `;
 

@@ -6,13 +6,14 @@ el estado vivo. No cambia el modelo físico, la anatomía, los shaders, la calib
 
 ## Uso
 
-Congela la imagen. El cine aparece debajo del sector, sin taparlo. **Medir distancia** permite
-colocar A y B con dos toques; también se pueden colocar con flechas y Enter. Mayús aumenta el
-paso del cursor y Escape termina la edición. Los botones A/B permiten corregir cada extremo.
+Congela la imagen. El cine ocupa la barra, sin tapar el sector, y se reproduce a su velocidad (tecla P).
+**Distancia** congela si hace falta y permite colocar A y B con dos toques; también se pueden colocar con
+flechas y Enter. Mayús aumenta el paso del cursor y Escape cancela. Los extremos puestos se arrastran, y los
+botones A/B permiten corregirlos con el teclado. La medida se lee en una tarjeta sobre la imagen.
 **Borrar** elimina el calibre, no el cuadro ni la historia del cine.
 
-**Guardar PNG** captura B con su escala, los extremos confirmados y un encabezado que identifica
-el tiempo, la versión, los ajustes y el uso educativo. **Datos JSON** exporta los metadatos del
+**Guardar imagen** captura B con su escala, los extremos confirmados y un encabezado que identifica
+el tiempo, la versión, los ajustes y el uso educativo. **Datos del cuadro congelado**, en Docente, exporta los metadatos del
 cuadro mostrado, incluidos la pose, el marco efectivo, la muestra fisiológica, los ajustes y
 los extremos con la distancia sin redondear. Son descargas separadas: para una pareja del mismo
 cuadro hay que mantener el cine quieto entre ambas acciones.
@@ -26,7 +27,7 @@ cuadro hay que mantener el cine quieto entre ambas acciones.
 - Un calibre pertenece al objeto del cuadro y al renderer. Otro cuadro, reanudar, otro paciente
   o perder la GPU lo borra. Volver al cuadro anterior no recupera mediciones descartadas.
   Redimensionar conserva los extremos en unidades de imagen y los vuelve a proyectar.
-- Los gestos del calibre se consumen solo al editar, sobre la imagen congelada. Las flechas
+- Los gestos del calibre se consumen solo al editar o al agarrar un extremo, sobre la imagen congelada. Las flechas
   no desplazan simultáneamente el cine. No se requiere arrastre ni se mueve el transductor.
 - Los píxeles y los metadatos de PNG se copian antes de esperar a la codificación del navegador.
   Recorrer el cine durante `toBlob` no modifica la captura que ya se está exportando.
@@ -69,7 +70,7 @@ manual en dispositivos físicos a partir de emulación o de una captura automát
 - `src/main.ts` continúa adaptado: conecta la revisión al cuadro mostrado después de cine y M.
 - `tools/ci/bundle-budget.ts` continúa adaptado: clasifica el módulo de revisión cargado al
   congelar, conserva los límites globales y añade su presupuesto específico.
-- `src/ui/review.ts`, `src/ui/frozenReview.ts`, `src/ui/review.css`,
+- `src/ui/review.ts`, `src/ui/frozenReview.ts`,
   `src/measure/manualDistance.ts` y sus pruebas son integración propia.
 - El controlador del cine, el renderer, la geometría del sector, los shaders y las constantes
   físicas se reutilizan sin modificación. No se declara sincronización nueva con VExUS.

@@ -299,6 +299,8 @@ export class Simulator {
   /** Avanza la simulación el tiempo real transcurrido. */
   advance(elapsedSeconds: number): void {
     if (this.frozen) return;
+    // las lesiones y la postura del paciente (consolidación, derrame, fibrosis): la escena las hornea solo si cambiaron
+    this.scene.syncLungLesions(this.patient);
     const clock = this.physiology.clock;
     const steps = clock.requestSteps(elapsedSeconds);
     // la compresión sigue a la sonda (decisión 63): todo el cuadro (CPU y GPU) ve el mismo tejido y el mismo marco,
@@ -316,6 +318,7 @@ export class Simulator {
   /** Dibuja B y, si se pide, registra su línea M; solo `repeat` es exclusivo del banco de medida. */
   render(measure?: RenderMeasureOptions): void {
     if (this.frozen) return;
+    this.scene.syncLungLesions(this.patient);
     const now = this.sample.t;
     const mSamples =
       measure?.mline !== undefined && measure.mSubsteps !== false && Number.isFinite(this.lastRenderT)

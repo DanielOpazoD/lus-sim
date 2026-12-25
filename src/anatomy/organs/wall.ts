@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../core/vec3';
 import { Interface } from '../interfaces';
-import { torsoDepth, torsoDepthGradient, type Torso, type WallLayersAt } from '../primitives';
+import { torsoDepth, torsoDepthGradient, torsoSkinPoint, type Torso, type WallLayersAt } from '../primitives';
 import { cupolaMm, cupolaSideMm } from './lungApex';
 
 /**
@@ -233,6 +233,22 @@ export function wallArc(m: Vec3, t: Pick<Torso, 'a' | 'b'>): number {
       ((e * e) / 64) * Math.sin(4 * tau) +
       ((e * e * e) / 384) * Math.sin(6 * tau))
   );
+}
+
+/**
+ * El ángulo del tronco cuya piel está en el arco u (la inversa de `wallArc`, por bisección): la φ de la sonda sobre un punto del mapa
+ * pleural (u, z), donde van la aireación (`physiology/lungAeration.ts`) y las lesiones (`physiology/lungLesions.ts`).
+ */
+export function phiAtWallArc(u: number, t: Torso): number {
+  let lo = 0;
+  let hi = Math.PI;
+  const au = Math.abs(u);
+  for (let i = 0; i < 40; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (Math.abs(wallArc(torsoSkinPoint(Math.PI / 2 - mid, 0, t), t)) < au) lo = mid;
+    else hi = mid;
+  }
+  return Math.PI / 2 - Math.sign(u) * 0.5 * (lo + hi);
 }
 
 /** Gradiente del arco de la elipse: las columnas siguen radiales, no normales a la piel. */

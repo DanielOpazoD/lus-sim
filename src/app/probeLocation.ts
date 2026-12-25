@@ -111,9 +111,13 @@ export interface ZoneSpan {
   fromClavicle?: boolean;
   /** Por dentro de este ángulo la zona acaba un espacio antes: allí, junto al esternón, está el corazón. */
   heartTheta?: number;
+  /** Dónde se apoya la sonda si no es a media anchura: en la zona posterior superior, la mitad de fuera la tapa la escápula. */
+  restTheta?: number;
 }
 
-const SITE_LINES: readonly SiteLine[] = ['parasternal', 'midclavicular', 'anteriorAxillary', 'midaxillary', 'posteriorAxillary'];
+const SITE_LINES: readonly SiteLine[] = THORAX_LINE_NAMES;
+/** Cuánto se acerca una zona posterior a la columna desde la línea paravertebral (mm): la sonda cubre las apófisis transversas, no las espinosas. */
+const SPINE_MARGIN_MM = 12;
 
 /** El sector de una zona: su área (`Zone.extent`) o, en los protocolos por sitios, hasta la mitad de la distancia a las líneas vecinas. */
 export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
@@ -121,12 +125,16 @@ export function zoneSpan(scene: AnatomyScene, zone: Zone): ZoneSpan {
   // por dentro, el borde del manubrio, lo más ancho del esternón (27 mm): la paraesternal (54 mm) dejaría sus sitios en el borde
   const sternal = Math.asin(Math.min(1, scene.ribCage.sternum.halfWidthTop / scene.torso.a));
   if (zone.extent) {
-    const anterior = zone.extent.face === 'anterior';
-    const [thetaMin, thetaMax] = anterior ? [sternal, T[2]] : [T[2], T[4]];
+    const { face } = zone.extent;
+    const anterior = face === 'anterior';
+    // las dos axilares son de la zona lateral: allí tiene sus sitios
+    const [thetaMin, thetaMax] =
+      face === 'posterior' ? [T[4] + 1e-3, T[6] + SPINE_MARGIN_MM / scene.torso.a] : anterior ? [sternal, T[2]] : [T[2], T[4]];
     const [icsMin, icsMax] = zone.extent.ics;
     const span: ZoneSpan = { side: zone.side, thetaMin, thetaMax, icsMin, icsMax, fromClavicle: anterior && icsMin === 1 };
     // el área sigue a los sitios: sin sitio paraesternal en el último espacio, ese espacio empieza a medio camino de la medioclavicular
     if (anterior && !zone.sites.some((s) => s.line === 'parasternal' && s.ics === icsMax)) span.heartTheta = (T[0] + T[1]) / 2;
+    if (face === 'posterior' && zone.sites.every((s) => s.line === 'paravertebral')) span.restTheta = T[6];
     return span;
   }
   const used = zone.sites.map((s) => SITE_LINES.indexOf(s.line));
@@ -148,11 +156,20 @@ export function zoneHeights(scene: AnatomyScene, span: ZoneSpan, theta: number):
   return [top, ribHeight(scene, last, theta, span.side).z];
 }
 
-/** El centro de la zona sobre la piel. */
+/**
+ * Dónde se apoya la sonda al ir a una zona: a media anchura (en la posterior superior, entre la escápula y la columna), en el centro
+ * del espacio intercostal que le queda más al medio. El centro geométrico de las zonas anteriores cae sobre la 2.ª o la 5.ª costilla y
+ * el de la posterior superior, sobre la escápula: allí solo se vería hueso.
+ */
 export function zoneCenter(scene: AnatomyScene, span: ZoneSpan): { phi: number; z: number } {
-  const theta = (span.thetaMin + span.thetaMax) / 2;
+  const theta = span.restTheta ?? (span.thetaMin + span.thetaMax) / 2;
   const [top, bottom] = zoneHeights(scene, span, theta);
-  return { phi: phiOf(theta, span.side), z: (top + bottom) / 2 };
+  const middle = (top + bottom) / 2;
+  const rib = (i: number): number => ribHeight(scene, i, theta, span.side).z;
+  const spaces = Array.from({ length: span.icsMax - span.icsMin + 1 }, (_, i) => (rib(span.icsMin + i) + rib(span.icsMin + i + 1)) / 2);
+  // a igual distancia, el de abajo: en D1 el 2.º, que se ve entero; el 1.º lo tapa en parte la clavícula
+  const z = spaces.reduce((best, s) => (Math.abs(s - middle) <= Math.abs(best - middle) + 5 ? s : best));
+  return { phi: phiOf(theta, span.side), z };
 }
 
 /** Un punto de la piel por su θ y su altura. */

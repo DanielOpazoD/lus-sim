@@ -1,71 +1,84 @@
-import { expect, test, type Page } from '@playwright/test';
-import { VIEW_TARGET_Y, viewHalfHeight } from '../src/ui/thorax/geometry';
+import { expect, test } from '@playwright/test';
+import {
+  boot,
+  canvas,
+  contact,
+  contrast,
+  expectContact,
+  layer,
+  navigator,
+  notice,
+  pose,
+  settle,
+  stats,
+  twoFrames,
+  view,
+} from './thoraxNavigator';
 
-async function boot(page: Page) {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?e2e=1&corazon=0');
-  await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
-  const toggle = page.locator('#navigator-toggle');
-  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
-  return errors;
-}
-const settle = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-const stats = (page: Page) => page.locator('#thorax-navigator').evaluate((e) => ({ ...(e as HTMLElement).dataset }));
+/**
+ * Presupuesto declarado del tórax 3D (docs/ARCHITECTURE.md): triángulos y llamadas de un cuadro entero, con sus pasadas de sombra y de
+ * profundidad. La piel se dibuja dos veces (su profundidad primero, para que un brazo delante no se mezcle consigo mismo) y, con la ventana
+ * abierta, una más por dentro.
+ */
+const BUDGET = { piel: [110_000, 9], ventana: [450_000, 18], capas: [400_000, 18] } as const;
 
-test('humano procedural: vistas, presupuesto, contacto histórico y cámara sin reconstrucciones', async ({ page }, info) => {
+test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin reconstrucciones', async ({ page }, info) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
-  // en vivo, con la sonda quieta, la mano del operador mueve el marco en cada cuadro (decisión 39), pero el navegador dibuja
-  // la sonda de la pose: no rehace el cable ni el sector
-  const live = await stats(page);
-  for (let i = 0; i < 6; i++) await settle(page);
-  expect((await stats(page)).cableUpdates).toBe(live.cableUpdates);
-  await page.locator('#freeze').click();
+  const nav = navigator(page);
+  await expect(nav).toHaveAttribute('data-body', 'detallado');
   await settle(page);
-  const nav = page.locator('#thorax-navigator');
-  await expect(nav.getByRole('button', { name: 'Supino', exact: true })).toBeDisabled();
-  await expect(nav.getByRole('button', { name: 'Sentado', exact: true })).toBeDisabled();
+  // en vivo, con la sonda quieta, la mano del operador mueve el marco en cada cuadro (decisión 39), pero el navegador dibuja
+  // la sonda de la pose: no rehace el cable ni redibuja nada
+  const live = await stats(page);
+  for (let i = 0; i < 6; i++) await twoFrames(page);
+  expect(await stats(page)).toMatchObject({ cableUpdates: live.cableUpdates, renders: live.renders });
+  await page.locator('#freeze').click();
+  await expect(page.locator('#live-chip')).toHaveText('Congelada');
+  await settle(page);
+  await expect(nav.locator('[data-action=posture]')).toBeDisabled();
   const initial = await stats(page);
-  expect(Number(initial.triangles)).toBeLessThanOrEqual(18_000);
-  expect(Number(initial.calls)).toBeLessThanOrEqual(16);
-  expect(Number(initial.warpedVertices)).toBeGreaterThan(0);
   const frame = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition);
   expect(initial.frameFace).toBe(frame.frame.face.join(','));
-  const b = await page.locator('#gl').screenshot();
-  await page.screenshot({ path: info.outputPath('mmode-human-desktop.png') });
+  const image = await page.locator('#gl').screenshot();
   const cameraPositions = new Set<string>();
-  for (const view of ['Anterior', 'Lateral D', 'Lateral I', 'Posterior', 'Supraclavicular', 'Centrar modelo']) {
-    await nav.getByRole('button', { name: view, exact: true }).click();
-    await settle(page);
+  for (const id of ['front', 'right', 'left', 'back'] as const) {
+    await view(page, id);
     const now = await stats(page);
     cameraPositions.add(now.cameraPosition!);
-    expect(now.bodyUpdates).toBe(initial.bodyUpdates);
-    expect(now.cableUpdates).toBe(initial.cableUpdates);
-    expect(now.geometries).toBe(initial.geometries);
-    expect((await page.locator('#gl').screenshot()).equals(b)).toBe(true);
+    expect(now).toMatchObject({ cableUpdates: initial.cableUpdates, geometries: initial.geometries });
+    expect((await page.locator('#gl').screenshot()).equals(image)).toBe(true);
     expect(await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition)).toEqual(frame);
-    await page.locator('.thorax-canvas').screenshot({ path: info.outputPath(`mmode-human-${view.split(' ')[0]}.png`) });
+    expect(await contrast(page)).toBeGreaterThan(60);
+    await canvas(page).screenshot({ path: info.outputPath(`torax-${id}.png`) });
   }
+  expect(cameraPositions.size).toBe(4);
+  await nav.locator('[data-action=center]').click();
+  await settle(page);
   const idle = await stats(page);
-  await settle(page);
-  await settle(page);
+  for (let i = 0; i < 4; i++) await twoFrames(page);
   expect((await stats(page)).renders).toBe(idle.renders);
-  expect(cameraPositions.size).toBe(6);
-  await nav.getByRole('button', { name: 'Huesos', exact: true }).click();
-  await settle(page);
-  expect(Number((await stats(page)).triangles)).toBeLessThanOrEqual(50_000);
-  expect(Number((await stats(page)).calls)).toBeLessThanOrEqual(44);
-  await page.locator('.thorax-canvas').screenshot({ path: info.outputPath('mmode-human-ribs.png') });
-  await nav.getByRole('button', { name: 'Huesos', exact: true }).click();
-  // Cualquier nueva adquisición mantiene el contrato del marco efectivo mostrado.
+
+  const shots: Buffer[] = [];
+  for (const mode of ['piel', 'capas', 'ventana'] as const) {
+    await layer(page, mode);
+    const { triangles, calls } = await stats(page);
+    console.log('TORAX_3D', mode, triangles, calls);
+    expect(Number(triangles), mode).toBeLessThanOrEqual(BUDGET[mode][0]);
+    expect(Number(triangles), mode).toBeGreaterThan(40_000);
+    expect(Number(calls), mode).toBeLessThanOrEqual(BUDGET[mode][1]);
+    shots.push(await canvas(page).screenshot({ path: info.outputPath(`torax-${mode}.png`) }));
+  }
+  expect(shots[0].equals(shots[1]) || shots[1].equals(shots[2]) || shots[0].equals(shots[2])).toBe(false);
+
+  // cualquier nueva adquisición, y cualquier cuadro del cine, conserva el contrato del marco efectivo mostrado
   await page.locator('#freeze').click();
-  await nav.locator('.thorax-fine > summary').click();
-  await nav.getByRole('button', { name: 'Hacia la izquierda', exact: true }).click();
-  await nav.getByRole('button', { name: 'Craneal', exact: true }).click();
-  await expect.poll(async () => Number((await stats(page)).bodyUpdates)).toBeGreaterThan(Number(initial.bodyUpdates));
+  await expect(page.locator('#live-chip')).toHaveText('En vivo');
+  const before = await pose(page);
+  await canvas(page).press('ArrowUp');
+  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(before.z + 5, 8);
+  await page.waitForTimeout(400);
   await page.locator('#freeze').click();
   await settle(page);
   const cine = page.locator('#cine');
@@ -75,24 +88,20 @@ test('humano procedural: vistas, presupuesto, contacto histórico y cámara sin 
   await settle(page);
   const old = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.frame.face.join(','));
   expect((await stats(page)).frameFace).toBe(old);
-  // Órbita por el fondo descubre el lateral contrario sin mutar la adquisición.
-  await nav.getByRole('button', { name: 'Anterior', exact: true }).click();
-  const box = (await page.locator('.thorax-canvas').boundingBox())!;
-  await page.mouse.move(box.x + 12, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 208, box.y + box.height / 2, { steps: 4 });
-  await page.mouse.up();
-  await settle(page);
-  await page.locator('.thorax-canvas').screenshot({ path: info.outputPath('mmode-human-lateral-opuesto.png') });
+
+  // al cambiar de tamaño, el modelo sigue encuadrado y sin deformarse
   await page.setViewportSize({ width: 1280, height: 720 });
-  await nav.getByRole('button', { name: 'Centrar modelo' }).click();
   await settle(page);
-  await page.screenshot({ path: info.outputPath('mmode-human-laptop.png') });
-  console.log('HUMAN_NAVIGATOR', JSON.stringify({ initial, final: await stats(page) }));
+  const ratio = await canvas(page).evaluate((e) => {
+    const c = e as HTMLCanvasElement;
+    return c.width / c.height / (c.clientWidth / c.clientHeight);
+  });
+  expect(ratio).toBeCloseTo(1, 1);
+  expect(await contrast(page)).toBeGreaterThan(60);
   expect(errors).toEqual([]);
 });
 
-test('humano táctil: cuerpo de contexto no seleccionable y navegador sin desbordamiento', async ({ browser }, info) => {
+test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada se desborda', async ({ browser }, info) => {
   test.setTimeout(240_000);
   const context = await browser.newContext({
     baseURL: info.project.use.baseURL,
@@ -103,35 +112,97 @@ test('humano táctil: cuerpo de contexto no seleccionable y navegador sin desbor
   const page = await context.newPage();
   try {
     const errors = await boot(page);
-    const toggle = page.locator('#navigator-toggle');
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-    const nav = page.locator('#thorax-navigator');
-    await nav.getByRole('button', { name: 'Anterior', exact: true }).click();
+    const nav = navigator(page);
+    await view(page, 'front');
+    const box = (await canvas(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+    // dónde está la sonda, a la vista sobre el modelo
+    await expect(nav.locator('.tx-foot strong')).toBeVisible();
+    // cada mando responde en 44 px de alto, aunque se vea más bajo
+    for (const button of await nav.locator('.tx-views button, .tx-tools button, [data-action=fine]').all()) {
+      const answers = await button.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        return [-21, 0, 21].every((d) => document.elementFromPoint(x, y + d)?.closest('button') === e);
+      });
+      expect(answers, (await button.getAttribute('aria-label')) ?? (await button.innerText())).toBe(true);
+    }
+    // el hombro no se explora: la sonda se queda y se dice por qué. Gesto real, no un setter del motor.
+    const before = await pose(page);
+    await page.touchscreen.tap(box.x + box.width * 0.75, box.y + 70);
+    await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
     await settle(page);
-    await page.locator('.thorax-canvas').scrollIntoViewIfNeeded();
-    const box = (await page.locator('.thorax-canvas').boundingBox())!;
-    const before = await page.evaluate(() => ({ ...window.__lusTest!.sim().pose }));
-    // Las tres líneas de dónde está la sonda y el tórax entero, a la vista sin desplazar el panel (decisión 57)
-    const pane = (await page.locator('#navigator-content').boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(pane.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height);
-    // El cuello en el encuadre ortográfico, región no acústica: gesto real, no setter del motor.
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.13);
+    expect(await pose(page)).toEqual(before);
+    // arrastre con el dedo: el contacto se queda bajo él
+    const touch = await context.newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const [x, y] = await contact(page);
+    await send('touchStart', [[x, y]]);
+    for (let i = 1; i <= 5; i++) await send('touchMove', [[x + 7 * i, y + 4 * i]]);
+    await expectContact(page, [x + 35, y + 20], 'la sonda sigue al dedo');
+    await send('touchEnd', []);
+    // dos dedos: acercan y no mueven la sonda
     await settle(page);
-    expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
-    await expect(nav.locator('.thorax-caption')).toContainText('Zona no explorable');
+    const still = await pose(page);
+    const far = await stats(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await send('touchStart', [
+      [cx - 30, cy],
+      [cx + 30, cy],
+    ]);
+    for (let i = 1; i <= 4; i++)
+      await send('touchMove', [
+        [cx - 30 - 8 * i, cy],
+        [cx + 30 + 8 * i, cy],
+      ]);
+    await send('touchEnd', []);
+    await settle(page);
+    expect((await stats(page)).cameraPosition).not.toBe(far.cameraPosition);
+    expect(await pose(page)).toEqual(still);
+    // un toque lleva la sonda a ese punto
+    await view(page, 'front');
+    const [tx, ty] = await contact(page);
+    await page.touchscreen.tap(tx + 5, ty + 45);
+    await expectContact(page, [tx + 5, ty + 45], 'la sonda va adonde se toca');
+    // en un panel tan bajo, la sonda de una zona basal no queda tras la barra de abajo
+    const above = async () => (await nav.locator('.tx-foot').boundingBox())!.y - (await contact(page))[1];
+    await page.locator('.zone', { hasText: 'D4' }).click();
+    await expect(nav.locator('.tx-foot strong')).toHaveText(/^D4/);
+    await settle(page);
+    expect(await above()).toBeGreaterThan(20);
+    // el ajuste fino ocupa medio panel: la sonda que se está ajustando sigue a la vista por encima
+    const fine = nav.locator('[data-action=fine]');
+    await fine.click();
+    await settle(page);
+    expect(await above()).toBeGreaterThan(20);
+    await fine.click();
     await page.locator('#freeze').click();
     await settle(page);
-    for (const width of [390, 320, 720]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const [width, height] of [
+      [390, 844],
+      [320, 844],
+      [720, 844],
+      [667, 375],
+    ]) {
+      await page.setViewportSize({ width, height });
       await settle(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.locator('.thorax-canvas').screenshot({ path: info.outputPath(`mmode-human-mobile-${width}.png`) });
+      // los mandos caben en el panel y no se pisan
+      const inside = await nav.locator('.tx').evaluate((root) => {
+        const pane = root.getBoundingClientRect();
+        const parts = ['.tx-views', '.tx-tools', '.tx-foot'].map((s) => root.querySelector(s)!.getBoundingClientRect());
+        const fits = parts.every((r) => r.left >= pane.left && r.right <= pane.right && r.top >= pane.top && r.bottom <= pane.bottom);
+        const apart = parts.every((a, i) =>
+          parts.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top),
+        );
+        return { fits, apart };
+      });
+      expect(inside, `${width}×${height} px`).toEqual({ fits: true, apart: true });
+      await canvas(page).screenshot({ path: info.outputPath(`torax-movil-${width}.png`) });
     }
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.thorax-canvas').scrollIntoViewIfNeeded();
-    await settle(page);
-    await page.screenshot({ path: info.outputPath('mmode-human-mobile-screen.png') });
     expect(errors).toEqual([]);
   } finally {
     await context.close();
@@ -139,70 +210,74 @@ test('humano táctil: cuerpo de contexto no seleccionable y navegador sin desbor
 });
 
 /**
- * Lus-sim (decisión 48): el punto de la piel del paciente (mm) en la pantalla, con la cámara ortográfica del navegador
- * (`ui/thorax/index.ts`: mira al centro del encuadre desde el acimut az y la elevación el).
+ * Hasta dónde llega la sonda con los brazos arriba (lus-sim, decisión 48). Con el cuerpo realista, la axila acaba en el brazo levantado que
+ * se ve; por delante, la fosa supraclavicular sigue abierta. Lo mínimo de interacción real, porque con SwiftShader cada evento de ratón
+ * espera al hilo principal, ocupado con el modo B.
  */
-function project(p: [number, number, number], az: number, el: number, box: { x: number; y: number; width: number; height: number }) {
-  const v = [p[0] / 1000, p[2] / 1000 - VIEW_TARGET_Y, p[1] / 1000];
-  const forward = [-Math.cos(el) * Math.cos(az), -Math.sin(el), -Math.cos(el) * Math.sin(az)];
-  const up = [-Math.sin(el) * Math.cos(az), Math.cos(el), -Math.sin(el) * Math.sin(az)];
-  const right = [forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]];
-  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const half = viewHalfHeight(box.width / box.height);
-  const scale = box.height / (2 * half);
-  return { x: box.x + box.width / 2 + dot(v, right) * scale, y: box.y + box.height / 2 - dot(v, up) * scale };
-}
-
-/**
- * Lus-sim (decisión 48): la sonda llega a la axila y a la fosa supraclavicular con el ratón, con los brazos arriba. Lo mínimo de
- * interacción real, porque con SwiftShader cada evento de ratón espera al hilo principal, ocupado con el modo B: en el CI
- * (run 37254446871, fragmento 3/9) la versión con dos arrastres de cuatro puntos y dos capturas del lienzo tardó 241–243 s
- * (arranque 42–43 s; arrastre de la axila 37 s; su captura 58–61 s; arrastre de la fosa 53–56 s; su captura 46–50 s) y agotó
- * el plazo dos veces. Ahora: un solo arrastre real de dos puntos por la axilar media, un clic en la fosa y sin capturas (las
- * de la GPU real van en la decisión 48). Lo que se prueba es adónde llega la sonda.
- */
-test('brazos arriba (decisión 48): la sonda sube por la axilar media hasta la axila y por la fosa supraclavicular', async ({ page }) => {
+test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por delante, hasta la fosa supraclavicular', async ({ page }) => {
   test.setTimeout(240_000);
-  const t0 = Date.now();
-  const phases: Record<string, number> = {};
-  const mark = (label: string) => (phases[label] = Date.now() - t0);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
-  mark('arranque');
-  const nav = page.locator('#thorax-navigator');
-  const canvas = page.locator('.thorax-canvas');
-  const torso = await page.evaluate(() => ({ a: window.__lusTest!.sim().scene.torso.a, b: window.__lusTest!.sim().scene.torso.b }));
-  const pose = () => page.evaluate(() => ({ ...window.__lusTest!.sim().pose }));
-  const screenOf = async (az: number, p: [number, number, number]) => {
-    await canvas.scrollIntoViewIfNeeded();
-    return project(p, az, 0.1, (await canvas.boundingBox())!);
-  };
-  // la axila derecha, de frente (la vista lateral del lado de la sonda): un arrastre de la 5.ª costilla a 2 mm del tope por la
-  // axilar media (la cámara cambia al pulsar la vista; el rayo del clic la usa sin esperar un cuadro)
-  await nav.getByRole('button', { name: 'Lateral D', exact: true }).click();
-  const from = await screenOf(Math.PI, [-torso.a, 0, 60]);
-  const to = await screenOf(Math.PI, [-torso.a, 0, 223]);
-  await page.mouse.move(from.x, from.y);
+  const nav = navigator(page);
+  // la sonda, a la axilar media derecha desde el examen: D4, lateral basal
+  await page.locator('.zone', { hasText: 'D4' }).click();
+  await expect(nav.locator('.tx-foot strong')).toHaveText(/^D4/);
+  await view(page, 'right');
+  const [x, y] = await contact(page);
+  const box = (await canvas(page).boundingBox())!;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y);
+  await page.mouse.move(x, box.y + 30, { steps: 3 });
+  await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
   await page.mouse.up();
-  await expect.poll(async () => (await pose()).z).toBeGreaterThan(215);
-  const axilla = await pose();
-  mark('axila');
-  expect(Math.abs(axilla.phi - Math.PI), JSON.stringify(axilla)).toBeLessThan(0.05);
-  // por encima de la 1.ª costilla de la axilar media (z 172,8): con los brazos a los lados, el brazo tapaba desde z −63
-  await expect(nav.locator('.thorax-caption')).not.toContainText('Zona no explorable');
-  // la fosa supraclavicular derecha, de frente: un clic a 70 mm de la línea media, 49 mm sobre la clavícula (antes, z ≤ 200)
-  await nav.getByRole('button', { name: 'Anterior', exact: true }).click();
-  const y = torso.b * Math.sqrt(1 - (70 / torso.a) ** 2);
-  const fossa = await screenOf(Math.PI / 2, [-70, y, 222]);
-  await page.mouse.click(fossa.x, fossa.y);
-  await expect.poll(async () => (await pose()).z).toBeGreaterThan(215);
-  const there = await pose();
-  mark('fosa');
-  expect(there.z).toBeLessThanOrEqual(225);
-  expect(Math.abs(torso.a * Math.cos(there.phi) + 70), JSON.stringify(there)).toBeLessThan(5);
-  await expect(nav.locator('.thorax-caption')).not.toContainText('Zona no explorable');
-  console.log('BRAZOS_ARRIBA_MS', JSON.stringify(phases));
+  const axilla = await pose(page);
+  // sobre la 3.ª costilla de la axilar media: con los brazos a los lados, el brazo tapaba desde z −63
+  expect(axilla.z, JSON.stringify(axilla)).toBeGreaterThan(95);
+  expect(Math.abs(axilla.phi - Math.PI), JSON.stringify(axilla)).toBeLessThan(0.45);
+  await expect(nav.locator('.tx-foot strong')).toHaveText(/^D3/);
+
+  // de frente: en el hombro, la sonda se queda delante, en su borde (no salta a la axila); en la fosa supraclavicular, a 7 cm de la línea
+  // media, sigue al puntero
+  await page.locator('.zone', { hasText: 'D1' }).click();
+  await expect(nav.locator('.tx-foot strong')).toHaveText(/^D1/);
+  await view(page, 'front');
+  const [fx, fy] = await contact(page);
+  await page.mouse.move(fx, fy);
+  await page.mouse.down();
+  await page.mouse.move(fx + 24, box.y + 88, { steps: 4 });
+  await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
+  expect((await pose(page)).phi).toBeLessThan(0.8 * Math.PI);
+  const over: [number, number] = [fx + 48, box.y + 94];
+  await page.mouse.move(...over, { steps: 4 });
+  await expectContact(page, over, 'en la fosa, bajo el puntero');
+  await page.mouse.up();
+  const fossa = await pose(page);
+  // por encima de la clavícula: antes de la decisión 48, z ≤ 200
+  expect(fossa.z, JSON.stringify(fossa)).toBeGreaterThan(205);
+  expect(fossa.z).toBeLessThanOrEqual(225);
+  expect(Math.cos(fossa.phi)).toBeLessThan(0);
   expect(errors).toEqual([]);
+});
+
+test('sin el modelo detallado hay un cuerpo simple, se dice y la sonda se mueve igual; reintentar lo trae', async ({ page }) => {
+  test.setTimeout(240_000);
+  let blocked = true;
+  await page.route(/torax[^/]*\.bin/, (route) => (blocked ? route.abort() : route.continue()));
+  const errors = await boot(page);
+  const nav = navigator(page);
+  await expect(nav).toHaveAttribute('data-body', 'simple');
+  await expect(nav.locator('.tx-status')).toContainText('Sin el modelo detallado');
+  await view(page, 'front');
+  expect(await contrast(page)).toBeGreaterThan(60);
+  const [x, y] = await contact(page);
+  await page.mouse.click(x + 30, y + 40);
+  await expectContact(page, [x + 30, y + 40], 'con el cuerpo simple también');
+  blocked = false;
+  await nav.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(nav).toHaveAttribute('data-body', 'detallado', { timeout: 60_000 });
+  await expect(nav.locator('.tx-status')).toBeHidden();
+  // el fallo queda en la consola con su origen; nada más
+  expect(errors.filter((e) => !/net::ERR_FAILED/.test(e))).toEqual([
+    expect.stringMatching(/^console: \[ui\] No se pudo cargar el modelo detallado/),
+  ]);
 });

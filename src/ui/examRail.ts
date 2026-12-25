@@ -1,0 +1,376 @@
+import { errorLog, errorMessage } from '../app/errorLog';
+import { Exam, type ExamReading } from '../app/exam';
+import { zoneAt, zoneCenter, zoneSpan } from '../app/probeLocation';
+import type { Simulator } from '../app/simulator';
+import type { ZoneGuide } from '../app/zoneGuide';
+import { caseById } from '../cases';
+import { evaluateProtocol, siteKey, type ProtocolResult, type Zone, type ZoneResult } from '../lus/protocols';
+import type { PatientState } from '../physiology/patientState';
+import type { PatientPosition, ProbePose } from '../probe/probe';
+import { Conclusion } from './conclusion';
+import { $, button, chemical, el, setText, nextFrame } from './controls';
+import type { HeartFailureControls } from './heartFailurePanel';
+import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
+import { Sheet } from './sheet';
+import './sheets.css';
+
+export interface ExamRailOptions {
+  getSim: () => Simulator;
+  guide: ZoneGuide;
+  frozen: () => boolean;
+  /** La GPU se perdió: no hay imagen, y medir daría un cero falso. */
+  lost: () => boolean;
+  resume: () => void;
+  setPose: (pose: ProbePose) => void;
+  setPosition: (position: PatientPosition) => void;
+  /** Lleva la sonda y la cámara a la zona; falso si el tórax no está (la sonda va igual). */
+  goTo: (zoneId: string) => boolean;
+  /** Cambia el paciente del simulador (transaccional); devuelve el error, o null. */
+  loadPatient: (make: () => PatientState) => unknown;
+  /** Avisa cuando otro simulador ocupa el sitio del anterior («Restablecer paciente»). */
+  onReplaced: (listener: () => void) => void;
+  pickPatient: () => void;
+}
+
+/**
+ * Por debajo de este acoplamiento medio (0–1) la sonda no apoya: el eco no llega a la pleura y el clip daría grado 0. Medido en el
+ * paciente 2: apoyada e inclinada hasta 40° no baja de 0,33; separada, el grado se conserva hasta 3 mm (0,10) y es 0 desde 3,75 mm (0,02).
+ */
+const MIN_COUPLING = 0.15;
+
+const measured = (r: ProtocolResult): number => r.zones.filter((z) => z.value !== null).length;
+
+/**
+ * El examen de un paciente en el carril (decisiones 58 y 59): signos vitales, las zonas con su grado, «Medir zona» y «Concluir»; y su
+ * historia, en un cajón. Tocar una zona lleva allí la sonda; dentro de ella, el alumno busca el peor espacio. Chunk diferido: se pide
+ * tras la primera imagen.
+ */
+export class ExamRail {
+  readonly exam: Exam;
+  private readonly card: ReadingCard;
+  private readonly image = $('sector-wrap');
+  private readonly vitals = $('vitals');
+  private readonly progress = $('exam-progress');
+  private readonly zones = $('zones');
+  private readonly measureButton = $<HTMLButtonElement>('measure');
+  private readonly concludeButton = $<HTMLButtonElement>('conclude');
+  private readonly historyButton = $<HTMLButtonElement>('history-toggle');
+  private readonly history = new Sheet({ id: 'history', title: 'Historia', place: 'rail', trigger: this.historyButton });
+  private readonly conclusion: Conclusion;
+  /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
+  private pills = new Map<string, HTMLButtonElement>();
+  private drawnProtocol = '';
+  private loading = false;
+  private measuring = false;
+  private here: Zone | null = null;
+  /** Mientras se cumpla, lo que dice la tarjeta es cierto; cuando no, se retira. */
+  private holds: () => boolean = () => true;
+  /** La zona tocada con la imagen congelada: la sonda va al reanudar, se reanude como se reanude. */
+  private pending: string | null = null;
+  private teacher: HeartFailureControls | null = null;
+
+  constructor(
+    private readonly options: ExamRailOptions,
+    caseId: string,
+  ) {
+    this.exam = new Exam(options.getSim, options.guide, caseById(caseId));
+    this.card = new ReadingCard($('cards'), this.dismiss);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) this.clear();
+    });
+    this.conclusion = new Conclusion(this.exam, {
+      trigger: this.concludeButton,
+      repeat: (e) => {
+        this.exam.start();
+        this.visit(this.exam.protocol.zones[0].id);
+        this.settle(e);
+      },
+      another: options.pickPatient,
+    });
+    this.measureButton.addEventListener('click', (e) => {
+      this.settle(e);
+      void this.measure();
+    });
+    this.concludeButton.addEventListener('click', () => this.conclusion.sheet.toggle(this.concludeButton));
+    this.historyButton.addEventListener('click', () => this.history.toggle(this.historyButton));
+    this.historyButton.disabled = false;
+    this.history.foot.hidden = false;
+    button(this.history.foot, 'Explorar', () => this.history.close(), 'pri');
+    options.onReplaced(() => {
+      if (this.loading) return;
+      const some = this.exam.student.size > 0;
+      this.exam.start();
+      this.changed(some ? 'Paciente restablecido: se borraron las medidas.' : '');
+    });
+    window.setInterval(() => {
+      this.exam.tick();
+      this.teacher?.tick();
+    }, 1000);
+    this.describe();
+    this.render();
+  }
+
+  /** Cambia de paciente y empieza su examen; si no se pudo, sigue el anterior y devuelve el error. */
+  choose(id: string): unknown {
+    const next = caseById(id);
+    this.loading = true;
+    let error: unknown;
+    try {
+      error = this.options.loadPatient(() => next.patient());
+    } finally {
+      this.loading = false;
+    }
+    if (error) return error;
+    this.exam.start(next);
+    this.describe();
+    this.changed('');
+    this.teacher?.showInput();
+    this.history.open($('patient-button'));
+    return null;
+  }
+
+  /** Algo borró lo medido o cambió el protocolo: se vuelve a pintar todo y, si hay algo que decir, lo dice la tarjeta. */
+  changed(message: string): void {
+    this.pending = null;
+    if (message) this.say(() => true, message);
+    else this.clear();
+    this.conclusion.reset();
+    this.render();
+  }
+
+  /** La tarjeta, y hasta cuándo vale. */
+  private say(holds: () => boolean, title: string, detail = '', action?: CardAction): void {
+    this.card.say(title, detail, action);
+    this.holds = holds;
+  }
+
+  private clear(): void {
+    this.holds = () => true;
+    if (this.card.clear()) this.measureButton.focus({ preventScroll: true });
+  }
+
+  /** Con el puntero, el foco va a la imagen: Espacio congela y las flechas inclinan la sonda. Con el teclado sigue en el examen. */
+  private settle(e: MouseEvent, to: HTMLElement = this.measureButton): void {
+    (e.detail ? this.image : to).focus({ preventScroll: true });
+  }
+
+  private readonly dismiss = (e: MouseEvent): void => {
+    this.clear();
+    this.settle(e);
+  };
+
+  private readonly resume: CardAction = {
+    label: 'Reanudar',
+    run: (e) => {
+      this.options.resume();
+      this.settle(e);
+    },
+  };
+
+  /** El cajón «Docente», en su chunk: el mando hemodinámico, los protocolos y la verdad del modelo. */
+  async openTeacher(back: () => void, exportData: () => void): Promise<void> {
+    const { HeartFailureControls: View } = await import('./heartFailurePanel');
+    this.teacher ??= new View({
+      exam: this.exam,
+      frozen: this.options.frozen,
+      lost: this.options.lost,
+      changed: (message) => this.changed(message),
+      back,
+      exportData,
+    });
+    this.teacher.showInput();
+    this.teacher.sheet.open();
+    this.teacher.render();
+  }
+
+  /** Lleva la sonda a una zona. A la espalda solo se llega con el paciente sentado: se le sienta, y se dice. */
+  private visit(id: string): void {
+    const { options } = this;
+    const zone = this.exam.protocol.zones.find((z) => z.id === id)!;
+    this.exam.setTarget(id);
+    this.pending = options.frozen() ? id : null;
+    if (this.pending) {
+      this.say(options.frozen, 'Imagen congelada', 'La sonda se moverá al reanudar.', this.resume);
+      options.goTo(id);
+      return this.render();
+    }
+    const sitting = () => options.getSim().patient.position === 'sitting';
+    const sit = zone.extent?.face === 'posterior' && !sitting();
+    if (sit) options.setPosition('sitting');
+    if (!options.goTo(id)) {
+      const sim = options.getSim();
+      options.setPose({ ...sim.pose, ...zoneCenter(sim.scene, zoneSpan(sim.scene, zone)), yaw: 0, rock: 0, tilt: 0, lift: 0 });
+    }
+    this.clear();
+    this.sync();
+    this.card.announce(`La sonda va a ${zone.label}`);
+    if (sit) this.say(sitting, 'Paciente sentado', 'Así se llega a la espalda.');
+    this.render();
+  }
+
+  private async measure(): Promise<void> {
+    if (this.measuring) return;
+    this.measuring = true;
+    this.measureButton.setAttribute('aria-busy', 'true');
+    this.measureButton.textContent = 'Midiendo…';
+    try {
+      // se mide donde la sonda acaba, no por donde pasa: el tórax la lleva a la zona deslizándola
+      let from: ProbePose;
+      do {
+        from = this.options.getSim().pose;
+        await nextFrame();
+      } while (this.options.getSim().pose !== from);
+      this.sync();
+      this.read();
+    } catch (e) {
+      errorLog.report('ui', e);
+      this.say(() => true, 'No se pudo medir', errorMessage(e));
+    } finally {
+      this.measuring = false;
+      this.measureButton.removeAttribute('aria-busy');
+      this.conclusion.reset();
+      this.render();
+    }
+  }
+
+  /** Mide un clip y lo dice; sin imagen, congelada o con la sonda al aire no hay clip, y se dice por qué. */
+  private read(): void {
+    const { getSim, setPose, frozen, lost } = this.options;
+    if (lost()) return this.say(lost, 'Imagen no disponible', NO_IMAGE);
+    const { pose, renderer } = getSim();
+    const still = () => getSim().pose === pose;
+    if (!frozen() && renderer.meanCoupling() < MIN_COUPLING) {
+      const press = (e: MouseEvent) => {
+        setPose({ ...pose, lift: 0 });
+        this.dismiss(e);
+      };
+      const action = pose.lift > 0 ? { label: 'Apoyar', run: press } : undefined;
+      return this.say(still, 'No se ve la pleura', 'La sonda no apoya en la piel.', action);
+    }
+    const r = this.exam.measure(frozen());
+    if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
+    const { here } = this;
+    const { next } = r;
+    this.holds = r.zone ? () => this.here === here : still;
+    this.card.show(
+      r,
+      this.alone(r),
+      this.scored,
+      next
+        ? {
+            label: `Ir a ${zoneCode(next.label)}`,
+            run: (e) => {
+              this.visit(next.id);
+              this.settle(e);
+            },
+          }
+        : undefined,
+    );
+  }
+
+  /** Lo que vale este espacio por sí solo. */
+  private alone({ zone, observation }: ExamReading): ZoneResult['value'] {
+    if (!zone || !observation) return null;
+    const only = evaluateProtocol(this.exam.protocol, new Map([[siteKey(zone.sites[0]), observation]]));
+    return only.zones.find((z) => z.zone.id === zone.id)!.value;
+  }
+
+  private get scored(): boolean {
+    return this.exam.protocol.value === 'score';
+  }
+
+  /** Dónde está la sonda ahora: el botón dice qué zona mediría. Y, al reanudar, la sonda va a la zona que esperaba. */
+  sync(): void {
+    if (this.pending && !this.options.frozen()) return this.visit(this.pending);
+    const sim = this.options.getSim();
+    const here = zoneAt(sim.scene, this.exam.protocol, sim.pose);
+    const moved = here !== this.here;
+    this.here = here;
+    if (!this.holds()) this.clear();
+    if (moved) this.renderActions();
+  }
+
+  private describe(): void {
+    const c = this.exam.case;
+    this.vitals.replaceChildren(
+      ...c.vitals.map((v) => {
+        const item = el('div');
+        // en la tira, sin unidades: las dice la historia
+        item.append(chemical('dt', v.short), el('dd', '', v.value.replace(/\/min$| mmHg$| °C$| lpm$/, '')));
+        return item;
+      }),
+    );
+    const { body } = this.history;
+    body.replaceChildren(el('p', 'lead', `${c.name}. ${c.reason[0].toUpperCase()}${c.reason.slice(1)}.`));
+    for (const line of c.history) body.append(el('p', '', line));
+    if (c.examination) body.append(el('h3', '', 'Exploración'), el('p', '', c.examination));
+    const list = el('dl', 'facts');
+    for (const { name, value } of c.vitals) {
+      const item = el('div');
+      item.append(chemical('dt', name), el('dd', '', value));
+      list.append(item);
+    }
+    const task = el('div', 'callout');
+    task.append(el('strong', '', 'Tu tarea'), el('p', '', c.task));
+    body.append(el('h3', '', 'Signos vitales'), list, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.'));
+  }
+
+  private drawPills(): void {
+    const { protocol } = this.exam;
+    if (protocol.id === this.drawnProtocol) return;
+    this.drawnProtocol = protocol.id;
+    const perSide = Math.max(...(['right', 'left'] as const).map((s) => protocol.zones.filter((z) => z.side === s).length));
+    this.zones.style.setProperty('--columns', String(Math.min(6, perSide)));
+    this.zones.dataset.protocol = protocol.id;
+    this.pills = new Map(
+      protocol.zones.map((z) => {
+        const pill = el('button', 'zone');
+        pill.type = 'button';
+        pill.dataset.zone = z.id;
+        pill.title = z.label;
+        pill.addEventListener('click', (e) => {
+          this.visit(z.id);
+          this.settle(e, pill);
+        });
+        return [z.id, pill];
+      }),
+    );
+    this.zones.replaceChildren(...this.pills.values());
+  }
+
+  private render(): void {
+    this.drawPills();
+    const r = this.exam.result();
+    // sin nada medido ni elegido, se empieza por la primera
+    const target = this.options.guide.target ?? (this.exam.student.size ? null : r.zones[0].zone.id);
+    for (const { zone, value } of r.zones) {
+      const pill = this.pills.get(zone.id)!;
+      const state = value === null ? 'sin medir' : value === 'NE' ? 'no se pudo leer' : this.scored ? `grado ${value}` : `${value}`;
+      pill.setAttribute('aria-label', `${zone.label}, ${state}`);
+      if (zone.id === target) pill.setAttribute('aria-current', 'step');
+      else pill.removeAttribute('aria-current');
+      pill.dataset.value = value === null ? '' : String(value);
+      pill.replaceChildren(el('span', '', zoneCode(zone.label)), gradeChip(value, this.scored));
+    }
+    this.renderActions();
+    this.teacher?.render();
+  }
+
+  private renderActions(): void {
+    const r = this.exam.result();
+    // se concluye con las 12 zonas, sea cual sea el protocolo del docente
+    const all = this.conclusion.result();
+    setText(this.progress, `${measured(r)} de ${r.zones.length} zonas`);
+    if (!this.measuring) {
+      this.measureButton.replaceChildren('Medir zona');
+      if (this.here) this.measureButton.append(' ', el('span', '', zoneCode(this.here.label)));
+      this.measureButton.disabled = false;
+    }
+    // al completar, lo que toca es concluir
+    const complete = measured(all) === all.zones.length;
+    this.measureButton.className = complete ? 'sec' : 'pri';
+    this.concludeButton.className = complete ? 'pri' : 'sec';
+    this.concludeButton.disabled = !this.exam.student.size;
+    this.concludeButton.replaceChildren('Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
+  }
+}

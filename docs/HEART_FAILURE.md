@@ -146,14 +146,37 @@ propuesta. Si hiciera falta, la forma completa es la de filtración menos linfa 
 
 ### Capa 3: reparto regional
 
-- **Presión hidrostática local**: `Pc(z) = Pfill + 0,77 mmHg/cm · (z − z_AI)`, con z la profundidad bajo la aurícula
-  izquierda en la dirección de la gravedad **[DERIVADO]** (cálculo físico: densidad de la sangre ≈1,05). En supino, z va de
-  delante atrás; sentado, del vértice a la base. Cada región aplica su propia bisagra (capa 1) y su cinética (capa 2).
-  Como la bisagra publicada es global, el umbral regional se calibra para que la suma reproduzca P-T30: las regiones
-  declives se encienden antes y las no declives después.
-- **Amortiguación** del gradiente **[SUPUESTO]**: aplicado tal cual, exagera el efecto de la postura. Se calibra con dos
-  anclas: un 25 % más de líneas B en supino que sentado [@picano-aguapulmonar-2016] (C-T31), y los ápices que se aclaran
-  antes que las bases, 75 % frente a 38 % a las 24 h [@cortellaro-cinetica-2017] (P-T21).
+La postura entra en **tres términos**, cada uno con su evidencia (decisión 52 bis; antes era solo el gradiente, y con él
+las zonas anteriores se secaban al cabo de unas horas en supino, al revés que en el paciente real):
+
+- **(a) La presión de llenado sube al acostarse** `supinePfillRiseMmHg`: en 118 pacientes con disnea no explicada la PCWP
+  invasiva baja 5 ± 4 mmHg al incorporarse [@santos-ee-2015], y no es universal [@faggiano-postura-1998]. El valor que usa
+  el modelo (0,25 mmHg) es **una calibración muy por debajo** de esa cifra: la cadena convierte 1 mmHg en ≈ 12 líneas de la
+  suma de 8 zonas, unas diez veces lo que miden las series junto a la cama [@frasure-postura-2015], y con los 4 mmHg
+  enteros todas las zonas saturan (medido con la GPU: 32 sentado → 78 acostado).
+- **(b) Presión hidrostática local** `Pc = Pfill(postura) + 0,77 mmHg/cm · d` **[DERIVADO]** (cálculo físico: densidad de la
+  sangre ≈ 1,05), con d la profundidad bajo la aurícula izquierda **medida en la pleura, no en la piel** (la pared son 2–4 cm
+  que no cuentan) y repartida entre el eje vértice-base y el antero-posterior según la inclinación del tronco: 45° sentado,
+  que es como exploran las cohortes de referencia [@palazzuoli-congestion-2022], y 75° acostado (los 15° de cabecero de
+  [@balik-derrame-2006]). Es la misma vertical que reparte el líquido pleural (`src/physiology/posture.ts`). Del gradiente llega a la presión capilar efectiva la fracción `gravityTransmission` **[SUPUESTO]**,
+  y en el eje antero-posterior bastante menos (`dorsalTransmission`): en la IC acostada el agua de las bases está muy
+  aumentada y la de los vértices casi normal [@schober-supino-1985], y el desnivel ventral-dorsal de aireación en supino es
+  pequeño [@appelberg-aireacion-2007]. Así **el eje vértice-base no desaparece al acostarse**. Cada región aplica su propia
+  bisagra (capa 1) y su cinética (capa 2).
+- **(c) Al acostarse se pierde capacidad residual funcional** `supineGasLoss` **[SUPUESTO en la fracción, documentado en el
+  hecho]**: la CRF siempre baja de sentado a supino [@ibanez-crf-1982], en los cardiópatas con crépitos posturales la
+  ventilación basal cae [@yasuda-crepitos-1997] y en la IC aguda bajan todos los volúmenes [@spyratos-volumenes-2011]. Es el
+  término **inmediato**: da el salto de líneas de los primeros minutos, antes de que el agua se reparta.
+
+Medido con la GPU y el detector en el paciente 2 (PCWP 26,5, FE reducida, PAD 10), con un clip en el centro de cada zona, como
+lo hacen el alumno y las cohortes: sentado, 8 zonas suman 29 (30 sin derrame; meta de [@palazzuoli-congestion-2022]: 32, RIC
+27–38); al acostarlo, +13 % a los 5 min, +30 % a los 15 y +39 % a la hora (C-T31, P-T21). Al descongestionarlo hasta 20 mmHg,
+−14 % a la hora, −46 % a las 3 h y −85 % a las 6 h, y el derrame baja mucho más despacio: de 350 a 318 mL a las 3 h y a 165 a
+las 24 h.
+
+- **El derrame pleural sigue a la congestión** (decisión 52 bis): el volumen de la ficha del caso se escala con el agua de
+  más que pide el mando y se mueve con una τ diez veces mayor que la del agua (`effusionTauDownMin`, de
+  [@lindner-derrame-2020]). El modelo no crea derrames donde el caso no los puso.
 - **Orden de aparición** **[PUBLICADO, cualitativo]**: el edema cardiogénico avanza de las zonas laterales inferiores a las
   anteriores superiores [@gargani-howido-2014]. Debe salir solo del gradiente, sin regla aparte.
 - **Simetría** derecha–izquierda por omisión **[SUPUESTO]**: no se encontraron datos de asimetría de las líneas B.
@@ -233,6 +256,9 @@ Las metas viven en la base de conocimiento; aquí se listan las que esta propues
   no se usa (`docs/knowledge/pathophysiology.md` §1.13).
 
 ## 7. Cómo se vería en la interfaz
+
+Hecho en el cajón «Docente» (decisiones 52, 58 y 59): el mando es la PCWP o el EVLWI, sin una opción aparte para PAI y PD2VI, que el
+modelo trata como la misma presión.
 
 - **Panel «Hemodinamia»**: selector de la variable de mando (PAI, PD2VI, PCWP o EVLWI) con su deslizador en mmHg o mL/kg; el
   aviso de que las tres presiones se tratan como una; fenotipo, PAD y postura; y un control del tiempo («esperar 30 min»,

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { EQUIPMENT_LIMITS } from '../src/app/equipment';
 
 /**
  * Las líneas B en la GPU (lus-sim, decisión 51):
@@ -44,7 +45,7 @@ test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder
     expect(eq.fieldMedianRelErr, tag).toBeLessThan(0.02);
   }
   // la imagen: el pulmón normal, uno que pierde aire y uno casi sin aire, en la misma vista
-  const clips = await page.evaluate(() => {
+  const clips = await page.evaluate((maxGainDb) => {
     const t = window.__lusTest!;
     const out: Record<string, ReturnType<typeof t.bLineClip>> = {};
     for (const [k, gas] of [
@@ -56,11 +57,12 @@ test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder
       t.goToMeasurementView('blueLower');
       out[k] = t.bLineClip({ frames: 2, intervalS: 0.5 });
     }
-    // fuera del rango de operación del contador (+30 dB sobre el preajuste de −20): el pulmón blanco no se lee (NaN), no da 0
-    out.graveGanancia = t.bLineClip({ frames: 2, intervalS: 0.5, gainDb: 10 });
+    // fuera del rango de operación del contador (la ganancia máxima del equipo, +30 dB sobre el preajuste de −10): el pulmón
+    // blanco no se lee (NaN), no da 0
+    out.graveGanancia = t.bLineClip({ frames: 2, intervalS: 0.5, gainDb: maxGainDb });
     t.setLungGas(null);
     return out;
-  });
+  }, EQUIPMENT_LIMITS.gainDb.max);
   const all = JSON.stringify({ normal: clips.normal.counts, leve: clips.leve.clip, grave: clips.grave.clip });
   console.log(`LÍNEAS B clips: ${all}`);
   // el detector halla la pleura en la imagen: la misma que la anatomía (A0) a ≤ 1,5 mm, y ninguna donde la anatomía no tiene

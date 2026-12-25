@@ -1,19 +1,25 @@
 import { lungBorderAt } from '../anatomy/organs/lungBorder';
-import { wallArc } from '../anatomy/organs/wall';
+import { phiAtWallArc, wallTotalMm } from '../anatomy/organs/wall';
 import { torsoSkinPoint } from '../anatomy/primitives';
 import { ribLineArc, ribTableZ } from '../anatomy/organs/ribcage';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { SUBPLEURAL_NODES, subpleuralNode } from '../physiology/lungAeration';
 import {
   aerationFromExcess,
-  depthBelowLaCm,
+  effusionTargetMl,
   globalEvlwi,
+  regionDepth,
+  relaxEffusion,
   relaxExcess,
   steadyExcess,
   DEFAULT_CALIBRATION,
+  HEMODYNAMICS,
   type HemodynamicCalibration,
   type HemodynamicInput,
+  type Position,
+  type RegionDepth,
 } from '../physiology/hemodynamics';
+import type { PleuralEffusion } from '../physiology/lungLesions';
 import {
   evaluateProtocol,
   protocolSites,
@@ -24,9 +30,12 @@ import {
   type SiteObservation,
 } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
-import { bLineClip } from './bLineClip';
+import { bLineClip, type BLineClip } from './bLineClip';
 import { locateProbe, zoneAt } from './probeLocation';
 import type { Simulator } from './simulator';
+
+/** Cuánto tiene que cambiar el derrame (mL, los dos lados) para volver a hornear la escena. */
+const EFFUSION_STEP_ML = 20;
 
 /**
  * El mando hemodinámico en la aplicación (lus-sim, decisión 52): lleva la cadena de `physiology/hemodynamics.ts` al paciente
@@ -45,9 +54,14 @@ export class HeartFailureModel {
   minutesSinceChange = 0;
   /** Solo el banco de calibración la cambia (decisión 52). */
   calibration: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION;
-  private depth: number[] = [];
+  private depth: RegionDepth[] = [];
   private lung: boolean[] = [];
-  private position: 'supine' | 'sitting' | null = null;
+  /**
+   * El derrame pleural del caso y la congestión que lo acompañaba: con ellos el derrame sigue al mando, diez veces más despacio
+   * que las líneas B (`effusionTargetMl`). `written`, el último volumen escrito en el paciente (el horneado cuesta 6–30 ms: no se
+   * reescribe por menos de `EFFUSION_STEP_ML`).
+   */
+  private effusion: { base: PleuralEffusion; refExcess: number; now: PleuralEffusion; written: PleuralEffusion } | null = null;
   /** El simulador al que pertenece el agua: «Restablecer paciente» construye otro. */
   private owner: Simulator | null = null;
 
@@ -61,36 +75,38 @@ export class HeartFailureModel {
       this.minutesSinceChange = 0;
       this.excess.fill(0);
       this.target.fill(0);
-      this.position = null;
+      this.effusion = null;
+      this.depth = [];
     }
     this.owner = s;
   }
 
-  /** Profundidad bajo la aurícula izquierda de cada nodo (con la posición del paciente) y si el nodo es pulmón. */
+  /**
+   * Profundidad bajo la aurícula izquierda de cada nodo, por eje del cuerpo, y si el nodo es pulmón. Se mide **en la pleura**: el
+   * nodo está sobre la piel, y la pared (2–4 cm) lo acerca al eje del tronco, lo que recorta el eje antero-posterior (decisión
+   * 52 bis). No depende de la postura: la postura solo decide hacia dónde tira la gravedad (`gravityMmHg`).
+   */
   private geometry(): void {
     const s = this.sim();
-    const pos = s.patient.position ?? 'supine';
-    if (this.position === pos && this.depth.length) return;
+    if (this.depth.length) return;
     const t = s.scene.torso;
     this.depth = [];
     this.lung = [];
     for (let i = 0; i < SUBPLEURAL_NODES; i++) {
       const { u, z } = subpleuralNode(i);
-      // el punto de la piel con ese arco (bisección en el ángulo φ de la elipse, x = a·cos φ, y = b·sin φ: el arco, desde la
-      // línea media anterior, decrece con φ en (−π/2, 3π/2))
-      let lo = -Math.PI / 2;
-      let hi = (3 * Math.PI) / 2;
-      for (let k = 0; k < 50; k++) {
-        const mid = 0.5 * (lo + hi);
-        if (wallArc(torsoSkinPoint(mid, z, t), t) < u) hi = mid;
-        else lo = mid;
-      }
-      const p = torsoSkinPoint(0.5 * (lo + hi), z, t);
-      this.depth.push(depthBelowLaCm(p[1], z, pos));
+      const skin = torsoSkinPoint(phiAtWallArc(u, t), z, t);
+      const r = Math.hypot(skin[0], skin[1]);
+      // la pleura, bajo la piel en la dirección radial del tronco elíptico (la misma que usa el horneado de las lesiones)
+      const yPleura = skin[1] * (1 - wallTotalMm(skin, t) / Math.max(r, 1e-6));
+      this.depth.push(regionDepth(yPleura, z));
       const border = lungBorderAt(s.scene.lungBorder, Math.abs(u));
       this.lung.push(z >= border[0] - 10 && z <= s.scene.domeTopZ + 200);
     }
-    this.position = pos;
+  }
+
+  /** La postura del paciente, que decide la dirección de la gravedad y la capacidad residual perdida. */
+  private get position(): Position {
+    return this.sim().patient.position ?? 'supine';
   }
 
   /** El EVLWI global actual y el de equilibrio (mL/kg). */
@@ -105,9 +121,10 @@ export class HeartFailureModel {
     this.sync();
     this.input = input;
     this.geometry();
-    this.target = steadyExcess(input, this.depth, this.lung, this.calibration);
+    this.target = steadyExcess(input, this.depth, this.lung, this.position, this.calibration);
     this.minutesSinceChange = 0;
     if (equilibrate) this.excess = [...this.target];
+    this.syncEffusion(equilibrate);
     this.apply();
   }
 
@@ -116,9 +133,10 @@ export class HeartFailureModel {
     this.sync();
     if (seconds <= 0 || !this.input) return;
     this.geometry();
-    this.target = steadyExcess(this.input, this.depth, this.lung, this.calibration);
-    this.excess = relaxExcess(this.excess, this.target, seconds);
+    this.target = steadyExcess(this.input, this.depth, this.lung, this.position, this.calibration);
+    this.excess = relaxExcess(this.excess, this.target, seconds, this.calibration);
     this.minutesSinceChange += seconds / 60;
+    this.stepEffusion(seconds);
     this.apply();
   }
 
@@ -133,6 +151,8 @@ export class HeartFailureModel {
     this.minutesSinceChange = 0;
     this.excess.fill(0);
     this.target.fill(0);
+    // el derrame es del caso, no del mando: se queda como esté y deja de seguir a la congestión
+    this.effusion = null;
     const s = this.sim();
     s.patient.lung = undefined;
     s.scene.setLungAeration(undefined);
@@ -140,9 +160,50 @@ export class HeartFailureModel {
 
   private apply(): void {
     const s = this.sim();
-    const lung = aerationFromExcess(this.excess, this.calibration);
+    const lung = aerationFromExcess(this.excess, this.position, this.calibration);
     s.patient.lung = lung;
     s.scene.setLungAeration(lung);
+  }
+
+  /** El agua de más del equilibrio, en todo el pulmón (mL/kg): la congestión que pide el mando. */
+  private congestion(): number {
+    return globalEvlwi(this.target, this.lung) - HEMODYNAMICS.params.evlwiNormal.value;
+  }
+
+  /**
+   * Con un mando nuevo: si el derrame del paciente no es el que escribió el modelo, es el de su ficha y se toma con la congestión de
+   * ahora; si lo es, sigue con la suya. Con `equilibrate` salta a su volumen final, como el agua.
+   */
+  private syncEffusion(equilibrate: boolean): void {
+    const base = this.sim().patient.lesions?.effusion;
+    const e = this.effusion;
+    if (!e || !base || base.rightMl !== e.written.rightMl || base.leftMl !== e.written.leftMl) {
+      const some = !!base && base.rightMl + base.leftMl > 0;
+      this.effusion = some ? { base: { ...base }, refExcess: this.congestion(), now: { ...base }, written: { ...base } } : null;
+    } else if (equilibrate) {
+      e.now = effusionTargetMl(e.base, e.refExcess, this.congestion());
+      this.writeEffusion(e);
+    }
+  }
+
+  /** El derrame avanza hacia el volumen que pide la congestión de ahora. */
+  private stepEffusion(seconds: number): void {
+    const e = this.effusion;
+    if (!e) return;
+    e.now = relaxEffusion(e.now, effusionTargetMl(e.base, e.refExcess, this.congestion()), seconds);
+    if (Math.abs(e.now.rightMl - e.written.rightMl) + Math.abs(e.now.leftMl - e.written.leftMl) >= EFFUSION_STEP_ML) this.writeEffusion(e);
+  }
+
+  /** Lo lleva al paciente, en **otro objeto**: así se cambia una lesión. */
+  private writeEffusion(e: { now: PleuralEffusion; written: PleuralEffusion }): void {
+    e.written = { rightMl: Math.round(e.now.rightMl), leftMl: Math.round(e.now.leftMl) };
+    const p = this.sim().patient;
+    p.lesions = { ...p.lesions, effusion: { ...e.written } };
+  }
+
+  /** El derrame que el mando tiene ahora (mL), para el panel del docente y las pruebas; null si el caso no trae derrame. */
+  effusionMl(): PleuralEffusion | null {
+    return this.effusion ? { ...this.effusion.now } : null;
   }
 }
 
@@ -155,6 +216,34 @@ export function sitePose(sim: Simulator, s: Site, orientation: Protocol['orienta
   const k = (m: number) => sim.scene.ribs.findIndex((r) => r.number === m && r.side === side);
   const c = { phi, z: 0.5 * (ribTableZ(sim.scene.ribCage, k(s.ics), au) + ribTableZ(sim.scene.ribCage, k(s.ics + 1), au)) };
   return { phi: c.phi, z: c.z, lift: 0, yaw: orientation === 'intercostal' ? Math.PI / 2 : 0, rock: 0, tilt: 0 };
+}
+
+/**
+ * Lo que un clip dice de su sitio, todo medido en la imagen. Sin pleura con aire a la vista (hueso, solo tejido, la ganancia fuera de
+ * rango) el conteo es NaN, con el motivo: un 0 diría que el pulmón está bien.
+ */
+export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): SiteObservation {
+  const unread: SiteObservation['unread'] =
+    clip.saturated || solid.unreadable === 'bright'
+      ? 'bright'
+      : solid.unreadable === 'dark'
+        ? 'dark'
+        : solid.oblique
+          ? 'oblique'
+          : solid.noPleura
+            ? 'noPleura'
+            : solid.tissueOnly
+              ? 'tissue'
+              : undefined;
+  return {
+    count: unread ? Number.NaN : clip.count,
+    confluent: clip.confluent && !unread,
+    coverage: unread ? Number.NaN : clip.whiteFraction,
+    consolidation: solid.consolidation,
+    irregularPleura: solid.irregularPleura,
+    effusion: solid.effusion,
+    ...(unread ? { unread } : {}),
+  };
 }
 
 export interface SiteMeasurement {
@@ -184,7 +273,7 @@ export function measureProtocol(
         frames: opts.frames ?? 3,
         intervalS: opts.intervalS ?? 0.4,
       });
-      const o: SiteObservation = { count: c.clip.count, confluent: c.clip.confluent };
+      const o = observe(c);
       obs.set(siteKey(s), o);
       sites.push({ site: s, observation: o, counts: c.counts });
     }
@@ -227,7 +316,7 @@ export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement
   const c = bLineClip(sim, { frames: 3, intervalS: 0.4 });
   return {
     site: s,
-    observation: { count: c.clip.count, confluent: c.clip.confluent },
+    observation: observe(c),
     counts: c.counts,
   };
 }

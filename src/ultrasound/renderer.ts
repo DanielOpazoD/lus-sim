@@ -9,7 +9,7 @@ import type { Vec3 } from '../core/vec3';
 import { lineAngle, type PatientPosition, type ProbeFrame, type ProbePose, type Transducer } from '../probe/probe';
 import type { TransducerProfile } from './transducerProfile';
 import { beamToPixel, pixelToBeam, sectorLayout, type SectorLayout } from './sectorGeometry';
-import { GREY_CURVE } from './greyMap';
+import { GREY_CURVE, GREY_KNEE } from './greyMap';
 import { AXIAL_SIGMA_MM } from './beamModel';
 import { ANCHOR_SALT_STEP, ElevationAnchor } from './speckleField';
 import { IFACE_K_DB, interfaceUniforms } from './interfaceEcho';
@@ -49,6 +49,7 @@ import { LUNG_BORDER_BASE } from '../anatomy/organs/lungBorder';
 import { HILUM_VESSEL_BASE, hilumVesselTable } from '../anatomy/organs/vessels';
 import { SCENE_SAMPLERS, evaluateSceneUniforms, uploadSceneUniforms, type SceneUniformValues } from '../anatomy/gpu/sceneUniforms';
 import { HEART_VOL_BASE, cardiacFailed, failCardiac, heartVolumeTable, type CardiacRuntime } from '../anatomy/organs/heart';
+import { LUNG_FILL_BASE } from '../anatomy/organs/lungFill';
 import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from '../anatomy/organs/subpleural';
 import {
   FRAG_AXIAL,
@@ -116,11 +117,9 @@ export const DEFAULT_BMODE: BModeSettings = {
 };
 
 /**
- * Nivel de referencia de la presentación (dB): el de VExUS (su decisión 53), que con 0 dB de ganancia y 70 dB de
- * rango deja un dispersor de retrodispersión 1 a media escala (su hígado, mediana ≈ 100 de gris). lus-sim (decisión
- * 12): el mismo nivel; el tejido de referencia del tórax es el músculo de la pared (retrodispersión 0,35 de la tabla
- * de tejidos, −9 dB), que con el preajuste pulmonar queda algo por debajo de media escala (GPU real: mediana 90–97
- * de gris en los tres puntos de partida, la grasa 65–68 y la línea pleural saturada; decisión 12).
+ * Nivel de referencia de la presentación (dB): el de VExUS (su decisión 53), que con 0 dB de ganancia, 70 dB de rango y su curva
+ * (c 3,5, sin codo) deja un dispersor de retrodispersión 1 a media escala (su hígado, mediana ≈ 100 de gris). lus-sim conserva el
+ * nivel; el gris lo ponen el mapa (`greyMap.ts`) y la ganancia del preajuste pulmonar (`lungPreset.ts`).
  */
 export const DISPLAY_REF_DB = -33;
 
@@ -145,8 +144,9 @@ export const DISPLAY_MARGIN_PX = 8;
 const TGC_CAP_DB = 50;
 
 /**
- * Nivel en la pantalla (dB sobre el blanco: ≥ 0 satura, ≤ −rango dinámico es negro) de una envolvente de `envDb` (dB re
- * 1) a la profundidad r (mm): la cuenta de `displayGrey` de la pasada de escaneo antes de la curva de grises (la TGC del
+ * Nivel en la pantalla (dB sobre el blanco nominal; ≤ −rango dinámico es negro) de una envolvente de `envDb` (dB re 1) a la
+ * profundidad r (mm): la cuenta de `displayGrey` de la pasada de escaneo antes del mapa de grises, que comprime los niveles altos
+ * en vez de recortarlos (`greyMap.ts`): 0 dB no satura (la TGC del
  * usuario interpolada en sus 8 bandas, la compensación nominal a la frecuencia B `fMHz` con su techo, la ganancia y
  * `DISPLAY_REF_DB`). lus-sim (ciclo 1): la e2e de la sombra costal juzga con él lo que se ve.
  */
@@ -313,6 +313,8 @@ export interface CalibrationOverride {
   pleuraSigmaZMm?: number;
   pleuraRt?: number;
   seriesParts?: readonly [number, number, number, number];
+  /** Codo del mapa de grises: 1, el recorte duro (la ganancia es entonces afín en el gris, como piden las autopruebas del banco). */
+  greyKnee?: number;
 }
 
 export class UltrasoundRenderer {
@@ -408,6 +410,8 @@ export class UltrasoundRenderer {
   private sceneData = new Float32Array(SCENE_TEX_W * SCENE_TEX_H * 4);
   /** Versión de la aireación subpleural de la escena que está en la textura (decisión 51). */
   private subpleuralVersion = -1;
+  /** Lo mismo del líquido pleural y el pulmón sin aire (`organs/lungFill.ts`), en las filas que siguen a las de la aireación. */
+  private lungFillVersion = -1;
   /** Tablas por tejido de 4 en 4 (`TISSUE_VEC4` vec4; el relleno tras el último tejido queda a 0). */
   private alpha = new Float32Array(TISSUE_VEC4 * 4);
   private back = new Float32Array(TISSUE_VEC4 * 4);
@@ -421,7 +425,12 @@ export class UltrasoundRenderer {
   /** Pesos de las partes del pulmón bajo la pleura (espejo, directa, deslizamiento, línea pleural y réplicas): 1 salvo en la descomposición de la neblina (`calibrationOverride`). */
   private seriesParts: [number, number, number, number] = [1, 1, 1, 1];
   /** K, σz de la pleura y R_t vigentes (los del registro, o los del barrido de calibración): los lee el banco de fidelidad. */
-  private calib = { kDb: IFACE_K_DB, pleuraSigmaZMm: INTERFACES[Interface.PleuraWall].roughnessMm, pleuraRt: PLEURA_RT };
+  private calib = {
+    kDb: IFACE_K_DB,
+    pleuraSigmaZMm: INTERFACES[Interface.PleuraWall].roughnessMm,
+    pleuraRt: PLEURA_RT,
+    greyKnee: GREY_KNEE,
+  };
   /** Geometría de presentación del último cuadro (px). */
   display: SectorLayout = { apexX: 0, apexY: 0, scale: 1, width: 1, height: 1 };
   /**
@@ -470,11 +479,12 @@ export class UltrasoundRenderer {
       kDb: o?.kDb ?? IFACE_K_DB,
       pleuraSigmaZMm: o?.pleuraSigmaZMm ?? INTERFACES[Interface.PleuraWall].roughnessMm,
       pleuraRt: this.pleuraRt,
+      greyKnee: o?.greyKnee ?? GREY_KNEE,
     };
   }
 
-  /** K, σz de la pleura y R_t con que dibuja la pasada B (los del registro salvo en el barrido de calibración). */
-  get calibration(): { kDb: number; pleuraSigmaZMm: number; pleuraRt: number } {
+  /** K, σz de la pleura, R_t y el codo de grises con que se dibuja (los del registro salvo en el barrido de calibración). */
+  get calibration(): { kDb: number; pleuraSigmaZMm: number; pleuraRt: number; greyKnee: number } {
     return { ...this.calib };
   }
 
@@ -660,6 +670,8 @@ export class UltrasoundRenderer {
     this.sceneData.set(heartVolumeTable(heart.cardiac === this.heartBaked ? heart : { ...heart, cardiac: null }), HEART_VOL_BASE * 4);
     this.sceneData.set(this.currentScene.subpleural.table, SUBPLEURAL_TABLE_BASE * 4);
     this.subpleuralVersion = this.currentScene.subpleural.version;
+    this.sceneData.set(this.currentScene.lungFill.fill.data, LUNG_FILL_BASE * 4);
+    this.lungFillVersion = this.currentScene.lungFill.version;
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SCENE_TEX_W, SCENE_TEX_H, gl.RGBA, gl.FLOAT, this.sceneData);
     for (let i = 0; i < TISSUE_COUNT; i++) {
@@ -835,7 +847,8 @@ export class UltrasoundRenderer {
 
   /**
    * lus-sim (decisión 51): la aireación subpleural del paciente en la textura de escena, si cambió desde la última subida
-   * (`AnatomyScene.setLungAeration`). Se suben solo las filas que la contienen.
+   * (`AnatomyScene.setLungAeration`). Se suben solo las filas que la contienen; si cambiaron las lesiones, también las suyas
+   * (`setLungLesions`), que van detrás hasta el final de la textura.
    */
   private uploadSubpleuralIfChanged(): void {
     const sp = this.currentScene.subpleural;
@@ -843,7 +856,11 @@ export class UltrasoundRenderer {
     this.subpleuralVersion = sp.version;
     this.sceneData.set(sp.table, SUBPLEURAL_TABLE_BASE * 4);
     const row0 = Math.floor(SUBPLEURAL_TABLE_BASE / SCENE_TEX_W);
-    const row1 = Math.floor((SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS - 1) / SCENE_TEX_W);
+    const lf = this.currentScene.lungFill;
+    const filled = lf.version !== this.lungFillVersion;
+    if (filled) this.sceneData.set(lf.fill.data, LUNG_FILL_BASE * 4);
+    this.lungFillVersion = lf.version;
+    const row1 = filled ? SCENE_TEX_H - 1 : Math.floor((SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS - 1) / SCENE_TEX_W);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.texSubImage2D(
@@ -1598,6 +1615,7 @@ export class UltrasoundRenderer {
     p.f('uTgcCapDb', TGC_CAP_DB);
     p.f('uDynRange', b.dynamicRangeDb);
     p.f('uGreyCurve', GREY_CURVE);
+    p.f('uGreyKnee', this.calib.greyKnee);
     p.fv('uTgc', b.tgcDb);
   }
 

@@ -53,9 +53,22 @@ import {
 } from './lungPulseBench';
 import type { RenderMeasureOptions, Simulator } from './simulator';
 import { bLineEquivalence, setLungGas, type BLineEquivalence } from './bLineBench';
+import {
+  frameRepeat,
+  pleuraPose,
+  setLungLesions,
+  surfaceEquivalence,
+  surfaceSeries,
+  tissueLevel,
+  type FrameRepeat,
+  type SurfaceEquivalence,
+  type TissueLevel,
+  type TissueLevelOptions,
+} from './lesionBench';
+import type { LungLesions } from '../physiology/lungLesions';
 import { bLineClip, type BLineClip } from './bLineClip';
 import { HeartFailureModel, measureProtocol } from './heartFailure';
-import { protocolById, type ProtocolId } from '../lus/protocols';
+import { protocolById, siteKey, type ProtocolId } from '../lus/protocols';
 import { DEFAULT_CALIBRATION, type HemodynamicCalibration, type HemodynamicInput } from '../physiology/hemodynamics';
 import { heartBeatEquivalence, type HeartBeatEquivalenceReport } from './heartBeatEquivalence';
 import { softwareGl } from './simulator';
@@ -143,6 +156,18 @@ export interface TestHooks {
    * (`{ top, bottom }`) o la normal (null).
    */
   setLungGas: (gas: number | null | { top: number; bottom: number }) => void;
+  /** Consolidaciones, derrame y fibrosis del paciente (`physiology/lungLesions.ts`; null, ninguna) y su postura. */
+  setLungLesions: (lesions: LungLesions | null, position?: 'supine' | 'sitting') => void;
+  /** Lleva la sonda sobre el punto (u, z) del mapa pleural (mm): el de las lesiones y la aireación; `yaw` 0, longitudinal. */
+  goToPleura: (u: number, z: number, yaw?: number) => void;
+  /** El mismo cuadro dibujado varias veces: cuántas muestras cambian (tiene que ser 0). */
+  frameRepeat: (opts: { compound: boolean; times?: number }) => FrameRepeat;
+  /** Nivel mediano (dB) de la envolvente en un tejido entre dos profundidades (mirada 0). */
+  tissueLevel: (opts: TissueLevelOptions) => TissueLevel;
+  /** Lo que asoma la primera línea A bajo cada tipo de superficie del aire (mirada 0). */
+  surfaceSeries: () => ReturnType<typeof surfaceSeries>;
+  /** Gemelo TS ↔ GLSL de la superficie del aire de cada línea (A0) en la pose y con las lesiones actuales (`lesionBench.ts`). */
+  surfaceEquivalence: () => SurfaceEquivalence;
   /** Gemelo TS ↔ GLSL de las trampas de las líneas B en la pleura de las líneas de la pose actual (`bLineBench.ts`). */
   bLineEquivalence: () => BLineEquivalence;
   /** Un clip en la pose (o la actual) medido con el detector de líneas B, en la mirada 0. */
@@ -165,7 +190,8 @@ export interface TestHooks {
     positive: { right: number; left: number };
     band: string | null;
     flags: string[];
-    sites: Array<[string, number, boolean]>;
+    /** Clave del sitio, líneas B, si confluyen y qué parte de la pleura ocupan (lo que separa el grado 1 del 2). */
+    sites: Array<[string, number, boolean, number]>;
   };
   /**
    * Caras de la pared y de las costillas (decisión 62): la cara, la normal y la norma del gradiente de la GPU
@@ -517,6 +543,15 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
     lungPulse: (opts) => withCompound(getSim(), dispatch, false, () => lungPulseMMode(getSim(), opts)),
     seashore: (opts) => withCompound(getSim(), dispatch, false, () => seashoreMMode(getSim(), opts)),
     setLungGas: (gas) => setLungGas(getSim(), gas),
+    setLungLesions: (lesions, position) => {
+      if (position) getSim().patient.position = position;
+      setLungLesions(getSim(), lesions);
+    },
+    goToPleura: (u, z, yaw) => getSim().setPose(pleuraPose(getSim(), u, z, yaw)),
+    frameRepeat: (opts) => withCompound(getSim(), dispatch, opts.compound, () => frameRepeat(getSim(), opts.compound, opts.times)),
+    tissueLevel: (opts) => withCompound(getSim(), dispatch, false, () => tissueLevel(getSim(), opts)),
+    surfaceSeries: () => withCompound(getSim(), dispatch, false, () => surfaceSeries(getSim())),
+    surfaceEquivalence: () => withCompound(getSim(), dispatch, false, () => surfaceEquivalence(getSim())),
     bLineEquivalence: () => withCompound(getSim(), dispatch, false, () => bLineEquivalence(getSim())),
     bLineClip: (opts) => {
       const gain = getSim().bmode.gainDb;
@@ -549,7 +584,12 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
           flags: r.flags,
           sites: m.sites.map(
             (x) =>
-              [`${x.site.side}-${x.site.line}-${x.site.ics}`, x.observation.count, x.observation.confluent] as [string, number, boolean],
+              [siteKey(x.site), x.observation.count, x.observation.confluent, x.observation.coverage ?? 0] as [
+                string,
+                number,
+                boolean,
+                number,
+              ],
           ),
         };
       }),

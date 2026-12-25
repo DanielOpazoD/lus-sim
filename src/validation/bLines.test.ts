@@ -15,7 +15,7 @@ import { SUBPLEURAL_SUMMARY_TEXEL, SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TRAPS, subp
 import { alveolarAccessFraction, pcgHash, seedBits, septalOpenFraction, tableGas, trapCell, u24 } from '../anatomy/organs/subpleuralTraps';
 import { AnatomyScene } from '../anatomy/scene';
 import { SCENE_TEX_H, SCENE_TEX_W } from '../anatomy/gpu/anatomy.glsl';
-import { B_LINES, ETA_MAX, RING_LATTICE_MM } from '../ultrasound/bLines';
+import { B_LINES, B_LINES_GLSL, DIFFUSE_WEIGHTS, ETA_MAX, RING_LATTICE_MM, RING_WEIGHTS } from '../ultrasound/bLines';
 import {
   diffuseField,
   lungMayOpen,
@@ -195,13 +195,43 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     // una línea con trampas: |campo| a 2L frente a L, de media e^−1
     let num = 0;
     let den = 0;
-    for (let z = 0; z < 400; z += 0.6) {
-      const a = trapScan(geom(0, z), quadOf(0.6), 0.6, 921, L);
-      const b = trapScan(geom(0, z), quadOf(0.6), 0.6, 921, 2 * L);
-      den += a.re ** 2 + a.im ** 2;
-      num += b.re ** 2 + b.im ** 2;
-    }
+    for (let u = 0; u < 2400; u += 400)
+      for (let z = 0; z < 400; z += 0.6) {
+        const a = trapScan(geom(u, z), quadOf(0.6), 0.6, 921, L);
+        const b = trapScan(geom(u, z), quadOf(0.6), 0.6, 921, 2 * L);
+        den += a.re ** 2 + a.im ** 2;
+        num += b.re ** 2 + b.im ** 2;
+      }
     expect(Math.sqrt(num / den)).toBeCloseTo(Math.exp(-1), 1);
+  });
+
+  it('la línea B es continua en profundidad: la envolvente de una trampa cambia despacio y casi nunca se corta', () => {
+    // correlación de la envolvente a 5 mm y fracción de profundidades donde cae a menos de −15 dB de la media (con el paso del
+    // moteado eran ≈ 0 y ≈ 3 %, una escalera de trazos)
+    let same = 0;
+    let energy = 0;
+    let dark = 0;
+    let n = 0;
+    for (let k = 0; k < 400; k++)
+      for (let tau = 0; tau < 90; tau += 3) {
+        const h = Math.imul(k + 1, 2654435761) >>> 0;
+        const a = ringDown(h, tau);
+        const b = ringDown(h, tau + 5);
+        same += a[0] * b[0] + a[1] * b[1];
+        energy += 0.5 * (a[0] ** 2 + a[1] ** 2 + b[0] ** 2 + b[1] ** 2);
+        if (a[0] ** 2 + a[1] ** 2 < 2 * 10 ** -1.5) dark++;
+        n++;
+      }
+    // energía media 2 (1 por componente, la de `gaussNode`), repartida entre el tono, la parte lenta y la granulada
+    expect(energy / n).toBeGreaterThan(1.86);
+    expect(energy / n).toBeLessThan(2.14);
+    expect(same / energy).toBeGreaterThan(0.75);
+    expect(dark / n).toBeLessThan(0.02);
+    // los pesos suman la unidad de energía y la GLSL usa los mismos
+    expect(0.5 * RING_WEIGHTS[0] ** 2 + RING_WEIGHTS[1] ** 2 + RING_WEIGHTS[2] ** 2).toBeCloseTo(1, 12);
+    expect(DIFFUSE_WEIGHTS.reduce((s, w) => s + w * w, 0)).toBeCloseTo(1, 12);
+    expect(B_LINES_GLSL).toContain('BL_RING_W.y * ringScale(h ^ ');
+    expect(B_LINES_GLSL).toContain('BL_DIFFUSE_W.x * diffuseScale(u, z, tau / BL_SLOW, seedU ^ ');
   });
 
   it('la anchura con que se ve una trampa es la de la PSF lateral en la pleura, con el paso de líneas y la celda por cotas', () => {
@@ -279,8 +309,9 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(src).toContain('vec4 bLineField(vec3 m, vec3 dir, float D, float tau)');
       expect(src).toContain('uint pcgHash(uint v)');
     }
-    expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z;');
-    expect(FRAG_RAWFIELD).toContain('air += bl.xy * tD;');
+    // obra «motor de imagen»: por los factores de la superficie del aire (1 en la pleura sin lesiones, lungSurface.ts)
+    expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z * surf.x;');
+    expect(FRAG_RAWFIELD).toContain('air += bl.xy * (tD * surf.z);');
     // las expresiones de la GLSL que el gemelo TS replica (una mutación en una sola de las dos la atrapa la e2e; estas, aquí)
     for (const line of [
       'float kappa0 = min(1.0, BL_ACCESS / (6.2831853 * sPhys * sElev));',

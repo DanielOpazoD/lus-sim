@@ -20,6 +20,7 @@ import { TISSUES, Tissue, attenuationDbPerCm } from '../../anatomy/tissues';
 import type { Vec3 } from '../../core/vec3';
 import { lateralFwhmMm } from '../../ultrasound/beamModel';
 import { greyOfLevel, levelOfGrey } from '../../ultrasound/greyMap';
+import { HISTORIC_MAP } from './interfaceTwin';
 import { interfaceEchoField } from '../../ultrasound/interfaceEcho';
 import {
   CURTAIN_MIN_AIR,
@@ -64,7 +65,7 @@ const ELEV_FOCUS = 80;
 const F_B = 2.5;
 const DR_DB = 70;
 const K0 = (2 * Math.PI) / (1540 / 3.5e3);
-const Y_LIVER = levelOfGrey(100 / 255);
+const Y_LIVER = levelOfGrey(100 / 255, ...HISTORIC_MAP);
 /** Techo de la compensación nominal + TGC (dB), el del renderizador. */
 const TGC_CAP_DB = 50;
 
@@ -453,17 +454,18 @@ export function liverReference(seed = 1): number {
   return vals[vals.length >> 1];
 }
 
-/** Gris mostrado de la envolvente a la profundidad r: compensación nominal (hígado) y el hígado puro a 100. */
+/** Gris de la envolvente a la profundidad r en el mapa del banco histórico: compensación nominal (hígado) y el hígado puro a 100. */
 export function greyAt(env: number, r: number, liverMed: number): number {
   const comp = Math.min(TGC_CAP_DB, 2 * attenuationDbPerCm(Tissue.Liver, F_B) * (r / 10));
   const y = Y_LIVER + (20 * Math.log10(Math.max(env, 1e-12) / liverMed) + comp) / DR_DB;
-  return 255 * greyOfLevel(Math.min(1, Math.max(0, y)));
+  return 255 * greyOfLevel(y, ...HISTORIC_MAP);
 }
 
 /**
  * Nivel mostrado en dB de la envolvente sobre la mediana del hígado puro, con el recorte de la pantalla de rango dinámico
- * `DR_DB` cuyo blanco está en `whiteDb` (sobre el hígado): lo que ve el detector de líneas B (decisión 51). Con el preajuste
- * pulmonar la línea pleural queda 1 dB bajo el blanco (`LUNG_PRESET.gainDb`): el blanco, el nivel de la pleura normal + 1.
+ * `DR_DB` cuyo blanco está en `whiteDb` (sobre el hígado), Infinity sin techo. La aplicación mide sin techo (`bLineClip`: el mapa
+ * de grises comprime y no recorta); un clip de un equipo que sí recorta tiene el suyo, y las pruebas del detector lo ponen 1 dB
+ * sobre la pleura normal, el caso más exigente. El suelo, el negro, va con el blanco: `DR_DB` por debajo.
  */
 export function displayLevelAt(env: number, r: number, liverMed: number, whiteDb: number): number {
   return Math.min(whiteDb, Math.max(whiteDb - DR_DB, levelDbAt(env, r, liverMed)));

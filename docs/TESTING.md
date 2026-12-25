@@ -125,13 +125,18 @@ la salida actual no protege nada.
 - **Humo de la aplicación** (`e2e/smoke.spec.ts`): la imagen se mira en la pantalla (una captura del lienzo, no un búfer
   de la GPU, que puede estar bien con la pantalla negra). El arranque con la línea pleural y el aviso, los mandos del
   equipo con el HUD, congelar con el cine (el HUD dice los ajustes del cuadro que se ve, comprobado dos cuadros después
-  del cambio: antes pasaba sin repintar), la sonda por arrastre, «Reiniciar paciente», el informe
+  del cambio: antes pasaba sin repintar), la sonda por arrastre, «Restablecer paciente», el informe
   técnico y la pérdida del contexto WebGL. El registro de errores va a la consola y la prueba la vigila. Cada prueba se
   comprobó con una mutación (decisión 13).
 - **La interfaz sin DOM** (`src/validation/uiInput.test.ts`): el entorno de vitest es `node`; los oyentes se registran en
   un `window` y un elemento falsos y los gestos se entregan a mano. Así se prueba qué hace cada gesto con la pose y el
   equipo; que el navegador entregue los eventos lo prueba la e2e. `src/ui/**` y la sesión no cuentan para la cobertura
   (necesitan DOM o WebGL), como en VExUS.
+- **El recorrido del alumno** (`e2e/paciente.spec.ts`, decisión 59): elegir paciente con el teclado, leer la historia, tocar una zona,
+  medir, concluir y ver la respuesta; que a catorce tamaños, de 260 × 560 a 1920 × 1080 (512 × 300 es un portátil pequeño ampliado al
+  200 %), la imagen, el tórax, las zonas y los botones se ven enteros sin desplazar la página, con objetivos de 40 px de alto o más; que con
+  la GPU perdida o la sonda al aire no se apunta ningún grado; que cada tarjeta se retira cuando deja de ser cierta; que el foco no se
+  pierde y las teclas de un cajón no llegan a la sonda; y que lo que no se descarga (examen, docente, tórax) se dice.
 
 ## Sombra costal (F-T08)
 
@@ -302,7 +307,7 @@ la salida actual no protege nada.
   interpolación entre líneas, persistencia, ruido de recepción, una textura que lo aparta de Rayleigh), con las tolerancias
   declaradas antes de mirar los clips (c a ±15 %, el rango dinámico a ±8 % con grano ≤ 1 px); y por ubicación a través de un
   barrido de ganancia conocido. La autoprueba sobre el simulador es `e2e/mapaGrises.spec.ts`: con el barrido de ganancia
-  recupera c = 3,5 ± 0,5 y 70 dB ± 5 %, y el estimador de una sola imagen no da por fiable el mapa de la región de su pared,
+  recupera la c del simulador (4) ± 0,5 y 70 dB ± 5 %, con el codo del mapa apagado (`calibrationOverride({ greyKnee: 1 })`: la familia que ajusta es la exponencial), y el estimador de una sola imagen no da por fiable el mapa de la región de su pared,
   que no es moteado de Rayleigh (la e2e lo mide en la envolvente, en parches de 16 × 8): lo delatan la asimetría en dB y el
   grano. Cuatro mutaciones del estimador (c sin la ordenada, la DE en lugar de los cuantiles, sin el diagnóstico de
   asimetría, sin el del grano) hacen fallar las pruebas.
@@ -380,12 +385,11 @@ línea media con las espinosas); el volumen del tórax ya muestrea la espalda. L
 comprueba en toda la vuelta. Desde la decisión 33, `startPoints.test.ts` comprueba los tres puntos de la espalda (sentados; en
 supino `clampPose` los deja en 1,2π): en la paravertebral derecha, en el centro de su EIC (3.º, 8.º y 10.º) a menos de 0,1 mm, la
 pleura bajo la pared posterior (24–38 mm), el signo del murciélago en el superior y el medio y, en el basal, la cortina: las líneas
-sin pleura en un solo tramo del borde caudal. `thoraxGeometry.test.ts` y `thoraxInput.test.ts` comprueban que sentado el arrastre y
-los botones cruzan la línea media posterior (en supino, no), y que las clavículas y las escápulas del navegador son las de la
-clasificación (|d| < 0,02 mm de la clavícula; la escápula, a media lámina); la equivalencia de la pleura de A0 sienta al paciente
+sin pleura en un solo tramo del borde caudal. `thoraxBody.test.ts` comprueba que sentado se cruza la línea
+media posterior y en supino no; la equivalencia de la pleura de A0 sienta al paciente
 en los puntos de la espalda (la «GPU» falsa acota como el simulador, así que olvidarlo deja la sonda en 1,2π y la prueba lo ve), y
-la e2e del navegador 3D recorre la interfaz real: en supino la espalda no se alcanza, Ajustes → Paciente → Sentado, el arrastre
-por la espalda. `evidenceNotes.test.ts` comprueba que el build vacía las notas de evidencia de todos los módulos
+la e2e del navegador 3D recorre la interfaz real: en supino la espalda no se alcanza y se dice, se sienta al paciente y el arrastre
+cruza la columna. `evidenceNotes.test.ts` comprueba que el build vacía las notas de evidencia de todos los módulos
 sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `core/evidence.ts`.
 
 ## Invariantes previstas
@@ -400,15 +404,22 @@ que cada cuadro conserva pose, contacto efectivo, muestra y maniobra respiratori
 había vencido para el cine, copia independiente de vectores/respiración, vuelta del anillo y sustitución de
 escena/GPU. El gesto sin paso fisiológico debe actualizar el plano sin adelantar el reloj.
 
-Las pruebas puras del navegador comprueban el adaptador de coordenadas, la continuidad al cruzar π,
-el rechazo de regiones no explorables y la huella/sector sobre el mismo marco de la adquisición.
+Las pruebas puras del tórax 3D leen el binario que se publica (`src/validation/thoraxBody.test.ts`): que es el del manifiesto, con sus
+licencias, y cabe en su presupuesto (800 KB, 200 000 triángulos); que los once espacios de cada lado están donde los explora la sonda, con
+su número, a menos de 4 mm (1 de media) y con su anchura, en las siete líneas; que el pulmón, el hígado y el bazo acaban donde los ve la
+sonda; que ningún hueso ni órgano asoma por la piel; que un punto de la piel vuelve a su
+(φ, z) a menos de 1 mm; y hasta dónde se llega en el hombro, la axila y la espalda. `thoraxGeometry.test.ts` comprueba que la lente y el
+plano dibujados son los de `pointOnLine` y que no se acepta la pose de un cuadro con el marco de otro; `thoraxZones.test.ts`, que lo que se
+ve de cada zona es lo que «Medir» acepta; `thoraxInput.test.ts` y `thoraxCamera.test.ts`, los gestos y la cámara.
 `src/validation/uiInput.test.ts` instala juntos los oyentes reales de la sonda y de los atajos: la
 activación nativa de Espacio no debe cancelarse al enfocar un botón. `e2e/adquisicion.spec.ts` verifica
 los mandos contextuales, congelado/cine y distribución móvil sobre el build de producción. El recorrido
 histórico cambia ganancia, ubicación y maniobra; cambiar profundidad inicia un anillo nuevo por la regla
 de persistencia entre escalas polares, y se comprueba como una operación distinta.
-`e2e/navegacion3d.spec.ts` recorre los gestos y botones del navegador, la independencia de la cámara,
-el bloqueo de la sonda en cine y la pérdida/restauración del contexto 3D sin reiniciar el ecógrafo.
+`e2e/navegacion3d.spec.ts` recorre los gestos y los mandos: donde se toca o se arrastra, ahí queda el contacto de la sonda en la
+pantalla (menos de 3 px), y medir a mitad del viaje a una zona la encuentra ya en ella. También la independencia de la cámara, la sonda quieta con la imagen congelada y la pérdida y
+recuperación del contexto 3D sin reiniciar el ecógrafo. `e2e/humanNavigator.spec.ts` mide el presupuesto de cada cuadro, que en reposo no
+se dibuja, el teléfono y el cuerpo de reserva.
 La inyección de pérdida/restauración y las capturas se realizan con la adquisición pausada, como en
 el humo del ecógrafo. Entre ambas operaciones se reanuda con el 3D todavía perdido y se exige que
 ese mismo renderizador ecográfico adquiera cuadros nuevos; después de restaurar se comprueba otro

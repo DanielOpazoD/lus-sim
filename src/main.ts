@@ -3,7 +3,7 @@ import { mSubstepBudget } from './ultrasound/mmode';
 import { buildDiagnostics, buildLabel, diagnosticsFileName, gpuInfo } from './app/diagnostics';
 import { BmodeFrameRate } from './app/frameRate';
 import { ErrorBudget } from './app/errorBudget';
-import { errorLog, errorMessage } from './app/errorLog';
+import { errorLog, errorMessage, type ErrorSource } from './app/errorLog';
 import { SimulationSession } from './app/session';
 import type { Simulator } from './app/simulator';
 import { Store } from './app/store';
@@ -15,15 +15,20 @@ import { Banner } from './ui/controllers/banner';
 import { bindCine } from './ui/controllers/cine';
 import { bindGpuLifecycle } from './ui/controllers/gpuLifecycle';
 import { HeartRateDisplay, hudText, hudTopLeft, renderLines } from './ui/controllers/hud';
-import { setPressed } from './ui/controls';
-import { bindPopover } from './ui/disclosure';
+import { icon } from './ui/icons';
 import { drawOverlay } from './ui/displays';
 import { bindKeyboardShortcuts } from './ui/keyboardShortcuts';
 import { MModeView } from './ui/mMode';
-import type { ExamPanel } from './ui/examPanel';
-import { ControlPanel } from './ui/panel';
+import type { ExamRail } from './ui/examRail';
+import { bindHelp } from './ui/help';
+import { $, button, nextFrame } from './ui/controls';
+import { bindImageControls } from './ui/imageControls';
+import { PatientPicker } from './ui/patientPicker';
 import { ProbeInput } from './ui/probeInput';
 import { createReview } from './ui/review';
+import type { Settings } from './ui/settings';
+import { bindSheets } from './ui/sheet';
+import type { ThoraxNavigator } from './ui/thorax/index';
 import { compoundActive } from './ultrasound/compound';
 
 /**
@@ -33,25 +38,17 @@ import { compoundActive } from './ultrasound/compound';
  * Todo el tiempo procede del reloj de la simulación.
  *
  * Modo B con el preajuste pulmonar y la sonda en BLUE superior, cine y una línea M opcional
- * adquirida de la misma envolvente. El navegador 3D comparte la adquisición efectiva y se carga
- * después de la primera imagen; el examen de un paciente (`ui/examPanel.ts`), al elegirlo. Sin Doppler ni audio.
+ * adquirida de la misma envolvente. El navegador 3D comparte la adquisición efectiva; él y el examen
+ * (`ui/examRail.ts`) se cargan después de la primera imagen, y los ajustes y los mandos del docente, al abrirlos. Sin Doppler ni audio.
  * La e2e (`?e2e`) ve la misma aplicación y sus ganchos (`window.__lusTest`).
  */
-const $ = <T extends HTMLElement>(id: string): T => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`Falta el elemento #${id}`);
-  return el as T;
-};
-
 const app = $<HTMLElement>('app');
 const glCanvas = $<HTMLCanvasElement>('gl');
 const overlay = $<HTMLCanvasElement>('overlay');
-const hud = { tl: $<HTMLElement>('hud-tl'), tr: $<HTMLElement>('hud-tr'), br: $<HTMLElement>('hud-br') };
+const hud = { tl: $<HTMLElement>('hud-tl'), tr: $<HTMLElement>('hud-tr') };
 let patientLabel = `${CASE_LIST[0].name} · sintético`;
-const status = $<HTMLElement>('status');
 const liveChip = $<HTMLElement>('live-chip');
 const sectorWrap = $<HTMLElement>('sector-wrap');
-$<HTMLElement>('build-info').textContent = buildLabel(__APP_VERSION__, __GIT_COMMIT__);
 
 // Ningún fallo es silencioso: excepciones no capturadas, promesas rechazadas y oyentes del store que lanzan
 // terminan en el registro de errores. lus-sim (decisión 13): sin la pestaña Docente que lo mostraba en VExUS, cada
@@ -84,11 +81,20 @@ const sim = (): Simulator => session.sim;
 const dispatch = session.equipment.dispatch.bind(session.equipment);
 const banner = new Banner(sectorWrap);
 const mMode = new MModeView(sectorWrap, sim);
-const review = createReview(sectorWrap, $('cine-bar'), sim, (error) => errorLog.report('ui', error));
+const review = createReview(sectorWrap, $('cards'), $('review-measure'), $('review-png'), sim, (error) => errorLog.report('ui', error));
+/** Lo que quien usa la aplicación pidió y no se pudo hacer: se registra y se dice. */
+const failed =
+  (what: string, source: ErrorSource = 'ui') =>
+  (e: unknown): void => {
+    errorLog.report(source, e);
+    banner.show(`${what}: ${errorMessage(e)}`, 6000);
+  };
+const firstVisitHints = bindHelp({ build: buildLabel(__APP_VERSION__, __GIT_COMMIT__), techReport: downloadTechReport, failed });
+const status = $<HTMLElement>('status'); // en la ayuda
 
 // El navegador es opcional para la formación de imagen y no bloquea el primer modo B.
 const guide = new ZoneGuide();
-let navigator3D: { sync(): void; dispose(): void } | null = null;
+let navigator3D: ThoraxNavigator | null = null;
 let navigatorRequested = false;
 function navigatorFailed(error: unknown): void {
   errorLog.report('ui', error);
@@ -98,7 +104,8 @@ function navigatorFailed(error: unknown): void {
   host.dataset.ready = 'error';
   const message = document.createElement('p');
   message.setAttribute('role', 'status');
-  message.textContent = 'El navegador 3D no está disponible. Puedes mover la sonda desde la imagen y los ajustes.';
+  message.className = 'three-loading';
+  message.textContent = 'El tórax 3D no está disponible. Mueve la sonda desde la imagen, las zonas y Ajustes.';
   host.replaceChildren(message);
 }
 function requestNavigator(): void {
@@ -118,7 +125,22 @@ function requestNavigator(): void {
         navigator3D.sync();
       })
       .catch(navigatorFailed);
+    loadExam();
   });
+}
+/** El examen; si no llega, su sitio lo dice y deja reintentarlo: sin él no hay zonas ni historia. */
+function loadExam(retry?: MouseEvent): void {
+  void rail()
+    .then(() => retry && $('measure').focus())
+    .catch((e: unknown) => {
+      errorLog.report('ui', e);
+      const text = document.createElement('p');
+      text.setAttribute('role', 'alert');
+      text.textContent = 'No se pudo cargar el examen.';
+      const zones = $('zones');
+      zones.replaceChildren(text);
+      button(zones, 'Reintentar', loadExam);
+    });
 }
 
 // --- Vistas ------------------------------------------------------------------
@@ -141,36 +163,53 @@ function setPatientPosition(position: PatientPosition): void {
   s.patient.position = position;
   s.setPose(s.pose);
 }
-const panel = new ControlPanel($('panel'), sim, store, dispatch, {
-  setPose: setPoseManual,
-  setPosition: setPatientPosition,
-  onResetPatient: () => {
-    const error = session.resetPatient();
-    if (error) banner.show(`No se pudo reiniciar el paciente: ${errorMessage(error)}`, 6000);
-  },
-  // lus-sim (decisión 52): el panel de insuficiencia cardiaca, un chunk diferido
-  openTeacher: () => {
-    // el panel no es modal: el diálogo de ajustes (modal) se cierra para que no lo deje inerte
-    const settings = $<HTMLDialogElement>('acquisition-settings');
-    // al cerrarse, el diálogo devuelve el foco a «Ajustes»: los mandos lo toman después
-    settings.addEventListener(
-      'close',
-      () =>
-        void exam()
-          .then((x) => x.open(true))
-          .catch((e: unknown) => errorLog.report('ui', e)),
-      { once: true },
-    );
-    settings.close();
-  },
-});
-session.equipment.subscribe(() => panel.sync());
-// Carril izquierdo: la ayuda de la sonda (decisión 47: sin las tarjetas de los puntos BLUE)
-bindPopover($<HTMLButtonElement>('nav-help'), $('nav-help-pop'));
+const imageControls = bindImageControls(sim, dispatch);
+bindSheets(); // después: Escape cierra antes la ventanita de la barra que el cajón
+const settingsToggle = $<HTMLButtonElement>('settings-toggle');
+const resume = () => store.set({ frozen: false });
+let settings: Promise<Settings> | null = null;
+let settingsView: Settings | null = null;
+/** Los ajustes, en su chunk; un fallo de la descarga no los deja rotos para siempre: se vuelven a pedir. */
+function loadSettings(): Promise<Settings> {
+  settings ??= import('./ui/settings').then(
+    ({ Settings: View }) =>
+      (settingsView = new View(settingsToggle, sim, store, dispatch, {
+        setPose: setPoseManual,
+        setPosition: setPatientPosition,
+        resetPatient: () => {
+          const error = session.resetPatient();
+          if (error) banner.show(`No se pudo restablecer el paciente: ${errorMessage(error)}`, 6000);
+        },
+        openTeacher: () =>
+          void rail()
+            .then((x) => x.openTeacher(openSettings, review.exportData))
+            .catch(failed('No se pudieron cargar los mandos del docente')),
+        resume,
+      })),
+    (e: unknown) => {
+      settings = null;
+      throw e;
+    },
+  );
+  return settings;
+}
+function openSettings(): void {
+  // otro toque mientras llegan los cerraría recién abiertos
+  if (settingsToggle.hasAttribute('aria-busy')) return;
+  settingsToggle.setAttribute('aria-busy', 'true');
+  void loadSettings()
+    .then((x) => x.open())
+    .catch(failed('No se pudieron cargar los ajustes'))
+    .finally(() => settingsToggle.removeAttribute('aria-busy'));
+}
+settingsToggle.addEventListener('click', openSettings);
+/** Los mandos del equipo y de la sonda releen lo vigente. */
+function syncControls(): void {
+  imageControls.sync();
+  settingsView?.sync();
+}
+session.equipment.subscribe(syncControls);
 let lastFps = 0;
-$<HTMLButtonElement>('tech-report').addEventListener('click', () => {
-  void downloadTechReport().catch((e: unknown) => errorLog.report('ui', e));
-});
 /** El informe técnico; la cobertura de exploración (decisión 26) se carga al pedirlo, fuera de la entrada inicial. */
 async function downloadTechReport(): Promise<void> {
   const { explorationCoverage } = await import('./app/coverage');
@@ -221,108 +260,126 @@ function afterReplaced(what: string): void {
     banner.show(`${what}: la imagen congelada se perdió y vuelve la imagen en vivo`, 5000);
   }
   cine.sync();
-  panel.sync();
+  syncControls();
 }
-let replaced = 'Paciente reiniciado';
+let replaced = 'Paciente restablecido';
 session.onSimulatorChanged(() => afterReplaced(replaced));
 
-// --- Paciente y examen (decisión 58) --------------------------------------------
-const patientSelect = $<HTMLSelectElement>('patient-select');
-for (const c of CASE_LIST) patientSelect.add(new Option(`${c.name} · ${c.reason}`, c.id));
-let examPanel: Promise<ExamPanel> | null = null;
-/** El panel del examen, en su chunk; un fallo de la descarga no lo deja roto para siempre: se vuelve a pedir. */
-function exam(): Promise<ExamPanel> {
-  examPanel ??= import('./ui/examPanel').then(
-    ({ ExamPanel: Panel }) =>
-      new Panel(
+// --- Paciente y examen (decisiones 58 y 59) -------------------------------------
+let examRail: Promise<ExamRail> | null = null;
+/** El examen, en su chunk; un fallo de la descarga no lo deja roto para siempre: se vuelve a pedir. */
+function rail(): Promise<ExamRail> {
+  examRail ??= import('./ui/examRail').then(
+    ({ ExamRail: Rail }) => {
+      const view = new Rail(
         {
           getSim: sim,
           guide,
           frozen: () => store.get().frozen,
+          lost: () => gpu.lost,
+          resume,
+          setPose: setPoseManual,
+          setPosition: setPatientPosition,
+          goTo: (id) => {
+            navigator3D?.goTo(id);
+            return navigator3D !== null;
+          },
           loadPatient: (make) => {
             replaced = 'Paciente nuevo';
             const error = session.loadPatient(make);
-            replaced = 'Paciente reiniciado';
+            replaced = 'Paciente restablecido';
             return error;
           },
-          onFrozen: (listener) =>
-            void store.subscribe((st, prev) => {
-              if (st.frozen && !prev.frozen) listener();
-            }),
           onReplaced: (listener) => void session.onSimulatorChanged(listener),
+          pickPatient: () => picker.open(),
         },
         CASE_LIST[0].id,
-      ),
+      );
+      railView = view;
+      firstVisitHints(query);
+      return view;
+    },
     (e: unknown) => {
-      examPanel = null;
+      examRail = null;
       throw e;
     },
   );
-  return examPanel;
+  return examRail;
 }
-let loadedCase = CASE_LIST[0].id;
-patientSelect.addEventListener('change', () => {
-  const chosen = patientSelect.value;
-  const failed = (e: unknown): void => {
-    errorLog.report('caso', e);
-    patientSelect.value = loadedCase;
-    banner.show(`No se pudo cargar el paciente: ${errorMessage(e)}`, 6000);
-  };
-  void exam()
-    .then((x) => {
-      const error = x.choose(chosen);
-      if (error) return failed(error);
-      loadedCase = chosen;
-      patientLabel = `${CASE_LIST.find((c) => c.id === chosen)!.name} · sintético`;
+let railView: ExamRail | null = null;
+const picker = new PatientPicker(CASE_LIST, (id) => {
+  const notLoaded = failed('No se pudo cargar el paciente', 'caso');
+  picker.busy(true);
+  void rail()
+    .then(async (x) => {
+      // construir al paciente ocupa el hilo: antes, un cuadro para que se vea que se prepara
+      await nextFrame();
+      const error = x.choose(id);
+      if (error) return notLoaded(error);
+      patientLabel = `${CASE_LIST.find((c) => c.id === id)!.name} · sintético`;
+      picker.show(id);
     })
-    .catch(failed);
-});
-$<HTMLButtonElement>('exam-toggle').addEventListener('click', () => {
-  void exam()
-    .then((x) => x.open())
-    .catch((e: unknown) => errorLog.report('ui', e));
+    .catch(notLoaded)
+    .finally(() => picker.busy(false));
 });
 
 // --- Controles de la barra ----------------------------------------------------
 const freezeBtn = $<HTMLButtonElement>('freeze');
 freezeBtn.addEventListener('click', () => store.set({ frozen: !store.get().frozen }));
+// medir una distancia pide un cuadro quieto: congela la imagen y para el cine
+$('review-measure').addEventListener('click', () => {
+  store.set({ frozen: true });
+  cine.pause();
+  review.measure();
+});
 bindKeyboardShortcuts(store, dispatch);
 // el cine era del renderizador viejo (decisión 80 de VExUS)
 const gpu = bindGpuLifecycle(glCanvas, sim, banner, () => afterReplaced('GPU recuperada'));
+const cinePlay = $<HTMLButtonElement>('cine-play');
+const showPlaying = (playing: boolean): void => {
+  cinePlay.replaceChildren(icon(playing ? 'pause' : 'play'));
+  cinePlay.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
+};
+showPlaying(false);
 const cine = bindCine({
   bar: $('cine-bar'),
   slider: $<HTMLInputElement>('cine'),
   label: $('cine-time'),
+  play: cinePlay,
   freezeButton: freezeBtn,
   host: sectorWrap,
   getSim: sim,
   store,
+  onPlaying: showPlaying,
 });
 
 // --- Estado de UI → sesión -------------------------------------------------------
 store.subscribe((st, prev) => {
   if (st.frozen !== prev.frozen) {
+    const held = document.activeElement;
     sim().frozen = st.frozen;
     // en el acto, sin esperar al cuadro siguiente (con la GPU por software tarda segundos): el estado del modo M y los mandos
     // del navegador
     mMode.refresh();
     navigator3D?.sync();
     app.classList.toggle('frozen', st.frozen);
-    setPressed(freezeBtn, st.frozen);
     liveChip.textContent = st.frozen ? 'Congelada' : 'En vivo';
-    liveChip.className = `chip ${st.frozen ? 'freeze' : 'live'}`;
     $('freeze-label').textContent = st.frozen ? 'Reanudar' : 'Congelar';
     freezeBtn.title = st.frozen ? 'Reanudar la adquisición (Espacio)' : 'Congelar la imagen (Espacio)';
     renderLines(hud.tl, hudTopLeft(patientLabel, st.frozen));
-    panel.sync();
+    syncControls();
+    railView?.sync();
+    // congelar y reanudar apagan u ocultan mandos: si uno tenía el foco, pasa al botón que los devuelve
+    if (held?.matches(':disabled') || !held?.getClientRects().length) freezeBtn.focus({ preventScroll: true });
   }
 });
 
 // --- Tamaño de lienzos -------------------------------------------------------
 function fitCanvases(): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.max(320, Math.floor(sectorWrap.clientWidth * dpr));
-  const h = Math.max(240, Math.floor(sectorWrap.clientHeight * dpr));
+  // en el teléfono en horizontal la imagen baja de 240 px: un mínimo mayor que el hueco la deformaría
+  const w = Math.max(160, Math.floor(sectorWrap.clientWidth * dpr));
+  const h = Math.max(120, Math.floor(sectorWrap.clientHeight * dpr));
   if (glCanvas.width !== w || glCanvas.height !== h) {
     glCanvas.width = w;
     glCanvas.height = h;
@@ -377,7 +434,7 @@ function frame(now: number, dt: number): void {
   const t = s.physiology.clock.t;
   const shown = s.displayed.bmode;
   const acquired = s.displayedAcquisition;
-  if (s.frozen && acquired !== lastDisplayedAcquisition) panel.sync();
+  if (s.frozen && acquired !== lastDisplayedAcquisition) syncControls();
   lastDisplayedAcquisition = acquired;
   const h = hudText({
     patientLabel,
@@ -387,13 +444,11 @@ function frame(now: number, dt: number): void {
     transducerMHz: s.transducer.f0B / 1e6,
     depthMm: shown.depthMm,
     gainDb: shown.gainDb,
-    dynamicRangeDb: shown.dynamicRangeDb,
     compound: compoundActive(shown, { enabled: false }), // sin color: la composición se forma si está encendida
     harmonic: shown.harmonic,
   });
   renderLines(hud.tl, h.topLeft);
   renderLines(hud.tr, h.topRight);
-  renderLines(hud.br, h.bottomRight);
   frames++;
   if (now - lastStatus > 250) {
     lastStatus = now;
@@ -403,7 +458,8 @@ function frame(now: number, dt: number): void {
     status.textContent = `${s.frozen ? 'congelada' : `${lastFps.toFixed(0)} fps`} · t ${t.toFixed(1)} s`;
     frames = 0;
     fpsWindowStarted = now;
-    panel.sync(); // la pose y el acoplamiento cambian con el ratón; el equipo avisa por su cuenta
+    syncControls(); // la pose cambia con el ratón; el equipo avisa por su cuenta
+    railView?.sync();
   }
 }
 

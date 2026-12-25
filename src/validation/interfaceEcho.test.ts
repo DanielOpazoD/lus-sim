@@ -48,7 +48,7 @@ const elevSigma = (r: number) => 1.6 * Math.sqrt(1 + ((r - CONVEX_C35.elevationF
 describe('Tabla de caras de interfaz', () => {
   it('Fresnel donde la tabla resuelve la cara y el suelo de colágeno en el resto', () => {
     expect(interfaceReflectivity(Interface.DuctLumen)).toBeCloseTo(0.0748, 4);
-    expect(interfaceReflectivity(Interface.GallbladderLumen)).toBeCloseTo(0.0748, 4);
+    expect(interfaceReflectivity(Interface.PleuralFace)).toBeCloseTo(0.0635, 3);
     expect(interfaceReflectivity(Interface.RenalCapsule)).toBeCloseTo(0.1377, 4);
     expect(interfaceReflectivity(Interface.PerirenalFat)).toBeCloseTo(0.1239, 4);
     expect(interfaceReflectivity(Interface.Pleura)).toBeCloseTo(0.9995, 4);

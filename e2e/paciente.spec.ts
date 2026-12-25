@@ -1,185 +1,710 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
- * El primer paciente con enfermedad (lus-sim, decisión 58): se elige arriba, su ficha se abre junto a la imagen sin tapar el tórax ni
- * la barra del equipo, «Medir aquí» cuenta sobre la señal y propone la zona siguiente, y «Restablecer paciente» conserva el caso.
+ * El recorrido de quien aprende (lus-sim, decisiones 58 y 59): elegir un paciente, leer su historia, llevar la sonda a una zona,
+ * medirla, concluir y ver la respuesta; y que la interfaz entera cabe, sin desplazar la página, del teléfono al escritorio.
  */
-async function boot(page: Page): Promise<string[]> {
+async function open(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
-  await page.goto('/?e2e=1&corazon=0');
+  await page.goto(`/?e2e=1&corazon=0${query}`);
   await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
-  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   return errors;
 }
-const box = async (l: Locator) => (await l.boundingBox())!;
+async function boot(page: Page, query = ''): Promise<string[]> {
+  const errors = await open(page, query);
+  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+  return errors;
+}
 const patient = (page: Page) =>
   page.evaluate(() => {
     const { patient: p, pose } = window.__lusTest!.sim();
     return { id: p.id, position: p.position, wet: p.lung ? Math.min(...p.lung.gas) < 0.7 : false, phi: pose.phi, z: pose.z };
   });
+const zone = (page: Page, code: string) => page.locator('.zone', { hasText: code });
+const measure = (page: Page) => page.locator('#measure');
+const reading = (page: Page) => page.locator('#reading');
+/** La sonda llegó adonde iba: al tocar una zona, el tórax la puede llevar deslizándola. */
+const still = (page: Page) =>
+  page.evaluate(async () => {
+    const pose = () => window.__lusTest!.sim().pose;
+    let from;
+    do {
+      from = pose();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    } while (pose() !== from);
+  });
+const move = async (page: Page, patch: object): Promise<void> => {
+  await still(page);
+  await page.evaluate((p) => {
+    const sim = window.__lusTest!.sim();
+    sim.setPose({ ...sim.pose, ...p });
+  }, patch);
+};
+const chip = (page: Page) => page.locator('#live-chip');
+/** «Medir zona» terminó. */
+async function measured(page: Page): Promise<void> {
+  await measure(page).click();
+  await expect(measure(page)).toHaveText(/^Medir zona/, { timeout: 120_000 });
+}
+async function choosePatient(page: Page, which = /Paciente 2/): Promise<void> {
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: which }).click();
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+}
 
-test('paciente 2: elegir, medir una zona, seguir con la guía y restablecer', async ({ page }) => {
+test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => {
   test.setTimeout(420_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
-  await page.getByRole('combobox', { name: 'Paciente' }).selectOption({ label: 'Paciente 2 · 66 años, falta de aire' });
-  const exam = page.getByRole('complementary', { name: 'Examen del paciente' });
-  await expect(exam.getByRole('heading', { name: 'Paciente 2' })).toBeVisible({ timeout: 60_000 });
-  await expect(exam).toContainText('105/65 mmHg');
+  // sin nada medido no hay conclusión que pedir
+  await expect(page.locator('#conclude')).toBeDisabled();
+
+  // el selector con el teclado: las flechas recorren, Escape devuelve el foco, Intro elige
+  const picker = page.locator('#patient-button');
+  await expect(picker).toHaveAccessibleName(/^Paciente: Paciente 1/);
+  await picker.press('ArrowDown');
+  const list = page.getByRole('listbox', { name: 'Pacientes' });
+  await expect(list.getByRole('option', { name: /Paciente 1/ })).toBeFocused();
+  await expect(list.getByRole('option', { name: /Paciente 1/ })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(picker).toBeFocused();
+  await picker.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(list.getByRole('option', { name: /Paciente 2/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  // la historia se abre sola: por qué consulta, sin el diagnóstico
+  const history = page.getByRole('dialog', { name: 'Historia' });
+  await expect(history).toBeVisible({ timeout: 60_000 });
+  await expect(history).toContainText('105/65 mmHg');
+  await expect(history).toContainText('Tu tarea');
+  await expect(history).not.toContainText(/insuficiencia|edema pulmonar|congesti/i);
   await expect(page.locator('#hud-tl')).toContainText('Paciente 2');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'sitting', wet: true });
-  // el diagnóstico existe, pero plegado, y los ajustes no lo nombran
-  await expect(page.locator('#acquisition-settings')).not.toContainText(/insuficiencia|edema|congesti/i);
-  await expect(exam.getByText('Insuficiencia cardiaca descompensada')).toBeHidden();
+  await history.getByRole('button', { name: 'Explorar' }).click();
+  await expect(history).toBeHidden();
+  await expect(page.locator('#vitals')).toContainText('105/65');
 
-  const [thorax, panel] = [await box(page.locator('.thorax-viewport')), await box(exam)];
-  expect(thorax.x + thorax.width).toBeLessThanOrEqual(panel.x);
+  // tocar D4 lleva allí la sonda
+  const before = await patient(page);
+  await zone(page, 'D4').click();
+  await expect.poll(async () => Math.abs((await patient(page)).phi - before.phi)).toBeGreaterThan(0.05);
+  await expect(measure(page)).toHaveText('Medir zona D4');
+  await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'step');
+  await measure(page).click();
+  await expect(reading(page)).toContainText('D4 · ', { timeout: 120_000 });
+  await expect(reading(page)).toContainText(/\d+ líneas B, \d+ % de la pleura/);
+  await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+  // la zona siguiente se propone; la sonda no se mueve sola
+  await expect(zone(page, 'D5')).toHaveAttribute('aria-current', 'step');
+  await expect(measure(page)).toHaveText('Medir zona D4');
+  const { phi } = await patient(page);
+  // y las teclas siguen moviéndola tras pulsar un botón
+  await page.keyboard.down('d');
+  await expect.poll(async () => Math.abs((await patient(page)).phi - phi)).toBeGreaterThan(1e-4);
+  await page.keyboard.up('d');
+  await reading(page).getByRole('button', { name: 'Ir a D5' }).click();
+  await expect(measure(page)).toHaveText('Medir zona D5');
+  await expect(reading(page)).toBeEmpty();
 
-  // D4: la base derecha
+  // fuera de las zonas, y congelada, lo dice en el mismo sitio
   await page.evaluate(() => {
     const sim = window.__lusTest!.sim();
-    sim.setPose({ ...sim.pose, phi: Math.PI, z: -20 });
+    sim.setPose({ ...sim.pose, z: -400 });
   });
-  await exam.getByRole('button', { name: 'Medir aquí' }).click();
-  await expect(exam.getByRole('status')).toHaveText(
-    /^D4 lateral basal, \d\.º espacio: ([3-9]|10) líneas B.*Sigue I1 anterior superior\.$/,
-    {
-      timeout: 120_000,
-    },
-  );
-  await expect(exam.locator('[data-zone="right-lat-bas"] > b')).toHaveText(/^([3-9]|10)$/);
-  await expect(exam.locator('[data-zone="left-ant-sup"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.thorax-target')).toHaveText('Hacia I1 anterior superior: en el lado izquierdo');
-  // proponer una zona gira la cámara, no la sonda; y las teclas siguen moviéndola tras pulsar un botón
-  const { phi } = await patient(page);
-  expect(phi).toBeCloseTo(Math.PI, 6);
-  await page.keyboard.down('d');
-  await expect.poll(async () => (await patient(page)).phi).not.toBeCloseTo(phi, 4);
-  await page.keyboard.up('d');
+  await expect(measure(page)).toHaveText('Medir zona');
+  await measure(page).click();
+  await expect(reading(page)).toContainText('Fuera de las zonas');
+  await page.locator('#freeze').click();
+  await measure(page).click();
+  await expect(reading(page)).toContainText('Imagen congelada');
+  await reading(page).getByRole('button', { name: 'Reanudar' }).click();
+  await expect(page.locator('#live-chip')).toHaveText('En vivo');
 
-  // cambiar el agua borra lo medido y lo dice donde estaba el resultado; abrir los mandos no enseña la respuesta y se queda el foco
+  // concluir con una zona: se responde, y solo entonces se ve el diagnóstico
+  await page.locator('#conclude').click();
+  const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
+  await expect(conclusion).toContainText('Llevas 1 de 12 zonas');
+  await expect(conclusion).not.toContainText('Qué lo sostiene');
+  const check = conclusion.getByRole('button', { name: 'Comprobar' });
+  await expect(check).toBeDisabled();
+  await conclusion.getByRole('radio', { name: /Neumonía/ }).check();
+  await check.click();
+  await expect(conclusion.getByRole('status')).toContainText('No es lo más probable');
+  await expect(conclusion).toContainText('Insuficiencia cardiaca descompensada');
+  await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
+  await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
+  await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
+  await expect(conclusion).toBeHidden();
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
+  await expect(measure(page)).toHaveText('Medir zona D1');
+  await expect(page.locator('#conclude')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua borra lo medido', async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = await boot(page);
+  await choosePatient(page);
+  for (const code of ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'I1', 'I2', 'I3', 'I4', 'I5', 'I6']) {
+    await zone(page, code).click();
+    await expect(measure(page)).toHaveText(`Medir zona ${code}`);
+    await measure(page).click();
+    await expect(zone(page, code)).toHaveAccessibleName(/grado [0-3]$/, { timeout: 120_000 });
+  }
+  await expect(page.locator('#exam-progress')).toHaveText('12 de 12 zonas');
+  await expect(page.locator('#conclude')).toHaveClass('pri');
+  await page.locator('#conclude').click();
+  const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
+  await conclusion.getByRole('radio', { name: /Insuficiencia cardiaca/ }).check();
+  await conclusion.getByRole('button', { name: 'Comprobar' }).click();
+  await expect(conclusion.getByRole('status')).toContainText('Correcto');
+  const grades = await page.locator('.zone').evaluateAll((all) => all.map((z) => Number((z as HTMLElement).dataset.value)));
+  const total = grades.reduce((sum, g) => sum + g, 0);
+  expect(total).toBeGreaterThan(0);
+  await expect(conclusion).toContainText(`${total} de 36`);
+  await conclusion.getByRole('button', { name: 'Cerrar conclusión' }).click();
+  await expect(page.locator('#conclude')).toBeFocused();
+
+  // acostado, restablecer conserva la postura (decisión 33) y el agua del caso; lo medido se borra, y se dice
   await page.locator('#settings-toggle').click();
-  await page.getByRole('button', { name: 'Docencia', exact: true }).click();
-  await page.getByRole('button', { name: 'Abrir los mandos del docente' }).press('Enter');
-  await expect(exam.locator('summary', { hasText: 'Mandos del docente' })).toBeFocused();
-  await expect(exam.locator('.exam-answer')).toBeHidden();
-  await exam.getByRole('button', { name: 'Esperar 10 min' }).click();
-  await expect(exam.locator('.exam-hint')).toHaveText('El agua del pulmón cambió: se borraron las medidas.');
-  await expect(exam.locator('[data-zone="right-lat-bas"] > b')).toHaveText('—');
-
-  // en el teléfono: plegado, «Medir aquí» a la vista y nada encima de la barra del equipo
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#navigator-toggle').click();
-  await expect(exam.locator('.exam-body')).toBeHidden();
-  const [bar, folded, measure] = [
-    await box(page.locator('.modebar')),
-    await box(exam),
-    await box(exam.getByRole('button', { name: 'Medir aquí' })),
-  ];
-  expect(bar.y + bar.height).toBeLessThanOrEqual(folded.y + 1);
-  expect(measure.y + measure.height).toBeLessThanOrEqual(844);
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  // acostado, restablecer conserva la postura (decisión 33) y también el agua del caso
-  await page.locator('#thorax-navigator').getByRole('button', { name: 'Supino', exact: true }).click();
-  await page.locator('#settings-toggle').click();
-  await page.getByRole('button', { name: 'Restablecer paciente', exact: true }).click();
-  await page.getByRole('button', { name: 'Cerrar ajustes' }).click();
+  const settings = page.getByRole('dialog', { name: 'Ajustes' });
+  await expect(settings).not.toContainText(/insuficiencia|edema|congesti/i);
+  await settings.getByRole('button', { name: 'Supino' }).click();
+  await settings.getByRole('button', { name: 'Restablecer paciente' }).click();
+  await expect(reading(page)).toContainText('se borraron las medidas');
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'supine', wet: true });
-  await expect(exam.locator('[data-zone="right-lat-bas"] > b')).toHaveText('—');
 
-  await page.getByRole('combobox', { name: 'Paciente' }).selectOption('patient-1');
-  await expect(exam.getByRole('heading', { name: 'Paciente 1' })).toBeVisible();
+  // a la espalda solo se llega sentado: tocar D6 lo sienta, y se dice
+  await zone(page, 'D6').click();
+  await expect(reading(page)).toContainText('Paciente sentado');
+  expect((await patient(page)).position).toBe('sitting');
+
+  // y también las borra cambiar el agua desde el cajón del docente
+  await measure(page).click();
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas', { timeout: 120_000 });
+  await settings.getByRole('button', { name: /^Docente/ }).click();
+  await page.getByRole('button', { name: 'Esperar 10 min' }).click({ timeout: 60_000 });
+  await expect(reading(page)).toContainText('El agua del pulmón cambió');
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 1/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Historia' })).toContainText('Paciente 1', { timeout: 60_000 });
   expect(await patient(page)).toMatchObject({ wet: false });
   expect(errors).toEqual([]);
 });
 
-/** Lo que se ve de cada pieza, de 0 a 1: su caja recortada por la ventana y por los contenedores que la desplazan. */
-const seen = (page: Page) =>
-  page.evaluate(() => {
-    const part = (selector: string): number => {
-      const e = document.querySelector(selector);
-      const r = e?.getBoundingClientRect();
-      if (!e || !r?.height) return 0;
-      let [top, bottom] = [Math.max(0, r.top), Math.min(innerHeight, r.bottom)];
-      for (let p = e.parentElement; p; p = p.parentElement) {
-        if (getComputedStyle(p).overflowY === 'visible' || p === document.body || p === document.documentElement) continue;
-        const c = p.getBoundingClientRect();
-        [top, bottom] = [Math.max(top, c.top), Math.min(bottom, c.bottom)];
-      }
-      return Math.max(0, bottom - top) / r.height;
+test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y la zona sigue sin medir', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await boot(page);
+  await choosePatient(page);
+  await zone(page, 'D4').click();
+  // separada, el haz no llega a la pleura: antes daba un 0, «sin patrón intersticial», en un pulmón con edema
+  await move(page, { lift: 5 });
+  await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.meanCoupling()), { timeout: 60_000 }).toBeLessThan(0.05);
+  await measured(page);
+  await expect(reading(page)).toContainText('No se ve la pleura');
+  await expect(zone(page, 'D4')).toHaveAccessibleName(/sin medir$/);
+  await reading(page).getByRole('button', { name: 'Apoyar' }).click();
+  await expect(reading(page)).toBeEmpty();
+  await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.meanCoupling()), { timeout: 60_000 }).toBeGreaterThan(0.3);
+  // y sin contexto WebGL, lo mismo
+  await page.evaluate(() => {
+    const ext = window.__lusTest!.sim().renderer.gl.getExtension('WEBGL_lose_context')!;
+    Object.assign(window, { back: () => ext.restoreContext() });
+    ext.loseContext();
+  });
+  await expect(page.getByRole('alert')).toContainText('Contexto GPU perdido');
+  await measured(page);
+  await expect(reading(page)).toContainText('Imagen no disponible');
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
+  await page.evaluate(() => (window as unknown as { back: () => void }).back());
+  await expect(reading(page)).toBeEmpty({ timeout: 120_000 });
+  await measured(page);
+  await expect(zone(page, 'D4')).toHaveAccessibleName(/grado [1-3]$/);
+  expect(errors).toEqual(['console: [gpu] contexto WebGL perdido']);
+});
+
+test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = await boot(page);
+  // a la espalda se sienta al paciente, y se dice hasta que se le tumba
+  await zone(page, 'D5').click();
+  await expect(reading(page)).toContainText('Paciente sentado');
+  await page.locator('#settings-toggle').click();
+  await page.getByRole('dialog', { name: 'Ajustes' }).getByRole('button', { name: 'Supino' }).click();
+  await expect(reading(page)).toBeEmpty();
+  await page.keyboard.press('Escape');
+
+  // fuera de zona, hasta que la sonda se mueve
+  await zone(page, 'D1').click();
+  await move(page, { z: -400 });
+  await expect(measure(page)).toHaveText('Medir zona');
+  await measured(page);
+  await expect(reading(page)).toContainText('Fuera de las zonas');
+  await move(page, { z: -300 });
+  await expect(reading(page)).toBeEmpty();
+
+  // tocada con la imagen congelada, la zona espera: la sonda va al reanudar, sea con el botón, con Espacio o desde la tarjeta
+  const resume = {
+    D2: () => page.locator('#freeze').click(),
+    D3: () => page.keyboard.press(' '),
+    D4: () => reading(page).getByRole('button', { name: 'Reanudar' }).click(),
+  };
+  for (const [code, go] of Object.entries(resume)) {
+    await page.keyboard.press(' '); // tras tocar una zona, Espacio congela: antes la volvía a pulsar
+    await expect(chip(page)).toHaveText('Congelada');
+    await still(page);
+    const { phi, z } = await patient(page);
+    await zone(page, code).click();
+    await expect(reading(page)).toContainText('La sonda se moverá al reanudar');
+    expect(await patient(page)).toMatchObject({ phi, z });
+    await go();
+    await expect(chip(page)).toHaveText('En vivo');
+    await expect(measure(page)).toHaveText(`Medir zona ${code}`);
+    await expect(reading(page)).toBeEmpty();
+    await expect(page.locator('#sector-wrap, #freeze').locator(':scope:focus')).toHaveCount(1);
+    await page.locator('#sector-wrap').focus();
+  }
+
+  // con la sonda de camino, se mide la zona a la que va y no la que deja
+  await zone(page, 'D4').click();
+  await still(page);
+  const to = await page.evaluate(() => window.__lusTest!.sim().pose);
+  await zone(page, 'D1').click();
+  await still(page);
+  await page.evaluate((end) => {
+    const sim = window.__lusTest!.sim();
+    const [from, start] = [sim.pose, performance.now()];
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / 600);
+      sim.setPose({ ...end, phi: from.phi + (end.phi - from.phi) * k, z: from.z + (end.z - from.z) * k });
+      if (k < 1) requestAnimationFrame(step);
     };
-    const tags = [...document.querySelectorAll('.thorax-zone-tags > span:not([hidden])')].map((e) => e.getBoundingClientRect());
-    const overlap = tags.some((a, i) =>
-      tags.slice(i + 1).some((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1),
-    );
-    return {
-      thorax: part('.thorax-viewport'),
-      caption: part('.thorax-caption'),
-      measure: part('.exam-measure > button'),
-      freeze: part('#freeze'),
-      overlap,
-      cut: [...document.querySelectorAll('.quick-toggle')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
-      sideways: document.documentElement.scrollWidth > innerWidth,
-      card: (document.querySelector('.exam-body')?.clientHeight ?? 0) >= 100,
+    step();
+  }, to);
+  await measured(page);
+  await expect(reading(page)).toContainText('D4 · ');
+  await expect(zone(page, 'D1')).toHaveAccessibleName(/sin medir$/);
+
+  // un espacio mejor que el ya medido: el grado de la tarjeta es el suyo, y se dice que la zona no baja. En la fibrosis el
+  // daño disminuye de la base al vértice: más arriba, dentro de la misma zona, hay espacios casi normales
+  await choosePatient(page, /Paciente 4/);
+  await zone(page, 'D3').click();
+  await measured(page);
+  let worst = Number(await zone(page, 'D3').getAttribute('data-value'));
+  expect(worst).toBeGreaterThan(0);
+  const { z } = await patient(page);
+  let lower = false;
+  for (const up of [40, 30, 50, 20]) {
+    await move(page, { z: z + up });
+    await expect(measure(page)).toHaveText('Medir zona D3');
+    await measured(page);
+    const here = Number(await reading(page).locator('.grade').textContent());
+    const value = Number(await zone(page, 'D3').getAttribute('data-value'));
+    expect(value).toBe(Math.max(worst, here));
+    worst = value;
+    await expect(reading(page).getByRole('img', { name: `Grado ${here}` })).toBeVisible();
+    if (here < value) {
+      await expect(reading(page)).toContainText(`La zona sigue en ${value}, su peor espacio`);
+      lower = true;
+      break;
+    }
+  }
+  expect(lower, 'ningún espacio de más arriba salió mejor').toBe(true);
+  await reading(page).getByRole('button', { name: 'Cerrar la lectura' }).click();
+  await expect(reading(page)).toBeEmpty();
+  expect(errors).toEqual([]);
+});
+
+test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suyas y un Escape cierra una sola cosa', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 640 });
+  const errors = await boot(page);
+  const history = page.locator('#history-toggle');
+  // el estado lo lleva el botón del cajón, aunque lo abra elegir un paciente
+  await page.locator('#patient-button').press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(history).toHaveAttribute('aria-expanded', 'true', { timeout: 60_000 });
+  await expect(page.locator('#patient-button')).toHaveAttribute('aria-expanded', 'false');
+  // lo que tapa el cajón no recibe el foco
+  expect(await measure(page).evaluate((e) => e.closest('[inert]') !== null)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(history).toHaveAttribute('aria-expanded', 'false');
+  expect(await measure(page).evaluate((e) => e.closest('[inert]') !== null)).toBe(false);
+
+  await page.locator('#help-toggle').press('Enter');
+  const before = await page.evaluate(() => window.__lusTest!.sim().pose);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(' ');
+  await expect.poll(() => page.locator('#help .sheet-body').evaluate((e) => e.scrollTop)).toBeGreaterThan(100);
+  await expect(chip(page)).toHaveText('En vivo');
+  expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
+  await page.keyboard.press('Escape');
+
+  await zone(page, 'D1').press('Enter');
+  await expect(zone(page, 'D1')).toBeFocused();
+  await expect(page.locator('#cards > .sr')).toHaveText('La sonda va a D1 anterior superior');
+  await measure(page).press('Enter');
+  await reading(page).getByRole('button', { name: 'Ir a D2' }).press('Enter', { timeout: 120_000 });
+  await expect(measure(page)).toBeFocused();
+  await expect(measure(page)).toHaveText('Medir zona D2');
+  await page.locator('#conclude').press('Enter');
+  const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
+  await conclusion.getByRole('radio').first().press(' ');
+  await conclusion.getByRole('button', { name: 'Comprobar' }).press('Enter');
+  await conclusion.getByRole('button', { name: 'Repetir examen' }).press('Enter');
+  await expect(measure(page)).toBeFocused();
+
+  // con otro protocolo del docente, «Concluir» sigue contando las 12 zonas que concluye
+  await zone(page, 'D5').click();
+  await measured(page);
+  await page.locator('#settings-toggle').click();
+  await page.getByRole('button', { name: /^Docente/ }).click();
+  await page.getByRole('combobox', { name: 'Zonas que se miden' }).selectOption('zones8score', { timeout: 60_000 });
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 8 zonas');
+  await expect(page.locator('#conclude')).toBeEnabled();
+  await expect(page.locator('#conclude small')).toHaveText('1 de 12');
+  await page.keyboard.press('Escape');
+
+  // en el teléfono, con los ajustes abiertos, los mandos de la barra se abren encima y Escape los cierra a ellos solos
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#settings-toggle').click();
+  const settings = page.getByRole('dialog', { name: 'Ajustes' });
+  await expect(settings).toBeVisible();
+  await page.locator('#image-toggle').click();
+  const [popup, sheet] = [(await page.locator('#image-controls').boundingBox())!, (await settings.boundingBox())!];
+  expect(popup.y + popup.height).toBeLessThanOrEqual(sheet.y);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#image-controls')).toBeHidden();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('lo que no llega se dice y se puede reintentar: el examen, el docente, el tórax y un paciente', async ({ page }) => {
+  test.setTimeout(300_000);
+  const blocked = /\/(examRail|heartFailurePanel|thorax)-.*\.js/;
+  await page.route(blocked, (route) => route.abort());
+  const errors = await open(page);
+  const exam = page.locator('.exam');
+  await expect(exam).toContainText('No se pudo cargar el examen', { timeout: 60_000 });
+  await expect(page.locator('#history-toggle')).toBeDisabled();
+  await expect(page.locator('.three')).toContainText('El tórax 3D no está disponible');
+  await page.unroute(blocked);
+  await page.route(/\/heartFailurePanel-.*\.js/, (route) => route.abort());
+  await exam.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+  await expect(measure(page)).toBeFocused();
+  await expect(page.locator('#history-toggle')).toBeEnabled();
+  // sin el tórax, tocar una zona lleva la sonda igual
+  await zone(page, 'D3').click();
+  await expect(measure(page)).toHaveText('Medir zona D3');
+
+  await page.locator('#settings-toggle').click();
+  await page.getByRole('button', { name: /^Docente/ }).click();
+  await expect(page.locator('.banner')).toContainText('No se pudieron cargar los mandos del docente');
+
+  // un paciente que no se puede construir: sigue el de antes, y se dice
+  await page.evaluate(() => {
+    const r = window.__lusTest!.sim().renderer;
+    const setScene = r.setScene.bind(r);
+    r.setScene = () => {
+      r.setScene = setScene;
+      throw new Error('prueba: sin memoria');
     };
   });
+  await page.keyboard.press('Escape');
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 2/ }).click();
+  await expect(page.locator('.banner')).toContainText('No se pudo cargar el paciente: prueba: sin memoria', { timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 1');
+  await expect(page.getByRole('dialog', { name: 'Historia' })).toBeHidden();
+  // ninguno de estos fallos es silencioso
+  for (const what of ['examRail', 'heartFailurePanel', 'thorax', 'sin memoria']) expect(errors.join('\n')).toContain(what);
+});
 
-test('el examen cabe con el tórax y la imagen, del teléfono al portátil', async ({ page }) => {
-  test.setTimeout(420_000);
-  await page.setViewportSize({ width: 1280, height: 720 });
+/** Lo que falla en la disposición de ahora; vacío, si todo cabe, nada se pisa y los botones se pueden tocar. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) out.push('la página se desplaza');
+    const visible = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && s.clipPath === 'none' && s.visibility !== 'hidden';
+    };
+    const blocks = ['#sector-wrap', '.bar', '#thorax-navigator', '.exam', '#patient-button', '#history-toggle', '#help-toggle'];
+    const boxes = blocks.map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+    for (const [s, r] of boxes) {
+      if (r.width < 40 || r.height < 39.5) out.push(`${s} no se ve: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
+      if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${s} se sale`);
+    }
+    boxes.forEach(([s, a], i) => {
+      for (const [t, b] of boxes.slice(i + 1))
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${s} pisa ${t}`);
+    });
+    for (const e of document.querySelectorAll<HTMLElement>('.rail button, .bar button, .cards button')) {
+      if (!visible(e) || e.closest('.three')) continue;
+      const r = e.getBoundingClientRect();
+      const name = e.getAttribute('aria-label') ?? e.textContent;
+      if (r.height < 39.5 || r.width < 32) out.push(`${name}: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
+      if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${name} se sale`);
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`${name} no cabe en su botón`);
+    }
+    // un mando que tapa un cajón no puede quedarse a mano del teclado
+    const sheet = document.querySelector('.sheet:not([hidden])');
+    for (const e of document.querySelectorAll<HTMLButtonElement>('.app button')) {
+      if (!sheet || !visible(e) || e.disabled || sheet.contains(e) || e.closest('[inert]')) continue;
+      const r = e.getBoundingClientRect();
+      if (sheet.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)))
+        out.push(`${e.getAttribute('aria-label') ?? e.textContent} está debajo de un cajón`);
+    }
+    // el instante del cine no se escribe sobre la franja M
+    const [time, strip] = ['cine-time', 'mmode-canvas'].map((id) => document.getElementById(id)!.getBoundingClientRect());
+    if (
+      time.width &&
+      strip.width &&
+      time.right > strip.left &&
+      time.left < strip.right &&
+      time.bottom > strip.top &&
+      time.top < strip.bottom
+    )
+      out.push('el instante del cine pisa la franja M');
+    // una tarjeta no se come la imagen
+    const stage = document.querySelector('#sector-wrap')!.getBoundingClientRect();
+    const cards = document.querySelector('#cards')!.getBoundingClientRect();
+    if (cards.height > 0.45 * stage.height && !document.querySelector('.mmode')) out.push('las tarjetas tapan media imagen');
+    // el nombre del paciente se lee entero, también en el teléfono
+    const name = document.getElementById('patient-name')!;
+    if (!visible(name) || name.scrollWidth > name.clientWidth + 1) out.push('el nombre del paciente sale cortado');
+    // la imagen, sin deformar, y el texto de las esquinas, fuera de lo insonado
+    const canvas = document.getElementById('gl') as HTMLCanvasElement;
+    if (Math.abs(canvas.width / canvas.height / (canvas.clientWidth / canvas.clientHeight) - 1) > 0.02)
+      out.push('la imagen está deformada');
+    const sim = window.__lusTest!.sim();
+    const at = canvas.getBoundingClientRect();
+    const scale = canvas.width / at.width;
+    for (const line of document.querySelectorAll('#hud-tl > *, #hud-tr > *')) {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const r = range.getBoundingClientRect();
+      if (!r.width) continue;
+      const inside = [0, 0.25, 0.5, 0.75, 1].some((f) => {
+        const p = sim.renderer.pixelToBeam(
+          (r.left + f * r.width - at.left) * scale,
+          (r.bottom - at.top) * scale,
+          sim.transducer,
+          sim.displayed.bmode.depthMm,
+        );
+        return p !== null && Math.abs(p.theta) < sim.transducer.halfSector && p.r > 0 && p.r < sim.displayed.bmode.depthMm;
+      });
+      if (inside) out.push(`«${line.textContent}» se escribe sobre la imagen`);
+    }
+    return out;
+  });
+
+const SIZES = [
+  [390, 844],
+  [390, 664],
+  [320, 568],
+  [844, 390],
+  [667, 375],
+  // un portátil pequeño ampliado al 200 %, y los teléfonos más estrechos
+  [512, 300],
+  [568, 320],
+  [300, 650],
+  [260, 560],
+  [768, 1024],
+  [1024, 600],
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080],
+] as const;
+
+test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medida, en modo M y congelada', async ({ page }) => {
+  test.setTimeout(600_000);
   const errors = await boot(page);
-  await page.getByRole('combobox', { name: 'Paciente' }).selectOption('patient-2');
-  const exam = page.getByRole('complementary', { name: 'Examen del paciente' });
-  await expect(exam.getByRole('heading', { name: 'Paciente 2' })).toBeVisible({ timeout: 60_000 });
-  const all = { thorax: 1, caption: 1, measure: 1, freeze: 1, overlap: false, cut: 0, sideways: false, card: true };
-  for (const [width, height] of [
-    [1280, 720],
-    [1200, 800],
-    [1024, 768],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(() => seen(page), { message: `${width} × ${height}`, timeout: 60_000 }).toEqual(all);
-  }
-  // el rótulo reserva su alto: mover la sonda con «Craneal» no aparta el botón del puntero
-  const nav = page.locator('#thorax-navigator');
-  await nav.locator('.thorax-fine > summary').click();
-  const cranial = nav.getByRole('button', { name: 'Craneal', exact: true });
-  await cranial.scrollIntoViewIfNeeded();
-  const [before, { z }] = [await box(cranial), await patient(page)];
-  await cranial.click();
-  await expect.poll(async () => (await patient(page)).z).toBeCloseTo(z + 5, 6);
-  expect((await box(cranial)).y).toBeCloseTo(before.y, 0);
-  await nav.locator('.thorax-fine > summary').click();
-
-  // el teléfono: la ficha y el tórax se turnan; congelar, también con la tecla, pliega la ficha y «Reanudar» queda a la vista
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(exam.locator('.exam-body')).toBeVisible();
-  await exam.getByRole('heading', { name: 'Paciente 2' }).focus();
-  await page.keyboard.press('Space');
-  await expect(page.locator('#live-chip')).toHaveText('Congelada');
-  await expect(exam.locator('.exam-body')).toBeHidden();
-  await expect.poll(() => seen(page), { timeout: 60_000 }).toMatchObject({ freeze: 1, measure: 1, sideways: false });
+  await choosePatient(page);
+  const everywhere = async (state: string) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      // los lienzos se ajustan en el cuadro siguiente: antes se vería la geometría anterior
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await expect.poll(() => faults(page), { message: `${state}, ${width} × ${height}`, timeout: 20_000 }).toEqual([]);
+    }
+  };
+  await everywhere('en vivo');
+  // los ajustes estrechan la imagen en horizontal, y en vertical llegan hasta la barra
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('#settings-toggle').click();
+  await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible({ timeout: 60_000 });
+  await everywhere('con los ajustes abiertos');
+  await page.keyboard.press('Escape');
+  await zone(page, 'D4').click();
+  await measure(page).click();
+  await expect(reading(page)).toContainText('D4 · ', { timeout: 120_000 });
+  await everywhere('con una medida');
+  await page.locator('#mmode-toggle').click();
+  await everywhere('en modo M');
+  // «Reanudar» sigue a la vista con B y M congelados: antes, en el teléfono, quedaba fuera
   await page.locator('#freeze').click();
-  for (const height of [844, 664]) {
-    await page.setViewportSize({ width: 390, height });
-    if ((await page.locator('#navigator-toggle').getAttribute('aria-expanded')) === 'false')
-      await page.locator('#navigator-toggle').click();
-    await expect.poll(() => seen(page), { timeout: 60_000 }).toMatchObject({ thorax: 1, measure: 1, overlap: false, sideways: false });
-  }
-  // tumbado, la página se desplaza y todo se alcanza; la ficha abierta se puede leer
-  await page.setViewportSize({ width: 844, height: 390 });
-  for (const part of ['.thorax-viewport', '#freeze', '.exam-measure > button']) {
-    await page.locator(part).scrollIntoViewIfNeeded();
-    await expect(page.locator(part)).toBeInViewport({ ratio: 0.9 });
-  }
-  expect((await seen(page)).sideways).toBe(false);
-  await exam.getByRole('button', { name: 'Ver ficha' }).click();
-  await expect.poll(async () => (await seen(page)).card).toBe(true);
-  // de vuelta en vertical con el tórax abierto, la ficha le cede el sitio
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(exam.locator('.exam-body')).toBeHidden();
+  await expect(page.locator('#cine-bar')).toBeVisible();
+  await everywhere('congelada');
   expect(errors).toEqual([]);
+});
+
+test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; los ajustes dejan ver la imagen', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await boot(page);
+  await page.locator('#history-toggle').click();
+  const history = page.getByRole('dialog', { name: 'Historia' });
+  await expect(history).toHaveAttribute('aria-modal', 'true');
+  // Espacio no congela detrás del cajón
+  await page.keyboard.press(' ');
+  await expect(page.locator('#live-chip')).toHaveText('En vivo');
+  await page.locator('#scrim').click({ position: { x: 100, y: 20 } });
+  await expect(history).toBeHidden();
+  await expect(page.locator('#history-toggle')).toBeFocused();
+
+  // arrastrar la cabecera hacia abajo también lo cierra
+  await page.locator('#help-toggle').click();
+  const help = page.getByRole('dialog', { name: 'Ayuda' });
+  await help.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  const box = (await help.boundingBox())!;
+  await page.mouse.move(100, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(100, box.y + 160, { steps: 4 });
+  await page.mouse.up();
+  await expect(help).toBeHidden();
+
+  await page.locator('#settings-toggle').click();
+  const settings = page.getByRole('dialog', { name: 'Ajustes' });
+  await expect(settings).toHaveAttribute('aria-modal', 'false');
+  await expect(page.locator('#scrim')).toBeHidden();
+  await settings.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  const [sheet, bar] = [(await settings.boundingBox())!, (await page.locator('.bar').boundingBox())!];
+  expect(sheet.y).toBeGreaterThanOrEqual(bar.y + bar.height - 2);
+  await page.keyboard.press('Escape');
+
+  // la lista de pacientes cabe entera en el más estrecho
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#patient-button').click();
+  const list = (await page.getByRole('listbox', { name: 'Pacientes' }).boundingBox())!;
+  expect(list.x).toBeGreaterThanOrEqual(0);
+  expect(list.x + list.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press('Escape');
+
+  // donde no cabe (un escritorio al 400 %), la página se desplaza: «Congelar» no queda fuera de alcance
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.mouse.move(100, 200);
+  // recién cambiado el tamaño, el navegador puede perder el primer giro de la rueda
+  await expect(async () => {
+    await page.mouse.wheel(400, 400);
+    await expect(page.locator('#freeze')).toBeInViewport({ ratio: 1, timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('con el dedo: pasar por encima de un deslizador desplaza los ajustes y no lo mueve', async ({ browser }, info) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  try {
+    const errors = await boot(page);
+    // un segundo toque mientras llegan los ajustes no los cierra
+    await page.route(/\/settings-.*\.js/, async (route) => {
+      await page.locator('#settings-toggle').tap();
+      await route.continue();
+    });
+    await page.locator('#settings-toggle').tap();
+    const settings = page.getByRole('dialog', { name: 'Ajustes' });
+    await expect(settings).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#settings-toggle')).not.toHaveAttribute('aria-busy');
+    await expect(settings).toBeVisible();
+    const rock = settings.getByLabel('Bascular', { exact: true });
+    await rock.evaluate((e) => (e.closest('.sheet-body')!.scrollTop = 144));
+    const scrolled = () => settings.locator('.sheet-body').evaluate((e) => e.scrollTop);
+    const from = await scrolled();
+    const at = (await rock.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: at.x + 0.7 * at.width,
+      y: at.y + at.height / 2,
+      yDistance: -80,
+      gestureSourceType: 'touch',
+      speed: 400,
+    });
+    await expect.poll(scrolled).toBeGreaterThan(from + 40);
+    expect(await page.evaluate(() => window.__lusTest!.sim().pose.rock)).toBe(0);
+    // y un toque sobre él sí lo mueve
+    const now = (await rock.boundingBox())!;
+    await page.touchscreen.tap(now.x + 0.7 * now.width, now.y + now.height / 2);
+    await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().pose.rock)).toBeGreaterThan(0.1);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('las pistas de la primera visita: tres, se cierran y no vuelven hasta pedirlas', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await boot(page, '&pistas=1');
+  const coach = page.getByRole('dialog', { name: 'Primeros pasos' });
+  await expect(coach).toContainText('1 de 3');
+  await expect(coach.getByRole('button', { name: 'Siguiente' })).toBeFocused();
+  await coach.getByRole('button', { name: 'Siguiente' }).click();
+  await coach.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(coach).toContainText('Concluye');
+  await coach.getByRole('button', { name: 'Empezar' }).click();
+  await expect(coach).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('lus-lab.pistas'))).toBe('1');
+  await page.locator('#help-toggle').click();
+  await page.getByRole('button', { name: 'Ver las pistas de nuevo' }).click();
+  await expect(coach).toContainText('1 de 3');
+  await page.keyboard.press('Escape');
+  await expect(coach).toHaveCount(0);
+  await expect(page.locator('#help-toggle')).toBeFocused();
+  // abrir un cajón las cierra: no quedan encima de él
+  await page.locator('#help-toggle').click();
+  await page.getByRole('button', { name: 'Ver las pistas de nuevo' }).click();
+  await expect(coach).toBeVisible();
+  await page.locator('#history-toggle').click();
+  await expect(coach).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Historia' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('sin almacenamiento, las pistas salen y se registra por qué volverán', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new Error('prueba: almacenamiento vedado');
+      },
+    });
+  });
+  const errors = await boot(page, '&pistas=1');
+  const coach = page.getByRole('dialog', { name: 'Primeros pasos' });
+  await coach.getByRole('button', { name: 'Omitir' }).click();
+  await expect(coach).toHaveCount(0);
+  expect(errors).toEqual(['console: [ui] prueba: almacenamiento vedado']);
 });

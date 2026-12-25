@@ -15,6 +15,9 @@ import { glslFloat } from './receiver';
  *    pleura, con la amplitud de su reverberación, e^(−τ/L) a τ = r − D. Atraviesa solo la pared (T(D)), no el pulmón: la TGC,
  *    que compensa la atenuación de un tejido que la señal no cruza, la levanta con la profundidad; con L del orden de la
  *    compensación nominal llega al fondo «sin apagarse» (la definición de consenso), y con menos ganancia distal se acorta.
+ *    Es casi un tono (la trampa resuena en una banda estrecha): un tono de amplitud constante, una
+ *    parte que cambia a lo largo de `ringCoherenceMm` y un resto con el grano del moteado; la línea se ve continua, no como una
+ *    escalera de trazos.
  *  - **Como un láser y radial.** La trampa es más pequeña que el haz: la ven las líneas cuyo haz la cubre en la pleura, y su
  *    anchura lateral es la de la PSF en la profundidad de la pleura (`docs/knowledge/physics.md` §2.4, [DERIVADO]: «si la
  *    trampa es menor que el haz, el ancho lateral en la imagen se acerca a la anchura lateral de la PSF en la profundidad de la
@@ -70,6 +73,50 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
       '«pulmón blanco» (Picano; Soldati 2014). Calibrado en el gemelo con F-T27: con −20 dB el campo difuso cubre la pantalla ' +
       'desde f ≈ 0,45 (las coalescentes de Mongodi, 0,36–0,46) y no con 0,50 (verticales que cubren < 50 %)',
   },
+  ringCoherenceMm: {
+    value: 24,
+    unit: 'mm',
+    range: [10, 60],
+    evidence: 'estimado',
+    sources: ['demi-verticales-2022', 'kameda-mecanismos-2022'],
+    note:
+      'Longitud (en profundidad aparente) en la que cambia despacio la señal de una trampa. La trampa resuena en una banda ' +
+      'estrecha: lo que reirradia es casi un tono, y su envolvente no cambia con el paso del moteado. En los clips la línea B es ' +
+      'una banda continua («láser») con un moteado leve; con toda la energía en el paso del moteado (0,42 mm) salía una escalera ' +
+      'de trazos horizontales. El valor se ajustó a la vista: no hay cifra publicada de la envolvente [ESTIMACIÓN PROPIA]',
+  },
+  ringSteadyFraction: {
+    value: 0.65,
+    unit: 'fracción',
+    range: [0.4, 0.8],
+    evidence: 'estimado',
+    sources: ['demi-verticales-2022', 'kameda-mecanismos-2022'],
+    note:
+      'Parte de la energía de una trampa en el tono de su resonancia: amplitud constante (antes de la caída) y fase propia. Sin ' +
+      'ella la señal lenta, gaussiana, pasa por cero y la línea B se corta a media altura [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  ringGrainFraction: {
+    value: 0.12,
+    unit: 'fracción',
+    range: [0.03, 0.3],
+    evidence: 'estimado',
+    sources: ['demi-verticales-2022', 'kameda-mecanismos-2022'],
+    note:
+      'Parte de la energía con el grano del moteado (la dispersión múltiple de banda ancha): la textura fina de la línea B. El ' +
+      'resto, hasta 1, va en la parte lenta (`ringCoherenceMm`) [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  diffuseSlowFraction: {
+    value: 0.25,
+    unit: 'fracción',
+    range: [0, 0.5],
+    evidence: 'estimado',
+    sources: ['kameda-mecanismos-2022', 'demi-verticales-2022'],
+    note:
+      'Parte lenta (`ringCoherenceMm`) de la energía del campo difuso: el pulmón blanco se ve como un vidrio deslustrado con un ' +
+      'veteado radial tenue. Con 0,4 el blanco del 45 % de aire dejaba columnas oscuras (cubría el 85–97 % y no todo) y con 0,88 se agrietaba en hebras: ' +
+      'los ceros de interferencia de una línea bajan hasta el fondo; ' +
+      'sin ella es el moteado de un sólido [ESTIMACIÓN PROPIA, a la vista]',
+  },
   diffuseGrainMm: {
     value: 0.6,
     unit: 'mm',
@@ -88,14 +135,31 @@ const TP = SUBPLEURAL_TRAPS.params;
 /**
  * Amplitudes de la pasada B (antes de C y D) de una trampa con κ·w = 1 y del campo difuso con ηa = 1, frente a la línea pleural
  * de amplitud T(D)·`pleuraSeriesEcho` (perfil de integral unidad): las del objetivo en dB menos la ganancia que C y D dan al eco
- * especular frente a una señal sin correlación lateral más allá de la PSF [MEDIDO con el gemelo B → C → D, `bLines.test.ts`].
+ * especular frente a una señal sin correlación lateral más allá de la PSF [MEDIDO con el gemelo B → C → D, `bLinesTwin.test.ts`:
+ * con el tono y la parte lenta quedan a −8,0 y −20,0 dB]. La pasada C deja pasar entera la parte lenta y filtra la granulada: por
+ * eso dependen de `RING_WEIGHTS` y `DIFFUSE_WEIGHTS`.
  */
-export const TRAP_RAW_GAIN_DB = 38;
-export const DIFFUSE_RAW_GAIN_DB = 36.9;
+export const TRAP_RAW_GAIN_DB = 36.5;
+export const DIFFUSE_RAW_GAIN_DB = 36;
 export const TRAP_SOURCE = 10 ** ((BP.trapSourceDb.value + TRAP_RAW_GAIN_DB) / 20);
 export const ALVEOLAR_SOURCE = 10 ** ((BP.alveolarSourceDb.value + DIFFUSE_RAW_GAIN_DB) / 20);
-/** Paso de la retícula de la reirradiación en la profundidad aparente (mm): el del moteado (`uLattice`). */
+/** Paso de la retícula de la parte granulada de la reirradiación en la profundidad aparente (mm): el del moteado (`uLattice`). */
 export const RING_LATTICE_MM = 0.42;
+/** Paso de la retícula de la parte lenta (mm). */
+export const RING_COHERENCE_MM = BP.ringCoherenceMm.value;
+/**
+ * Pesos de amplitud de la reirradiación de una trampa: el tono (|·| = 1; su energía, 2 veces la de una componente, como la de
+ * `gaussNode`), la parte lenta y la granulada.
+ */
+export const RING_WEIGHTS = [
+  Math.sqrt(2 * BP.ringSteadyFraction.value),
+  Math.sqrt(1 - BP.ringSteadyFraction.value - BP.ringGrainFraction.value),
+  Math.sqrt(BP.ringGrainFraction.value),
+] as const;
+/** Pesos de amplitud del campo difuso: la parte lenta y la granulada. */
+export const DIFFUSE_WEIGHTS = [Math.sqrt(BP.diffuseSlowFraction.value), Math.sqrt(1 - BP.diffuseSlowFraction.value)] as const;
+/** Sal de la parte lenta (otra población que la granulada de la misma trampa). */
+export const COHERENT_SALT = 0x5bd1e995;
 /** Tope de la fracción del haz que entra en las trampas de una línea (siempre queda algo de reflexión especular). */
 export const ETA_MAX = 0.98;
 /**
@@ -130,6 +194,9 @@ const vec4 BL_DRAW = vec4(${glslFloat(DRAW_PITCH_FRACTION)}, ${glslFloat(DRAW_CE
 const float BL_ACCESS = ${glslFloat(TP.septalAccessMm2.value)};
 const float BL_ONSET = ${glslFloat(Math.max(TP.septalOnsetGas.value, TP.alveolarOnsetGas.value))};
 const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
+const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
+const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
+const vec2 BL_DIFFUSE_W = vec2(${DIFFUSE_WEIGHTS.map(glslFloat).join(', ')});
 vec2 gaussNode(uint h) {
   float a = u24(pcgHash(h)) + ${glslFloat(1 / 33554432)};
   float b = u24(pcgHash(h ^ 0x9e3779b9u));
@@ -138,18 +205,23 @@ vec2 gaussNode(uint h) {
 }
 // pesos normalizados entre dos nodos independientes (la varianza no cae a medio camino)
 vec2 nodeWeights(float t) { float f = smoothstep(0.0, 1.0, t); return vec2(1.0 - f, f) * inversesqrt((1.0 - f) * (1.0 - f) + f * f); }
-vec2 ringDown(uint h, float tau) {
-  float x = tau / BL_RING;
+// la señal de una trampa a un paso de retícula; ringDown suma el tono de la resonancia (|·| = 1, la fase de la trampa), la parte
+// lenta y la granulada
+vec2 ringScale(uint h, float x) {
   float k = floor(x);
   uint ki = uint(int(k));
   vec2 w = nodeWeights(x - k);
   return w.x * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT}u))) + w.y * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT + 1}u)));
 }
+vec2 ringDown(uint h, float tau) {
+  float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)};
+  return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringScale(h, tau / BL_RING);
+}
 vec2 diffuseNode(int i, int j, int k, uint seedU) {
   return gaussNode(pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(k) + ${DIFFUSE_SALT}u)))));
 }
-vec2 diffuseField(float u, float z, float tau, uint seedU) {
-  vec3 x = vec3(u / BL_PARAMS.w, z / BL_PARAMS.w, tau / BL_RING);
+vec2 diffuseScale(float u, float z, float tk, uint seedU) {
+  vec3 x = vec3(u / BL_PARAMS.w, z / BL_PARAMS.w, tk);
   vec3 c = floor(x);
   vec2 wx = nodeWeights(x.x - c.x);
   vec2 wy = nodeWeights(x.y - c.y);
@@ -160,6 +232,9 @@ vec2 diffuseField(float u, float z, float tau, uint seedU) {
     for (int b = 0; b < 2; b++)
       for (int t = 0; t < 2; t++) f += wx[a] * wy[b] * wt[t] * diffuseNode(n.x + a, n.y + b, n.z + t, seedU);
   return f;
+}
+vec2 diffuseField(float u, float z, float tau, uint seedU) {
+  return BL_DIFFUSE_W.x * diffuseScale(u, z, tau / BL_SLOW, seedU ^ ${COHERENT_SALT}u) + BL_DIFFUSE_W.y * diffuseScale(u, z, tau / BL_RING, seedU);
 }
 // ¿Puede abrirse algo en el pulmón? (un téxel por muestra: sin trampas, la pasada B de siempre)
 bool lungMayOpen() { return sceneTexel(BL_SUMMARY).x < BL_ONSET; }

@@ -24,6 +24,8 @@ import { Tissue, reflectionCoefficient } from './tissues';
  *    planos intermusculares, transversalis: dos lados; peritoneo parietal: la grasa preperitoneal, un lado);
  *  - cortical costal: el tejido blando de la pared junto a la costilla ósea (un lado: el hueso atenúa su
  *    propio interior); pericondrio: el cartílago (un lado, también su cara profunda).
+ *  - caras del líquido pleural (con la pared, el pulmón y el diafragma) y la pleura sobre el pulmón sin aire (lus-sim): el
+ *    líquido y el pulmón sin aire, un lado.
  * No se dibujan la cara pared/hígado (misma impedancia) ni cápsula renal/corteza, ni hay capa fina.
  */
 export enum Interface {
@@ -33,7 +35,11 @@ export enum Interface {
   PortalLumen = 3,
   ArteryLumen = 4,
   DuctLumen = 5,
-  GallbladderLumen = 6,
+  /**
+   * Caras del líquido pleural y pleura sobre el pulmón sin aire (lus-sim, `organs/lungFill.ts`); en VExUS, la luz de la vesícula,
+   * que lus-sim no porta.
+   */
+  PleuralFace = 6,
   LiverCapsule = 7,
   DiaphragmLiver = 8,
   /** Cara pleural del diafragma: no sale de `classify`; la dibuja el espejo exacto (pasada A). */
@@ -122,7 +128,7 @@ export const INTERFACE_GLSL_NAME: Record<Interface, string> = {
   [Interface.PortalLumen]: 'IF_PORTAL',
   [Interface.ArteryLumen]: 'IF_ARTERY',
   [Interface.DuctLumen]: 'IF_DUCT',
-  [Interface.GallbladderLumen]: 'IF_GALLBLADDER',
+  [Interface.PleuralFace]: 'IF_PLEURAL_FACE',
   [Interface.LiverCapsule]: 'IF_LIVER_CAPSULE',
   [Interface.DiaphragmLiver]: 'IF_DIAPHRAGM_LIVER',
   [Interface.Pleura]: 'IF_PLEURA',
@@ -221,21 +227,22 @@ export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
   },
   [Interface.DuctLumen]: {
     name: 'luz biliar',
-    sides: [Tissue.BileDuctWall, Tissue.Fluid],
+    sides: [Tissue.ArteryWall, Tissue.Fluid],
     floor: 0,
     roughnessMm: 0.02,
     slopeRms: 0.21,
     twoSided: true,
     source: 'Fresnel pared biliar / bilis (TISSUES)',
   },
-  [Interface.GallbladderLumen]: {
-    name: 'luz vesicular',
-    sides: [Tissue.BileDuctWall, Tissue.Fluid],
+  [Interface.PleuralFace]: {
+    name: 'cara del líquido pleural o pleura sobre pulmón sin aire',
+    sides: [Tissue.Muscle, Tissue.PleuralFluid],
     floor: 0,
-    roughnessMm: 0.03,
-    slopeRms: 0.21,
-    twoSided: true,
-    source: 'Fresnel pared vesicular / bilis (TISSUES)',
+    roughnessMm: 0.05,
+    slopeRms: 0.25,
+    twoSided: false,
+    source:
+      'Fresnel músculo / líquido 0,063 (TISSUES), casi 30 dB bajo el de la pleura con aire: la línea pleural sobre una consolidación o un derrame es fina y tenue, sin líneas A (no hay gas detrás); σz la de la pleura parietal y s 0,25 [ESTIMADO]; de un lado: la dibujan el líquido y el pulmón sin aire',
   },
   [Interface.LiverCapsule]: {
     name: 'cápsula hepática',

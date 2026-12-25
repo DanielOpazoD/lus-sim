@@ -9,12 +9,15 @@ import {
   RAYLEIGH_QUANTILE_ASYMMETRY,
   type SpeckleTile,
 } from '../src/measure/fidelity/speckleMap';
+import { GREY_CURVE } from '../src/ultrasound/greyMap';
 
 /**
  * Autoprueba del estimador del mapa de grises desde el moteado (decisión 31) sobre el simulador, cuyo mapa se conoce
- * (curva c = 3,5, rango dinámico 70 dB: `greyMap.ts`). Tolerancias declaradas el 02-10-2026 ANTES de mirar los clips:
+ * (curva c = 4, rango dinámico 70 dB: `greyMap.ts`). El estimador ajusta la familia exponencial, que no incluye el codo del
+ * mapa: las corridas lo apagan (`calibrationOverride({ greyKnee: 1 })`) y la tolerancia no cambia. El codo lo comprueban
+ * `greyMap.test.ts` (inversa exacta) y `fidelidad.spec.ts` (GPU frente a TS). Tolerancias declaradas el 02-10-2026 ANTES de mirar los clips:
  *
- *  1. La familia de mapas se lee de la imagen mostrada: con un barrido de ganancia conocido, por ubicación, c = 3,5 ± 0,5 y
+ *  1. La familia de mapas se lee de la imagen mostrada: con un barrido de ganancia conocido, por ubicación, c a ± 0,5 y
  *     RD = 70 dB ± 5 %. No supone nada de la forma del moteado (solo que no cambia con el nivel): prueba el modelo exacto
  *     g + G/c ∝ A^q y que la conversión de barrido no lo deforma.
  *  2. El estimador de UNA imagen supone moteado de Rayleigh. La región de la pared del simulador (0,2–0,85 de la pleura, con
@@ -26,7 +29,7 @@ import {
  *     (1,09–1,12; banda 1,48–1,68, estrechada tras la revisión adversarial), igual que su grano lateral, 3 px,
  *     grueso para teselas de 16 px.
  *
- * La pared del simulador está en grises 20–40 con el preajuste: para que el moteado cubra el mapa, cada vista se adquiere a
+ * La pared del simulador está en grises 50–65 con el preajuste: para que el moteado cubra el mapa, cada vista se adquiere a
  * seis ganancias (el mapa no cambia con la ganancia). Teselas de 16 px en la pared (0,2–0,85 de la pleura).
  */
 const GAINS_DB = [-20, -12, -4, 4, 12, 20] as const;
@@ -56,6 +59,7 @@ for (const startPoint of ['blueUpper', 'plaps'] as const)
       runs.push(
         await page.evaluate(
           ({ sp, g, tile }) => {
+            window.__lusTest!.calibrationOverride({ greyKnee: 1 });
             const r = window.__lusTest!.fidelity({
               startPoint: sp,
               respiration: 'apnea-expiratory',
@@ -76,7 +80,7 @@ for (const startPoint of ['blueUpper', 'plaps'] as const)
           { sp: startPoint, g: gainDb, tile: TILE },
         ),
       );
-    expect(runs.every((r) => r.display.dynamicRangeDb === 70 && r.display.greyCurve === 3.5)).toBe(true);
+    expect(runs.every((r) => r.display.dynamicRangeDb === 70 && r.display.greyCurve === GREY_CURVE && r.display.greyKnee === 1)).toBe(true);
     // 1. por ubicación, a través de las ganancias
     const sweep = fitGreyMapAcrossGains(runs.map((r) => ({ gainDb: r.display.gainDb, tiles: r.wallTiles })));
     // 2. el estimador de una imagen, con todas las teselas de la pared juntas
@@ -88,7 +92,7 @@ for (const startPoint of ['blueUpper', 'plaps'] as const)
     await testInfo.attach(`mapa-grises-${startPoint}.json`, { path: file, contentType: 'application/json' });
     console.log(`MAPA_GRISES ${JSON.stringify({ sweep, single, envelope })}`);
     expect(sweep.locations, JSON.stringify(sweep)).toBeGreaterThanOrEqual(30);
-    expect(Math.abs(sweep.c - 3.5), JSON.stringify(sweep)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(sweep.c - GREY_CURVE), JSON.stringify(sweep)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(sweep.rangeDb / 70 - 1), JSON.stringify(sweep)).toBeLessThanOrEqual(0.05);
     // la región de la pared en la envolvente no tiene la forma de Rayleigh (la verdad del simulador)…
     expect(envelope.region.patches, JSON.stringify(envelope)).toBeGreaterThanOrEqual(10);

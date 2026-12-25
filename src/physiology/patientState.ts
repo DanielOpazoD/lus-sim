@@ -11,6 +11,7 @@
  * estado pulmonar regional se añadirá como una parte separada (docs/UNIFICATION.md).
  */
 import { validateAeration, type LungAeration } from './lungAeration';
+import { validateLesions, type LungLesions } from './lungLesions';
 
 /**
  * Ritmo: sinusal, o fibrilación auricular (RR irregular sin patrón, sin onda P
@@ -82,6 +83,12 @@ export interface PatientState {
    * (guía §5). Sin ella, la aireación normal en todo el pulmón.
    */
   lung?: LungAeration;
+  /**
+   * Consolidaciones, derrame pleural y fibrosis subpleural (lus-sim, `lungLesions.ts`): regiones sin aire, volumen de líquido y
+   * regiones fibrosas; nunca un signo ni un puntaje. Van aparte de `lung`, que es del agua: la escena las compone
+   * (`composeAeration`). Para cambiarlas se pone otro objeto.
+   */
+  lesions?: LungLesions;
 }
 
 /** Complexión y sexo del tórax (anatomy.md §2.4–2.6): el avatar, la variante delgada (IMC ≈ 18,5) y la obesa (≈ 32–35). */
@@ -130,4 +137,5 @@ export function validatePatient(p: PatientState): void {
   inRange(p.peepCmH2O, 0, 30, 'peepCmH2O');
   inRange(p.respiratoryRateMin, 4, 50, 'respiratoryRateMin');
   if (p.lung) validateAeration(p.lung);
+  if (p.lesions) validateLesions(p.lesions);
 }
