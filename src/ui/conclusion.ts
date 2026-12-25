@@ -1,16 +1,40 @@
 import type { Exam } from '../app/exam';
-import type { ExpectedFinding } from '../cases';
-import { evaluateProtocol, protocolById, type ProtocolResult, type Side, type ZoneResult } from '../lus/protocols';
+import type { ExpectedFinding, GradeRange, Proof } from '../cases';
+import type { ProtocolResult, Side, ZoneResult } from '../lus/protocols';
 import { button, el } from './controls';
 import { icon } from './icons';
 import { gradeChip, zoneCode } from './readingCard';
 import { Sheet } from './sheet';
 
-const range = ([min, max]: ExpectedFinding['grade']): string => (min === max ? `${min}` : `${min}–${max}`);
+/** «Neumonía bacteriana», a mitad de frase. */
+const inline = (label: string): string => label[0].toLowerCase() + label.slice(1);
+const range = ([min, max]: GradeRange): string => (min === max ? `${min}` : `${min}–${max}`);
+/** Lo mismo en una frase, donde un guion se partiría al final del renglón. */
+const inWords = ([min, max]: GradeRange): string => (min === max ? `${min}` : `${min} ${max - min === 1 ? 'o' : 'a'} ${max}`);
+/** «D3 y D5», «D2, D4 y D6». */
+const list = (codes: readonly string[]): string => [codes.slice(0, -1).join(', '), codes.at(-1)].filter(Boolean).join(' y ');
+
+/** ¿Basta lo medido para afirmar el diagnóstico? */
+export function proven(proof: Proof, zones: readonly ZoneResult[]): boolean {
+  return proof.needs.every(
+    (n) => zones.filter((z) => n.zones.includes(z.zone.id) && typeof z.value === 'number' && z.value >= n.grade).length >= n.count,
+  );
+}
+
+/**
+ * Lo medido en una zona frente a lo esperado: `inside`, su peor espacio; `less`, lo que se ve en el centro cuando el peor espacio es otro
+ * —bien medido, pero falta buscar—; `off`, ni una cosa ni la otra.
+ */
+export function compare(value: number, e: Pick<ExpectedFinding, 'grade' | 'center'>): 'inside' | 'less' | 'off' {
+  if (value >= e.grade[0] && value <= e.grade[1]) return 'inside';
+  return e.center && value < e.grade[0] && value >= e.center[0] ? 'less' : 'off';
+}
 
 /**
  * «Concluir» (decisión 59): el alumno responde la pregunta del caso y solo entonces ve el diagnóstico, qué lo sostiene y sus 12 zonas
- * junto a lo esperado. La suma LUS se da con las 12 medidas: con menos no es comparable.
+ * junto a lo esperado. Si falla, lo primero es por qué no es lo que eligió; si acierta, por qué no eran las otras queda plegado. Se puede
+ * responder con una sola zona, pero si lo medido no basta para afirmar el diagnóstico se dice, y qué falta. La suma LUS se da con las 12
+ * medidas: con menos no es comparable.
  */
 export class Conclusion {
   readonly sheet: Sheet;
@@ -35,7 +59,7 @@ export class Conclusion {
 
   /** Siempre sobre las 12 zonas, aunque el docente haya puesto otro protocolo. */
   result(): ProtocolResult {
-    return evaluateProtocol(protocolById('lus12'), this.exam.student);
+    return this.exam.lusResult();
   }
 
   private render(): void {
@@ -88,20 +112,31 @@ export class Conclusion {
 
   private renderAnswer(): void {
     const { body, foot } = this.sheet;
-    const { question, answer, expected } = this.exam.case;
+    const { question, answer, expected, proof, explain = {} } = this.exam.case;
     const r = this.result();
     const right = this.choice === question.correct;
+    const enough = proven(proof, r.zones);
     const verdict = el('div', `verdict ${right ? 'right' : 'wrong'}`);
     verdict.tabIndex = -1;
     verdict.setAttribute('role', 'status');
     const text = el('div');
-    text.append(el('strong', '', right ? 'Correcto' : 'No es lo más probable'));
+    text.append(el('strong', '', !right ? 'No es lo más probable' : enough ? 'Correcto' : 'Correcto, pero aún no lo puedes afirmar'));
+    if (!right) text.append(el('small', '', 'Lo más probable:'));
     text.append(el('span', '', answer.diagnosis));
-    if (!right) {
-      const chosen = question.options.find((o) => o.id === this.choice)!.label;
-      text.append(el('small', '', `Respondiste: ${chosen[0].toLowerCase()}${chosen.slice(1)}.`));
-    }
     verdict.append(icon(right ? 'check' : 'cross'), text);
+
+    const why: HTMLElement[] = [];
+    if (right) {
+      const others = question.options.filter((o) => explain[o.id]);
+      const reasons = el('dl');
+      for (const o of others) reasons.append(el('dt', '', o.label), el('dd', '', explain[o.id]));
+      const fold = el('details', 'limits why');
+      fold.append(el('summary', '', 'Por qué no las otras'), reasons);
+      if (others.length) why.push(fold);
+    } else {
+      const chosen = question.options.find((o) => o.id === this.choice)!;
+      if (explain[chosen.id]) why.push(el('h3', '', `Por qué no es ${inline(chosen.label)}`), el('p', '', explain[chosen.id]));
+    }
 
     const total = el('div', 'total');
     if (r.complete) {
@@ -112,39 +147,58 @@ export class Conclusion {
       total.append(el('h3', '', 'Puntaje LUS'), figure, meter);
     }
 
-    const grades = new Map(expected.flatMap((e) => e.zones.map((id) => [id, e.grade] as const)));
+    const codesOf = (zones: readonly ZoneResult[]) => zones.map((z) => zoneCode(z.zone.label));
     const measured = r.zones.filter((z) => typeof z.value === 'number');
-    const inside = measured.filter((z) => {
-      const g = grades.get(z.zone.id);
-      return g && (z.value as number) >= g[0] && (z.value as number) <= g[1];
-    });
-    const list = el('ul', 'expected');
+    const as = (which: ReturnType<typeof compare>) =>
+      measured.filter((z) => {
+        const e = expected.find((x) => x.zones.includes(z.zone.id));
+        return e && compare(z.value as number, e) === which;
+      });
+    const less = as('less');
+    const left = r.zones.length - measured.length;
+    const looks = el('ul', 'expected');
     for (const e of expected) {
       const item = el('li');
-      const codes = r.zones.filter((z) => e.zones.includes(z.zone.id)).map((z) => zoneCode(z.zone.label));
+      const codes = codesOf(r.zones.filter((z) => e.zones.includes(z.zone.id)));
+      const grade = `Grado ${inWords(e.grade)}${e.center ? ` en su peor espacio y ${inWords(e.center)} en el centro` : ''}`;
       item.append(
         el('strong', '', codes.length === r.zones.length ? 'Las 12 zonas' : codes.join(', ')),
-        el('span', '', `Grado ${range(e.grade)}. ${e.finding}`),
+        el('span', '', `${grade}. ${e.finding}`),
       );
-      list.append(item);
+      looks.append(item);
     }
     const limits = el('details', 'limits');
     const about = answer.limits[0].toUpperCase() + answer.limits.slice(1);
     limits.append(el('summary', '', 'Límites del modelo'), el('p', '', about));
     body.replaceChildren(
       verdict,
-      el('h3', '', 'Qué lo sostiene'),
+      ...(right ? [] : why),
+      ...(enough ? [] : [el('h3', '', 'Qué falta ver'), el('p', '', proof.missing)]),
+      el('h3', '', 'Qué sostiene el diagnóstico'),
       el('p', '', answer.findings),
+      ...(right ? why : []),
       ...(r.complete ? [total] : []),
       el('h3', '', 'Tus zonas'),
       el(
         'p',
         '',
-        `${inside.length} de ${measured.length} con el grado esperado${r.complete ? '' : `; faltan ${r.zones.length - measured.length} para la suma LUS`}.`,
+        // sin base para el diagnóstico, «1 de 1 con el grado esperado» se leería como un apoyo
+        enough
+          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `; faltan ${left} para la suma LUS` : ''}.`
+          : `Mediste ${measured.length} de ${r.zones.length}.`,
       ),
       this.table(r.zones, true),
+      ...(less.length
+        ? [
+            el(
+              'p',
+              '',
+              `En ${list(codesOf(less))} mediste menos de lo que hay. Una zona vale su peor espacio, y en el centro se ve menos: recórrela entera.`,
+            ),
+          ]
+        : []),
       el('h3', '', 'Qué se espera ver'),
-      list,
+      looks,
       limits,
     );
     foot.replaceChildren();
@@ -171,7 +225,6 @@ export class Conclusion {
   /** Las zonas de cada lado, una tabla por hemitórax: lo medido y, tras responder, lo esperado. */
   private table(zones: readonly ZoneResult[], withExpected: boolean): HTMLElement {
     const host = el('div', 'results');
-    const grades = new Map(this.exam.case.expected.flatMap((e) => e.zones.map((id) => [id, e.grade] as const)));
     const side = (which: Side, name: string) => {
       const table = el('table');
       const head = el('tr');
@@ -190,13 +243,17 @@ export class Conclusion {
         cell.append(gradeChip(value));
         if (value === null) cell.append(el('span', 'sr', 'Sin medir'));
         row.append(th, cell);
-        const g = grades.get(zone.id);
-        if (withExpected && g) {
-          row.append(el('td', '', range(g)));
-          if (typeof value === 'number' && (value < g[0] || value > g[1])) {
-            row.className = 'off';
-            row.title = 'Fuera de lo esperado';
+        const e = withExpected && this.exam.case.expected.find((x) => x.zones.includes(zone.id));
+        if (e) {
+          const goal = el('td', '', range(e.grade));
+          if (e.center) goal.append(el('small', '', `centro ${range(e.center)}`));
+          const how = typeof value === 'number' ? compare(value, e) : 'inside';
+          if (how !== 'inside') {
+            row.className = how;
+            row.title = how === 'off' ? 'Fuera de lo esperado' : 'Es lo que se ve en el centro: falta el peor espacio';
+            goal.append(el('em', '', how === 'off' ? 'revisa' : 'busca más'));
           }
+          row.append(goal);
         }
         table.append(row);
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths } from '../app/mirrorBench';
+import { COLUMN_HALF_MM, MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths } from '../app/mirrorBench';
 
 /**
  * La medida del espejo del diafragma (lus-sim, decisión 37; meta F-T34, que la e2e mide sobre la envolvente de la GPU): con
@@ -58,10 +58,14 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
   it('la columna: el nivel mostrado a ±3 mm de donde la línea recta la encontraría', () => {
     const data = new Float32Array(lines * samples).fill(0.5);
     for (let u = 0; u < lines; u++) data[130 * lines + u] = 50;
-    const c = columnLevel({ lines, samples, data }, [130.5, -1, 130.5, -1], depth, flat);
+    const c = columnLevel({ lines, samples, data }, [100, 100, 100, 100], [130.5, -1, 130.5, -1], depth, flat);
     expect(c.lines).toBe(2);
     expect(c.columnDb).toBeGreaterThan(20);
-    expect(columnLevel({ lines, samples, data }, [-1, -1, -1, -1], depth, flat).columnDb).toBeNaN();
+    expect(columnLevel({ lines, samples, data }, [100, 100, 100, 100], [-1, -1, -1, -1], depth, flat).columnDb).toBeNaN();
+    // pegada al espejo no cuenta: ahí el eco es el del diafragma
+    const near = 130.5 - MIRROR_WINDOW.gapMm - COLUMN_HALF_MM;
+    expect(columnLevel({ lines, samples, data }, [near, 0, near + 0.5, 0], [130.5, -1, 130.5, -1], depth, flat).lines).toBe(1);
+    expect(() => columnLevel({ lines, samples, data }, [100], [130.5, -1, 130.5, -1], depth, flat)).toThrow(RangeError);
   });
 
   it('sin líneas medibles no inventa un número', () => {

@@ -1,6 +1,6 @@
 import { defineParameters } from '../../core/evidence';
 import type { Vec3 } from '../../core/vec3';
-import type { Spine } from '../primitives';
+import { transverseDz, type Spine } from '../primitives';
 import { RIBCAGE, spinousTipZ, vertebraZ } from './ribcage';
 
 /**
@@ -8,8 +8,8 @@ import { RIBCAGE, spinousTipZ, vertebraZ } from './ribcage';
  * cuerpo vertebral) y una caja continua (el arco posterior, de las láminas a las puntas de las apófisis transversas, a 40 mm de
  * la línea media). Aquí las transversas acaban donde las pone la TAC (`transverseTipMm`) y, en la línea media, las apófisis
  * espinosas de T1–T12: una barra de la cara posterior del arco a su punta bajo la piel, que baja de la altura de su cuerpo a la
- * de su punta por la regla de los tres (`spinousTipZ`). Sin las transversas por nivel ni las láminas por separado
- * (`spine-arch-slab`).
+ * de su punta por la regla de los tres (`spinousTipZ`). Desde el 24-12-2026, una transversa por nivel, a la altura del cuerpo de su
+ * vértebra (donde acaba su costilla), con el hueco medido entre dos; las láminas siguen siendo una caja continua (`spine-arch-slab`).
  */
 export const SPINE = defineParameters('anatomy.spine', {
   transverseTipMm: {
@@ -21,7 +21,27 @@ export const SPINE = defineParameters('anatomy.spine', {
     note:
       'Punta de la apófisis transversa a la línea media: la distancia entre las dos puntas en T8, 58,65 ± 5,05 mm en la TAC 3D de ' +
       '20 voluntarios sanos de 25–55 años (Li y cols. 2022, texto completo; T9 57,55, T10 55,20), la mitad; el rango, ± 1 DE. ' +
-      'Las costillas acaban 6 mm por fuera (`buildRibCage`). En VExUS, 40 [SUPUESTO]',
+      'Las costillas llegan a ella y la solapan 2 mm (`COSTOTRANSVERSE_OVERLAP_MM`). En VExUS, 40 [SUPUESTO]',
+  },
+  intertransverseGapMm: {
+    value: 14,
+    unit: 'mm',
+    range: [11.7, 16.7],
+    evidence: 'documentado',
+    sources: ['li-intertransversa-2022'],
+    note:
+      'El hueco entre dos transversas vecinas: 14,2 ± 2,5 mm en T8/9 en la misma TAC (Li y cols.; el rango, ± 1 DE); el mismo en todos ' +
+      'los niveles [EXTRAPOLACIÓN: de T8–T10]. Con el segmento de 23,3 mm, cada transversa mide 9,3 de alto',
+  },
+  laminaHalfWidthMm: {
+    value: 15,
+    unit: 'mm',
+    range: [12, 18],
+    evidence: 'estimado',
+    sources: ['li-intertransversa-2022'],
+    note:
+      'De la línea media al borde lateral de las láminas y el pilar articular, donde nace la transversa [SUPUESTO: NO ENCONTRADO]: su ' +
+      'punta (29,3) menos lo que avanzan hacia fuera sus 23,2 mm de largo (Li y cols.), dirigida hacia atrás unos 50°',
   },
   spinousTipDepthMm: {
     value: 11,
@@ -77,6 +97,12 @@ export function spinousSd(m: Vec3, sp: Pick<Spine, 'x0' | 'archY0'>, s: SpinousS
   return d - s.radius;
 }
 
+/** El gemelo TS vive en `primitives.ts`, con `sdSpine`. */
+export { transverseDz };
+
+/** Media altura (mm) de cada transversa: el segmento menos el hueco entre dos. */
+export const TRANSVERSE_HALF_HEIGHT_MM = 0.5 * (RIBCAGE.params.thoracicSegmentMm.value - SPINE.params.intertransverseGapMm.value);
+
 const f4 = (x: number): string => x.toFixed(4);
 
 /**
@@ -87,6 +113,10 @@ export const SPINE_GLSL = /* glsl */ `
 #define SPINE_SEG_MM ${f4(RIBCAGE.params.thoracicSegmentMm.value)}
 #define SPINOUS_RADIUS_MM ${f4(SPINE.params.spinousRadiusMm.value)}
 #define SPINOUS_SEARCH_MM ${f4(SPINOUS_SEARCH_MM)}
+#define SPINE_LAMINA_MM ${f4(SPINE.params.laminaHalfWidthMm.value)}
+#define SPINE_TP_HALF_MM ${f4(TRANSVERSE_HALF_HEIGHT_MM)}
+// Las transversas, a la altura de su cuerpo, (9,5 − n)·SPINE_SEG_MM (gemelo: transverseDz de primitives.ts)
+float transverseDz(float z) { return abs(fract(z / SPINE_SEG_MM - 9.5 + 0.5) - 0.5) * SPINE_SEG_MM; }
 float spinousSd(vec3 m) {
   float dx = m.x - uSpine.x;
   float oy = max(max(uSpineArch.w - m.y, m.y - uSpineArch.y), 0.0);

@@ -3,7 +3,7 @@ import { defineParameters } from '../core/evidence';
 import { smoothstep, type Vec3 } from '../core/vec3';
 
 /**
- * La superficie del aire que ve una línea (lus-sim, obra «motor de imagen»): lo que la pasada B multiplica en la línea pleural, en su
+ * La superficie del aire que ve una línea (lus-sim, decisión 62): lo que la pasada B multiplica en la línea pleural, en su
  * coherencia (la serie de las líneas A) y en los haces de las trampas, según qué hay delante del aire (tipo de A0, `HitsLine.pleura`):
  *
  *  - 3, la pleura con el pulmón pegado: 1 en todo; donde hay fibrosis, la parte perdida de la línea (`lungFill.ts`) apaga la línea y
@@ -15,33 +15,36 @@ import { smoothstep, type Vec3 } from '../core/vec3';
  */
 export const LUNG_SURFACE = defineParameters('ultrasound.lungSurface', {
   shredLine: {
-    value: 0.7,
+    value: 0.45,
     unit: 'relativa a la línea pleural',
     range: [0.3, 1],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
     note:
       'Eco de la frontera entre el pulmón sin aire y el aireado en un foco de brillo 1: la misma discontinuidad que la pleura, repartida ' +
-      'en facetas que no miran todas al haz [ESTIMACIÓN PROPIA, a la vista]',
+      'en facetas que no miran todas al haz. Con 0,7 los focos iban 2,7–4,9 veces sobre el velo de detrás y el borde era un hilo de ' +
+      'cuentas; en los clips, 1,3–2,4 [ESTIMACIÓN PROPIA, a la vista]',
   },
   shredBeamMin: {
-    value: 0.08,
+    value: 0.25,
     unit: 'relativa a la trampa',
     range: [0, 0.5],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
-    note: 'Reirradiación de las trampas bajo una celda sin foco de la frontera [ESTIMACIÓN PROPIA]',
+    note:
+      'Reirradiación de las trampas bajo una celda sin foco de la frontera: el pulmón de detrás está a medio llenar en todas partes y su ' +
+      'velo no se corta donde el borde no brilla. Más de esto da un velo parejo y lechoso, sin haces sueltos [ESTIMACIÓN PROPIA]',
   },
   shredBeamMax: {
-    value: 1.9,
+    value: 1.5,
     unit: 'relativa a la trampa',
     range: [1, 2.5],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
-    note: 'Lo mismo bajo un foco de brillo 1: el haz que nace en los jirones, tan intenso como una línea B [ESTIMACIÓN PROPIA]',
+    note: 'Lo mismo bajo un foco de brillo 1: el haz que nace en los jirones, algo más que una línea B [ESTIMACIÓN PROPIA]',
   },
   shredThickness: {
-    value: 3,
+    value: 3.6,
     unit: 'relativo a la línea pleural',
     range: [1, 4],
     evidence: 'estimado',
@@ -51,7 +54,7 @@ export const LUNG_SURFACE = defineParameters('ultrasound.lungSurface', {
       'borde se ve grueso y difuso, no como la línea fina de una cara lisa [ESTIMACIÓN PROPIA, a la vista]',
   },
   shardMm: {
-    value: 2.4,
+    value: 3,
     unit: 'mm',
     range: [1.5, 5],
     evidence: 'estimado',
@@ -190,9 +193,9 @@ export function readSurfaceHit(h2: ArrayLike<number>, line: number): SurfaceHit 
 /**
  * GLSL de A0: lo que la pasada B necesita de la superficie del aire, una vez por línea y no en cada muestra (el programa de B ya es
  * grande: con estas cuentas dentro, la GPU de Apple dejaba muestras al azar). Va en los huecos de h2: detrás de una lesión no hay
- * borde de cortina ni ΔL, y dz solo tiene que ser grande.
- *  - tipo 1: dz = ${SURFACE_EDGE_MM} + brillo; ΔL = hondura bajo la pared;
- *  - tipo 2: dz = ${SURFACE_EDGE_MM} + n·(línea); ΔL = n·(lateral), con n la normal de la pared o la cúpula inclinada con el espesor del líquido;
+ * borde de cortina y dz solo tiene que ser grande.
+ *  - tipo 1: dz = ${SURFACE_EDGE_MM} + brillo; .z = hondura bajo la pared;
+ *  - tipo 2: dz = ${SURFACE_EDGE_MM} + n·(línea); .z = n·(lateral), con n la normal de la pared o la cúpula inclinada con el espesor del líquido;
  *  - tipo 3: el tipo lleva sumada la mitad de la pérdida de la línea pleural.
  */
 export const LUNG_SURFACE_HIT_GLSL = /* glsl */ `

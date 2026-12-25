@@ -168,14 +168,15 @@ function aLineEnergy(o: PleuraTwinOut, u: number): number {
 
 beforeAll(() => {
   liver = liverReference(1);
-  // el blanco de la pantalla, 1 dB sobre la línea pleural normal (el preajuste pulmonar)
+  // el blanco de la pantalla, 1 dB sobre la línea pleural normal (el preajuste pulmonar); decisión 69: sobre su punto más
+  // brillante, porque la línea ya no es igual en todas partes y sobre su mediana ese punto recortaría
   const n = normalOf(921);
   const pk = [...Array(LINES - 40).keys()].map((k) => {
     let m = -Infinity;
     for (let r = n.D[k + 20] - 1; r <= n.D[k + 20] + 1; r += 0.05) m = Math.max(m, level(n, k + 20, r));
     return m;
   });
-  white = median(pk) + 1;
+  white = Math.max(...pk) + 1;
 }, 600_000);
 
 describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 51), en cinco realizaciones', () => {
@@ -186,12 +187,14 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
     for (const [i, ts] of SEEDS.entries()) {
       const uc = (LINES >> 1) + CONFIGS[i].du;
       const z = pleuraLateral(thetaOf(uc));
-      const ref = normalOf(ts);
+      // decisión 69: los niveles son respecto a la línea pleural de rugosidad media, no a la del punto donde cae la trampa
+      const even = { evenPleura: true, trapSeed: ts };
+      const ref = twin(even);
       // en el plano (todo el haz): la definición del nivel
-      const forced = twin({ trapSeed: ts, forced: { trapZMm: z, hash: CONFIGS[i].hash } });
+      const forced = twin({ ...even, forced: { trapZMm: z, hash: CONFIGS[i].hash } });
       let best = 0;
       for (let u = uc - 3; u <= uc + 3; u++) best = Math.max(best, excess(forced, ref, u));
-      const dif = twin({ trapSeed: ts, forced: { alveolar: 1 } });
+      const dif = twin({ ...even, forced: { alveolar: 1 } });
       let s = 0;
       for (let u = 30; u < LINES - 30; u++) s += excess(dif, ref, u);
       trap += best;
@@ -215,13 +218,13 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
       expect(med(i, (d) => d.discrete)).toBeGreaterThanOrEqual(2);
       expect(med(i, (d) => d.whiteFraction)).toBeLessThan(0.5);
     }
-    // ≤ 35 %: confluentes en toda la ventana, en cada realización (la meta). Con 45 %, que la meta aún deja a las verticales,
-    // confluentes en todas y la mediana sobre el 90 %. Hasta la decisión del codo se exigía también a cada una (medido 0,91–1,00); con
-    // R_t 0,05 la reverberación bajo la pleura es menor y alguna columna suelta no llega al umbral: 0,90 solo con R_t, 0,91 solo con
-    // la neblina a 0 dB y 0,88–0,99 con las dos
+    // ≤ 35 %: confluentes en toda la ventana, en cada realización (la meta; medido 1,00 en las cinco)
     for (const d of runs[5]) expect(d.confluent && d.whiteFraction > 0.9).toBe(true);
-    expect(runs[4].every((d) => d.confluent)).toBe(true);
-    expect(med(4, (d) => d.whiteFraction)).toBeGreaterThan(0.9);
+    // 45 %: la meta aún deja a las verticales (45–64 %, < 50 % de la ventana). Con el campo difuso a −20 dB de la pleura y sin
+    // caída con la hondura salía ya blanca (0,88–0,99), por exceso de brillo: con la inundación a medias el campo difuso queda
+    // bajo el umbral del contador y se cuentan las líneas (medido 4–7 líneas y 0,21–0,25)
+    expect(med(4, (d) => d.discrete)).toBeGreaterThanOrEqual(med(3, (d) => d.discrete));
+    expect(med(4, (d) => d.whiteFraction)).toBeLessThan(0.5);
     // el número del sitio (con el tope de 10 de la regla) y el blanco crecen al perder aire
     for (let i = 1; i < gases.length; i++) {
       expect(med(i, (d) => Math.min(10, d.count))).toBeGreaterThanOrEqual(med(i - 1, (d) => Math.min(10, d.count)));
@@ -239,14 +242,17 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
     let origin = 0;
     let axis = 0;
     let bottom = 0;
+    const drops: number[] = [];
     for (const ts of SEEDS) {
       const o = twin({ gas: 0.62, trapSeed: ts });
       const n = normalOf(ts);
       for (const u of detect(o).positions) {
         lines++;
         const D = o.D[u];
-        // sobre la pleura la columna es la del pulmón normal; desde ella, la línea B
-        if (Math.abs(level(o, u, D - 3) - level(n, u, D - 3)) < 1 && level(o, u, D + 4) - level(n, u, D + 4) > 15) origin++;
+        // sobre la pleura la columna es la del pulmón normal; desde ella, la línea B: 15 dB sobre la neblina con la trampa a −8 dB
+        // de la pleura, y lo mismo menos lo que ahora sea más tenue
+        const over = 23 + B_LINES.params.trapSourceDb.value;
+        if (Math.abs(level(o, u, D - 3) - level(n, u, D - 3)) < 1 && level(o, u, D + 4) - level(n, u, D + 4) > over) origin++;
         // paralela al haz (radial): su máximo lateral a 10 y a 80 mm bajo la pleura cae en la misma línea (±1: < 0,4°, F-T17 ±2°)
         const peakAt = (tau: number) => {
           let best = u;
@@ -254,14 +260,20 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
           return best;
         };
         if (Math.abs(peakAt(10) - peakAt(80)) <= 1) axis++;
-        // a 114 mm sigue a menos de 8 dB de su nivel junto a la pleura y muy sobre el fondo normal
-        if (level(o, u, D + 8) - level(o, u, DEPTH - 6) < 8 && level(o, u, DEPTH - 6) - level(n, u, DEPTH - 6) > 15) bottom++;
+        // a 114 mm sigue muy sobre el fondo normal, y desde la pleura ha perdido lo que dice la física, ± 8 dB: la caída de la
+        // reirradiación (8,7 dB por ringDownEfoldMm) menos la compensación de referencia (2·0,5 dB/cm/MHz a 2,5 MHz)
+        const net = (DEPTH - 6 - D - 8) * (8.686 / B_LINES.params.ringDownEfoldMm.value - 0.25);
+        const lost = level(o, u, D + 8) - level(o, u, DEPTH - 6);
+        drops.push(lost);
+        if (Math.abs(lost - net) < 8 && level(o, u, DEPTH - 6) - level(n, u, DEPTH - 6) > 15) bottom++;
       }
     }
     expect(lines).toBeGreaterThan(8);
     expect(origin / lines).toBeGreaterThanOrEqual(0.9);
     expect(axis / lines).toBeGreaterThanOrEqual(0.9);
     expect(bottom / lines).toBeGreaterThanOrEqual(0.8);
+    // y pierde brillo con la profundidad (no es una regla de luz): en los clips, el gris del fondo es 0,5–0,66 del de arriba
+    expect(median(drops)).toBeGreaterThan(4);
   }, 900_000);
 
   it('F-T26: el borrado de las líneas A es local (medianas de las cinco realizaciones)', () => {
@@ -282,8 +294,10 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
   it('la pérdida especular: sin reirradiación, la réplica de orden 2 de cada línea cae lo que dicen sus reflexiones (ρ²)', () => {
     const err: number[] = [];
     for (const ts of SEEDS) {
-      const o = twin({ gas: 0.62, trapSeed: ts, noReradiation: true });
-      const n = normalOf(ts);
+      // decisión 69: con la rugosidad media en todas partes, para medir solo ρ²: donde la pleura es más rugosa la réplica es más
+      // débil y la neblina, que no lleva ρ², pesa más en su energía
+      const o = twin({ gas: 0.62, trapSeed: ts, noReradiation: true, evenPleura: true });
+      const n = twin({ evenPleura: true, trapSeed: ts });
       for (let u = 20; u < LINES - 20; u++) {
         if (!(o.eta[u] >= 0.15)) continue;
         const measured = 10 * Math.log10(aLineEnergy(o, u) / aLineEnergy(n, u));

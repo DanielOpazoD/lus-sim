@@ -157,6 +157,8 @@ describe('El cuerpo realista que se publica', () => {
     }
     expect(triangles).toBe(manifest.triangulos);
     expect(triangles).toBeLessThan(200_000);
+    // un triángulo que no es de ningún hueso es una esquirla del generador (una de 12 cm en el cuello, 25-12-2026)
+    expect(manifest.mallas.flatMap((m) => m.piezas.map((p) => p[0]))).not.toContain('sin dueño');
     const sources = new Set(manifest.mallas.flatMap((m) => m.piezas.map((p) => p[1])));
     for (const source of sources) expect(manifest.fuentes[source]?.licencia, source).toMatch(/^(CC BY 4\.0|MIT)$/);
     expect(manifest.fuentes['bodyparts3d'].autoria).toContain('The Database Center for Life Science');

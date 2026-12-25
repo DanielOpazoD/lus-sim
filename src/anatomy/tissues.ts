@@ -253,7 +253,12 @@ export const TISSUES: TissueProps[] = [
   { name: 'sangre', c: 1578, rho: 1050, alpha1: 0.206, b: 1.05, backscatter: 0.008, gas: false, bone: false },
   { name: 'pared portal (periportal)', c: 1586, rho: 1079, alpha1: 0.7, b: 1, backscatter: 2.6, gas: false, bone: false },
   { name: 'pared venosa fina', c: 1586, rho: 1079, alpha1: 0.6, b: 1, backscatter: 0.7, gas: false, bone: false },
-  { name: 'diafragma', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 1.2, gas: false, bone: false },
+  // Diafragma: c, ρ y atenuación, las del músculo (IT'IS). Su retrodispersión no es la del músculo solo: la lámina de 2,5 mm reúne la
+  // pleura diafragmática, el músculo fino o el tendón central y el peritoneo, que a 3,5 MHz no se separan, y se ve ecogénica con
+  // cualquier incidencia; la cara lisa (`DiaphragmLiver`) solo brilla de frente. lus-sim (decisión 73): 4, 12 dB sobre el hígado
+  // [ESTIMADO, sin medida en la base]; con 1,2 el diafragma no se veía entre el hígado y la consolidación ni entre el hígado y el líquido.
+  // En pantalla queda por debajo de la línea pleural
+  { name: 'diafragma', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 4, gas: false, bone: false },
   { name: 'pulmón (gas)', c: 343, rho: 1.16, alpha1: 0.0034, b: 2, backscatter: 0, gas: true, bone: false },
   // Hueso: c y ρ de IT'IS; la atenuación efectiva de una costilla (cortical + esponjosa, con su
   // dispersión) es la de las tablas clínicas, 13–26 dB/cm a 1 MHz (Bushberg, Essential Physics of
@@ -261,14 +266,16 @@ export const TISSUES: TissueProps[] = [
   // tras una costilla y el tejido seguía visible dentro de la sombra (decisión 54).
   { name: 'hueso cortical', c: 3515, rho: 1908, alpha1: 20, b: 1, backscatter: 0.9, gas: false, bone: true },
   // el «resto» del abdomen (asas, mesenterio; la grasa retroperitoneal es un tejido propio desde la decisión 81): el
-  // nivel lo da su textura (decisión 74, `ultrasound/restTexture.ts`), granulosa por los grumos
+  // nivel lo da su textura, granulosa por los grumos. Decisión 68: 0,5 y no 1 (la del hígado y el bazo) [ESTIMADO, sin medida en la
+  // base]: con la misma ecogenicidad, el hígado, el bazo y lo que los rodea eran un solo gris y sus bordes no se leían. Las asas vacías
+  // son pared muscular (hipoecoica) y mesenterio; se baja lo que rodea, no se sube el órgano (la imagen no gana nivel)
   {
     name: 'intestino (pared/contenido)',
     c: 1570,
     rho: 1050,
     alpha1: 0.7,
     b: 1,
-    backscatter: 1.0,
+    backscatter: 0.5,
     gas: false,
     bone: false,
     speckleClump: 0.5,
@@ -330,9 +337,12 @@ export const TISSUES: TissueProps[] = [
   // Retroperitoneo (decisión 81): el psoas y el cuadrado lumbar son músculo estriado (IT'IS, como el de la pared), hipoecoico
   // entre los septos de sus fascículos, que añade `ultrasound/retroTexture.ts`; la grasa retroperitoneal, ecogénica y
   // granulosa como la perirrenal [ESTIMADO]
+  // la retroperitoneal, la del «resto» (decisión 73; antes 0,8 y 1,4): a los dos lados del peritoneo parietal hay la misma grasa, la
+  // del mesenterio y la pararrenal, y la base no da nada que las distinga. Con más, el compartimento se veía por sus bordes rectos, que
+  // son del modelo y no de la anatomía
   { name: 'psoas', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 0.35, gas: false, bone: false },
   { name: 'cuadrado lumbar', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 0.35, gas: false, bone: false },
-  { name: 'grasa retroperitoneal', c: 1450, rho: 920, alpha1: 0.45, b: 1.1, backscatter: 1.4, gas: false, bone: false, speckleClump: 0.8 },
+  { name: 'grasa retroperitoneal', c: 1450, rho: 920, alpha1: 0.45, b: 1.1, backscatter: 0.5, gas: false, bone: false, speckleClump: 0.8 },
   // Miocardio (lus-sim, decisión 18): la base no da sus propiedades acústicas (NO ENCONTRADO); c, ρ y atenuación, las del
   // músculo de IT'IS [ESTIMADO]; retrodispersión de gris medio, menor que la del hígado [ESTIMADO], sin la textura de la
   // pared (las estrías del músculo esquelético)

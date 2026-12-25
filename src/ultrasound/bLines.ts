@@ -13,8 +13,8 @@ import { glslFloat } from './receiver';
  *  - **Vertical y hasta el fondo.** La trampa está en la pleura, a la distancia D de la sonda; lo que emite en el instante
  *    t tras el eco pleural llega como si viniera de D + c·t/2: su eco ocupa, en la línea que la ve, toda la profundidad bajo la
  *    pleura, con la amplitud de su reverberación, e^(−τ/L) a τ = r − D. Atraviesa solo la pared (T(D)), no el pulmón: la TGC,
- *    que compensa la atenuación de un tejido que la señal no cruza, la levanta con la profundidad; con L del orden de la
- *    compensación nominal llega al fondo «sin apagarse» (la definición de consenso), y con menos ganancia distal se acorta.
+ *    que compensa la atenuación de un tejido que la señal no cruza, la levanta con la profundidad; con L algo menor que la
+ *    compensación nominal llega al fondo (la definición de consenso) perdiendo brillo, y con menos ganancia distal se acorta.
  *    Es casi un tono (la trampa resuena en una banda estrecha): un tono de amplitud constante, una
  *    parte que cambia a lo largo de `ringCoherenceMm` y un resto con el grano del moteado; la línea se ve continua, no como una
  *    escalera de trazos.
@@ -27,8 +27,10 @@ import { glslFloat } from './receiver';
  *  - **Borra las líneas A en su columna.** La fracción del haz que entra en las trampas, η = Σ κ·w, deja de reflejarse
  *    especularmente: cada reflexión en la pleura de esa línea vale (1 − η) de la de antes (la línea pleural, sus réplicas y
  *    las copias de la pared). Entre trampas, las líneas A siguen (coexisten, 2026: D1_3).
- *  - **Se mueve con el deslizamiento.** Las trampas están en el mapa del pulmón (el mismo que ancla el deslizamiento): bajan
- *    con él y su reirradiación, sorteada una vez por trampa, viaja con ellas.
+ *  - **Se mueve con el deslizamiento, y titila.** Las trampas están en el mapa del pulmón (el mismo que ancla el deslizamiento): bajan
+ *    con él y su reirradiación, sorteada una vez por trampa, viaja con ellas. Al llenarse, el pulmón se estira y con él los caminos
+ *    de dentro de cada trampa: la suma cambia de fase y la línea B gana y pierde brillo con la respiración (`ringBeatMm`,
+ *    `breathStrainPerMm`); con el pulmón quieto no cambia.
  *  - **Confluencia.** La inundación alveolar (el campo medio de `subpleural.ts`) quita a toda la región una fracción ηa de la
  *    reflexión especular y la reirradia como un campo difuso anclado al pulmón (otra población de fuentes, por debajo de la
  *    resolución): las líneas coalescentes y el pulmón blanco, sin líneas A.
@@ -40,7 +42,7 @@ import { glslFloat } from './receiver';
  */
 export const B_LINES = defineParameters('ultrasound.bLines', {
   ringDownEfoldMm: {
-    value: 35,
+    value: 24,
     unit: 'mm',
     range: [23, 45],
     evidence: 'estimado',
@@ -48,11 +50,13 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     note:
       'Caída de la amplitud de la reirradiación con la profundidad aparente (e-fold). Ostras da un tiempo de reverberación de ' +
       '56 µs con agua y 30 µs con conectivo (B19), 4,3 y 2,3 cm a c/2 (B20), sin verificar su definición; la longitud depende ' +
-      'del acceso frente al volumen de la trampa (Kameda, B17). Con 35 mm (2,5 dB/cm) la línea B de edema sigue a la ' +
-      'compensación de referencia (2·0,5 dB/cm/MHz a 2,5 MHz) y llega al fondo de 10–12 cm (F-T18; consenso 2026, D1_1.1)',
+      'del acceso frente al volumen de la trampa (Kameda, B17). Con 24 mm (3,6 dB/cm) la caída gana en 1,1 dB/cm a la ' +
+      'compensación de referencia (2·0,5 dB/cm/MHz a 2,5 MHz): la línea B llega al fondo de 10–12 cm (F-T18; consenso 2026, ' +
+      'D1_1.1) perdiendo brillo, como en los clips (gris del fondo, 0,5–0,66 del de arriba; tres mediciones). Con 35 mm la ' +
+      'compensación la anulaba y salía una regla de luz de brillo constante',
   },
   trapSourceDb: {
-    value: -8,
+    value: -14,
     unit: 'dB',
     range: [-14, -3],
     evidence: 'estimado',
@@ -60,18 +64,41 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     note:
       'Nivel de la reirradiación de una trampa que capta todo el haz (κ·w = 1), junto a la pleura (τ 2–6 mm), frente a la línea ' +
       'pleural de las líneas vecinas sin trampa, en la envolvente (gemelo de la pleura): «hiperecoica» (2012) y «bien ' +
-      'definida, tipo láser» (Lichtenstein), sin cifra. Se calibra con el banco cuando haya clips con líneas B',
+      'definida, tipo láser» (Lichtenstein), sin cifra. −14 dB la deja entre el tejido y la pleura con los brillos comprimidos ' +
+      '(`greyMap.ts`): la pleura es siempre lo más brillante. Se calibra con el banco cuando haya clips con líneas B',
   },
   alveolarSourceDb: {
-    value: -20,
+    value: -26,
     unit: 'dB',
     range: [-26, -12],
     evidence: 'estimado',
     sources: ['picano-aguapulmonar-2016', 'soldati-porosidad-2014'],
     note:
       'Nivel del campo difuso de la inundación alveolar completa (ηa = 1) junto a la pleura frente a la línea pleural vecina: el ' +
-      '«pulmón blanco» (Picano; Soldati 2014). Calibrado en el gemelo con F-T27: con −20 dB el campo difuso cubre la pantalla ' +
-      'desde f ≈ 0,45 (las coalescentes de Mongodi, 0,36–0,46) y no con 0,50 (verticales que cubren < 50 %)',
+      '«pulmón blanco» (Picano; Soldati 2014). Va 12 dB bajo la trampa que capta todo el haz, como antes, y sigue cumpliendo ' +
+      'F-T27 en el gemelo (confluente con ≤ 35 % de aire, verticales que cubren < 50 % con 0,50)',
+  },
+  breathStrainPerMm: {
+    value: 0.004,
+    unit: '1/mm',
+    range: [0.002, 0.008],
+    evidence: 'derivado',
+    sources: ['traser-diafragma-2021', 'kameda-mecanismos-2022'],
+    note:
+      'Cuánto se alarga el pulmón, y con él los caminos dentro de una trampa, por mm que baja: la base recorre lo que se estira ' +
+      'la altura del pulmón (≈ 25 cm): 1/250. La reirradiación es la suma de muchos caminos y cambia con ellos: su grano se ' +
+      'corre τ·esto por mm y hierve al respirar, más cuanto más hondo; con el pulmón quieto, no cambia',
+  },
+  ringBeatMm: {
+    value: 3.2,
+    unit: 'mm',
+    range: [2, 8],
+    evidence: 'derivado',
+    sources: ['kameda-mecanismos-2022', 'demi-verticales-2022'],
+    note:
+      'Lo que baja el pulmón (mm) para que el tono de una trampa dé una vuelta de fase frente a su parte lenta: el camino medio de ' +
+      'ida y vuelta (2·24 mm) crece 0,19 mm por mm y la longitud de onda a 2,5 MHz es de 0,62 mm. Las dos partes pasan de sumarse a ' +
+      'restarse y la línea B titila con la respiración. Cada trampa gira entre 0,5 y 1,5 veces esto [la dispersión, ESTIMACIÓN PROPIA]',
   },
   ringCoherenceMm: {
     value: 24,
@@ -195,6 +222,7 @@ const float BL_ACCESS = ${glslFloat(TP.septalAccessMm2.value)};
 const float BL_ONSET = ${glslFloat(Math.max(TP.septalOnsetGas.value, TP.alveolarOnsetGas.value))};
 const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
 const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
+const float BL_STRAIN = ${glslFloat(BP.breathStrainPerMm.value)};
 const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
 const vec2 BL_DIFFUSE_W = vec2(${DIFFUSE_WEIGHTS.map(glslFloat).join(', ')});
 vec2 gaussNode(uint h) {
@@ -205,16 +233,16 @@ vec2 gaussNode(uint h) {
 }
 // pesos normalizados entre dos nodos independientes (la varianza no cae a medio camino)
 vec2 nodeWeights(float t) { float f = smoothstep(0.0, 1.0, t); return vec2(1.0 - f, f) * inversesqrt((1.0 - f) * (1.0 - f) + f * f); }
-// la señal de una trampa a un paso de retícula; ringDown suma el tono de la resonancia (|·| = 1, la fase de la trampa), la parte
-// lenta y la granulada
+// la señal de una trampa a un paso de retícula; ringDown suma el tono de la resonancia (|·| = 1, la fase de la trampa, que gira con lo
+// que ha bajado el pulmón, s), la parte lenta y la granulada
 vec2 ringScale(uint h, float x) {
   float k = floor(x);
   uint ki = uint(int(k));
   vec2 w = nodeWeights(x - k);
   return w.x * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT}u))) + w.y * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT + 1}u)));
 }
-vec2 ringDown(uint h, float tau) {
-  float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)};
+vec2 ringDown(uint h, float tau, float s) {
+  float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
   return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringScale(h, tau / BL_RING);
 }
 vec2 diffuseNode(int i, int j, int k, uint seedU) {
@@ -242,7 +270,10 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   if (!lungMayOpen()) return vec4(0.0, 0.0, 1.0, 0.0);
   uint seedU = uint(uSeed * 7.0 + 0.5);
   float u = wallArc(m);
-  float zc = m.z + lungSlideMm(m);
+  float slide = lungSlideMm(m);
+  float zc = m.z + slide;
+  // los caminos de las trampas se alargan con el pulmón: el grano de la reirradiación, a la hondura que tenía en espiración
+  float tr = tau * (1.0 + BL_STRAIN * slide);
   SpQuad q = subpleuralQuad(u, zc);
   // el mapa frente a (lateral, elevación): diferencias de 1 mm del arco; la z, la de la dirección
   vec3 lat = normalize(cross(uElev, dir));
@@ -289,14 +320,14 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
         float kw = kappa0 * c.w * w;
         eta += kw;
         traps += 1.0;
-        if (tau >= 0.0) f += kw * ringDown(h, tau);
+        if (tau >= 0.0) f += kw * ringDown(h, tr, slide);
       }
     }
   }
   eta = min(eta, ${glslFloat(ETA_MAX)});
   float decay = tau >= 0.0 ? exp(-tau / BL_PARAMS.x) : 0.0;
   f *= BL_PARAMS.y * decay;
-  if (alv > 0.0 && tau >= 0.0) f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tau, seedU);
+  if (alv > 0.0 && tau >= 0.0) f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);
   return vec4(f, (1.0 - eta) * (1.0 - alv), traps);
 }
 `;

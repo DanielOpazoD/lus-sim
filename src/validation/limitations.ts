@@ -7,6 +7,7 @@
 export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'normal-acquisition-only',
   'navigator-parametric',
+  'thorax-body-illustrative',
   // anatomía y fisiología
   'left-handed-anatomy-frame',
   'thorax-cylindrical-cage',
@@ -35,9 +36,14 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'respiratory-field-vertical',
   'hf-single-filling-pressure',
   'hf-partial-calibration',
+  'hf-postural-gain',
+  'hf-effusion-not-scored',
   'hf-truth-sweep',
   'hf-protocol-sites',
   'case-healthy-heart',
+  'effusion-simple',
+  'consolidation-simple',
+  'fibrosis-simple',
   // sonda
   'convex-probe-only',
   'probe-compression-kinematic',
@@ -53,6 +59,8 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'blines-gcnr-saturated',
   'blines-detector-static',
   'blines-gain-range',
+  'solid-detector-misses',
+  'lesion-repeat-apple-gpu',
   'pleura-series-same-line',
   'interface-echo-coherent-only',
   'rib-acoustics-simplified',
@@ -63,4 +71,8 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'sector-detector-symmetric',
   'no-sidelobes',
   'harmonic-simplified',
+  // interfaz
+  'ui-chromium-only',
+  'ui-short-landscape',
+  'lus-sum-same-detector',
 ]);

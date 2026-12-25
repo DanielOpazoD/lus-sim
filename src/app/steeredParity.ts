@@ -63,6 +63,7 @@ export function steeredTransmissionTwin(
         },
         roundBias,
         coherence ? { mm: (m) => pre(m, k).boneMm, coherence } : undefined,
+        (e) => grid.contact?.[e] ?? 1,
       ),
   };
 }

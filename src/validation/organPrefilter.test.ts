@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { LIVER_EARLY_OUT_MM, ORGAN_SDF_LIPSCHITZ, liverLobesSd, liverSdf } from '../anatomy/organs/liver';
 import { wallColumnTexel } from '../anatomy/organs/chestWall';
-import { zoaGap } from '../anatomy/organs/lungBorder';
+import { zoaGap, zoaThicknessMm } from '../anatomy/organs/lungBorder';
 import { perirenalDistance, renalImpression } from '../anatomy/organs/kidney';
 import { SPLEEN_NEAR_MARGIN_MM, SPLEEN_X_MIN_MM, spleenSdf } from '../anatomy/organs/spleen';
 import { STOMACH_NEAR_MARGIN_MM, STOMACH_X_MIN_MM, STOMACH_Y_MIN_MM, stomachSdf } from '../anatomy/organs/stomach';
@@ -43,7 +43,9 @@ function fullOrgans(s: AnatomyScene, m: Vec3): ['liver' | 'spleen' | 'stomach' |
   const skin = -torsoDepth(m, s.torso);
   const dSpleen = spleenSdf(m, u, Math.min(dDia, wallSide), skin, inside, s.spleen, renal);
   if (dSpleen < 0) return ['spleen', 0];
-  const dStomach = stomachSdf(m, u, Math.min(dDia, wallSide), skin, s.stomach);
+  // el estómago, bajo el diafragma o la capa de su grosor que sigue bajo su inserción (decisión 68)
+  const parietal = Math.min(dDia, inside - zoaThicknessMm(0));
+  const dStomach = Math.max(stomachSdf(m, u, parietal, skin, s.stomach), -parietal);
   if (dStomach < 0) return ['stomach', 0];
   return [null, Math.min(dLiver, dSpleen, dStomach, perirenal) * ORGAN_SDF_LIPSCHITZ];
 }
@@ -128,6 +130,8 @@ describe('El prefiltro de los órganos no cambia la clasificación (decisiones 3
         const c = s.classify(m, BASELINE_INSTANT);
         const rest = [Tissue.Bowel, Tissue.Psoas, Tissue.QuadratusLumborum, Tissue.RetroperitonealFat];
         fc.pre([Tissue.Liver, Tissue.LiverCapsule, Tissue.Spleen, Tissue.Fluid, Tissue.BowelGas, ...rest].includes(c.tissue));
+        // los tubos (los vasos y, desde la decisión 68, el colon) ganan a los órganos: no pasan por el prefiltro
+        fc.pre(!c.vesselHit);
         checked++;
         const [organ, dOut] = fullOrgans(s, m);
         if (organ === 'liver') expect([Tissue.Liver, Tissue.LiverCapsule]).toContain(c.tissue);

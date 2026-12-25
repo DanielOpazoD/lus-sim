@@ -13,7 +13,7 @@ import {
   CHEST_WALL_TEXELS_PER_COL,
 } from '../anatomy/organs/chestWall';
 import { SUPRACLAVICULAR, fossaColumn, neckLayers, wallPoint } from '../anatomy/organs/supraclavicular';
-import { HILUM_VESSELS, HILUM_VESSEL_COUNT, VESSEL_TABLE_COUNT, type HilumVessel } from '../anatomy/organs/vessels';
+import { ABDOMEN_TUBE_COUNT, HILUM_VESSELS, VESSEL_TABLE_COUNT, type HilumVessel } from '../anatomy/organs/vessels';
 import { wallArc, wallDepths, wallPlaneDepth } from '../anatomy/organs/wall';
 import { probeCenterContent } from '../app/coverage';
 import { probeContact } from '../probe/contact';
@@ -39,7 +39,7 @@ const HABITS = (['average', 'thin', 'obese'] as const).flatMap((build) =>
     return { tag: `${build}/${sex}`, scene: new AnatomyScene({ ...p, habitus: { ...p.habitus, chest: { build, sex } } }) };
   }),
 );
-const sub = (s: AnatomyScene) => s.vessels.slice(HILUM_VESSEL_COUNT);
+const sub = (s: AnatomyScene) => s.vessels.slice(ABDOMEN_TUBE_COUNT);
 /** Fin de espiración (la del medidor de la cobertura). */
 const REST = { phase: 0, volume: 0, volumeRate: 0, pleuralMmHg: 0, abdominalMmHg: 0, diaphragmCaudalMm: 0, diaphragmVelocityMmS: 0 };
 

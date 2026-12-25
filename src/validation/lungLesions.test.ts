@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BRONCHOGRAM, bronchialAdvanceMm, bronchialAir, bronchogramAt } from '../anatomy/organs/bronchogram';
+import { BRONCHI_PER_CELL, BRONCHOGRAM, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
 import {
   BRONCHI_BASE,
+  BRONCHI_CELLS_BASE,
+  BRONCHI_GRID,
   BRONCHI_TEXELS,
   LUNG_FILL,
   lungFillAt,
@@ -11,13 +13,14 @@ import {
 } from '../anatomy/organs/lungFill';
 import { lungBorderAt } from '../anatomy/organs/lungBorder';
 import { LUNG_FILL_BAKE } from '../anatomy/organs/lungFillBake';
+import { tableGas } from '../anatomy/organs/subpleuralTraps';
 import { wallArc } from '../anatomy/organs/wall';
 import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
 import { Tissue } from '../anatomy/tissues';
 import { HeartFailureModel } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
 import type { Vec3 } from '../core/vec3';
-import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES, subpleuralNode } from '../physiology/lungAeration';
+import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES, quadGas, sparedQuad, subpleuralNode, subpleuralQuad } from '../physiology/lungAeration';
 import { LUNG_LESIONS, composeAeration, obliqueFissureMm, regionDistanceMm } from '../physiology/lesionAeration';
 import { hasLesions, validateLesions, type LungLesions } from '../physiology/lungLesions';
 import { clonePatient, defaultPatient } from '../physiology/patientState';
@@ -32,16 +35,23 @@ import {
   surfaceDelta,
   surfaceGains,
 } from '../ultrasound/lungSurface';
-import { FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED, FRAG_TRANS_HITS } from '../ultrasound/shaders/passes.glsl';
+import {
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
+  FRAG_RAWFIELD,
+  FRAG_RAWFIELD_STEERED,
+  FRAG_TRANS_HITS,
+} from '../ultrasound/shaders/passes.glsl';
 import { segmentDb, transmissionHitsLine, type HitsLine } from '../ultrasound/transmission';
 import { EFFUSION, FIBROSIS, LOBAR, SUBPLEURAL, lesionScene, pleuralPoint, rayAt, sceneQuery } from './support/lesionScene';
 
 /**
- * Las lesiones del pulmón (obra «motor de imagen»): el estado del paciente (`physiology/lungLesions.ts`), dónde quedan el líquido y el
+ * Las lesiones del pulmón (decisiones 62 y 63): el estado del paciente (`physiology/lungLesions.ts`), dónde quedan el líquido y el
  * pulmón sin aire (`anatomy/organs/lungFill.ts`), los bronquios con aire (`bronchogram.ts`) y la superficie del aire que encuentra cada
  * línea (`ultrasound/lungSurface.ts`). La igualdad con la GPU, en `e2e/lesiones.spec.ts`.
  */
-const INSPIRED = { ...BASELINE_INSTANT, diaphragmCaudalMm: BRONCHOGRAM.params.quietCaudalMm.value };
+const P = BRONCHOGRAM.params;
+const INSPIRED = { ...BASELINE_INSTANT, diaphragmCaudalMm: P.quietCaudalMm.value };
 const inspired = { ...LOBAR.consolidations![0] };
 
 /** Generador congruencial: puntos repetibles. */
@@ -52,7 +62,7 @@ function lcg(seed: number): () => number {
 
 const hits = (scene: AnatomyScene, u: number, z: number, instant = BASELINE_INSTANT): HitsLine => {
   const { origin, dir } = rayAt(scene, u, z);
-  return transmissionHitsLine(sceneQuery(scene, instant), origin, dir, 120, 160, (t, step) => segmentDb(t, step, 3));
+  return transmissionHitsLine(sceneQuery(scene, instant), origin, dir, 120, 160);
 };
 
 const wallMmAt = (scene: AnatomyScene, u: number, z: number): number => {
@@ -325,27 +335,32 @@ describe('la consolidación', () => {
     expect(surfaceGains(3, 0, 0)).toEqual({ coherence: 1, line: 1, beam: 1 });
     expect(surfaceGains(1, 1.2, 0).coherence).toBe(0);
     expect(surfaceGains(1, 0, 0).line).toBe(0);
-    expect(surfaceGains(1, 1, 0).beam).toBeGreaterThan(1.5);
-    expect(surfaceGains(1, 0, 0).beam).toBeLessThan(0.15);
+    // el haz de un foco, más que el de una trampa de la pleura; entre focos queda el velo del pulmón a medio llenar (en los clips el
+    // velo tras una neumonía es 1,1–2,1 veces el gris de la consolidación, también donde el borde no brilla), muy por debajo
+    expect(surfaceGains(1, 1, 0).beam).toBeGreaterThan(1.3);
+    expect(surfaceGains(1, 0, 0).beam).toBeGreaterThan(0.1);
+    expect(surfaceGains(1, 0, 0).beam).toBeLessThan(0.25 * surfaceGains(1, 1, 0).beam);
     // bajo el líquido la pleura visceral es lisa: refleja si mira a la sonda
     expect(surfaceGains(2, 0, 0, 1).coherence).toBe(1);
     expect(surfaceGains(2, 0, 0, Math.cos(0.35)).coherence).toBeLessThan(0.3);
   });
 
-  it('broncograma: ningún foco en los primeros 5 mm bajo la pleura, y una parte pequeña del resto', () => {
+  it('broncograma: nada en los primeros 5 mm bajo la pleura, y una parte pequeña del resto', () => {
     const near = { on: 0, n: 0 };
     const deep = { on: 0, n: 0 };
     for (const caudal of [0, 15])
       for (let u = -350; u <= -240; u += 3)
-        for (let z = -30; z <= 40; z += 3)
+        for (let z = -30; z <= 40; z += 3) {
+          const { dir } = rayAt(scene, u, z);
           for (let d = 0.5; d < 45; d += 1.5) {
             const m = pleuralPoint(scene, u, z, d);
             if (scene.classify(m, BASELINE_INSTANT).tissue !== Tissue.AirlessLung) continue;
-            const g = bronchogramAt(f, m, wallArc(m, scene.torso), [0, 0, 1], caudal);
+            const g = bronchogramAt(f, m, wallArc(m, scene.torso), dir, [0, 0, 1], caudal);
             const b = d <= 5 ? near : deep;
             b.n++;
-            if (g > 0.3) b.on++;
+            if (Math.max(g[0], g[1]) > 0.3) b.on++;
           }
+        }
     expect(near.n).toBeGreaterThan(2000);
     expect(near.on).toBe(0);
     expect(deep.on / deep.n).toBeGreaterThan(0.02);
@@ -355,65 +370,222 @@ describe('la consolidación', () => {
     expect(plug.data.subarray(BRONCHI_BASE * 4, (BRONCHI_BASE + BRONCHI_TEXELS) * 4).every((x) => x === 0)).toBe(true);
   });
 
-  it('bronquios de 0,6–3 mm de ancho y trazos de 1–7,4 mm', () => {
-    const seen = new Map<string, number>();
+  /** Las ramas con aire que quedan en la tabla: (A, radio, B, hasta dónde llega el aire). */
+  const branchesOf = (fill: typeof f): number[][] => {
+    const seen = new Map<string, number[]>();
     for (let i = 0; i < BRONCHI_TEXELS / 2; i++) {
       const o = (BRONCHI_BASE + 2 * i) * 4;
-      if (f.data[o + 3] > 0) seen.set(f.data.subarray(o, o + 8).join(), f.data[o + 3]);
+      if (fill.data[o + 3] > 0) seen.set(fill.data.subarray(o, o + 8).join(), [...fill.data.subarray(o, o + 8)]);
     }
-    expect(seen.size).toBeGreaterThan(40);
-    for (const r of seen.values()) {
-      expect(2 * r).toBeGreaterThanOrEqual(0.6);
-      expect(2 * r).toBeLessThanOrEqual(3);
-    }
-    // los tramos con aire a lo largo de un camino
-    const runs: number[] = [];
-    let start = NaN;
-    for (let s = 0; s < 4000; s += 0.05) {
-      const on = bronchialAir(s, LUNG_LESIONS.params.bronchialAirFraction.value) > 0.5;
-      if (on && Number.isNaN(start)) start = s;
-      if (!on && !Number.isNaN(start)) {
-        runs.push(s - start);
-        start = NaN;
+    return [...seen.values()];
+  };
+  const median = (v: number[]): number => [...v].sort((a, b) => a - b)[v.length >> 1];
+  /** La tabla con esa sola rama en todas las celdas: lo que devuelve ella, sin las vecinas. */
+  const alone = (b: number[]): typeof f => {
+    const data = f.data.slice();
+    data.set(b, BRONCHI_BASE * 4);
+    for (let c = 0; c < BRONCHI_GRID.NU * BRONCHI_GRID.NZ; c++) data.set([0, 1, 0, 0], (BRONCHI_CELLS_BASE + c) * 4);
+    return { ...f, data };
+  };
+
+  it('el árbol bronquial: cada rama con aire sale de otra con aire, más gruesa, y converge al hilio', () => {
+    const all = branchesOf(f);
+    expect(all.length).toBeGreaterThan(100);
+    const ratio: number[] = [];
+    const angle: number[] = [];
+    const slender: number[] = [];
+    let orphans = 0;
+    for (const b of all) {
+      const L = Math.hypot(b[4] - b[0], b[5] - b[1], b[6] - b[2]);
+      slender.push(L / (2 * b[3]));
+      // la luz visible: de 1,2 mm en las últimas a la de un bronquio segmentario
+      expect(2 * b[3]).toBeGreaterThanOrEqual(1.19);
+      expect(2 * b[3]).toBeLessThanOrEqual(5.21);
+      const mother = all.find((m) => Math.hypot(m[0] - b[4], m[1] - b[5], m[2] - b[6]) < 1e-3);
+      if (!mother) {
+        orphans++;
+        continue;
       }
+      // el aire es continuo hasta el hilio: la madre lo lleva entera
+      expect(mother[7]).toBeLessThan(0);
+      ratio.push(b[3] / mother[3]);
+      const M = Math.hypot(mother[4] - mother[0], mother[5] - mother[1], mother[6] - mother[2]);
+      let c = 0;
+      for (let a = 0; a < 3; a++) c += ((b[a] - b[4 + a]) * (mother[a] - mother[4 + a])) / (L * M);
+      angle.push((Math.acos(Math.min(c, 1)) * 180) / Math.PI);
     }
-    expect(runs.length).toBeGreaterThan(200);
-    expect(Math.min(...runs)).toBeGreaterThan(1);
-    // dos celdas seguidas pueden tocarse
-    expect(runs.filter((x) => x > 7.6).length / runs.length).toBeLessThan(0.05);
+    // sin madre en la tabla: el tronco, y las de una madre fuera del pulmón sin aire o de menos de 2 mm
+    expect(orphans / all.length).toBeLessThan(0.15);
+    expect(Math.max(...ratio)).toBeLessThanOrEqual(1 + 1e-6);
+    // 0,79 por división (Montesantos 2016) y 33° de media entre madre e hija (20–50)
+    expect(Math.abs(median(ratio) - 0.79)).toBeLessThan(0.08);
+    expect(median(angle)).toBeGreaterThan(20);
+    expect(median(angle)).toBeLessThan(50);
+    // ramas, no granos: de largo, varias veces su luz (≈ 3 en las vías grandes; más en las últimas, que aquí resumen varias divisiones)
+    expect(median(slender)).toBeGreaterThan(3);
   });
 
-  it('broncograma dinámico: al inspirar el aire avanza más de 1 mm hacia la periferia (Lichtenstein 2009)', () => {
-    const quiet = bronchialAdvanceMm(BRONCHOGRAM.params.quietCaudalMm.value);
+  it('la tabla de los bronquios no se desborda: caben todos, también en la lesión más grande de un caso', () => {
+    const big = lesionScene({
+      consolidations: [
+        { u: -290, z: 16, radiusUMm: 104, radiusZMm: 66, thicknessMm: 48, lobe: 'lower', bronchialAir: 0.7 },
+        { u: 290, z: 16, radiusUMm: 104, radiusZMm: 66, thicknessMm: 48, lobe: 'lower', bronchialAir: 0.7 },
+      ],
+    }).lungFill.fill;
+    for (const [fill, room] of [
+      [f, 0.7],
+      [big, 1],
+    ] as const) {
+      let used = 0;
+      let most = 0;
+      let full = 0;
+      let cells = 0;
+      for (let c = 0; c < BRONCHI_GRID.NU * BRONCHI_GRID.NZ; c++) {
+        const n = fill.data[(BRONCHI_CELLS_BASE + c) * 4 + 1];
+        used += 2 * n;
+        most = Math.max(most, n);
+        if (n) cells++;
+        if (n === BRONCHI_PER_CELL) full++;
+      }
+      expect(used).toBeLessThan(room * BRONCHI_TEXELS);
+      expect(most).toBeLessThanOrEqual(BRONCHI_PER_CELL);
+      // las celdas llenas (pierden las ramas más finas) son la excepción
+      expect(full / cells).toBeLessThan(0.02);
+    }
+  });
+
+  it('en la imagen salen ramas largas, no trozos: 1–6 por ventana de 3 cm, y las longitudinales, > 4 veces más largas que anchas', () => {
+    // el eco en una rejilla de 0,5 mm con la PSF de la sonda (σ 1 mm de través y 0,4 a lo largo), y sus manchas
+    const NX = 60;
+    const NY = 80;
+    const blur = (src: Float32Array, step: number, sigma: number): Float32Array =>
+      src.map((_, i) => {
+        let a = 0;
+        let w = 0;
+        for (let j = -Math.ceil(3 * sigma); j <= Math.ceil(3 * sigma); j++) {
+          const c = Math.exp((-j * j) / (2 * sigma * sigma));
+          w += c;
+          const q = i + j * step;
+          if (q >= 0 && q < src.length && (step > 1 || Math.floor(q / NX) === Math.floor(i / NX))) a += c * src[q];
+        }
+        return a / w;
+      });
+    const count: number[] = [];
+    const aspect: number[] = [];
+    for (let k = 0; k < 12; k++) {
+      const u = -360 + (k % 4) * 32;
+      const z0 = -25 + Math.floor(k / 4) * 24;
+      const echo = new Float32Array(NX * NY);
+      const inside = new Uint8Array(NX * NY);
+      for (let x = 0; x < NX; x++) {
+        const z = z0 + (x - NX / 2) / 2;
+        const { dir } = rayAt(scene, u, z);
+        const elev: Vec3 = [-dir[1], dir[0], 0];
+        const room = lungFillAt(f, u, z)[0] - 2;
+        for (let y = 0; y < NY; y++) {
+          const h = 5 + y / 2;
+          if (h > room) continue;
+          const m = pleuralPoint(scene, u, z, h);
+          const g = bronchogramAt(f, m, wallArc(m, scene.torso), dir, elev, 0);
+          inside[y * NX + x] = 1;
+          echo[y * NX + x] = P.specularEcho.value * g[0] + (P.wallEcho.value + P.wallFaceEcho.value) * g[1];
+        }
+      }
+      if (inside.reduce((s, x) => s + x, 0) < 1500) continue;
+      const seen = blur(blur(echo, 1, 2), NX, 0.8).map((x, i) => (inside[i] && x > 1.6 ? 1 : 0));
+      let n = 0;
+      for (let i = 0; i < seen.length; i++) {
+        if (!seen[i]) continue;
+        const px: number[] = [];
+        const todo = [i];
+        seen[i] = 0;
+        while (todo.length) {
+          const q = todo.pop()!;
+          px.push(q);
+          for (const d of [1, -1, NX, -NX, NX + 1, NX - 1, 1 - NX, -1 - NX])
+            if (seen[q + d]) {
+              seen[q + d] = 0;
+              todo.push(q + d);
+            }
+        }
+        if (px.length < 8) continue;
+        n++;
+        // ancho: el doble de la distancia al borde en el medio del trazo; largo: el área entre el ancho
+        const blob = new Set(px);
+        const depth = px.map((q) => {
+          let r = 1;
+          while ([r, -r, r * NX, -r * NX].every((d) => blob.has(q + d))) r++;
+          return r;
+        });
+        const w = 2 * depth.sort((a, b) => b - a)[Math.floor(0.1 * depth.length)] - 1;
+        if (px.length / w > 8) aspect.push(px.length / (w * w));
+      }
+      count.push(n);
+    }
+    expect(count.length).toBeGreaterThan(8);
+    expect(median(count)).toBeGreaterThanOrEqual(1);
+    expect(median(count)).toBeLessThanOrEqual(6);
+    expect(aspect.length).toBeGreaterThan(10);
+    expect(median(aspect)).toBeGreaterThan(4);
+  });
+
+  it('la cara de una rama brilla de frente al haz; la que corre con él queda en su pared, más tenue', () => {
+    const b = branchesOf(f).find((x) => x[7] < 0 && Math.hypot(x[4] - x[0], x[5] - x[1], x[6] - x[2]) > 12)!;
+    const L = Math.hypot(b[4] - b[0], b[5] - b[1], b[6] - b[2]);
+    const e: Vec3 = [(b[4] - b[0]) / L, (b[5] - b[1]) / L, (b[6] - b[2]) / L];
+    const side: Vec3 = [-e[1] / Math.hypot(e[0], e[1]), e[0] / Math.hypot(e[0], e[1]), 0];
+    const elev: Vec3 = [side[1] * e[2] - side[2] * e[1], side[2] * e[0] - side[0] * e[2], side[0] * e[1] - side[1] * e[0]];
+    const one = alone(b);
+    const peak = (deg: number): Vec3 => {
+      const c = Math.cos((deg * Math.PI) / 180);
+      const s = Math.sin((deg * Math.PI) / 180);
+      const d: Vec3 = [e[0] * c + side[0] * s, e[1] * c + side[1] * s, e[2] * c + side[2] * s];
+      const most: Vec3 = [0, 0, 0];
+      for (let t = -3; t <= 3; t += 0.1) {
+        const q: Vec3 = [0, 1, 2].map((a) => b[a] + 0.5 * L * e[a] + t * side[a]) as Vec3;
+        const g = bronchogramAt(one, q, wallArc(q, scene.torso), d, elev, 0);
+        for (let a = 0; a < 3; a++) most[a] = Math.max(most[a], g[a]);
+      }
+      return most;
+    };
+    const [front, oblique, along] = [90, 45, 5].map(peak);
+    expect(front[0]).toBeGreaterThan(0.6);
+    expect(oblique[0]).toBeLessThan(0.15 * front[0]);
+    expect(along[0]).toBeLessThan(0.01);
+    expect(along[1]).toBeGreaterThan(0.6);
+    expect(front[2]).toBeGreaterThan(0.5);
+    expect(along[2]).toBeLessThan(0.01);
+    expect(P.wallFaceEcho.value).toBeLessThan(P.specularEcho.value);
+  });
+
+  it('broncograma dinámico: al inspirar el aire avanza 1–5 mm hacia la periferia (Lichtenstein 2009)', () => {
+    const quiet = bronchialAdvanceMm(P.quietCaudalMm.value);
     expect(bronchialAdvanceMm(0)).toBe(0);
     expect(quiet).toBeGreaterThan(1);
-    expect(bronchialAdvanceMm(80)).toBe(BRONCHOGRAM.params.maxAdvanceMm.value);
-    // a lo largo de un bronquio (A, la punta periférica; B, el hilio), el patrón de la inspiración es el de la espiración
-    // corrido hacia A
-    let best = 0;
-    let bestLag = 0;
-    const lagOf = (o: number, lag: number): number => {
-      const a: Vec3 = [f.data[o], f.data[o + 1], f.data[o + 2]];
-      const d: Vec3 = [f.data[o + 4] - a[0], f.data[o + 5] - a[1], f.data[o + 6] - a[2]];
-      const L = Math.hypot(...d);
-      let s = 0;
-      for (let t = 5; t < L - 5; t += 0.5) {
-        const at = (x: number, caudal: number): number => {
-          const q: Vec3 = [a[0] + (d[0] * x) / L, a[1] + (d[1] * x) / L, a[2] + (d[2] * x) / L];
-          return bronchogramAt(f, q, wallArc(q, scene.torso), [0, 0, 1], caudal);
-        };
-        s += at(t, 15) > 0.5 && at(t + lag, 0) > 0.5 ? 1 : 0;
-      }
-      return s;
-    };
-    const used = [...Array(BRONCHI_TEXELS / 2).keys()].map((i) => (BRONCHI_BASE + 2 * i) * 4).filter((o) => f.data[o + 3] > 0);
-    for (let lag = -6; lag <= 6; lag += 0.5) {
-      let s = 0;
-      for (let k = 0; k < used.length; k += 9) s += lagOf(used[k], lag);
-      if (s > best) [best, bestLag] = [s, lag];
+    expect(bronchialAdvanceMm(80)).toBe(P.maxAdvanceMm.value);
+    // en una rama a medio llenar, el frente (donde el aire llega a la mitad) se corre hacia la punta periférica
+    const moved: number[] = [];
+    for (const b of branchesOf(f)) {
+      const L = Math.hypot(b[4] - b[0], b[5] - b[1], b[6] - b[2]);
+      if (b[7] < quiet + 1 || L - b[7] < 2) continue;
+      const e: Vec3 = [(b[4] - b[0]) / L, (b[5] - b[1]) / L, (b[6] - b[2]) / L];
+      const side: Vec3 = [-e[1] / Math.hypot(e[0], e[1]), e[0] / Math.hypot(e[0], e[1]), 0];
+      const elev: Vec3 = [side[1] * e[2] - side[2] * e[1], side[2] * e[0] - side[0] * e[2], side[0] * e[1] - side[1] * e[0]];
+      const one = alone(b);
+      const front = (caudal: number): number => {
+        for (let s = 0; s < L; s += 0.1) {
+          const q: Vec3 = [0, 1, 2].map((a) => b[a] + s * e[a] - 0.5 * b[3] * side[a]) as Vec3;
+          if (bronchogramAt(one, q, wallArc(q, scene.torso), side, elev, caudal)[1] > 0.45) return s;
+        }
+        return NaN;
+      };
+      const d = front(0) - front(P.quietCaudalMm.value);
+      if (Number.isFinite(d)) moved.push(d);
     }
-    expect(best).toBeGreaterThan(50);
-    expect(Math.abs(bestLag - quiet)).toBeLessThanOrEqual(0.5);
+    expect(moved.length).toBeGreaterThan(15);
+    // el brillo ondula (el moco): cada frente se lee con ± 1 mm, y la mediana es el avance
+    expect(Math.min(...moved)).toBeGreaterThan(1);
+    expect(Math.abs(median(moved) - quiet)).toBeLessThan(0.3);
   });
 
   it('va anclada al pulmón: baja con él al inspirar', () => {
@@ -657,17 +829,46 @@ describe('la fibrosis', () => {
     const wet = composeAeration({ gas: new Array<number>(SUBPLEURAL_NODES).fill(0.7) }, FIBROSIS)!;
     const dry = composeAeration(undefined, FIBROSIS)!;
     let diseased = 0;
-    let spared = 0;
     for (let i = 0; i < SUBPLEURAL_NODES; i++) {
       const { u, z } = subpleuralNode(i);
+      // el gas de las zonas respetadas, el que habría sin la fibrosis (este sí, con el agua)
+      expect(dry.spared![i]).toBe(0.8);
+      expect(wet.spared![i]).toBe(0.7);
       if (regionDistanceMm(r, u, z) > -20) continue;
-      if (dry.gas[i] < 0.69) {
-        diseased++;
-        expect(wet.gas[i]).toBeCloseTo(dry.gas[i], 12);
-      } else spared++;
+      // dentro de la zona, ningún nodo (35 × 40 mm: más que una ventana) queda normal entero
+      expect(dry.gas[i]).toBeLessThan(0.69);
+      diseased++;
+      expect(wet.gas[i]).toBeCloseTo(dry.gas[i], 12);
     }
     expect(diseased).toBeGreaterThan(5);
-    expect(spared).toBeGreaterThan(0);
+    // y sin fibrosis no hay nada que repartir
+    expect(composeAeration(undefined, LOBAR)!.spared).toBeUndefined();
+  });
+
+  it('el respeto es parcheado: en una ventana de 2 cm casi siempre hay pulmón enfermo, y a menudo también sano; la media es la de la región', () => {
+    const table = scene.subpleural.table;
+    const gas = tableGas(table);
+    const around = tableGas(table, 1);
+    const at = (u: number, z: number): number =>
+      quadGas(sparedQuad(subpleuralQuad(gas, u, z), subpleuralQuad(around, u, z), lungFillAt(f, u, z)[3]), u, z);
+    const all: number[] = [];
+    const windows = { n: 0, normal: 0, mixed: 0 };
+    for (let u = -400; u <= -260; u += 5)
+      for (let z = -40; z <= 50; z += 5) {
+        const v = Array.from({ length: 21 }, (_, i) => at(u, z + i));
+        all.push(...v);
+        windows.n++;
+        if (Math.min(...v) > 0.7) windows.normal++;
+        else if (Math.max(...v) > 0.7) windows.mixed++;
+      }
+    const tag = JSON.stringify(windows);
+    expect(windows.normal / windows.n, tag).toBeLessThan(0.07);
+    expect(windows.mixed / windows.n, tag).toBeGreaterThan(0.25);
+    // zonas normales y zonas con mucho menos gas que la media
+    expect(all.filter((g) => g > 0.7).length / all.length).toBeGreaterThan(0.08);
+    expect(all.filter((g) => g < 0.52).length / all.length).toBeGreaterThan(0.15);
+    // el reparto no cambia la fracción de gas de la región
+    expect(Math.abs(all.reduce((a, b) => a + b, 0) / all.length - FIBROSIS.fibrosis![0].gas)).toBeLessThan(0.03);
   });
 
   it('A0: la pleura sigue siendo la superficie (tipo 3) salvo donde hay una consolidación milimétrica', () => {
@@ -732,15 +933,14 @@ describe('lo que A0 publica y B lee', () => {
   it('la GLSL: A0 publica la superficie una vez por línea y las dos miradas de B la leen con las mismas funciones', () => {
     expect(FRAG_TRANS_HITS).toContain('h2 = surfaceHit(h2, pleuraKind, toMaterial(origin + dir0 * pleuraD), lineTheta(vUv.x));');
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED]) {
-      for (const line of [
-        'float kind = surfaceKind(h2);',
-        'vec3 surf = curtain ? lungSurface(h2, kind, cosI) : vec3(1.0);',
-        'if (c.tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m));',
-      ])
+      for (const line of ['float kind = surfaceKind(h2);', 'vec3 surf = curtain ? lungSurface(h2, kind, cosI) : vec3(1.0);'])
         expect(src, line).toContain(line);
       // la superficie no se vuelve a calcular en cada muestra: el programa de B no tiene margen (lungSurface.ts)
       expect(src).not.toContain('vec4 surfaceHit(');
     }
+    // el pulmón sin aire y sus bronquios, con el campo del medio ya completo (B1, `medium.ts`)
+    for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED])
+      expect(src).toContain('if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);');
     expect(LUNG_FILL.params.fluidSlope.value).toBeGreaterThan(0);
   });
 });

@@ -4,6 +4,7 @@ import {
   protocolById,
   SITE_CAP,
   siteKey,
+  sitePositive,
   siteReadable,
   siteScore,
   type Protocol,
@@ -13,7 +14,7 @@ import {
   type Zone,
   type ZoneResult,
 } from '../lus/protocols';
-import { HeartFailureModel, measureHere, measureProtocol } from './heartFailure';
+import { HeartFailureModel, measureHere, measureProtocol, nearestSite } from './heartFailure';
 import { nearestZone, offsetText } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
@@ -30,16 +31,24 @@ export interface ExamReading {
   readonly next: Zone | null;
 }
 
+/** Las 12 zonas del puntaje LUS: con ellas se concluye, mida lo que mida el docente. */
+const LUS12 = protocolById('lus12');
+
 const NaNsafe = (n: number | undefined): number => (n !== undefined && Number.isFinite(n) ? n : 0);
-/** Lo peor de dos clips del mismo sitio. */
-function worse(a: SiteObservation | undefined, b: SiteObservation): SiteObservation {
+/**
+ * Lo peor de dos clips del mismo sitio: el mayor conteo, que es lo que suman los protocolos que cuentan, y un grado que es siempre el del
+ * peor de los dos. Por eso la proporción de pleura es la de ese clip: con la mayor de cada lado, uno de 2 líneas en el 72 % de una
+ * ventana estrecha (grado 0) y otro de 6 en el 44 % (grado 1) daban un 2 que ninguno tuvo.
+ */
+export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteObservation {
   if (!a) return b;
   const read = Number.isFinite(a.count) || Number.isFinite(b.count);
+  const [ga, gb] = [siteScore(a), siteScore(b)];
   return {
     count: read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN,
     ...(read ? {} : { unread: b.unread }),
     confluent: a.confluent || b.confluent,
-    coverage: Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)),
+    coverage: ga === gb ? Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)) : NaNsafe((ga > gb ? a : b).coverage),
     consolidation: !!a.consolidation || !!b.consolidation,
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
@@ -64,23 +73,39 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }
 
+/**
+ * ¿Puede haber hígado o bazo contra la pared en esta zona? En las de arriba (por delante hasta el 3.er espacio, de lado hasta el 4.º y por
+ * detrás hasta el 6.º) no llegan: la cúpula queda más abajo, y los primeros milímetros tras la pared son de pulmón.
+ */
+const organBehind = (z: Pick<Zone, 'id' | 'sites'>): boolean => !z.id.endsWith('-sup') && z.sites.some((s) => s.ics > 3);
+
 /** Por qué no se pudo leer un clip y qué hacer: no es un 0. */
-export function describeUnread(o: SiteObservation, side: Zone['side']): { finding: string; detail: string } {
-  const organ = side === 'right' ? 'hígado' : 'bazo';
+export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side' | 'sites'>): { finding: string; detail: string } {
+  const organ = zone.side === 'right' ? 'hígado' : 'bazo';
   switch (o.unread) {
     case 'dark':
-      return { finding: 'No se puede leer', detail: 'La imagen está casi negra: sube la ganancia y mide de nuevo.' };
+      return { finding: 'Imagen casi negra', detail: 'No se distingue la pleura: sube la ganancia y mide de nuevo.' };
     case 'noPleura':
       return { finding: 'No se ve la pleura', detail: 'Hay hueso delante: lleva la sonda a un espacio entre costillas.' };
     case 'oblique':
       return { finding: 'Sonda muy inclinada', detail: 'De lado, el pulmón imita un tejido: enderézala y mide de nuevo.' };
+    case 'depth':
+      return { finding: 'Falta profundidad', detail: 'No cabe lo que hay bajo la pleura: sube la profundidad y mide de nuevo.' };
+    case 'effusion':
+      return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':
-      return {
-        finding: `Tejido: ¿pulmón o ${organ}?`,
-        detail: `Sin aire dentro no se distinguen. Busca el diafragma: el pulmón queda por encima y el ${organ}, por debajo.`,
-      };
+      // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
+      return organBehind(zone)
+        ? {
+            finding: `Tejido: ¿pulmón o ${organ}?`,
+            detail: 'Sin aire dentro se ven igual. Busca el diafragma: el pulmón queda de él hacia la cabeza.',
+          }
+        : {
+            finding: 'Tejido: ¿pulmón sin aire?',
+            detail: `Tan arriba no llega el ${organ}. Mueve un poco la sonda hasta ver aire dentro y mide de nuevo.`,
+          };
     default:
-      return { finding: 'No se puede leer', detail: 'Ganancia demasiado alta para contar líneas B: bájala y mide de nuevo.' };
+      return { finding: 'Imagen demasiado clara', detail: 'Así no se cuentan las líneas B: baja la ganancia y mide de nuevo.' };
   }
 }
 
@@ -91,8 +116,13 @@ export function describeUnread(o: SiteObservation, side: Zone['side']): { findin
 export class Exam {
   readonly water: HeartFailureModel;
   protocol: Protocol = protocolById('lus12');
-  /** Lo que el alumno midió en cada sitio: el peor de sus clips que se pudieron contar. */
+  /** Lo que el alumno midió en cada sitio del protocolo: el peor de sus clips que se pudieron contar. */
   readonly student = new Map<string, SiteObservation>();
+  /**
+   * Los mismos clips en el sitio de las 12 zonas donde estaba la sonda. Las zonas de los demás protocolos abarcan otra piel (la axilar anterior
+   * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
+   */
+  private readonly onTwelve = new Map<string, SiteObservation>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
 
@@ -129,6 +159,7 @@ export class Exam {
 
   clear(): void {
     this.student.clear();
+    this.onTwelve.clear();
     this.truth = null;
     this.publish(null);
   }
@@ -145,6 +176,11 @@ export class Exam {
 
   result(): ProtocolResult {
     return evaluateProtocol(this.protocol, this.student);
+  }
+
+  /** Lo medido en las 12 zonas, sea cual sea el protocolo que puso el docente: es lo que lee la conclusión. */
+  lusResult(): ProtocolResult {
+    return evaluateProtocol(LUS12, this.onTwelve);
   }
 
   truthResult(): ProtocolResult | null {
@@ -165,16 +201,30 @@ export class Exam {
     const zone = this.protocol.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
     const observation = m.observation;
     const reading = { zone, observation, value: null, next: null };
-    if (!observation.consolidation && !siteReadable(observation)) {
+    const unread = !observation.consolidation && !siteReadable(observation);
+    const counts = this.protocol.value !== 'score';
+    // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
+    if (unread && !(counts && observation.effusion)) {
       this.publish(zone.id);
-      return { ...reading, status: 'unreadable', ...describeUnread(observation, zone.side) };
+      return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
     this.student.set(key, worse(this.student.get(key), observation));
+    const twelve = unread ? null : nearestSite(this.sim(), LUS12);
+    if (twelve) this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
-    return { ...reading, status: 'measured', value, next, ...describeSite(observation) };
+    const { finding, detail } = unread ? describeUnread(observation, zone) : describeSite(observation);
+    const uncounted = counts && observation.consolidation && !sitePositive(observation);
+    return {
+      ...reading,
+      status: 'measured',
+      value,
+      next,
+      finding,
+      detail: uncounted ? `${detail} · este protocolo no cuenta la consolidación` : detail,
+    };
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */

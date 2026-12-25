@@ -3,7 +3,7 @@ import type { Simulator } from './simulator';
 import { Interface, isRibInterface } from '../anatomy/interfaces';
 import { ribCenterDepth, ribLineArc, ribTableZ } from '../anatomy/organs/ribcage';
 import { wallArc, wallTotalMm } from '../anatomy/organs/wall';
-import { HEART } from '../anatomy/organs/heart';
+import { HEART, heartVoxelBoundMm } from '../anatomy/organs/heart';
 import { lungBorderAt } from '../anatomy/organs/lungBorder';
 import { torsoSkinPoint } from '../anatomy/primitives';
 import { thoraxLinePhi, type ThoraxLine } from '../anatomy/thoraxLines';
@@ -153,10 +153,18 @@ export interface VolumeEquivalenceReport {
   boundaryDistanceMaxErr: number;
   boundaryWorst: string;
   /**
-   * Lo mismo dentro de la esfera del volumen del corazón de EchoTwin (lus-sim, decisión 49): su distancia se guarda en décimas de
-   * mm, y un redondeo en el borde de una décima (float32 en la GPU, float64 en la CPU) la cambia en una.
+   * Lo mismo dentro del volumen del corazón de EchoTwin (lus-sim, decisión 49), sin contar los saltos de un escalón entero
+   * (`boundaryHeartSteps`).
    */
   boundaryDistanceMaxErrHeart: number;
+  /** Puntos comparados dentro del volumen del corazón. */
+  heartVolumePoints: number;
+  /**
+   * De ellos, los que difieren justo en un escalón de la distancia del vóxel (`heartVoxelBoundMm`): la distancia se guarda en medios
+   * milímetros (decisión 53) y en un vóxel cuyo centro cae en el medio de dos escalones el redondeo de float32 al hornear en la GPU
+   * elige el otro que float64 en la CPU.
+   */
+  boundaryHeartSteps: number;
   /** Puntos interiores donde la distancia al borde de la CPU no es continua (`boundaryStable`) y no se compara. */
   boundaryUnstable: number;
   /** Puntos interiores por tejido (en la CPU), para ver que la prueba tiene dientes. */
@@ -211,8 +219,12 @@ export function volumeEquivalence(
   const apexMinZ = sim.scene.chestWall.apexMinZ;
   let bdMax = 0;
   let bdMaxHeart = 0;
+  let heartPoints = 0;
+  let heartSteps = 0;
   let bdWorst = '';
   const vol = sim.scene.heart.cardiac?.vol;
+  // los escalones de la distancia del vóxel: de `dq` − 1 a `dq` medios milímetros, con su tope
+  const steps = vol ? [1, 2, 3, 4, 5, 6, 7].map((dq) => heartVoxelBoundMm(dq, vol.voxelMm) - heartVoxelBoundMm(dq - 1, vol.voxelMm)) : [];
   // dentro de la rejilla del volumen (no de su esfera, que abarca pulmón, pared y cúpula)
   const inHeartVolume = (m: readonly number[]) => {
     if (!vol) return false;
@@ -235,8 +247,11 @@ export function volumeEquivalence(
     if (cpuTissue === gpu.tissue[i]) {
       same++;
       const e = bdComparable ? Math.abs(Math.min(gpu.bd[i], BOUNDARY_RELEVANT_MM) - Math.min(q.boundaryDistance, BOUNDARY_RELEVANT_MM)) : 0;
-      if (inHeartVolume(q.material)) bdMaxHeart = Math.max(bdMaxHeart, e);
-      else if (e > bdMax) {
+      if (inHeartVolume(q.material)) {
+        heartPoints++;
+        if (steps.some((s) => s > 0.01 && Math.abs(e - s) < 0.001)) heartSteps++;
+        else bdMaxHeart = Math.max(bdMaxHeart, e);
+      } else if (e > bdMax) {
         bdMax = e;
         bdWorst = `${Tissue[q.tissue]} en (${p.map((x) => x.toFixed(1)).join(', ')}): CPU ${q.boundaryDistance.toFixed(4)}, GPU ${gpu.bd[i].toFixed(4)} mm`;
       }
@@ -271,6 +286,8 @@ export function volumeEquivalence(
       .join('; '),
     boundaryDistanceMaxErr: bdMax,
     boundaryDistanceMaxErrHeart: bdMaxHeart,
+    heartVolumePoints: heartPoints,
+    boundaryHeartSteps: heartSteps,
     boundaryWorst: bdWorst,
     boundaryUnstable: bdUnstable,
     byTissue,
@@ -733,8 +750,12 @@ export interface RibEndsReport {
   normalWorst: string;
 }
 
-/** Desplazamientos de las nubes (mm): a lo largo de la costilla (|u|), en altura y en profundidad radial. */
-const RIB_END_DU = [-3, -1, 0, 1, 3];
+/**
+ * Desplazamientos de las nubes (mm): a lo largo de la costilla (|u|), en altura y en profundidad radial. A lo largo, a los dos lados
+ * del corte y a `RIB_END_MARGIN_MM` de él: justo en él decide el redondeo de float32, y desde el 24-12-2026 el corte posterior cae
+ * dentro de la transversa, donde los dos huesos se tocan y ninguno dibuja una cara que lo delate (`faceStable`).
+ */
+const RIB_END_DU = [-3, -1, -0.05, 0.05, 1, 3];
 const RIB_END_DZ = [-9, -7.4, -6, -3, 0, 3, 6, 7.4, 9];
 const RIB_END_DD = [-3.5, -2.2, -1, 0, 1, 2.2, 3.5];
 /** Distancia mínima al borde del tejido (mm) de los puntos que se comparan: lejos del redondeo de float32. */

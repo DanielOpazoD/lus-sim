@@ -9,7 +9,7 @@ conservan su identificador (decisiones 10 y 11).
 
 - **Adquisición normal, alcance docente inicial** (`normal-acquisition-only`, decisión 23): modo B con un adulto
   sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a la cadencia del reloj (decisión 54: hasta 250 columnas/s, no la frecuencia de repetición de pulsos de un ecógrafo) y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
-  un solo caso con enfermedad (decisión 58) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
+  tres casos con enfermedad (decisiones 58 y 66: edema, neumonía y fibrosis) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
   —BLUE superior, BLUE inferior, frénico y PLAPS— y los tres paravertebrales, en los dos hemitórax) se sitúan con las manos del
   avatar promedio: no siguen a las variantes de hábito, sexo o edad, son el sitio donde empezar y no una garantía de obtener la
   ventana correcta, y en qué espacio intercostal caen lo da la parrilla del modelo (ninguna fuente lo mide). Cambiar la profundidad inicia un
@@ -17,11 +17,9 @@ conservan su identificador (decisiones 10 y 11).
   entre profundidades diferentes.
 - **Navegador paramétrico** (`navigator-parametric`, decisión 23): muestra la superficie y referencias que utiliza
   el motor, con las simplificaciones de `thorax-cylindrical-cage`. No es un atlas segmentado ni amplía la cobertura
-  posterior permitida por la posición del paciente (decisión 33: sentado, toda la espalda). Desde la decisión 25, un maniquí procedural añade cabeza, hombros,
-  brazos y terminación abdominal no explorables; desde la decisión 48, con los brazos arriba y las manos detrás de la cabeza. La piel funcional conserva la elipse acústica y muestra
-  el contacto del cuadro por la deformación existente; entre vértices es una aproximación teselada.
-  Las costillas opcionales permanecen como guía en reposo (desde la decisión 33, con las clavículas y las escápulas del
-  modelo, de otro tono). La carcasa y cable son contexto de interfaz,
+  posterior permitida por la posición del paciente (decisión 33: sentado, toda la espalda). Desde la decisión 60 lo que se ve es un cuerpo ilustrado, con sus propias
+  limitaciones (`thorax-body-illustrative`). La piel funcional conserva la elipse acústica; la que se ve es esa elipse más una altura
+  esculpida, y la sonda se apoya en ella. La carcasa y el cable son contexto de interfaz,
   no nuevos transductores ni una simulación mecánica del cable. La lente y el plano se calculan con la
   geometría activa y el marco efectivo de la adquisición. La cuerda activa derivada es 67,10 mm frente
   al ancho nominal de 62 mm: se documenta, no se concilia cambiando la física por estética.
@@ -267,22 +265,28 @@ conservan su identificador (decisiones 10 y 11).
   TAC sentada que en la de supino, Yamada y cols.) y el diafragma baja (en supino queda más craneal, Traser y cols., RM
   dinámica de 3 cantantes); cuánto baja el borde posterior del pulmón, NO ENCONTRADO. La pared de la espalda no cambia en
   la ecografía sentado frente a en prono (Wada y cols., 18 varones). La escápula, de pie según Cooperstein; sentado, NO
-  ENCONTRADO como comparación directa. En la interfaz (decisión 33) la posición se elige en Ajustes → Paciente (las tarjetas de la
-  espalda se quitaron en la decisión 47); el maniquí del navegador 3D no cambia de postura (sigue erguido, desde la decisión 48
-  con los brazos arriba, aunque la escápula del modelo es la de los brazos a los lados: `arms-raised-anatomy`) y los brazos no
-  se cruzan para abrir la espalda.
-- **Los brazos arriba son solo del maniquí** (`arms-raised-anatomy`, decisión 48): el navegador 3D muestra los brazos arriba con
-  las manos detrás de la cabeza (abducción ≈ 163°, elección de autoría), para que los brazos no estorben la sonda en la pared
-  lateral, como pide la técnica en supino [@koenig-respiratoria-2020], pero
-  la anatomía es la de los brazos a los lados. Con el brazo elevado la escápula rota hacia arriba ≈ 50° (McClure y cols.) y, con
+  ENCONTRADO como comparación directa. En la interfaz la posición se elige junto al tórax o en Ajustes, y al tocar una
+  zona posterior el paciente se sienta (decisión 59). Lo que sí sigue a la posición es el agua del pulmón y el líquido pleural (decisiones 63
+  y 65). El cuerpo del tórax 3D no cambia de postura: sigue erguido y con los brazos arriba (`arms-raised-anatomy`), y los brazos no se
+  cruzan para abrir la espalda.
+- **Los brazos arriba son solo del cuerpo que se ve** (`arms-raised-anatomy`, decisiones 48 y 60): el tórax 3D muestra los brazos
+  levantados, como pide la técnica en supino para que no estorben en la pared lateral [@koenig-respiratoria-2020], pero la anatomía que
+  forma la imagen es la de los brazos a los lados. Con el brazo elevado la escápula rota hacia arriba ≈ 50° (McClure y cols.) y, con
   la mano sobre la cabeza, su borde vertebral sigue aprox. la cisura oblicua (Gray): la lámina sube hacia la axila y podría
   quedar bajo la sonda en la axilar posterior alta, lo que el modelo no hace (su escápula, la de `scapula-plate`, no pasa de la
-  escapular). La piel y los músculos de la axila no se estiran ni adelgazan con el brazo (cuánto, sin medida en la base), y el
-  tronco no tiene hombro: por encima de la 1.ª costilla de las axilares (z 172,8 en la media) la sonda se apoya, hasta el tope
-  de z 225, en la pared genérica del cilindro, donde en el paciente están el contenido de la axila y la cabeza del húmero
-  (`thorax-cylindrical-cage`). La fosa supraclavicular es la piel del cilindro, sin su depresión: sobre el vértice (z 223,3),
-  inclinada 40° hacia los pies, la pleura de la cúpula queda a 44,5 mm, más honda que el «corner pocket» de Yadav junto a la
-  clavícula (1,7 ± 0,8 cm).
+  escapular). La piel y los músculos de la axila no se estiran ni adelgazan con el brazo (cuánto, sin medida en la base). **Hasta dónde
+  sube la sonda depende de cómo se mueva**: tocando o arrastrando sobre el cuerpo, hasta el brazo dibujado (z 194 mm en la axilar
+  anterior, 130 en la media y 93 en la posterior), lo que deja fuera de ese camino, a cada lado, el 1.er espacio de la axilar media y los
+  tres primeros de la posterior; arrastrando sobre la imagen o con el teclado, hasta z 225, donde por encima de la 1.ª costilla (z 172,8
+  en la axilar media) la sonda se apoya en la pared genérica del cilindro y en el paciente están el contenido de la axila y la cabeza del
+  húmero (`thorax-cylindrical-cage`). El tope del brazo sale de la piel esculpida, no de una fuente, y no lo ha revisado un clínico.
+- **El cuerpo del tórax 3D es una ilustración** (`thorax-body-illustrative`, decisión 60): una sola complexión, que no cambia con el sexo,
+  la talla ni la grasa del avatar; no respira ni late, y sus órganos no son los que forman la imagen: donde discrepan, manda la imagen.
+  **Un derrame, una consolidación o el agua del pulmón no se ven en él**, solo en la ecografía y en el grado de cada zona. El bazo
+  dibujado es más corto que el del modelo, las puntas de la 11.ª y la 12.ª costilla acaban antes y el borde inferior del hígado queda de 13
+  a 33 mm por encima del que se explora (su límite con el pulmón coincide). La piel, las clavículas, las escápulas y los húmeros están
+  esculpidos, sin antropometría propia. El plano de corte se dibuja unos milímetros más afuera que el del modelo, lo que la piel sobresale
+  de su elipse. No hay cabeza, manos ni pelvis: el cuerpo se desvanece por arriba y por abajo.
 - **El abdomen, fuera de sus órganos, es un tejido genérico** (`abdomen-generic-tissue`): desde la decisión 37 bajo el diafragma
   están el hígado y el bazo y, desde la 43, el estómago, los riñones y el retroperitoneo de VExUS (el psoas, el cuadrado lumbar y la
   grasa); lo demás queda en el tejido por defecto de la clasificación de VExUS, su «resto» del abdomen (`Tissue.Bowel`), sin
@@ -382,23 +386,33 @@ conservan su identificador (decisiones 10 y 11).
   el descenso del borde, y quizá solo una fracción de él (≈ 0,6 casaría con D5 y alejaría D4). En la inspiración profunda (53,
   28,8, 27,5 y 22,0 mm) es una extrapolación: la base solo da la respiración tranquila. No depende del modo ventilatorio (la
   ventilación mecánica no se alcanza desde la interfaz), de la ventilación
-  regional ni de la deformación (menor delante que detrás, D8), y no se mueve con el latido (sin pulso pulmonar).
+  regional ni de la deformación (menor delante que detrás, D8), y con el latido solo se mueve el pulmón junto al corazón (decisión 32).
 
 - **Una sola presión de llenado** (`hf-single-filling-pressure`, decisión 52): PAI, PD2VI y PCWP se tratan como una misma presión
   de llenado izquierda (`docs/HEART_FAILURE.md`, capa 0): la relación entre ellas no se investigó y la interfaz lo dice.
-- **La cadena de la presión al agua está calibrada a medias** (`hf-partial-calibration`, decisión 52): k (por fenotipo), la
-  amortiguación de la gravedad y el gas por mL/kg se ajustaron con la GPU real a las anclas de Mayr (BL28 frente al EVLWI) y de
-  Imanishi (8 zonas frente a la PCWP), con un error que la decisión declara. **La postura va al revés que en el paciente** (C-T31):
-  sentado, el paciente 2 da 46–49 líneas en 8 zonas y, acostado, 14–15, cuando en la insuficiencia cardiaca aguda se describe un 25 %
-  más en supino [@picano-aguapulmonar-2016]. No sirve para enseñar el efecto de la postura. Las cinéticas, el suelo del sano, el
-  ejercicio (P-T10) y las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
+- **La cadena de la presión al agua está calibrada a medias** (`hf-partial-calibration`, decisiones 52 y 65): k (por fenotipo), la
+  amortiguación de la gravedad y el gas por mL/kg se ajustaron con la GPU real a Mayr (28 sitios frente al EVLWI), Imanishi (8 zonas
+  frente a la PCWP) y Palazzuoli (el paciente 2, sentado). El paciente 2 calza; lo demás, a medias: con FE preservada y 22 mmHg salen más
+  del doble de líneas que las publicadas, y en los 28 sitios el modelo se queda corto con 10 mL/kg y las multiplica con 15 y 20, porque el
+  pulmón entero cruza de golpe el umbral de las trampas. La suma es muy sensible: medio mmHg la mueve de 7 a 12 líneas. Las cifras, en las
+  tablas de la decisión 65: **la cantidad de líneas B no debe enseñarse como la de esa presión**. El suelo del sano, el ejercicio (P-T10) y
+  las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
+- **El efecto de la postura es una calibración** (`hf-postural-gain`, decisión 65): al acostarse hay más líneas B en minutos y al sentarse
+  se aclaran, como en las series junto a la cama (C-T31) [@frasure-postura-2015], y su tamaño es del orden del de esas series. Las dos constantes que
+  lo producen no son las publicadas: la presión de llenado sube 0,25 mmHg en el modelo y 5 ± 4 en los pacientes [@santos-ee-2015], porque
+  la cadena convierte cada mmHg en demasiadas líneas (`hf-partial-calibration`). Sirve para enseñar el sentido del cambio, no su mecanismo
+  en cifras.
+- **El examen anota el derrame, pero no lo puntúa** (`hf-effusion-not-scored`, decisión 64): en el protocolo de 12 zonas, una zona con
+  líquido y sin líneas B da grado 0 si deja ver 10 mm de pulmón y no tapa más de un tercio de lo que se mira, y la suma LUS no lo refleja; si no,
+  el espacio queda sin leer y pide otro. Las líneas B que salen del pulmón de detrás del líquido se ven y no se cuentan. En los de conteo o de zonas positivas sale «no evaluable». Tampoco
+  puntúa la lengua de pulmón sin aire que flota en un derrame grande, que en la clínica sería grado 3 (medido con 700 y 1200 mL). Ningún
+  paciente del selector llega a ese volumen.
 - **La verdad del modelo mueve la sonda** (`hf-truth-sweep`, decisión 52): «Verdad del modelo» mide cada sitio en su pose ideal con
   la misma física y el mismo detector, y para eso coloca la sonda y avanza el reloj unos segundos por sitio (el agua apenas
   cambia: minutos); al terminar la devuelve a donde estaba. Los cuadros quedan en el cine.
-- **El paciente 2 tiene el pulmón enfermo y lo demás sano** (`case-healthy-heart`, decisión 58): su presión de llenado llena de agua
-  el pulmón, pero el corazón y la vena cava son los de un adulto sano y no hay derrame pleural, que en su cuadro sería frecuente
-  (el caso 21 de la base lo pone en D4). No sirve para enseñar la función cardiaca, la congestión venosa ni el derrame; la respuesta
-  del panel lo dice. Su D4 se mide y suma, cuando en la base no es evaluable.
+- **Los pacientes enfermos solo lo están del pulmón** (`case-healthy-heart`, decisiones 58, 65 y 66): el corazón y la vena cava de los
+  cuatro son los de un adulto sano. El paciente 2 tiene además un derrame bilateral, mayor a la derecha (350 y 170 mL), que el mando
+  hemodinámico mueve. No sirven para enseñar la función cardiaca ni la congestión venosa, y la conclusión de los tres casos con enfermedad lo dice.
 - **Los sitios de los protocolos** (`hf-protocol-sites`, decisión 52): las zonas laterales basales se buscan en las axilares media y
   posterior en los EIC 5–6, con el paciente en la posición que tenga (supino o sentado); no hay decúbito lateral ni la sonda
   sectorial de 18 cm de Platz y del EACVI (solo la convexa del preajuste). **Los reparos de dos protocolos no están verificados**:
@@ -406,6 +420,15 @@ conservan su identificador (decisiones 10 y 11).
   otro reparto de 6 zonas, el de 2026, y Pivetta 2015 solo se leyó en su resumen) y los de las 4 zonas de Platz están marcados
   «NO VERIFICADOS» (§3.6 bis: el artículo los define en una figura). Son una elección del simulador; las reglas de cada
   protocolo (zona positiva, difuso, ≥ 7) sí son de su fuente. La descripción de cada protocolo en el panel lo declara.
+- **El derrame es simple** (`effusion-simple`, decisiones 62 y 63): líquido libre y anecoico, sin tabiques, detritos ni signo del plancton; la
+  lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+  ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
+  cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
+- **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62 y 66): el broncograma avanza igual en toda la lesión, y no hay
+  broncograma líquido, vasos, necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
+  neumonías.
+- **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
+  rota a trechos. No tiene panal, y no reduce el deslizamiento ni el volumen del pulmón.
 
 ## Sonda
 
@@ -434,14 +457,14 @@ conservan su identificador (decisiones 10 y 11).
   mano (`chestFollow`) no tiene fuente; está ajustado con la exploración del banco y deja T2 de la pared en 0,998–0,999,
   sobre el banco (0,982–0,993): el temblor que la bajaría rompe F-T11. El latido transmitido a la pared no se modela.
 - **Sin líneas Z, E ni colas de cometa del margen de una consolidación** (`no-lung-comet-tails`): desde la decisión 51 hay
-  líneas B (las trampas subpleurales, `src/ultrasound/bLines.ts`), pero no las líneas Z de la pared, las E del enfisema
-  subcutáneo ni los artefactos verticales del margen profundo de una consolidación (F-T28, F-T29, F-T37): no hay consolidación
-  ni gas en la pared.
+  líneas B (las trampas subpleurales, `src/ultrasound/bLines.ts`) y desde la 62, haces que nacen del borde en jirones de una
+  consolidación, pero no las líneas Z de la pared, las E del enfisema subcutáneo (no hay gas en la pared) ni un modelo propio de los
+  artefactos verticales de ese margen con sus metas (F-T28, F-T29, F-T37).
 - **Las trampas no tienen firma en frecuencia** (`blines-no-frequency-selectivity`, decisión 51): la reirradiación de una
   trampa no depende de la frecuencia central ni del ancho de banda (su resonancia, B26–B27), así que no se cumplen F-T20 ni
   F-T21 (2 frente a 6 MHz). Hoy es invisible: solo hay una sonda convexa de 3,5 MHz; llega con la sonda lineal.
-- **Solo agua en las trampas** (`blines-water-only`, decisión 51): el contenido de la trampa no cambia (agua del edema), sin
-  la fibrosis que acorta y apaga los artefactos (F-T19) ni la conversión de B en Z de la EPI.
+- **Solo agua en las trampas** (`blines-water-only`, decisión 51): el contenido de la trampa no cambia (agua del edema). La fibrosis (62) quita
+  gas y rompe la pleura, pero sus trampas reirradian como las del edema: no acorta ni apaga los artefactos (F-T19) ni convierte las B en Z.
 - **Las líneas B, solo en la mirada 0** (`blines-look0-only`, decisión 51): bajo la pleura K pesa las miradas dirigidas con
   1 − fAir (decisión 61 de VExUS), así que con la composición encendida una trampa no se desdobla en varias líneas (F-T25), y
   la línea pleural de las miradas dirigidas no pierde lo que entra en las trampas. La armónica no cambia la reirradiación
@@ -464,6 +487,13 @@ conservan su identificador (decisiones 10 y 11).
   señal sola no separa la pared saturada de la pleura en el sector curvo (sin el límite, +30 dB dan líneas blancas falsas en el
   pulmón normal). Un cuadro sin la ganancia de la cadena (uno externo) solo tiene la guarda de la pared casi en el blanco, que en
   el gemelo salta con ≥ +40 dB en la ventana de ±12° pero no en el sector entero.
+- **El detector de consolidación, derrame y pleura irregular se deja cosas** (`solid-detector-misses`, decisión 64): una consolidación de menos de
+  15 mm o un derrame de menos de 4 no se informan; el derrame pequeño se escapa fuera de la base; la pleura irregular se marca solo en parte
+  de los sitios que la tienen, y que no la marque no la descarta. Con un derrame grande y la sonda casi paralela a las costillas puede tomar
+  una fascia por la pleura y leer una consolidación (en el banco, 1 de los 996 clips del paciente 2). No distingue la neumonía de la atelectasia ni
+  del infarto. Sus umbrales se ajustaron en parte sobre los mismos cuadros del simulador con que se midió: no hay sensibilidad ni especificidad frente a pacientes.
+- **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisión 62): que el mismo cuadro salga
+  igual dos veces se comprobó en un M4. La pasada que las dibuja está al límite de lo que esa GPU admite; en otras no se ha medido.
 - **La reverberación de cada trampa es fija** (`blines-static-ringdown`, decisión 51): su señal en la profundidad aparente se
   sortea una vez por trampa y no cambia con el ciclo respiratorio ni con el contenido; la línea B se mueve con el pulmón, pero
   su textura interna no parpadea, y su caída e^(−τ/L) es la misma para todas.
@@ -600,3 +630,13 @@ conservan su identificador (decisiones 10 y 11).
   En la serie de la pleura no distingue el armónico (decisión 41): ni el que acumula el espejo de la pared ni el que pierde o
   gana cada línea A tras rebotar en la pleura y en la cara de la sonda, que depende del signo y de la magnitud de R_p y de R_t
   a f y a 2f.
+
+## Interfaz
+
+- **Probada solo en Chromium** (`ui-chromium-only`, decisión 59): los tamaños de pantalla y los toques están emulados. Faltan los dedos y el
+  lector de pantalla en un teléfono real, y Safari y Firefox.
+- **En un teléfono pequeño en horizontal, dos textos salen cortados** (`ui-short-landscape`, decisión 59): con menos de 780 px de ancho
+  (667 × 375, 740 × 360), el motivo del paciente y «Hacia D5: …» acaban en puntos suspensivos. La lista y la historia dan el motivo entero.
+- **La suma LUS se compara con el mismo detector** (`lus-sum-same-detector`, decisión 59): lo «esperado» en la conclusión se fijó midiendo con
+  el detector que mide al alumno, recorriendo cada zona hasta su peor espacio (decisión 66). Acertar no valida el puntaje frente a un observador
+  humano.

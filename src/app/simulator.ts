@@ -281,9 +281,11 @@ export class Simulator {
   /**
    * Reconstruye el renderizador tras una pérdida de contexto GPU; el estado del paciente se conserva. lus-sim (decisión
    * 13): sin `dispose()` del viejo: sus objetos murieron con el contexto perdido, y borrarlos en el restaurado daba ~90
-   * avisos «delete: object does not belong to this context» (lo halló la revisión).
+   * avisos «delete: object does not belong to this context» (lo halló la revisión). El latido se perdió con el volumen del viejo: la
+   * escena lo olvida para que `beatSceneHeart` lo vuelva a hornear (si no, el corazón quedaba quieto en la imagen y latiendo en la CPU).
    */
   rebuildRenderer(canvas: HTMLCanvasElement): void {
+    this.scene.heart.beat = null;
     this.renderer = new UltrasoundRenderer(canvas, this.scene, this.profile);
     this.bakeSceneHeart();
   }

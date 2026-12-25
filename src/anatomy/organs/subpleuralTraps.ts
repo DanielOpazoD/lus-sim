@@ -8,8 +8,8 @@ import { CELL_INDEX_OFFSET, SEPTAL_SALT, SUBPLEURAL_TRAPS } from './subpleural';
 const TP = SUBPLEURAL_TRAPS.params;
 
 /** La fracción de gas de cada nodo, leída de la tabla (lo que ve la GPU, en float32). */
-export function tableGas(table: Float32Array): number[] {
-  return Array.from({ length: SUBPLEURAL_NODES }, (_, i) => table[i * 4]);
+export function tableGas(table: Float32Array, channel: 0 | 1 = 0): number[] {
+  return Array.from({ length: SUBPLEURAL_NODES }, (_, i) => table[i * 4 + channel]);
 }
 
 /** La rampa de apertura: 0 con φ ≥ `onset`, 1 con φ ≤ `full`, `smoothstep` entre los dos (la de GLSL). */

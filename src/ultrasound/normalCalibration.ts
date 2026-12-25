@@ -27,7 +27,7 @@ export const NORMAL_CALIBRATION = defineParameters('ultrasound.normalCalibration
       'niveles de pared y neblina, prominencia de las líneas A y recorte; la ganancia no sustituye esa comparación',
   },
   pleuraRt: {
-    value: 0.05,
+    value: 0.06,
     unit: 'fracción',
     range: [0.05, 0.5],
     evidence: 'estimado',
@@ -55,6 +55,8 @@ export const NORMAL_CALIBRATION = defineParameters('ultrasound.normalCalibration
       'cargada (1,43 MRayl a 37 °C, Itsumi 2009) van en el mismo sentido: 0,024 frente a un tejido de 1,5 MRayl y 0,11 frente a la piel de ' +
       '1,80. Se toma 0,05 porque con la neblina al nivel del espejo de la pared (`SLIDING_DB`) 0,1 dejaba las líneas A demasiado ' +
       'prominentes (r₂ 0,51–0,56; con 0,05, 0,37–0,44, como antes; los clips, 0,17–0,25). ' +
+      'Decisión 73: 0,06, dentro de 0,037–0,071. La rugosidad local de la pleura (decisión 69) quitó eco a la réplica, y con 0,05 la línea A de ' +
+      'orden 2 quedó por debajo del gris que el médico dio por bueno (82–84); con 0,06 vuelve a él sin subir la neblina. ' +
       'Sin añadir pérdida por este factor ni cambiar sus retardos. No se encontró una medición de ' +
       'R_t en una sonda clínica actual (docs/knowledge/physics.md §2.3). Demi 2023, enunciado 8, respalda la periodicidad de las líneas A; ' +
       'Soldati 2020, §2 y figura 1, las copias de la pared; Francisco 2016, sección A lines, su pérdida cualitativa ' +

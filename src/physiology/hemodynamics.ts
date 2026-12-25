@@ -17,13 +17,13 @@ import { bodyUp } from './posture';
  *    ovejas: `extrapolacion`).
  *  - **Capa 2, la cinética.** Cada región tiende a su equilibrio con un primer orden, τ de subida y τ de bajada distintas: la
  *    presión que sube no cambia las líneas B en el primer minuto (P-T8) y el agua sigue alta un rato tras bajar la presión.
- *  - **Capa 3, la postura y la gravedad** (decisión 52 bis): tres términos con evidencia propia. (a) La presión de llenado sube
+ *  - **Capa 3, la postura y la gravedad** (decisión 65): tres términos con evidencia propia. (a) La presión de llenado sube
  *    `supinePfillRiseMmHg` al acostarse (Santos 2015 mide 5 ± 4 mmHg entre supino y sentado). (b) La presión capilar de cada región
  *    es esa presión más 0,77 mmHg/cm por su profundidad bajo la aurícula izquierda **medida en la pleura, no en la piel**, repartida
  *    entre el eje vértice-base y el antero-posterior según la inclinación del tronco (45° sentado, 75° acostado) y transmitida al
- *    pulmón con `gravityTransmission`, menos en el eje antero-posterior (`dorsalTransmission`: la aireación dorsal baja poco,
- *    Appelberg 2007). Así el eje vértice-base **no desaparece en supino** (Schober 1985: en la IC supina las bases están muy
- *    aumentadas y los ápices casi normales). (c) Al acostarse se pierde capacidad residual funcional: el pulmón entero tiene algo
+ *    pulmón con `gravityTransmission`, menos en el eje antero-posterior (`dorsalTransmission`, calibrado con el reparto de Mazzola
+ *    2021). Así el eje vértice-base **no desaparece en supino** (Schober 1985: en la IC supina las bases están muy aumentadas y los
+ *    ápices casi normales). (c) Al acostarse se pierde capacidad residual funcional: el pulmón entero tiene algo
  *    menos de gas (`supineGasLoss`).
  *  - **Capa 4, al estado físico.** El agua de más de cada región quita gas al pulmón subpleural: φ = φ0 − β·ΔEVLW [SUPUESTO
  *    lineal, β calibrable contra Mayr: P-T1], y en decúbito se le resta además la capacidad residual perdida.
@@ -126,7 +126,7 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     note:
       'Constante de bajada: las t½ derivadas de los puntajes van de ≈ 48 min (VNI y nitratos, Martindale; τ ≈ 70 min) a ≈ 2,7 h y ' +
       'luego ≈ 22 h (Cortellaro; τ ≈ 3,9 h y 32 h). Son de puntajes, no del agua: se calibran contra P-T21. Vuelta a medir con la ' +
-      'ley postural nueva y el detector real (decisión 52 bis): con el reparto de antes, más abierto, 180 min daban −56 % de ' +
+      'ley postural nueva y el detector real (decisión 65): con el reparto de antes, más abierto, 180 min daban −56 % de ' +
       'líneas a las 3 h, la caída que publica Cortellaro (−54 %); con el reparto de ahora todas las regiones cruzan el umbral de ' +
       'las trampas a la vez y 180 min dejaban −96 %. Con 500 min la curva medida vuelve a la publicada (−50 % a las 3 h, −85 % a ' +
       'las 6) y los vértices se siguen aclarando antes que las bases',
@@ -146,7 +146,7 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     sources: ['picano-aguapulmonar-2016', 'imanishi-pcwp-2023'],
     note:
       'Fracción del gradiente hidrostático que llega a la presión capilar efectiva [SUPUESTO]: la perfusión regional, el ' +
-      'reclutamiento vascular y la linfa se la comen en parte. Recalibrada con la GPU real y el detector (decisión 52 bis): con ' +
+      'reclutamiento vascular y la linfa se la comen en parte. Recalibrada con la GPU real y el detector (decisión 65): con ' +
       '0,45 la suma de 8 zonas del paciente 2 sentado (PCWP 26,5, FE reducida, PAD 10; un clip en el centro de cada zona, como el ' +
       'alumno y las cohortes) es 29, dentro de la meta de Palazzuoli 2022 (32, RIC 27–38), el reparto crece del vértice a la base ' +
       'y ninguna zona satura',
@@ -155,15 +155,14 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     value: 0.3,
     unit: 'fracción',
     range: [0.05, 0.4],
-    evidence: 'derivado',
-    sources: ['schober-supino-1985', 'appelberg-aireacion-2007', 'mazzola-zonas-2021'],
+    evidence: 'estimado',
+    sources: ['schober-supino-1985', 'mazzola-zonas-2021'],
     note:
       'Cuánto del gradiente antero-posterior llega a la aireación, comparado con el del eje vértice-base. En la IC acostada medida ' +
       'con PET el agua de las bases está muy aumentada y la de los vértices se desvía poco de la normal (Schober 1985): el eje ' +
-      'vértice-base no desaparece al acostarse, luego el dorsal no se lleva todo el gradiente. El desnivel ventral-dorsal de ' +
-      'aireación que mide Appelberg 2007 en supino (dorsal −9 %, ventral +6 % entre vigilia y sueño) es pequeño frente al que daría ' +
-      'el gradiente entero en 20 cm de tórax. Con 0,30, el reparto medido por sitio da 1,6 veces más líneas atrás que en lo ' +
-      'anterolateral, la relación de Mazzola 2021 (2,44 frente a 1,65)',
+      'vértice-base no desaparece al acostarse, luego el dorsal no se lleva todo el gradiente. ' +
+      'Ninguna fuente da la fracción: con 0,30, el reparto medido por sitio da 1,6 veces más líneas atrás que en lo anterolateral, cerca de ' +
+      'la relación de Mazzola 2021 (2,44 frente a 1,65: 1,5)',
   },
   supinePfillRiseMmHg: {
     value: 0.25,
@@ -203,7 +202,7 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
       'Constante de tiempo con que el derrame pleural se reabsorbe cuando baja la congestión: en 188 ingresos por IC aguda el ' +
       'derrame bajó en el 75 % durante la estancia (mediana 6 días), un tercio lo resolvió y el 47 % seguía al alta (Lindner 2020). ' +
       'Con 30 h de τ (t½ ≈ 21 h) la mayor parte se reabsorbe en esos 6 días y lo que queda es el derrame de la congestión que ' +
-      'persiste. Es diez veces la del agua del pulmón: esa diferencia es la lección',
+      'persiste. Es 3,6 veces la del agua del pulmón (`tauDownMin`), y las líneas B caen aún antes: esa diferencia es la lección',
   },
   effusionTauUpMin: {
     value: 360,
@@ -222,8 +221,9 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     note:
       'Gas subpleural que quita cada mL/kg de agua de más en la región: con el agua desplazando gas en un pulmón de ≈ 75 mL/kg ' +
       '(tejido normal ≈ 15 g/kg, Cressoni, a φ0 = 0,80) sería 0,013. Calibrado con la GPU real contra Mayr (BL28 ≈ 2,23·EVLWI − 8,4, ' +
-      'P-T1), medido con el detector en los 28 sitios: con 0,035, 0 / 23 / 127 líneas con EVLWI 10 / 15 / 20 (Mayr: 14 / 25 / 36). ' +
-      'Coincide en 15; por debajo no hay líneas hasta ≈ 12 mL/kg y por encima satura antes (decisión 52, `hf-partial-calibration`)',
+      'P-T1), medido con el detector en los 28 sitios: con 0,035 y la ley postural de la decisión 52 daba 23 líneas con EVLWI 15 (Mayr: 25). ' +
+      'Con la de la 65 el pulmón entero cruza de golpe el umbral de las trampas entre 10 y 15 mL/kg y da muchas más (la tabla, en ' +
+      'la decisión 65; `hf-partial-calibration`)',
   },
   laHeightMm: {
     value: 60,

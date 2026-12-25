@@ -18,6 +18,8 @@ export type Resource =
   | 'transSeg'
   | 'transPrefix'
   | 'trans'
+  | 'mediumCore'
+  | 'medium'
   | 'raw'
   | 'axial'
   | 'envLooks'
@@ -31,6 +33,8 @@ export type PassId =
   | 'transmissionSegments'
   | 'transmissionPrefix'
   | 'transmission'
+  | 'mediumCore'
+  | 'mediumSides'
   | 'rawField'
   | 'axial'
   | 'lateral'
@@ -65,8 +69,11 @@ export const FRAME_PASSES: readonly PassSpec[] = [
   { id: 'transmissionSegments', label: 'A1', reads: ['scene', 'transHits'], writes: 'transSeg', cadence: 'frame' },
   { id: 'transmissionPrefix', label: 'A2', reads: ['transSeg', 'transHits'], writes: 'transPrefix', cadence: 'frame' },
   { id: 'transmission', label: 'A', reads: ['transPrefix', 'transHits'], writes: 'trans', cadence: 'frame' },
-  // B lee además la pleura parietal de A0 (decisión 61)
-  { id: 'rawField', label: 'B', reads: ['scene', 'trans', 'transHits'], writes: 'raw', cadence: 'frame' },
+  // B en tres programas (`medium.ts`): el medio en el plano central, los dos planos de elevación y el resto. B0 y B leen además la
+  // pleura parietal de A0 (decisión 61)
+  { id: 'mediumCore', label: 'B0', reads: ['scene', 'trans', 'transHits'], writes: 'mediumCore', cadence: 'frame' },
+  { id: 'mediumSides', label: 'B1', reads: ['scene', 'trans', 'mediumCore'], writes: 'medium', cadence: 'frame' },
+  { id: 'rawField', label: 'B', reads: ['scene', 'trans', 'transHits', 'medium'], writes: 'raw', cadence: 'frame' },
   // C lee la transmisión hasta la pared para las réplicas de su reverberación (decisión 76)
   { id: 'axial', label: 'C', reads: ['raw', 'trans'], writes: 'axial', cadence: 'frame' },
   // D escribe la envolvente de la mirada del cuadro en su ranura del anillo; K compone las válidas (paso

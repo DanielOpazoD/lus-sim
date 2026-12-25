@@ -76,7 +76,7 @@ export function mirrorCrossing(isLung: (r: number) => boolean, rLung: number, st
 export interface HitsLineQuery {
   /** Tejido de `classify`, la normal de la interfaz y si es pulmón que toca la pared en el receso (`inLungRecess`). */
   at: (p: Vec3) => { tissue: Tissue; normal: Vec3; curtain: boolean };
-  /** Tejido de `classify` sin la cortina (`classify(m, caliber, false)`): lo que hay detrás de la lámina. */
+  /** Tejido de `classify` sin la cortina (`classify(m, caliber, false)`): lo que hay detrás de la lámina (A1). */
   behind: (p: Vec3) => Tissue;
   /** Profundidad bajo la cara interna de la pared (`insideWallMm`). */
   insideWall: (p: Vec3) => number;
@@ -111,14 +111,14 @@ export interface HitsLine {
    */
   bone: { entry: number; exit: number } | null;
   /**
-   * Pleura parietal: cruce exacto D (mm), distancia al borde dz, pérdida de la cortina ΔL (dB), tipo 3 y el
+   * Pleura parietal: cruce exacto D (mm), distancia al borde dz, tipo 3 y el
    * último segmento del pulmón de la cortina (−1 si el rayo central no da en él; con el pulmón del tórax pegado
    * a la lámina: aire con aire, sin pleura entre los dos); null sin ella. En h2.w van juntos: tipo + 4·(último + 1). Donde el
    * líquido o el pulmón sin aire (`organs/lungFill.ts`) apartan el aire de la pared, D es su superficie: tipo 2, el pulmón aireado
    * bajo el líquido (lisa, es la pleura visceral); 1, la frontera del pulmón sin aire (en jirones); en las dos, dz = 1e3 (el
    * borde de la cortina no llega ahí).
    */
-  pleura: { D: number; dz: number; dL: number; kind: number; curtainLast: number } | null;
+  pleura: { D: number; dz: number; kind: number; curtainLast: number } | null;
 }
 
 /**
@@ -164,19 +164,12 @@ export function pleuraCrossingLine(
  * primer pulmón del tórax (bisección `mirrorCrossing` y reflexión en su normal), el primer gas y el primer
  * hueso, y la pleura parietal (decisión 61): el primer cruce de la cara interna de la pared en el camino
  * recto, llevado al punto exacto con la misma bisección, registrado si cae en la huella del receso a menos de
- * `CURTAIN_RECORD_MM` del borde, y ΔL = Σ(gas − tejido de detrás) sobre los segmentos de pulmón de la
- * cortina, con las reglas de A1 (`dbOf`). El pulmón de la cortina no es espejo ni impacto de gas, y el del
+ * `CURTAIN_RECORD_MM` del borde, y el último segmento de pulmón de la cortina: hasta él, A1 clasifica lo de
+ * detrás de la lámina (`curtainSegment`). El pulmón de la cortina no es espejo ni impacto de gas, y el del
  * tórax que sigue pegado a la lámina tampoco (aire con aire: no hay pleura del diafragma entre los dos; si
  * no, el rayo se reflejaba dentro del pulmón a 3 mm de la pared).
  */
-export function transmissionHitsLine(
-  q: HitsLineQuery,
-  origin: Vec3,
-  dir0: Vec3,
-  depthMm: number,
-  coarseN: number,
-  dbOf: (t: Tissue, stepMm: number) => number,
-): HitsLine {
+export function transmissionHitsLine(q: HitsLineQuery, origin: Vec3, dir0: Vec3, depthMm: number, coarseN: number): HitsLine {
   const step = depthMm / coarseN;
   const at = (p0: Vec3, d: Vec3, r: number): Vec3 => [p0[0] + d[0] * r, p0[1] + d[1] * r, p0[2] + d[2] * r];
   let dir: Vec3 = dir0;
@@ -188,8 +181,7 @@ export function transmissionHitsLine(
   let gasKind = 0;
   // la pleura parietal: su cruce va antes que cualquier espejo (misma marcha que la de A0)
   const crossing = pleuraCrossingLine(q.insideWall, q.curtainEdge, origin, dir0, depthMm, coarseN);
-  let pleura: HitsLine['pleura'] = crossing ? { ...crossing, dL: 0, kind: CURTAIN_GAS_KIND, curtainLast: -1 } : null;
-  let curtainDb = 0;
+  let pleura: HitsLine['pleura'] = crossing ? { ...crossing, kind: CURTAIN_GAS_KIND, curtainLast: -1 } : null;
   let curtainLast = -1;
   let curtainRun = false;
   let entered = false;
@@ -228,7 +220,6 @@ export function transmissionHitsLine(
     }
     if (props.gas) {
       if (curtainRun) {
-        curtainDb += dbOf(c.tissue, step) - dbOf(q.behind(p), step);
         curtainLast = s;
         prevFill = 0;
         continue;
@@ -238,7 +229,7 @@ export function transmissionHitsLine(
       if (c.tissue === Tissue.Lung && mirrorSeg < 0 && (prevFill === 1 || (prevFill === 2 && fillAtWall))) {
         if (curtainLast < 0) {
           const D = mirrorCrossing((x) => q.at(at(origin, dir0, x)).tissue === Tissue.Lung, r, step);
-          pleura = { D, dz: SURFACE_EDGE_MM, dL: 0, kind: prevFill, curtainLast: -1 };
+          pleura = { D, dz: SURFACE_EDGE_MM, kind: prevFill, curtainLast: -1 };
         }
         curtainRun = true;
         curtainLast = s;
@@ -280,11 +271,20 @@ export function transmissionHitsLine(
   // lo que llena la pleura sin aire detrás es tejido, y la rodaja que asoma a un borde del pulmón lleno tampoco ve aire
   if (pleura && curtainLast < 0 && (anyFill || q.edgeFilled?.(at(origin, dir0, pleura.D), pleura.dz))) pleura = null;
   if (pleura) {
-    pleura.dL = curtainDb;
     pleura.curtainLast = curtainLast;
   }
   if (boneIn >= 0 && boneOut < 0) boneOut = boneLast + 0.5 * step;
   return { mirrorSeg, gasSeg, boneSeg, gasKind, mirrorR: hitR, dir, pleura, bone: boneIn >= 0 ? { entry: boneIn, exit: boneOut } : null };
+}
+
+/**
+ * El tejido que A1 le pone al segmento s de una línea en el camino recto (antes de cualquier espejo): hasta el último segmento
+ * del pulmón de la cortina, el de detrás de su lámina; después, el de la clasificación. La lámina tapa al tejido una sola vez, con
+ * el peso 1 − f_aire de la pasada B (el borde del haz en el cruce de la pleura); con su gas también en la transmisión, la línea
+ * que la rozaba perdía de golpe la penumbra de la apertura (se quedaba con su rayo único) y aparecía una cuña negra.
+ */
+export function curtainSegment(q: Pick<HitsLineQuery, 'at' | 'behind'>, p: Vec3, s: number, curtainLast: number): Tissue {
+  return s > curtainLast ? q.at(p).tissue : q.behind(p);
 }
 
 /**
@@ -370,6 +370,8 @@ export interface SegmentGrid {
    */
   boneEntryMm?: Float64Array;
   boneExitMm?: Float64Array;
+  /** Decisión 68: el contacto de cada elemento con la piel (0–1, `uCoupling`), si se leyó; sin él, toda la cara toca. */
+  contact?: ArrayLike<number>;
 }
 
 /** Impactos de A0 de una línea, derivados de las marcas de A1 con la misma regla (gel previo omitido). */

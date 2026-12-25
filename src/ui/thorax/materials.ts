@@ -119,7 +119,8 @@ const COLOR: Record<BodyMaterial, string> = {
  diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,1.035,1.0),clamp(tBend*1.3,0.,1.));
  diffuseColor.rgb*=mix(vec3(.90,.74,.68),vec3(1.),smoothstep(.15,.85,vExtra.x));
  vec3 tMole=tCell(vAt*.026+3.);
- if(tMole.z>.84){float r=tMole.x/.026;diffuseColor.rgb*=mix(vec3(.45,.30,.24),vec3(1.),smoothstep(.5,1.5,r-1.1*(tMole.z-.84)*6.)*.75+.25);}
+ // lunares: pardos y tenues, de borde difuso; más rojos que la piel parecían puntos de láser
+ if(tMole.z>.84){float r=tMole.x/.026-6.6*(tMole.z-.84);diffuseColor.rgb*=mix(vec3(.60,.56,.52),vec3(1.),smoothstep(.2,1.9,r));}
  float tAreola=vExtra.y*(.82+.36*tNoise(vAt*.45));
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.42,.38),clamp(tAreola,0.,1.)*.9);
  float tGel=0.,tBead=0.;vec3 tAway=vec3(0.);

@@ -7,18 +7,29 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Añadido
 
-- Un selector de pacientes y el primero con enfermedad (58): «Paciente 2 · 66 años, falta de aire», con su ficha, sus signos vitales,
-  las 8 zonas y «Medir aquí», que propone la siguiente. Sus líneas B salen de la presión de llenado, no de un número escrito. El
-  diagnóstico y los mandos hemodinámicos quedan plegados, cada uno en su apartado.
-- El panel de insuficiencia cardiaca ya no tapa el tórax: es parte del examen, en una columna junto a la imagen.
-- Las zonas del protocolo sobre la piel del navegador 3D y, debajo, dónde está la sonda (57): la zona, el espacio intercostal, la
-  línea y la postura, y cómo está la ventana (contacto, profundidad de la pleura o hueso en el centro, orientación). «Zonas» las
-  oculta. Revierte en parte la 47: la referencia vuelve; la sonda sigue moviéndola solo el alumno.
-- El tórax se ve casi al doble de tamaño: el encuadre va del cuello al ombligo y los botones ocupan menos filas.
-
-- Accesos regionales en el navegador 3D (seguimiento de la 23): las vistas distinguen el lateral derecho del izquierdo y añaden
-  una supraclavicular, desde arriba; «Supino» y «Sentado» están junto al modelo, sin abrir los ajustes; «Costillas» pasa a
-  llamarse «Huesos», porque también muestra las clavículas y las escápulas. Las vistas solo giran la cámara: no mueven la sonda.
+- Cuatro pacientes para explorar (58, 66): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar y uno
+  de 74 con falta de aire al caminar. Cada uno trae su historia, su exploración y sus signos vitales, sin decir el diagnóstico. Lo que se ve
+  sale del estado de su pulmón, no de una imagen guardada ni de un número escrito.
+- El examen de 12 zonas (59, 64): «Medir zona» lee la imagen y da el grado de ese espacio, de 0 a 3, con lo que vio: líneas B, pulmón sin
+  aire, líquido o pleura irregular. La lectura se compara con la pared del mismo cuadro, así que no depende de la ganancia salvo que la imagen quede casi
+  negra o quemada. Cuando no puede leer no pone un 0: dice por qué y qué hacer (mover la sonda, enderezarla o cambiar la ganancia); con
+  la sonda muy inclinada, un botón la endereza.
+- La conclusión del examen (59): la pregunta del caso y, al responder, el diagnóstico, lo que lo sostiene, lo medido frente a lo esperado
+  en cada zona y la suma LUS cuando están las 12. Explica por qué no es la opción elegida y, al acertar, por qué no las otras. Si se acierta
+  sin haber medido lo que sostiene el diagnóstico, dice qué falta ver y en qué zonas. Lo esperado es el peor espacio de cada zona, y al lado,
+  lo que se ve en su centro cuando es menos.
+- La consolidación (62): pulmón gris como el hígado, con el borde profundo en jirones, aire en los bronquios que avanza al inspirar y
+  líneas B alrededor.
+- El derrame pleural (62, 63): se da en mililitros por lado, busca la parte baja según la postura y se adelgaza al inspirar; si es grande, el
+  pulmón que flota dentro se queda sin aire.
+- La fibrosis (62): pleura irregular, zonas respetadas y líneas B que no cambian con la postura.
+- La postura cambia lo que se ve en el paciente congestionado (65): al acostarlo aparecen más líneas B en minutos. Si se baja su presión de
+  llenado, las líneas B se van en horas y el derrame tarda días.
+- Las zonas del protocolo sobre la piel del tórax 3D, con su grado al medirlas, y debajo dónde está la sonda (57, 60): la zona, el espacio
+  intercostal, la línea y la postura, y cómo está la ventana (contacto, profundidad de la pleura o hueso en el centro, orientación).
+- El cine se reproduce a la velocidad de la adquisición, con el botón o la tecla P (59).
+- Tres pistas en la primera visita y una ayuda con los gestos, las teclas y los grados (59).
+- El panel del docente dice la postura del equilibrio y el derrame de cada lado (59).
 
 - El modo M a la cadencia del reloj (54): entre dos cuadros la franja recibe las columnas de los pasos del reloj único (4 ms;
   hasta 4 por cuadro), con las pasadas B–K repetidas solo en la banda de la línea M y la transmisión del cuadro: 250
@@ -58,13 +69,13 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 - Los protocolos de insuficiencia cardiaca con un mando hemodinámico (52): el usuario elige la PCWP, la PAI, la PD2VI o el EVLWI,
   el fenotipo y la PAD; el agua de cada región sube con la bisagra de Imanishi (19 o 25 mmHg), su cinética y la gravedad, y quita
   gas al pulmón subpleural: las líneas B salen de la física (51). Los protocolos (28 sitios, 8 zonas en puntaje y conteo, 6, 4 de
-  Platz y 4 de estrés) son datos con reglas puras sobre lo que mide el detector en cada sitio. Panel diferido con el mapa del
+  Platz y 4 de estrés) son datos con reglas puras sobre lo que mide el detector en cada sitio. En los mandos del docente están el mapa del
   protocolo, lo medido por el alumno y la verdad del modelo, con sus cortes y fuentes.
   Los reparos de las 6 zonas de Pivetta y de las 4 de Platz no están verificados en la base y el panel lo declara; una zona con un
   sitio ilegible es parcial (cota inferior «≥») o no evaluable, y la banda clínica solo se da con el protocolo completo.
 - Las líneas B (51): la aireación subpleural del paciente por región abre trampas acústicas bajo la pleura (tabiques como
   puntos de una retícula sorteada y la inundación alveolar como campo medio) que reirradian a lo largo de la profundidad
-  aparente y quitan reflexión especular a la serie de la pleura. Nacen en la línea pleural, llegan al fondo con la compensación
+  aparente y quitan reflexión especular a la serie de la pleura. Nacen en la línea pleural, llegan al fondo sin cortarse (61) con la compensación
   de referencia, borran las líneas A en su columna, se mueven con el deslizamiento, confluyen al perder aire y se ensanchan con
   el foco hondo (metas F-T13, T17, T18, T22, T26 y T27 en el gemelo); un detector las cuenta sobre la imagen mostrada (discretas,
   confluentes y la regla %/10). Gemelo GLSL exacto en la GPU; con SwiftShader el cuadro no cambia con el pulmón normal y sube
@@ -78,12 +89,11 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
   `docs/UNIFICATION.md`: sin umbral validado en adultos, los de la porta como extrapolación.
   Con SwiftShader el arranque y el cuadro no cambian (54–103 s y 433–614 ms frente a 56–113 s y 442–871 ms).
 
-- Los brazos arriba y la fosa supraclavicular (48): el maniquí del navegador 3D levanta los brazos con las manos detrás de la
-  cabeza (abducción ≈ 163°), la postura de la exploración lateral en supino; desde la vista lateral, las tres líneas axilares son
-  piel seleccionable hasta el tope (antes, el brazo tapaba la axilar media desde z −63). La sonda sube hasta z 225 (antes 200):
-  el vértice más alto de la base (5 cm sobre la clavícula, Gray). Cobertura de exploración: de 136/138 a 138/140, con la fosa
-  supraclavicular sobre el vértice (transversal, inclinada hacia los pies). Nueva limitación `arms-raised-anatomy`: la escápula,
-  la axila y el hombro siguen los de los brazos a los lados.
+- La axila y la fosa supraclavicular (48): el cuerpo del tórax 3D tiene los brazos levantados, la postura de la exploración lateral en
+  supino, y la sonda sube hasta z 225 mm (antes 200), el vértice más alto de la base (5 cm sobre la clavícula, Gray). Cobertura de
+  exploración: de 136/138 a 138/140, con la fosa supraclavicular sobre el vértice (transversal, inclinada hacia los pies). Nueva
+  limitación `arms-raised-anatomy`: la escápula, la axila y el hombro siguen los de los brazos a los lados, y tocando el cuerpo la
+  sonda solo llega hasta el brazo que se ve (60).
 
 - El estómago, los riñones y el bazo normal (43): el estómago en ayunas bajo el espacio de Traube (el volumen y el gas de
   Fidler y cols., la pared de Henry y cols.), con su gas arriba en supino; su sombra y su reverberación salen de la pasada B (la
@@ -113,11 +123,8 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
   de Gray; el bazo, 134 mL frente a ≈ 184) y el alto del hígado junto a su cara derecha. Nueva limitación
   `liver-spleen-simplified`. El presupuesto de la entrada sube a 280 kB y el total a 840.
 
-- La espalda en el navegador (33): sentar al paciente desde Ajustes → Paciente (Supino/Sentado); sentado, el arrastre en el 3D y
-  los botones finos recorren toda la espalda y cruzan la línea media posterior; en supino, el pie del navegador dice cómo
-  llegar. Tres tarjetas nuevas, las áreas paravertebrales derechas de Soldati (superior, en el EIC3, a la altura de la espina de
-  la escápula; media, en el EIC8, la del ángulo inferior; basal, en el EIC10, sobre la cortina), que sientan al paciente. Las
-  clavículas y las escápulas del modelo, con las costillas («Costillas»), de otro tono. Nueva limitación
+- La espalda en el tórax 3D (33): con el paciente sentado, la sonda recorre toda la espalda y cruza la línea media posterior; acostado, se
+  dice cómo llegar. Nueva limitación
   `chest-wall-height-transition` (por qué la espalda alta es de 32 mm y no de 35). El cine guarda la posición del paciente de
   cada cuadro. La inversa del campo respiratorio pasa de 10 a 12 pasos (la equivalencia TS ↔ GLSL del diafragma en el plano
   basal de la espalda, en la inspiración profunda, salía 0,023 mm de su cota de 0,02; sin costo medible). Cobertura de
@@ -156,8 +163,7 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
   detección de no finitos, para evitar millones de llamadas de aserción.
 
 - Adquisición con navegación torácica 3D (23): transductor y plano desde el marco efectivo, desplazamiento
-  continuo y cine con pose y respiración históricas. Dos superficies, barra compacta de profundidad/ganancia/foco,
-  ajustes contextuales y navegador plegable en móvil. Corrige profundidad de 65 mm, límite del foco,
+  continuo y cine con pose y respiración históricas. Corrige profundidad de 65 mm, límite del foco,
   Espacio sobre botones y sincronización del contacto sin paso de reloj; HUD estable y FPS de tiempo real.
 
 - Fase 1, paso A: el motor de imagen de VExUS portado en TypeScript con cortes para el tórax (10). Fisiología
@@ -254,6 +260,17 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
   hojas de contacto, fuera del repo. `LUS_E2E_GPU=1` corre la e2e con la GPU real. Limitación nueva `display-uncalibrated`.
 
 ### Cambiado
+
+- Interfaz nueva, con el nombre LUS LAB (59): un carril claro con el paciente, el tórax y las zonas; la imagen en todo lo demás, y una
+  barra con profundidad y ganancia directas. En el teléfono caben a la vez la imagen, el tórax, las zonas y los botones. Los ajustes ya no
+  tapan la imagen, y los mandos del docente se abren desde ellos.
+- Tocar una zona lleva allí la sonda, y si es de la espalda sienta al paciente (59). Tras medir, el tórax se queda con la sonda a la vista y la
+  zona siguiente solo se marca (57).
+- El tórax 3D es un cuerpo realista (60), con huesos y órganos de datos abiertos ajustados a la parrilla del modelo. Se toca o se arrastra
+  para llevar la sonda y se arrastra fuera para girar, sin elegir antes un modo; la piel se puede abrir alrededor de la sonda o hacer
+  transparente, y la postura se cambia al lado. Las fuentes y sus licencias están en el menú «Capas».
+- La línea del modo M se arrastra sobre la imagen o se coloca con un toque (59).
+- «Medir distancia» se llama «Distancia» y congela sola (59).
 
 - La normal acústica de la cúpula pleural (55) sigue la ladera y el techo `zTop(u)`, no el salto con que se cierra el pulmón,
   y usa el gradiente del arco de la elipse en vez de su tangente: el eco de la pleura en el vértice sale de la inclinación real
@@ -361,6 +378,9 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Quitado
 
+- El diálogo de ajustes por secciones, el panel del examen plegable, «Respuesta», «Ficha» y las ventanas de profundidad, ganancia y foco
+  (59). El foco y el rango dinámico están en Ajustes.
+- El maniquí del tórax 3D y sus filas de botones (60).
 - Las tarjetas de los puntos BLUE de Lichtenstein y de las áreas paravertebrales, y la animación hacia ellas (47): la sonda se
   explora libre sobre el tórax; los puntos quedan como datos de las pruebas y del banco.
 - La limitación `no-image-yet`: la imagen está a la vista (13); la sustituye `ui-minimal`.
@@ -376,9 +396,29 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 
 ### Corregido
 
-- «Medir aquí» vale en toda la zona del protocolo (56): antes rechazaba el centro de las 8 zonas, porque solo aceptaba la sonda a
+- El motivo del paciente se lee entero en el teléfono, en vertical desde 360 px y en horizontal desde 780 px (59).
+- Dos toques seguidos en la esfera del giro contaban como uno (60).
+- Los lunares del cuerpo son pardos y tenues (60).
+- Tocar una zona lleva la sonda también si el tórax 3D aún carga o ha fallado; antes se quedaba donde estaba, sin decirlo (57).
+- Una zona tocada con la imagen congelada ya no pasa al paciente siguiente (57).
+- Si no se descarga el código de las lesiones, se dice y al volver a elegir al paciente se pide otra vez; antes se veía un pulmón sano (62).
+- El panel del docente ya no aplica los cortes de congestión, presión y reingreso a una neumonía ni a una fibrosis (59).
+- La guía decía que en supino la parte de atrás del pulmón está casi tan aireada como la de delante: en sanos tiene un tercio del gas (65).
+- «Medir zona» ya no ve una consolidación en un pulmón sano al girar la sonda ni bajo la escápula, ni un derrame junto al esternón (64).
+- Un espacio donde no se ve la pleura, no cabe lo que hay debajo o el derrame tapa más de un tercio de lo que se mira ya no da un 0: dice qué pasa
+  y qué hacer (64).
+- La composición y el rango dinámico cambian cómo se ve la imagen, no lo que se mide. Con la composición encendida, medir fallaba (64).
+- Medir dos veces el mismo sitio ya no da un grado que no salió en ninguna de las dos (64).
+- La conclusión coloca cada medida en su zona aunque el docente use otro protocolo. En los que cuentan líneas B, una consolidación sale «no
+  evaluable», no 0 (64).
+- En las zonas superiores, el aviso de tejido ya no pregunta si es hígado o bazo (64).
+- El derrame del paciente congestionado ya no depende del orden en que el docente pulse los botones (65).
+
+- Con la GPU perdida, la sonda separada de la piel o solo hueso delante, el examen ya no apunta un 0, que parecía un pulmón sano (59, 64).
+- En el teléfono, «Reanudar» ya no queda fuera de la pantalla con el modo M congelado (59).
+- Los datos del equipo ya no se escriben sobre la imagen, y la regla de profundidad se lee en pantallas Retina, donde medía 5,5 px (59).
+- «Medir zona» vale en toda la zona del protocolo (56): antes rechazaba el centro de las 8 zonas, porque solo aceptaba la sonda a
   15 mm de un sitio. Fuera de las zonas dice cuál es la más próxima y cuánto falta («2,3 cm hacia los pies»).
-- La sonda ya no salta al agarrarla por el mango en el navegador 3D: el primer movimiento la llevaba bajo el cursor, unos 20 mm.
 - Restablecer al paciente mientras se hornea el corazón ya no lo deja quieto (58).
 - Las letras del mapa de los protocolos se leen: el trazo de los iconos las emborronaba.
 - Las letras que mueven la sonda (WASD, QE, RF) siguen funcionando después de pulsar un botón: antes el foco se quedaba en él y la
@@ -387,9 +427,7 @@ de cada decisión están en `docs/DECISIONS.md` (número entre paréntesis).
 - El detector del sector ya no acepta un abanico con los bordes cruzados. En el giro de la respiración la imagen casi no cambia, la
   máscara temporal dejaba solo unos trozos y el ápice salía ≈ 450 px más abajo; ahora se mide sobre lo encendido. Era el fallo
   intermitente del banco de fidelidad en el CI.
-- El navegador 3D ya no rehace el cable ni el plano de la sonda con la sonda quieta: usa el contacto canónico que valida
-  `HumanTorso`, en vez de restar al marco mostrado lo que lo movió la mano del operador (decisión 39), una cuenta que a veces
-  pierde el último bit y pasaba por un cambio de pose. En `main`, de 16 a 18 reconstrucciones de más en 25 s; ahora, ninguna.
+- El tórax 3D ya no se redibuja con la sonda y la cámara quietas.
 
 ## [0.1.0] — 2026-09-26 — fase 0: cimientos
 

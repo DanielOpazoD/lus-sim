@@ -13,7 +13,7 @@ la salida actual no protege nada.
 | Procedencia        | `src/validation/provenance.test.ts`                                                                                 | `npm test` (verdad solo en local)                                                                                                                                                                                                  | La tabla de `docs/PROVENANCE.md` dice la verdad frente a los repos de origen; en CI, formato y existencia.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Banco de fidelidad | `src/measure/fidelity/` (métricas), `e2e/fidelidad.spec.ts` (simulador), `tools/fidelity/reference.ts` (referencia) | unitarias y propiedad en `check`; la e2e en CI; `npm run fidelity:ref` a mano donde está el banco; la prueba dorada del banco, con `npm run fidelity:bank` (fuera de `check`: ≈ 3 min sin carga, más de 15 con la máquina cargada) | Las métricas de `docs/knowledge/reference-images.md` §3.2 (P1, P2, P4, A1, A2, T1, T2, S1) y las propuestas (M sin suelo y N4; N1–N3, con el suelo) sobre la imagen mostrada, con la censura de lo recortado; la invariancia afín de lo que se declara invariante (fast-check, 200 corridas, con mutaciones del código) y el barrido de ganancia del simulador; que el detector automático vea la pleura, las líneas A y las sombras del simulador; las estadísticas del banco de referencia real (fuera del repo, decisión 5) con la geometría fijada y compuertas, entre clips y entre sujetos, y el simulador frente a su p10–p90, solo informado hasta la calibración (ciclo 3b). |
 | Prueba ciega       | (fase 2) mosaicos real/simulado                                                                                     | al cerrar cada fase de imagen                                                                                                                                                                                                      | Que un observador experto no distinga la imagen simulada por un rasgo concreto; se registra el rasgo que la delata.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Casos clínicos     | (fase 4) cadena del alumno por caso                                                                                 | `test:all`                                                                                                                                                                                                                         | Que el puntaje y el perfil medidos sobre la señal, con técnica correcta, caigan en lo que la bibliografía espera para el caso.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Casos clínicos     | `src/validation/cases.test.ts`, `e2e/casos.spec.ts`, `e2e/paciente.spec.ts`                                         | `npm test`; la e2e en CI                                                                                                                                                                                                           | Que los textos del alumno no delaten el diagnóstico, que cada caso guarde la lesión y no el hallazgo, y que por la interfaz los pacientes 3 y 4 den lo que se espera de ellos. Falta la cadena entera de las 12 zonas de cada caso en el CI: hoy se mide a mano con la GPU real (la tabla, en la decisión 66).                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## La e2e en el CI
 
@@ -136,7 +136,7 @@ la salida actual no protege nada.
   medir, concluir y ver la respuesta; que a catorce tamaños, de 260 × 560 a 1920 × 1080 (512 × 300 es un portátil pequeño ampliado al
   200 %), la imagen, el tórax, las zonas y los botones se ven enteros sin desplazar la página, con objetivos de 40 px de alto o más; que con
   la GPU perdida o la sonda al aire no se apunta ningún grado; que cada tarjeta se retira cuando deja de ser cierta; que el foco no se
-  pierde y las teclas de un cajón no llegan a la sonda; y que lo que no se descarga (examen, docente, tórax) se dice.
+  pierde y las teclas de un cajón no llegan a la sonda; y que lo que no se descarga (examen, docente, tórax, lesiones) se dice y se puede reintentar.
 
 ## Sombra costal (F-T08)
 
@@ -392,6 +392,51 @@ la e2e del navegador 3D recorre la interfaz real: en supino la espalda no se alc
 cruza la columna. `evidenceNotes.test.ts` comprueba que el build vacía las notas de evidencia de todos los módulos
 sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `core/evidence.ts`.
 
+- **Mide el motor, no el ratón.** La prueba pone la sonda en cada celda; no comprueba si se llega tocando el cuerpo que se ve. Con el de la
+  decisión 60 quedan fuera de ese camino ocho celdas (`arms-raised-anatomy`), y ninguna prueba lo vigila.
+
+## Lesiones, lectura y casos (decisiones 61 a 66)
+
+- **El estado y la anatomía, en TypeScript** (`src/validation/lungLesions.test.ts`): sin lesiones, la clasificación de siempre en todo el
+  tórax; el gas de las lesiones se compone con el del agua sin escribir en ella; la frontera en escalones, el broncograma, el volumen del
+  derrame frente a la regla de Balik, la sinusoide en milímetros, la lengua de atelectasia y la fibrosis igual sentado y acostado.
+- **La imagen, en la GPU** (`e2e/lesiones.spec.ts`): **el mismo cuadro, repetido, sale bit a bit igual**, y quitar la lesión devuelve la imagen
+  de antes. Es la guarda contra las muestras al azar que deja la GPU de Apple, sin ningún error, cuando el programa de la pasada B
+  crece demasiado: es un fallo de esa GPU, así que al tocar la pasada hay que correrla en ella, no solo en el CI. El fallo contrario, el
+  del CI —SwiftShader en x86 muere al dibujar un programa demasiado grande, y en una Mac no se reproduce—, lo avisa antes de llegar al CI
+  el techo de código en línea de `src/validation/shaderLimits.test.ts`: es una cota prudente, no una frontera, y pasarla pide medir en el
+  CI o partir el programa. Además, los gemelos con
+  cada lesión, lo que emerge (sin líneas A bajo la consolidación, líquido negro que abre la ventana) y que el código de las
+  lesiones solo se descarga con el primer paciente que trae una.
+- **La lectura** (`src/validation/lungSolid.test.ts`), sobre cuadros sintéticos: tejido con aire y sin él, borde quebrado y liso, líquido,
+  pleura rota, la ganancia, la sombra de la escápula, la sonda inclinada, la pleura en cuesta con la sonda paralela a las costillas y un
+  cuadro de solo hueso, que no es un 0.
+- **El banco del detector** (`e2e/bancoDetector.spec.ts` y `tools/detector/table.ts`, decisión 64) no es una prueba: es la herramienta con la
+  que se ajustan los umbrales, y **hay que repetirla cada vez que cambie la imagen**. La primera guarda la señal de los clips de «Medir zona»
+  en los cuatro pacientes y las 12 zonas, con la sonda recta y girada, y lo que la anatomía tiene detrás de cada línea; la segunda pasa el
+  detector con cada ganancia y escribe las tablas. Con otra copia del código en `--src` se comparan dos versiones sobre la misma señal:
+
+  ```sh
+  npx vite build
+  LUS_E2E_GPU=1 LUS_DETECTOR=<carpeta> npx playwright test e2e/bancoDetector.spec.ts
+  npx tsx tools/detector/table.ts <carpeta>
+  ```
+
+- **Lo que el examen no debe inventar** (`e2e/examen.spec.ts`): en el sano, ni consolidación con la sonda paralela a las costillas ni derrame
+  junto al esternón; la composición y el rango dinámico no cambian lo que se mide, y sin profundidad para ver bajo la pleura no hay un 0.
+- **La insuficiencia cardiaca** (`src/validation/heartFailure.test.ts`, las leyes y las reglas de los protocolos;
+  `src/validation/heartFailureModel.test.ts`, el mando sobre la escena, los tres términos de la postura y el derrame que lo sigue).
+  `e2e/protocolosIC.spec.ts` comprueba relaciones entre medidas (más líneas al acostarlo, más abajo que arriba, el derrame por detrás del
+  agua), no cifras: el conteo depende del renderizador.
+- **Los casos y el examen** (`src/validation/cases.test.ts`, `src/validation/exam.test.ts`, `e2e/casos.spec.ts`): el paciente 3 es pulmón sin
+  aire en la base derecha y normal en lo demás; el 4 da líneas B en las dos bases y pleura irregular en los dos lados, sin
+  consolidación; e inclinar la sonda no inventa una. Acertar sin haber visto la lesión no se da por visto.
+- **Lo esperado en cada zona** (`e2e/peorEspacio.spec.ts`, decisión 66) es un banco, no una guarda: recorre las 12 zonas de los cuatro pacientes
+  y compara su peor espacio y su centro con `expected`. Tarda unos 2 min por paciente con la GPU real y no corre en el CI (se salta sin
+  `LUS_BANCO=1`): `npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts`. **Hay que repetirlo cada vez que
+  cambien la imagen, el detector o las lesiones**, y anotarlo en la decisión 66. `LUS_BANCO_CLIPS` cambia los clips por sitio y `LUS_BANCO_OUT`,
+  la carpeta de los datos.
+
 ## Invariantes previstas
 
 Las de la guía (§18) que aún no tienen módulo (líneas B, modo M, puntaje, ganancia y mapa de grises frente al
@@ -410,7 +455,7 @@ su número, a menos de 4 mm (1 de media) y con su anchura, en las siete líneas;
 sonda; que ningún hueso ni órgano asoma por la piel; que un punto de la piel vuelve a su
 (φ, z) a menos de 1 mm; y hasta dónde se llega en el hombro, la axila y la espalda. `thoraxGeometry.test.ts` comprueba que la lente y el
 plano dibujados son los de `pointOnLine` y que no se acepta la pose de un cuadro con el marco de otro; `thoraxZones.test.ts`, que lo que se
-ve de cada zona es lo que «Medir» acepta; `thoraxInput.test.ts` y `thoraxCamera.test.ts`, los gestos y la cámara.
+ve de cada zona es lo que «Medir zona» acepta; `thoraxInput.test.ts` y `thoraxCamera.test.ts`, los gestos y la cámara.
 `src/validation/uiInput.test.ts` instala juntos los oyentes reales de la sonda y de los atajos: la
 activación nativa de Espacio no debe cancelarse al enfocar un botón. `e2e/adquisicion.spec.ts` verifica
 los mandos contextuales, congelado/cine y distribución móvil sobre el build de producción. El recorrido

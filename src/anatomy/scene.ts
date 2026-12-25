@@ -26,6 +26,7 @@ import {
   sdDiaphragm,
   diaphragmHeight,
   torsoDepth,
+  torsoNormal,
   torsoSkinPoint,
   type Dome,
   type Spine,
@@ -68,6 +69,8 @@ import {
   type RibCage,
   type RibCageOptions,
   type RibSpec,
+  COSTOTRANSVERSE_OVERLAP_MM,
+  vertebraZ,
 } from './organs/ribcage';
 import {
   CHEST_WALL,
@@ -99,7 +102,7 @@ import {
   wallTotalMm,
 } from './organs/wall';
 import { CUPOLA_CAP_MM, LUNG_APEX, lungApexColumns } from './organs/lungApex';
-import { SPINE, spinousSd, type SpinousSpec } from './organs/spine';
+import { SPINE, TRANSVERSE_HALF_HEIGHT_MM, spinousSd, type SpinousSpec } from './organs/spine';
 import {
   KIDNEY_NEAR_MARGIN_MM,
   KIDNEY_REACH_MM,
@@ -120,8 +123,9 @@ import {
 import { retroFrame, retroperitoneum, type RetroFrame } from './organs/retroperitoneum';
 import { LIVER_EARLY_OUT_MM, ORGAN_SDF_LIPSCHITZ, buildLiver, liverLobesSd, liverSdf, type LiverShape } from './organs/liver';
 import { SPLEEN, SPLEEN_GASTRIC_ACROSS, buildSpleen, pointAtArc, spleenCandidate, spleenSdf, type SpleenShape } from './organs/spleen';
+import { buildGutTubes, buildLiverVessels } from './organs/abdominalTubes';
 import {
-  HILUM_VESSEL_COUNT,
+  ABDOMEN_TUBE_COUNT,
   SUBCLAVIAN_GATE_MM,
   VESSEL_BOUND_MARGIN_MM,
   VESSEL_TABLE_COUNT,
@@ -133,7 +137,7 @@ import {
 import { STOMACH, buildStomach, stomachCandidate, stomachSdf, type StomachShape } from './organs/stomach';
 import { thoraxLinePhi } from './thoraxLines';
 import { BOWEL_BD_CAP_MM, DIAPHRAGM_THICKNESS_MM, LIVER_CAPSULE_MM, Tissue } from './tissues';
-import { FACE_GRADIENT_EPS_MM, Interface, isRibInterface, isWallLayerInterface } from './interfaces';
+import { FACE_GRADIENT_EPS_MM, Interface, LAST_TUBE_INTERFACE, isRibInterface, isWallLayerInterface } from './interfaces';
 
 /**
  * Escena anatómica del avatar adulto de referencia (guía §9): el tórax de la escena de VExUS
@@ -298,7 +302,8 @@ export class AnatomyScene {
    * La ley de altura del campo respiratorio (lus-sim, decisión 22): el tejido baja el descenso entero del diafragma hasta
    * `baseZ`, la cota de la cúpula (`domeTopZ`: la cúpula y todo lo que hay bajo ella bajan con ella), y en recta hasta 0 en
    * `topZ`, la altura del deslizamiento más arriba (`LungBorder.slideSpanMm`, decisión 19): el pulmón se expande con la
-   * distancia a su vértice, que no baja. El pulmón sobre el corazón, que no respira, apenas baja: sin la ley, bajaba entero y
+   * distancia a su vértice, que no baja: `topZ` no pasa de donde la pared se cierra sobre la cúpula pleural (`ChestWall.apexMinZ`),
+   * colgada de la 1.ª costilla y de la columna (y la pared que mira el campo no conoce la cúpula). El pulmón sobre el corazón, que no respira, apenas baja: sin la ley, bajaba entero y
    * el campo se plegaba sobre el corazón con los 53 mm de la inspiración profunda.
    */
   readonly respiratoryHeight: { readonly baseZ: number; readonly topZ: number };
@@ -331,6 +336,8 @@ export class AnatomyScene {
   readonly lungFill: { fill: LungFill; version: number };
   /** El agua (`patient.lung`), las lesiones y la postura con las que se hornearon las dos tablas. */
   private lungState: { water: LungAeration | undefined; lesions: LungLesions | undefined; position: 'supine' | 'sitting' };
+  /** Las lesiones por las que ya se pidió su código: si falla, no se vuelve a pedir en cada cuadro, sí con las de otro paciente. */
+  private lesionsAsked: LungLesions | undefined;
 
   constructor(patient: PatientState, ribOptions: RibCageOptions = {}) {
     const fat = patient.habitus.subcutaneousFatMm;
@@ -371,6 +378,10 @@ export class AnatomyScene {
       archHalfWidth: SP.transverseTipMm.value,
       archY0: back + 27,
       archY1: back + 47,
+      laminaHalfWidth: SP.laminaHalfWidthMm.value,
+      levelMm: RIBCAGE.params.thoracicSegmentMm.value,
+      transverseHalfHeight: TRANSVERSE_HALF_HEIGHT_MM,
+      levelZ: vertebraZ(9),
     };
     // lus-sim (decisión 29): las apófisis espinosas, de la cara posterior del arco a su punta bajo la piel; con la piel y la grasa
     // del hábito en la línea media posterior (la punta, en el avatar, 4,5 mm bajo ellas)
@@ -430,8 +441,9 @@ export class AnatomyScene {
     // lus-sim (decisión 50): la fosa supraclavicular sobre la clavícula (`organs/supraclavicular.ts`)
     setChestWallFossa(this.chestWall, cage.clavicle, walled);
     // lus-sim (decisión 29): con la pared ya construida (la espalda alta, más gruesa), los extremos posteriores de las costillas
-    // vuelven a la punta de las transversas más 6 mm
-    setRibPosteriorEnds(cage, walled, this.spine.archHalfWidth + 6);
+    // vuelven a la punta de las transversas, que solapan (24-12-2026: acababan 6 mm por fuera y dejaban una franja de pulmón sin
+    // hueso, paralela a la columna, en toda la espalda)
+    setRibPosteriorEnds(cage, walled, this.spine.archHalfWidth - COSTOTRANSVERSE_OVERLAP_MM);
     // y la escápula, recortada por fuera hasta caber sobre las costillas (la pared adelgaza hacia la axila)
     fitScapula(cage, walled, female, scapulaLayers.skin + scapulaLayers.fat);
     this.torso = { ...walled, lungBorder: this.lungBorder };
@@ -481,7 +493,10 @@ export class AnatomyScene {
     );
     const d = this.diaphragm;
     this.domeTopZ = Math.max(d.right.apex, d.left.apex, d.edgeZ + d.edgeRise, this.lungBorder.zLMax);
-    this.respiratoryHeight = { baseZ: this.domeTopZ, topZ: this.domeTopZ + this.lungBorder.slideSpanMm };
+    this.respiratoryHeight = {
+      baseZ: this.domeTopZ,
+      topZ: Math.min(this.domeTopZ + this.lungBorder.slideSpanMm, this.chestWall.apexMinZ),
+    };
     // lus-sim (decisión 46): los vasos del hilio, anclados al hilio del bazo (que se busca con la clasificación, aún sin vasos),
     // al de cada riñón y a la columna
     this.vessels = [];
@@ -490,6 +505,9 @@ export class AnatomyScene {
     // lus-sim (decisión 50): y los subclavios, sobre la pleura de la cúpula y tras la clavícula (`organs/vessels.ts`)
     this.vessels = [
       ...buildHilumVessels(hilum.point, hilum.inward, this.kidneys, this.spine),
+      // decisión 68: los vasos del hígado y los ángulos del colon
+      ...buildLiverVessels(this.liver),
+      ...buildGutTubes(this.liver, this.spleenLowEnd(), (p) => this.organClearance(p)),
       ...buildSubclavianVessels(
         this.torso,
         cage.clavicle,
@@ -542,7 +560,10 @@ export class AnatomyScene {
     const s = this.lungState;
     if (patient.lesions === s.lesions && (position === s.position || !s.lesions?.effusion)) return false;
     if (hasLesions(patient.lesions) && !lungLesionRuntime()) {
-      void loadLungLesions();
+      if (this.lesionsAsked !== patient.lesions) {
+        this.lesionsAsked = patient.lesions;
+        void loadLungLesions();
+      }
       return false;
     }
     this.setLungLesions(patient.lesions, position);
@@ -601,6 +622,24 @@ export class AnatomyScene {
     const back = pointAtArc(u, z, hi - 5, this.torso);
     const l = Math.hypot(back[0] - point[0], back[1] - point[1], back[2] - point[2]);
     return { point, inward: [(back[0] - point[0]) / l, (back[1] - point[1]) / l, (back[2] - point[2]) / l] };
+  }
+
+  /** El extremo inferior del bazo (decisión 68): el del eje mayor de su elipsoide, a media hondura. */
+  private spleenLowEnd(): Vec3 {
+    const s = this.spleen;
+    const u = s.u0 - (s.radii[0] * s.cos) / s.arcScale;
+    const z = s.z0 - s.radii[0] * s.sin;
+    return pointAtArc(u, z, this.chestWall.total(u, z) + 0.5 * s.radii[2], this.torso);
+  }
+
+  /** Distancia (mm) de un punto del abdomen al órgano, la pared, el diafragma o la columna más cercano; 0 dentro de uno. */
+  private organClearance(m: Vec3): number {
+    const inside = this.insideWallMm(m);
+    const dDia = sdDiaphragm(m, this.diaphragm, this.torso) - DIAPHRAGM_THICKNESS_MM;
+    if (inside <= 0 || dDia <= 0) return 0;
+    const u = wallArc(m, this.torso);
+    const organ = this.classifyOrgans(m, dDia, inside, u, zoaGap(this.lungBorder, m, inside, u, 0), zoaThicknessMm(0));
+    return organ.cls ? 0 : Math.min(inside, organ.spine, organ.dOut / ORGAN_SDF_LIPSCHITZ);
   }
 
   /** Espesor total de la pared (mm, métrica radial) bajo el punto MATERIAL m (lus-sim, decisión 17: por región). */
@@ -855,11 +894,11 @@ export class AnatomyScene {
     }
     // lus-sim (decisión 46): los vasos del hilio ganan a los órganos (entran en el bazo y en el seno del riñón); fuera de ellos,
     // la distancia a su pared cuenta en la de los órganos y el «resto»
-    const tubes = this.classifyTubes(m, 0, HILUM_VESSEL_COUNT);
+    const tubes = this.classifyTubes(m, 0, ABDOMEN_TUBE_COUNT);
     if (tubes.cls) return tubes.cls;
     // lus-sim (decisión 37): bajo el diafragma, el hígado y el bazo
     const gap = zoaGap(this.lungBorder, m, inside, u, caudal);
-    const organ = this.classifyOrgans(m, dDome - DIAPHRAGM_THICKNESS_MM, inside, u, gap);
+    const organ = this.classifyOrgans(m, dDome - DIAPHRAGM_THICKNESS_MM, inside, u, gap, zoaThicknessMm(caudal));
     if (organ.cls) return { ...organ.cls, boundaryDistance: Math.min(organ.cls.boundaryDistance, tubes.dOut) };
     // Bajo el diafragma, fuera de los órganos, el «resto» (decisión 10, `abdomen-generic-tissue`): el tejido por defecto de la
     // clasificación de VExUS. Su distancia a la frontera es la de las interfaces que ganan antes (el diafragma, la pared, los
@@ -909,7 +948,8 @@ export class AnatomyScene {
     if (!best) return { cls: null, dOut };
     const { v, hit } = best;
     const face = { interface: v.lumenInterface, interfaceDistance: Math.abs(hit.d) };
-    if (hit.d < 0) return { cls: { ...NONE, tissue: Tissue.Blood, boundaryDistance: -hit.d, vesselHit: hit, ...face }, dOut };
+    if (hit.d < 0)
+      return { cls: { ...NONE, tissue: v.lumenTissue ?? Tissue.Blood, boundaryDistance: -hit.d, vesselHit: hit, ...face }, dOut };
     return {
       cls: { ...NONE, tissue: v.wallTissue, boundaryDistance: Math.min(hit.d, v.wallMm - hit.d), vesselHit: hit, ...face },
       dOut,
@@ -930,6 +970,7 @@ export class AnatomyScene {
     inside: number,
     u: number,
     gap: number,
+    zoaMm: number,
   ): { cls: Classification | null; dOut: number; perirenal: number; spine: number } {
     const wallSide = Math.min(inside, gap);
     // la distancia a la frontera: la de la columna (el hígado la bordea por detrás) y la de los órganos, cuya distancia es una
@@ -982,21 +1023,25 @@ export class AnatomyScene {
       };
     }
     // lus-sim (decisión 43): el estómago, tras el bazo (que lo recorta): la pared gástrica (el tejido del «resto», el intestino de
-    // VExUS) a `wallMm` de su borde (el suyo, el del diafragma o el de la pared) y, dentro, la luz: gas sobre su nivel (supino) y
-    // líquido debajo
-    const below = Math.min(dDia, wallSide);
-    const dStomach = stomachNear ? stomachSdf(m, u, below, skin, this.stomach) : 1e3;
+    // VExUS) a `wallMm` de su borde (el suyo, el del diafragma o el de la pared) y, dentro, la luz: gas sobre su nivel (supino) y,
+    // debajo, pared plegada (el estómago en ayunas está colapsado)
+    // bajo la inserción del diafragma, la capa del grosor de la ZOA sigue (el transverso): la cara del estómago no da un escalón (obra
+    // «límites»)
+    const parietal = Math.min(dDia, inside - zoaMm);
+    const dStomach = stomachNear ? Math.max(stomachSdf(m, u, parietal, skin, this.stomach), -parietal) : 1e3;
     if (dStomach < 0) {
       // su borde: el suyo, el del diafragma, el de la pared y el del hígado o el bazo que lo recortan (su pared sigue ahí)
-      const inner = Math.min(-dStomach, dDia, wallSide, dLiver, dSpleen);
+      const inner = Math.min(-dStomach, dLiver, dSpleen);
       const W = STOMACH.params.wallMm.value;
+      const level = m[1] - this.stomach.gasY;
       if (inner < W) {
         const bd = Math.min(Math.min(inner, W - inner) * ORGAN_SDF_LIPSCHITZ, spine, fat);
-        return { cls: { ...NONE, tissue: Tissue.Bowel, boundaryDistance: bd }, dOut: 0, perirenal, spine };
+        // la cara del gas, solo en la pared parietal: la de detrás la tapa el gas
+        const face = level > 0 && inner === parietal ? { interface: Interface.GasLumen, interfaceDistance: W - inner } : {};
+        return { cls: { ...NONE, tissue: Tissue.Bowel, boundaryDistance: bd, ...face }, dOut: 0, perirenal, spine };
       }
-      const level = m[1] - this.stomach.gasY;
       const bd = Math.min((inner - W) * ORGAN_SDF_LIPSCHITZ, Math.abs(level), spine, fat);
-      return { cls: { ...NONE, tissue: level > 0 ? Tissue.BowelGas : Tissue.Fluid, boundaryDistance: bd }, dOut: 0, perirenal, spine };
+      return { cls: { ...NONE, tissue: level > 0 ? Tissue.BowelGas : Tissue.Bowel, boundaryDistance: bd }, dOut: 0, perirenal, spine };
     }
     return { cls: null, dOut: Math.min(dLiver, dSpleen, dStomach, perirenal) * ORGAN_SDF_LIPSCHITZ, perirenal, spine };
   }
@@ -1067,10 +1112,9 @@ export class AnatomyScene {
     if (!stomachCandidate(m, skin, this.stomach)) return false;
     const u = wallArc(m, this.torso);
     const inside = this.insideWallMm(m);
-    const wallSide = Math.min(inside, zoaGap(this.lungBorder, m, inside, u, instant.diaphragmCaudalMm));
     const dDia = sdDiaphragm(m, this.diaphragm, this.torso) - DIAPHRAGM_THICKNESS_MM;
     // sobre la cara abdominal del diafragma o de la pared no hay estómago (su medio elipsoide sigue por fuera)
-    const below = Math.min(dDia, wallSide);
+    const below = Math.min(dDia, inside - zoaThicknessMm(instant.diaphragmCaudalMm));
     return below >= 0 && stomachSdf(m, u, below, skin, this.stomach) < 0;
   }
 
@@ -1130,8 +1174,17 @@ export class AnatomyScene {
         return { ...g, axis: ribTangent(m, k, this.torso, this.ribCage) };
       }
       // los vasos del hilio (decisión 46): el gradiente analítico de su tubo (`tubeFaceGradient`, el de la GPU en `Cls.n`)
-      if (iface === Interface.VeinLumen || iface === Interface.ArteryLumen) {
+      if (iface <= LAST_TUBE_INTERFACE && iface !== Interface.None) {
         const v = this.nearestVessel(m);
+        // la cara del gas del estómago no es de un tubo: la normal de lo que la recorta (la pared del tórax o, contra el diafragma, la
+        // cúpula, hacia arriba: decisión 73), la de su clasificación en la GPU
+        if (iface === Interface.GasLumen && (!v || v.hit.d >= v.v.wallMm)) {
+          const dDia = sdDiaphragm(m, this.diaphragm, this.torso) - DIAPHRAGM_THICKNESS_MM;
+          if (dDia > this.insideWallMm(m) - zoaThicknessMm(instant.diaphragmCaudalMm))
+            return { normal: torsoNormal(m, this.torso), norm: 1, curvature: 0 };
+          const [x, y, z] = this.numericGradient(m, (p) => sdDiaphragm(p, this.diaphragm, this.torso), 0).normal;
+          return { normal: [-x, -y, -z], norm: 1, curvature: 0 };
+        }
         if (v) {
           const { gradient, curvature } = tubeFaceGradient(m, v.v.tube, 1, v.hit);
           const l = Math.hypot(gradient[0], gradient[1], gradient[2]);
@@ -1191,7 +1244,7 @@ export class AnatomyScene {
     // lus-sim (decisión 50): los vasos subclavios, en la pared sobre la clavícula; fuera de ellos, la distancia a su pared
     const sub =
       d < wall && m[2] > this.chestWall.fossaMinZ - SUBCLAVIAN_GATE_MM
-        ? this.classifyTubes(m, HILUM_VESSEL_COUNT, VESSEL_TABLE_COUNT)
+        ? this.classifyTubes(m, ABDOMEN_TUBE_COUNT, VESSEL_TABLE_COUNT)
         : { cls: null, dOut: 1e3 };
     const layer = (tissue: Tissue, bd: number, ribD: number, ribAny: number): { final: true; cls: Classification } => {
       const [face, dist] = wallFace(d, u, m[2], ribD, torso, caudalMm);
@@ -1217,7 +1270,8 @@ export class AnatomyScene {
       };
     }
     // lus-sim (decisión 29): la columna dentro de la pared de la espalda (las espinosas y la cara posterior del arco)
-    if (spine < 0) return { final: true, cls: { ...NONE, tissue: Tissue.Vertebra, boundaryDistance: -spine } };
+    // su frontera, también la de la costilla que solapa la transversa (24-12-2026)
+    if (spine < 0) return { final: true, cls: { ...NONE, tissue: Tissue.Vertebra, boundaryDistance: Math.min(-spine, scan.ribAny / 1.1) } };
     if (sub.cls) return { final: true, cls: sub.cls };
     // lus-sim (cobertura torácica): sobre el techo de la cúpula pleural, más hondo que la pared del tórax, las partes blandas
     // del cuello y del hombro: músculo sin caras (las de la pared quedarían más allá del centro del tronco)

@@ -21,18 +21,19 @@ export const EXPLAIN: Readonly<Record<string, Readonly<Record<string, string>>>>
     atelectasis: 'Daría pulmón sin aire en una zona. Aquí hay líneas B: el pulmón conserva aire.',
   },
   'patient-3': {
-    normal: 'En la base derecha hay pulmón sin aire, de lado y por detrás. Por delante sí es normal: por eso hay que mirar la espalda.',
+    normal:
+      'En la base derecha hay pulmón sin aire, de lado y por detrás. Por delante es casi normal: por eso hay que mirar el costado y la espalda.',
     edema: 'Llena los dos pulmones de líneas B, más en las bases. Aquí el lado izquierdo es normal y la lesión es un foco.',
     fibrosis: 'Lleva meses, es de los dos lados y rompe la línea pleural. No da un bloque de pulmón sin aire ni fiebre brusca.',
     effusion: 'El líquido es negro y no lleva aire dentro. Aquí se ve tejido gris con los bronquios dibujados por su aire.',
     atelectasis:
-      'También es pulmón sin aire, y la imagen sola no siempre las separa. Si un bronquio está tapado, su aire no se mueve al respirar; ' +
-      'aquí hay aire en los bronquios, y la fiebre y el escalofrío apuntan a infección.',
+      'También es pulmón sin aire, y la imagen sola no siempre las separa. Ver aire en los bronquios no la descarta: si está quieto, puede ' +
+      'ser cualquiera de las dos; si avanza al inspirar, apunta a neumonía. Aquí la fiebre y el escalofrío apuntan a infección.',
   },
   'patient-4': {
     normal: 'Hay líneas B en los dos lados, juntas en las bases, y la línea pleural se rompe a trechos.',
     edema:
-      'Es el error que ya cometieron con él. Da líneas B parecidas, pero con pleura fina y continua, y mejora en horas con tratamiento. ' +
+      'Es el error que ya cometieron con él. Da líneas B parecidas, pero con pleura fina y continua, y mejora en horas o días al tratar el corazón. ' +
       'Contar líneas B no los separa: mira la pleura.',
     pneumonia: 'Sería un foco reciente, con fiebre. Aquí son los dos lados, sin fiebre y desde hace año y medio.',
     effusion: 'No hay ninguna banda negra entre la pared y el pulmón.',

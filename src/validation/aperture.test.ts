@@ -49,6 +49,67 @@ describe('penumbra de la apertura', () => {
     expect(T(95, 20)).toBe(1);
   });
 
+  it('en el borde del arreglo la apertura se trunca: la mitad en emisión y en recepción en la última línea, entera a media apertura', () => {
+    const open = (line: number, r: number): number =>
+      apertureTransmission(
+        GEOM,
+        line,
+        r,
+        () => 1,
+        () => Infinity,
+      );
+    const dTheta = (2 * GEOM.halfSector) / GEOM.lines;
+    const halfOf = (mm: number): number => (0.5 * mm) / (GEOM.curvatureRadius * dTheta);
+    const r = 100;
+    const tx = halfOf(GEOM.apertureTxMm);
+    const rx = halfOf(Math.min(GEOM.apertureRxMaxMm, r / GEOM.fNumberRxMin));
+    // en la línea 0 quedan media línea y la mitad de dentro: (h + ½)/2h por camino
+    expect(open(0, r)).toBeCloseTo(((tx + 0.5) / (2 * tx)) * ((rx + 0.5) / (2 * rx)), 12);
+    expect(db(open(0, r))).toBeGreaterThan(-12.05);
+    expect(db(open(0, r))).toBeLessThan(-11);
+    // simétrica, creciente hacia dentro y entera a partir de media apertura
+    const inner = Math.ceil(Math.max(tx, rx));
+    for (let l = 0; l < inner; l++) {
+      expect(open(GEOM.lines - 1 - l, r)).toBeCloseTo(open(l, r), 12);
+      expect(open(l + 1, r)).toBeGreaterThanOrEqual(open(l, r));
+    }
+    expect(open(inner, r)).toBe(1);
+    // junto a la cara la recepción usa pocos elementos: solo se trunca la emisión
+    expect(open(10, 4)).toBeCloseTo((tx + 10.5) / (2 * tx), 12);
+  });
+
+  it('una toma fuera del arreglo o sin contacto con la piel no cuenta (antes repetía la última línea)', () => {
+    // costilla en las líneas 0–6: lo que hay bajo ella se ve por las tomas que quedan fuera de la costilla y dentro del arreglo
+    const rib = (l: number): boolean => l <= 6;
+    const at = (contact: (e: number) => number): number =>
+      apertureTransmission(
+        GEOM,
+        4,
+        90,
+        (l) => (rib(l) ? 0 : 1),
+        (l) => (rib(l) ? 25 : Infinity),
+        0,
+        undefined,
+        { contact, elementOffset: 0 },
+      );
+    const full = at(() => 1);
+    expect(full).toBeGreaterThan(0);
+    // las que no tocan la piel no existen: si solo tocan las de la costilla, nada; si solo las libres, la apertura libre
+    expect(at((e) => (rib(e) ? 1 : 0))).toBe(0);
+    const free = at((e) => (rib(e) ? 0 : 1));
+    expect(free).toBeGreaterThan(full);
+    expect(free).toBeCloseTo(
+      apertureTransmission(
+        GEOM,
+        4,
+        90,
+        () => 1,
+        () => Infinity,
+      ),
+      12,
+    );
+  });
+
   it('bajo la costilla la sombra es completa cerca de ella y se rellena en profundidad', () => {
     const center = (RIB.from + RIB.to) / 2;
     expect(T(Math.round(center), 35)).toBeLessThan(0.02);

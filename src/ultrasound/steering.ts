@@ -133,10 +133,10 @@ export interface SteeredSampleCell {
   /** o1.xyz de la línea l en la última fila: su dirección reflejada (A2 la publica desde su alcance). */
   reflectedDir: (line: number) => Vec3;
   /**
-   * A0 h2 de la línea l (decisión 61): el cruce D de su pleura parietal, la distancia al borde de la cortina
-   * y la pérdida de la lámina (ΔL, dB); null sin pleura. Sin él la muestra no tiene cortina.
+   * A0 h2 de la línea l (decisión 61): el cruce D de su pleura parietal y la distancia al borde de la cortina;
+   * null sin pleura. Sin él la muestra no tiene cortina.
    */
-  pleuraAt?: (line: number) => { D: number; dz: number; dL: number } | null;
+  pleuraAt?: (line: number) => { D: number; dz: number } | null;
 }
 
 /**
@@ -149,7 +149,6 @@ export interface SteeredCurtain {
   line: number;
   D: number;
   dz: number;
-  dL: number;
   /** Distancia a lo largo del camino hasta la pleura y su punto. */
   sD: number;
   point: Vec3;
@@ -294,7 +293,7 @@ export function steeredSample(
         uvForward: uvAt(Math.min(d.forward, sCap)),
       };
     }
-    curtain = { line, D: h.D, dz: h.dz, dL: h.dL, sD, point: onPath(sD), sCap, uvD: uvAt(sCap), aLine: aLineOrder(s, sD), series };
+    curtain = { line, D: h.D, dz: h.dz, sD, point: onPath(sD), sCap, uvD: uvAt(sCap), aLine: aLineOrder(s, sD), series };
   }
   return { formed, alpha, r, rho, phiK, uK, s, dirK, element, point, dir, gasKind, mirrorLine, pleura, reverb, curtain };
 }

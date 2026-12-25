@@ -615,7 +615,13 @@ function detectWithMask(stats: StackStats, scale: GreyScale, allowTemporal: bool
   // a 0,3), y pierde cuando es corto y llano frente a unos bordes largos (σ 0,2–0,3 frente a 4–5). Con el arco, la piel es su
   // radio: el ápice y la piel salen del mismo ajuste
   if (both) {
-    const arc = skinArcCenterY(skinSupport, W, H, apexX, apexY, thetaL, thetaR);
+    let arc = skinArcCenterY(skinSupport, W, H, apexX, apexY, thetaL, thetaR);
+    if (arc !== null) {
+      // otra vez, alrededor de su propio centro (decisión 73): qué columnas entran en el arco lo decidía el ápice de los bordes, que con
+      // el pulmón quieto (la pausa espiratoria: menos filas que varían) se mueve 2–3 px y corría la piel 0,09 px en una pila de cada 24
+      const t = Math.atan(slopeThroughApex(apexX, arc.y, { ys: ysL, xs: xl, line: left }, { ys: ysR, xs: xr, line: right }));
+      arc = skinArcCenterY(skinSupport, W, H, apexX, arc.y, -t, t) ?? arc;
+    }
     const edgeSigma = edgeApexSigma(apexY, { ys: ysL, xs: xl, line: left }, { ys: ysR, xs: xr, line: right });
     if (arc !== null && (arc.sigma < edgeSigma || arc.sigma < ARC_PREFERRED_SIGMA_PX)) {
       apexY = arc.y;

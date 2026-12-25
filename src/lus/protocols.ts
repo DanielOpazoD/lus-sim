@@ -44,10 +44,11 @@ export interface SiteObservation {
    */
   count: number;
   /**
-   * Por qué no se leyó: la ganancia satura (`bright`) o no llega (`dark`), no se ve la pleura (`noPleura`: hueso o mal apoyo), solo
-   * hay tejido sin aire dentro (`tissue`), que puede ser pulmón, hígado o bazo, o la sonda está muy inclinada (`oblique`).
+   * Por qué no se leyó: la ganancia satura (`bright`) o no llega (`dark`), no se ve la pleura (`noPleura`: hueso o mal apoyo) o se ve
+   * pero no cabe lo que hay debajo (`depth`), solo hay tejido sin aire dentro (`tissue`), que puede ser pulmón, hígado o bazo, la sonda
+   * está muy inclinada (`oblique`) o el derrame no deja pulmón donde contar (`effusion`).
    */
-  unread?: 'bright' | 'dark' | 'noPleura' | 'tissue' | 'oblique';
+  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion';
   confluent: boolean;
   /** Fracción de la pleura visible ocupada por líneas B, separadas o juntas (0–1): separa el grado 1 del 2 (consenso de 2026). */
   coverage?: number;
@@ -92,8 +93,9 @@ export interface Protocol {
 export interface ZoneResult {
   zone: Zone;
   /**
-   * null: sin medir; 'NE': no evaluable (derrame, o los sitios legibles no bastan: un sitio ilegible pudo ser el peor); un
-   * número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio ilegible pudo ser peor).
+   * null: sin medir; 'NE': no evaluable (derrame; en los protocolos que cuentan, consolidación sin tres líneas B; o los sitios legibles
+   * no bastan: un sitio ilegible pudo ser el peor); un número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio
+   * ilegible pudo ser peor).
    */
   value: number | null | 'NE';
   /** Sitios medidos de la zona. */
@@ -378,7 +380,7 @@ export function protocolSites(p: Protocol): Site[] {
 
 /** ¿Se pudo leer el sitio? (un clip saturado da NaN). */
 export const siteReadable = (o: SiteObservation): boolean => Number.isFinite(o.count);
-const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
+export const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
 /** El grado LUS de un sitio, con la proporción de pleura del consenso de 2026 para separar el 1 del 2. */
 export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
   if (o.consolidation) return 3;
@@ -397,8 +399,9 @@ function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservatio
     return { zone: z, value, measured: seen.length, partial: value < 3 && known.length < seen.length };
   }
   if (seen.some((o) => o.effusion)) return { zone: z, value: 'NE', measured: seen.length, partial: false };
-  // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona
-  const readable = seen.filter(siteReadable);
+  // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona. Ni un pulmón sin aire en el que no se cuentan tres
+  // líneas B: su 0 diría que está sano. Ninguna fuente dice qué vale una consolidación en estos conteos: es una regla del simulador
+  const readable = seen.filter((o) => siteReadable(o) && (!o.consolidation || sitePositive(o)));
   const unreadable = seen.length - readable.length;
   const done = (value: number | 'NE', partial: boolean): ZoneResult => ({ zone: z, value, measured: seen.length, partial });
   if (readable.length === 0) return done('NE', true);

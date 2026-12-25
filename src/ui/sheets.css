@@ -22,6 +22,10 @@
   background: #fff;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+/* la que sigue: propuesta, no elegida */
+.zone[data-next] {
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, var(--soft));
+}
 .zones:not([data-protocol='lus12']) .zone {
   font-size: 12px;
 }
@@ -56,7 +60,7 @@
   color: #fff;
   background: var(--g3);
 }
-@container exam (max-width: 280px) {
+@container exam (max-width: 300px) {
   .zones {
     gap: 3px;
   }
@@ -312,6 +316,7 @@ details[open] > summary::after {
 }
 .figures {
   margin: 0;
+  white-space: pre-line;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -470,6 +475,7 @@ tr:first-child th {
   display: grid;
   gap: 16px;
   margin-top: 8px;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 .results :is(th, td) {
@@ -485,14 +491,28 @@ tr:first-child th {
   height: 34px;
   padding-block: 0;
 }
-.off td:last-child::after {
+.results + p {
+  margin-top: 12px;
+}
+.results td small {
   margin-left: 6px;
+  color: var(--ink-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.results td em {
+  display: table;
+  margin: 2px 0;
   padding: 1px 6px;
   border-radius: 5px;
   color: #8f3a06;
   background: #fdf0e6;
-  content: 'revisa';
   font-size: 11px;
+  font-style: normal;
+}
+.less td em {
+  color: var(--ink-2);
+  background: var(--soft);
 }
 .expected {
   display: grid;
@@ -508,12 +528,18 @@ tr:first-child th {
   font-weight: 600;
 }
 .expected span,
-.limits p {
+.limits :is(p, dd) {
   color: var(--ink-2);
 }
 .limits {
   margin-top: 16px;
   border-top: 1px solid var(--line);
+}
+.why dt {
+  font-weight: 600;
+}
+.why dd {
+  margin-bottom: 10px;
 }
 
 /* Ayuda */

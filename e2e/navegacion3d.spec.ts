@@ -203,6 +203,118 @@ test('navegador 3D: las zonas del protocolo, su rótulo y el viaje a cada una (d
   expect(errors).toEqual([]);
 });
 
+test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona siguiente cuando se pide, y a la de otro paciente', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await boot(page);
+  const nav = navigator(page);
+  const measure = page.locator('#measure');
+  await page.locator('.zone', { hasText: 'D6' }).click();
+  await expect(measure).toHaveText('Medir zona D6');
+  await settle(page);
+  const before = await stats(page);
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D6 · ', { timeout: 120_000 });
+  await expect(page.locator('.zone[data-next]')).toHaveText(/^I1/);
+  await settle(page);
+  // la siguiente, I1, está delante: la cámara sigue detrás, con la sonda a la vista
+  const after = await stats(page);
+  expect(after.cameraPosition).toBe(before.cameraPosition);
+  expect(after.contact).toBe(before.contact);
+  await contact(page);
+  await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(nav.locator('.tx-tag[data-state=active]')).toHaveText(/^D6/);
+  // la propuesta que sí está a la vista se resalta en el cuerpo
+  await page.locator('.zone', { hasText: 'D5' }).click();
+  await expect(measure).toHaveText('Medir zona D5');
+  await settle(page);
+  await page.locator('.zone', { hasText: 'D4' }).click();
+  await expect(measure).toHaveText('Medir zona D4');
+  await settle(page);
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D4 · ', { timeout: 120_000 });
+  await contact(page);
+  // «Ir a…» lleva la sonda y la cámara
+  await page.locator('#reading').getByRole('button', { name: 'Ir a D5' }).click();
+  await expect(measure).toHaveText('Medir zona D5');
+  await settle(page);
+  await contact(page);
+  await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D5 · ', { timeout: 120_000 });
+  // otro paciente empieza con la sonda delante: la vista vuelve con ella
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 3/ }).click();
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  await expect(measure).toHaveText('Medir zona D1');
+  await settle(page);
+  await contact(page);
+  await expect(nav.locator('[data-view=front]')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+/**
+ * El tórax que no puede llevar la sonda: su cuerpo aún no ha llegado, perdió el contexto o falló al dibujar. Tocar una zona la lleva igual, y
+ * no espera a «Medir zona» para llegar.
+ */
+for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
+  test(`navegador 3D ${how}: tocar una zona lleva la sonda igual`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let arrive: () => void = () => undefined;
+    if (how === 'cargando') {
+      const later = new Promise<void>((resolve) => (arrive = resolve));
+      await page.route(/torax[^/]*\.bin/, async (route) => {
+        await later;
+        await route.continue();
+      });
+      await page.goto('/?e2e=1&corazon=0');
+      await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
+      await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'loading');
+    } else await boot(page);
+    const measure = page.locator('#measure');
+    const tap = (code: string) => page.locator('.zone', { hasText: code }).click();
+    const lose = () =>
+      page.evaluate(() => {
+        const gl = document.querySelector<HTMLCanvasElement>('#thorax-navigator canvas')!.getContext('webgl2')!;
+        gl.getExtension('WEBGL_lose_context')!.loseContext();
+      });
+    if (how === 'sin contexto') {
+      await lose();
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'lost');
+    }
+    if (how === 'averiado') {
+      await page.evaluate(() => {
+        const gl = document.querySelector<HTMLCanvasElement>('#thorax-navigator canvas')!.getContext('webgl2')!;
+        gl.useProgram = () => {
+          throw new Error('prueba: fallo al dibujar');
+        };
+      });
+      await canvas(page).press('+');
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'error');
+      await expect(page.locator('.tx-status')).toContainText('Mueve la sonda desde la imagen, las zonas y Ajustes');
+    }
+    // solo se mira: ningún otro mando la empuja
+    const before = await pose(page);
+    await tap('I4');
+    await expect(measure).toHaveText('Medir zona I4');
+    const there = await pose(page);
+    expect(Math.abs(there.phi - before.phi)).toBeGreaterThan(1);
+    if (how !== 'cargando') return;
+    // al llegar el cuerpo, la sonda sigue donde se la dejó
+    arrive();
+    await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+    await settle(page);
+    expect(await pose(page)).toEqual(there);
+    // y si el tórax se cae a mitad de camino, la sonda acaba donde iba
+    await tap('D2');
+    await lose();
+    await expect(measure).toHaveText('Medir zona D2');
+  });
+
 test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la línea media', async ({ page }) => {
   // 6 min: en el CI tardó 3,6–3,7 min en main (con 4 de plazo) y 3,8–4,0+ con el hígado y el bazo (decisión 37, cada cuadro
   // ≈ 20 % más caro en SwiftShader).

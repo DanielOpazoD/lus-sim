@@ -1214,7 +1214,7 @@ sub {
   }
 }
 /* sin sitio para la marca: antes el paciente */
-@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-width: 380px) {
   .logo {
     width: 0;
     margin-right: 0;
@@ -1374,7 +1374,14 @@ sub {
 }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 780px) {
   .app {
-    --rail: 320px;
+    --rail: 340px;
+  }
+  /* el motivo de cada paciente, entero */
+  #patient-button {
+    padding-right: 30px;
+  }
+  #history-toggle {
+    padding: 0 6px;
   }
 }
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 600px) {

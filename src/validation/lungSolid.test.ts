@@ -101,6 +101,19 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(o.count).toBeNaN();
   });
 
+  it('un eco compacto que deja negro detrás es gas del colon bajo el hígado, no un broncograma', () => {
+    const gas =
+      (behind: number): Under =>
+      (r, l, n) => {
+        const beam = [20, 96, 168].some((c) => Math.abs(l - c) * LINE_MM < 2.5);
+        if (beam && Math.abs(r - (D + 18)) < 2) return -18;
+        return beam && r > D + 20 ? WALL + behind + n : tissue(r, l, n);
+      };
+    expect(detectSolid(frame(gas(-20), { line: TISSUE_LINE })).consolidation).toBe(false);
+    // un bronquio con aire atenúa lo de detrás, sin taparlo
+    expect(detectSolid(frame(gas(-8), { line: TISSUE_LINE })).consolidation).toBe(true);
+  });
+
   it('un borde profundo quebrado también es de pulmón; el liso es una cápsula o el diafragma', () => {
     // un solo eco fino y continuo, en zigzag: ni compacto ni grueso, así que solo puede contar como borde
     const edge =
@@ -109,6 +122,9 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
         Math.abs(r - (D + 28 + jag * Math.abs((l % 24) / 12 - 1))) < 1 ? -18 : tissue(r, l, n);
     expect(detectSolid(frame(edge(5), { line: TISSUE_LINE })).consolidation).toBe(true);
     expect(detectSolid(frame(edge(0), { line: TISSUE_LINE })).consolidation).toBe(false);
+    // la cápsula del riñón es un arco: liso, aunque se aparte 2–3 mm de su recta
+    const arc: Under = (r, l, n) => (within(l, 78, 122) && Math.abs(r - (D + 24 + ((l - 100) / 9) ** 2)) < 1 ? -18 : tissue(r, l, n));
+    expect(detectSolid(frame(arc, { line: TISSUE_LINE })).consolidation).toBe(false);
   });
 
   it('una banda negra entre dos líneas es derrame, y dice su grosor; sin la línea parietal, no', () => {
@@ -138,16 +154,23 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(detectSolid(frame(thin, { line: PARIETAL })).effusion).toBe(false);
   });
 
-  it('la pleura rota o hundida a trechos es irregular; una curva o un hueco largo, no', () => {
+  it('la pleura hundida a trechos es irregular; una curva, una línea que se apaga o una superficie lisa debajo, no', () => {
     const at = (l: number): boolean => [12, 30, 90, 108, 165].some((c) => within(l, c, c + 5));
-    for (const deep of [2, Number.NaN]) {
+    for (const deep of [1.5, 2, 3.5]) {
       const d = detectSolid(frame(air, { dip: (l) => (at(l) ? deep : 0) }));
       expect(d.irregularPleura, `hundida ${deep}`).toBe(true);
       expect(d.brokenMm).toBeGreaterThan(LUNG_SOLID.params.brokenMm.value);
     }
     expect(detectSolid(frame(air, { dip: (l) => 2 * Math.sin(l / 60) })).irregularPleura).toBe(false);
-    // 9 mm sin línea: más que `breakMaxMm`, la sombra de otra cosa
+    // la rugosidad de la pleura sana la apaga a trechos (decisión 69): sin un eco hundido debajo, no está rota
+    expect(detectSolid(frame(air, { dip: (l) => (at(l) ? Number.NaN : 0) })).brokenMm).toBe(0);
     expect(detectSolid(frame(air, { dip: (l) => (within(l, 90, 110) ? Number.NaN : 0) })).irregularPleura).toBe(false);
+    // con líneas B bajo el tramo apagado, tampoco: su brillo baja poco a poco, no es un eco compacto
+    const comet: Under = (r, l, n) => (at(l) ? -14 - 0.2 * (r - D) + n / 3 : air(r, l, n));
+    expect(detectSolid(frame(comet, { dip: (l) => (at(l) ? Number.NaN : 0) })).irregularPleura).toBe(false);
+    // y otra línea lisa 4 mm bajo la parietal en toda la ventana es otra superficie (el diafragma, el pulmón tras una lámina de líquido)
+    const second: Under = (r, l, n) => (Math.abs(r - (D + 4)) < 0.5 ? -8 : air(r, l, n));
+    expect(detectSolid(frame(second, { line: WALL + 22 })).irregularPleura).toBe(false);
   });
 
   it('no cambia con la ganancia dentro de su rango; con la pared en negro o en blanco, no se lee', () => {
@@ -192,7 +215,7 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
 
   it('la sombra de otro hueso sobre la línea pleural (la punta de la escápula) no es una rotura', () => {
     const gap = (l: number): boolean => [90, 108].some((c) => within(l, c, c + 6));
-    const f = frame(air, { dip: (l) => (gap(l) ? Number.NaN : 0) });
+    const f = frame(air, { dip: (l) => (gap(l) ? 2 : 0) });
     expect(detectSolid(f).irregularPleura).toBe(true);
     const level = Float32Array.from(f.level as Float32Array);
     for (let s = 0; s < SAMPLES; s++) {
@@ -269,5 +292,122 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(clipSolid([dark, dark, yes]).consolidation).toBe(true);
     expect(clipSolid([dark, dark]).unreadable).toBe('dark');
     expect(() => clipSolid([])).toThrow(RangeError);
+  });
+
+  /** Un sector sin costillas, con la pleura de cada línea a `depth(l)` y lo que se diga debajo. */
+  const open = (
+    depth: (l: number) => number,
+    line: (l: number) => number,
+    under: (r: number, l: number, n: number) => number,
+  ): PolarFrame => {
+    const f = frame(air);
+    const level = new Float32Array(LINES * SAMPLES);
+    let seed = 3;
+    const n = (): number => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5) * 6;
+    for (let s = 0; s < SAMPLES; s++) {
+      const r = (s + 0.5) * SAMPLE_MM;
+      for (let l = 0; l < LINES; l++) {
+        const at = depth(l);
+        const noise = n();
+        level[s * LINES + l] = Math.max(-70, r < at - 0.5 ? WALL + noise : r < at + 0.5 ? line(l) : under(r, l, noise));
+      }
+    }
+    return { ...f, level, blackDb: -70 };
+  };
+  /** Bajo la pleura, el campo del pulmón con aire y su línea A. */
+  const lungUnder =
+    (depth: (l: number) => number) =>
+    (r: number, l: number, n: number): number =>
+      Math.abs(r - 2 * depth(l)) < 0.6 ? -30 : WALL - 8 + n;
+
+  it('con la sonda paralela a las costillas la pleura cruza el sector en cuesta: cada línea tiene la suya, y no es una consolidación', () => {
+    // de 17 a 32 mm, como la espalda baja con la sonda girada, y con el eco apagado a trechos
+    const slope = (l: number): number => 17 + 15 * (l / LINES) ** 2;
+    const f = open(
+      slope,
+      (l) => (l % 23 < 3 ? -26 : -8),
+      (r, l, n) => (l < 8 ? -80 : lungUnder(slope)(r, l, n)),
+    );
+    const d = detectSolid(f);
+    expect(d).toMatchObject({ consolidation: false, tissueOnly: false, effusion: false, noPleura: false });
+    expect(d.tissueMm).toBe(0);
+    expect(d.airMm).toBeGreaterThan(70);
+    expect(siteScore(reading(f))).toBe(0);
+  });
+
+  it('al salir de un hueso la pleura está más honda: lo de delante es pared, no pulmón sin aire', () => {
+    // la escápula a 14 mm, con su sombra y un borde que deja pasar algo de neblina; 18 mm de músculo hasta la pleura; una costilla
+    const at = (l: number): number => (l < 115 ? 14 : l < 150 ? 32 + (l % 11 < 5 ? 0 : 1.5) : 28);
+    const under = (r: number, l: number, n: number): number =>
+      l < 100 || l >= 150 ? -80 : l < 115 ? -62 + n / 3 : lungUnder(() => 33)(r, l, n);
+    // la pleura de la fibrosis, viva o apagada a trechos
+    for (const weak of [-6, -24]) {
+      const f = open(at, (l) => (l >= 115 && l < 150 && l % 9 > 3 ? weak : -5), under);
+      const d = detectSolid(f);
+      expect(d, `línea a ${weak} dB`).toMatchObject({ consolidation: false, tissueOnly: false, unreadable: null });
+      expect(siteScore(reading(f))).toBe(0);
+    }
+  });
+
+  it('sin la línea pleural encima, el tejido es la pared: no es pulmón sin aire ni hígado', () => {
+    const line = (above: number): PolarFrame => frame(bronchi, { line: WALL + above });
+    const min = LUNG_SOLID.params.tissueLineDb.value;
+    expect(detectSolid(line(min + 2)).consolidation).toBe(true);
+    expect(detectSolid(line(min - 4))).toMatchObject({ consolidation: false, tissueOnly: false });
+  });
+
+  it('una cuña gris bajo la línea (el borde del pulmón sobre el corazón) no es líquido: la banda del derrame es negra', () => {
+    const band =
+      (db: number): Under =>
+      (r, l, n) =>
+        r < D + 12.5 ? db : fluid(r, l, n);
+    expect(detectSolid(frame(band(-69), { line: PARIETAL })).effusion).toBe(true);
+    expect(detectSolid(frame(band(-65), { line: PARIETAL })).effusion).toBe(false);
+    // con menos ganancia, la señal sigue bajo el negro de la pantalla y se distinguen igual
+    const less = (db: number): PolarFrame => ({ ...frame(band(db), { line: PARIETAL, gainDb: -10, floorDb: -80 }), blackDb: -70 });
+    expect(detectSolid(less(-69)).effusion).toBe(true);
+    expect(detectSolid(less(-65)).effusion).toBe(false);
+  });
+
+  it('bajar la ganancia hasta perder la pared se rechaza por el negro de la pantalla, no por el de la señal', () => {
+    const f = frame(air, { gainDb: -18, floorDb: -88 });
+    expect(detectSolid(f).unreadable).toBeNull();
+    expect(detectSolid({ ...f, blackDb: -70 }).unreadable).toBe('dark');
+  });
+
+  it('el 0 se da con 10 mm de pleura legible: con menos no se sabe, y dice por qué', () => {
+    const lung = { clip: clipBLines([detectBLines(frame(air))]), solid: clipSolid([detectSolid(frame(air))]) };
+    const need = LUNG_SOLID.params.windowMm.value;
+    expect(lung.clip.visibleMm).toBeGreaterThan(40);
+    expect(siteScore(observe(lung))).toBe(0);
+    const seen = (visibleMm: number, count = 0, solid: Partial<typeof lung.solid> = {}) =>
+      observe({ clip: { ...lung.clip, visibleMm, count }, solid: { ...lung.solid, ...solid } });
+    expect(seen(need).unread).toBeUndefined();
+    expect(seen(need - 1)).toMatchObject({ unread: 'noPleura', count: NaN });
+    // sin sitio para el doble de la profundidad de la pleura, el remedio es otro
+    expect(seen(need - 1, 0, { shallow: true }).unread).toBe('depth');
+    // un derrame que solo deja ver unos milímetros de pulmón
+    expect(seen(need + 5, 0, { effusion: true, airMm: need - 3 })).toMatchObject({ unread: 'effusion', effusion: true, count: NaN });
+    expect(seen(need - 1, 0, { effusion: true }).unread).toBe('effusion');
+    expect(seen(need + 5, 0, { effusion: true }).unread).toBeUndefined();
+    // y uno que tapa media ventana, aunque al lado se vea pulmón: las líneas B de detrás del líquido no se cuentan (paciente 2, D6)
+    expect(seen(21, 1, { effusion: true, airMm: 24, fluidMm: 16 })).toMatchObject({ unread: 'effusion', count: NaN });
+    expect(seen(27, 1, { effusion: true, airMm: 35, fluidMm: 10 }).unread).toBeUndefined();
+    // con tres líneas B el hallazgo está: el líquido no lo quita
+    expect(seen(21, 3, { effusion: true, airMm: 24, fluidMm: 16 })).toMatchObject({ count: 3, effusion: true });
+    // la ventana llena de un tejido cuya línea no convence: ni es una consolidación ni un pulmón sano (paciente 3 acostado, sonda a −50°)
+    expect(seen(need + 10, 0, { tissueMm: 60, airMm: 2.5 })).toMatchObject({ unread: 'noPleura', count: NaN });
+    expect(seen(need + 10, 0, { tissueMm: 60, airMm: need }).unread).toBeUndefined();
+    // tres líneas B o una consolidación en una ventana estrecha sí son un hallazgo
+    expect(seen(need - 4, 3)).toMatchObject({ count: 3 });
+    expect(seen(need - 4, 3).unread).toBeUndefined();
+    expect(siteScore(seen(need - 4, 0, { consolidation: true }))).toBe(3);
+  });
+
+  it('avisa cuando el doble de la profundidad de la pleura no cabe en el cuadro', () => {
+    const f = frame(air);
+    expect(detectSolid(f).shallow).toBe(false);
+    const samples = Math.round((2 * D - 4) / SAMPLE_MM);
+    expect(detectSolid({ ...f, samples, level: (f.level as Float32Array).slice(0, samples * LINES) }).shallow).toBe(true);
   });
 });

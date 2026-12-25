@@ -3,7 +3,8 @@ import type { LungLesions } from '../physiology/lungLesions';
 
 /**
  * Las lesiones de los pacientes 3 y 4: dónde están y cuánto aire les queda, nunca cómo se ven ni qué puntaje dan. La posición y el
- * tamaño se eligieron con la GPU real, midiendo cada zona con el detector del examen en su centro (`zoneCenter`).
+ * tamaño se eligieron con la GPU real, midiendo cada zona con el detector del examen en su centro (`zoneCenter`), donde se ve menos que en su
+ * peor espacio: lo que da la zona entera lo mide `e2e/peorEspacio.spec.ts`, y de ahí sale `expected`.
  */
 export const PNEUMONIA_58 = defineParameters('cases.pneumonia58', {
   arcMm: {
@@ -20,7 +21,7 @@ export const PNEUMONIA_58 = defineParameters('cases.pneumonia58', {
     range: [5, 25],
     evidence: 'estimado',
     sources: ['reissig-nac-2012'],
-    note: 'Altura del centro sobre la unión xifoesternal: la base del lóbulo inferior. Más arriba (z 22), la zona posterior superior ya daba 3',
+    note: 'Altura del centro sobre la unión xifoesternal: la base del lóbulo inferior. Más arriba (z 22), la zona posterior superior ya daba 3 en su centro; en sus espacios más bajos lo da siempre',
   },
   widthMm: {
     value: 104,
@@ -98,12 +99,14 @@ export const FIBROSIS_74 = defineParameters('cases.fibrosis74', {
   baseWidthMm: { value: 180, unit: 'mm', range: [140, 200], evidence: 'estimado', sources: ['manolescu-fibrosis-2018'] },
   baseLengthMm: { value: 135, unit: 'mm', range: [90, 150], evidence: 'estimado', sources: ['manolescu-fibrosis-2018'] },
   baseGas: {
-    value: 0.37,
+    value: 0.47,
     unit: '1',
     range: [0.3, 0.5],
     evidence: 'estimado',
     sources: ['manolescu-fibrosis-2018', 'rotondo-esclerosis-2025'],
-    note: 'Gas bajo la pleura de la base, elegido para que las zonas basales den grado 2 en su centro',
+    note:
+      'Gas bajo la pleura de la base, elegido para que las zonas basales den grado 1 o 2 en su centro con líneas B que aún se distinguen. ' +
+      'Con 0,37 las ventanas laterales y posteriores salían blancas enteras, que es el pulmón blanco del edema grave, no la fibrosis',
   },
   frontArcMm: {
     value: 230,
@@ -124,12 +127,12 @@ export const FIBROSIS_74 = defineParameters('cases.fibrosis74', {
     note: 'Deja sana la zona anterior superior: en la neumonía intersticial usual el vértice puede tener pleura lisa y líneas A',
   },
   frontGas: {
-    value: 0.51,
+    value: 0.56,
     unit: '1',
     range: [0.45, 0.58],
     evidence: 'estimado',
     sources: ['manolescu-fibrosis-2018'],
-    note: 'Elegido para que las zonas anterior inferior y lateral superior den líneas B separadas (grado 1)',
+    note: 'Elegido para que las zonas anterior inferior y lateral superior den líneas B separadas (grado 1) en su centro; en algún espacio llegan a 2',
   },
   severity: {
     value: 1,

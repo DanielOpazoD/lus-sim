@@ -113,6 +113,7 @@ export function look0ApertureTwin(
       (m) => obstacleMm[m],
       roundBias,
       phase ? { mm: (m) => pre(m, k).boneMm, coherence } : undefined,
+      { contact: (e) => grid.contact?.[e] ?? 1, elementOffset: 0 },
     );
   // bajo la pleura registrada, la de su fila tope
   const capped = (l: number, k: number): number => {

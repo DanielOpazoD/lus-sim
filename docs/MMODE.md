@@ -63,8 +63,8 @@ ni un diagnóstico**. La fidelidad de textura y dinámica conserva las limitacio
 No se añaden neumotórax, adherencias, pulso pulmonar ni signos diagnósticos prefabricados;
 no se certifica orilla de mar o código de barras por mostrar una tira M.
 
-La ampliación modifica únicamente la ausencia de M descrita en el alcance histórico
-`normal-acquisition-only`: siguen pendientes casos patológicos, medición y modo docente/examen.
+Este bloque solo añadió M al alcance de `normal-acquisition-only`; los casos con enfermedad, la medida y los mandos del docente llegaron
+después (decisiones 51 a 66), y el modo examen ciego sigue pendiente.
 La validación en iPhone físico, VoiceOver, otras GPU y revisores clínicos sigue pendiente.
 
 ## Procedencia incremental de este bloque

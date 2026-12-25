@@ -2,9 +2,9 @@ import { INTERFACES, Interface, interfaceReflectivity } from '../anatomy/interfa
 import { cross, normalize, type Vec3 } from '../core/vec3';
 import { IFACE_SHIFT_MM, interfaceEchoField, roughnessCoherence } from './interfaceEcho';
 import { NORMAL_CALIBRATION } from './normalCalibration';
-import { RECEIVER_NOISE, glslFloat } from './receiver';
-import { scattererField } from './speckleField';
-import { BRONCHOGRAM_GLSL } from '../anatomy/organs/bronchogram';
+import { PLEURA_TEXTURE } from './pleuraTexture';
+import { glslFloat } from './receiver';
+import { scattererField, valueNoise } from './speckleField';
 import { SUBPLEURAL_GLSL } from '../anatomy/organs/subpleural';
 import { B_LINES_GLSL } from './bLines';
 import { LUNG_SURFACE_GLSL } from './lungSurface';
@@ -46,7 +46,7 @@ import { LUNG_SURFACE_GLSL } from './lungSurface';
  *    f = Φ(dz/σ), σ² = (σe·|e_z|)² + (σl·|l_z|)² + σ_taper², con dz la distancia al borde caudal de la
  *    cortina, σe y σl las anchuras de dos vías del haz en elevación y lateral a la profundidad de la
  *    pleura y e, l sus direcciones; bajo la pleura la muestra es f·(pulmón) + (1 − f)·(el tejido de
- *    detrás, con la transmisión que ignora la lámina de pulmón).
+ *    detrás, con la transmisión que ignora la lámina de pulmón: A1 clasifica lo de detrás, `curtainSegment`).
  *
  * Gemelos: estas funciones (TS, pruebas y banco) y `PLEURA_GLSL` (pasada B, los dos programas), misma
  * fórmula; la geometría del camino dirigido en `steeredSample` (`steering.ts`).
@@ -61,16 +61,23 @@ export const PLEURA_RP = interfaceReflectivity(Interface.PleuraWall);
  */
 export const PLEURA_RT = NORMAL_CALIBRATION.params.pleuraRt.value;
 export const PLEURA_RT_RANGE = NORMAL_CALIBRATION.params.pleuraRt.range!;
-/** Estrechamiento del borde del pulmón en el receso, σ_taper (mm) [ESTIMADO 3–5]. */
-export const CURTAIN_TAPER_MM = 4;
-export const CURTAIN_TAPER_RANGE_MM = [3, 5] as const;
+/**
+ * Estrechamiento del borde del pulmón en el receso, σ_taper (mm) [ESTIMADO por la imagen, 2–4]. El borde es una cuña de pulmón
+ * que se afila en milímetros, y basta una lámina de aire de décimas para que no pase nada (60 dB/cm y el espejo): en la
+ * ecografía la línea pleural termina de golpe y su borde hace sombra sobre el hígado o el bazo (Lee 2016, doi
+ * 10.1186/s40560-016-0180-1, fig. 5; Lee 2017, PMC6029316, fig. 1). Con los 4 mm de antes (rango 3–5, también una estimación) el
+ * hígado se veía igual de claro con hasta 4,5 mm de pulmón encima. Por debajo de 2 el borde de las vistas con cortina baja de los
+ * 5 mm (10–90 %) que da el propio haz con su anchura (`pleura.test.ts`).
+ */
+export const CURTAIN_TAPER_MM = 2;
+export const CURTAIN_TAPER_RANGE_MM = [2, 4] as const;
 /**
  * A0 registra la pleura de una línea si el cruce está a menos de esto del borde por el lado del hígado
- * (mm): con σ ≤ 5,6 mm (σ_taper 5, el haz más ancho de la imagen) la fracción de aire ya es < 10⁻³.
+ * (mm): con σ ≤ 5,6 mm (hasta σ_taper 5, el haz más ancho de la imagen) la fracción de aire ya es < 10⁻³.
  */
 export const CURTAIN_RECORD_MM = 20;
 /**
- * El pulmón del receso es la cortina de la pleura registrada (sin espejo, con su ΔL) solo si su primer segmento
+ * El pulmón del receso es la cortina de la pleura registrada (sin espejo ni gas) solo si su primer segmento
  * grueso empieza a ≤ esto (en segmentos) del cruce D (decisión 62, enmienda de la 61). Una línea que pasa junto al
  * borde de la cortina registra su pleura con el volumen parcial del borde y, 50–90 mm más allá, toca el pulmón
  * del receso posterior: ese pulmón es el espejo del diafragma (decisión 57), no la lámina de la pleura, y el
@@ -105,8 +112,18 @@ export const SLIDING_LAT_MM = 3;
 export const SLIDING_AX_MM = 0.5;
 /** Semilla del campo del deslizamiento (otra población que el moteado de los tejidos). */
 export const SLIDING_SALT = 23.17;
-/** La serie se suma solo mientras su término puede pasar de la décima parte del ruido del receptor. */
-export const PLEURA_SERIES_FLOOR = RECEIVER_NOISE / 10;
+/** Semilla de la rugosidad local de la pleura. */
+export const PLEURA_ROUGH_SALT = 57;
+/** Deslizamiento (mm) con el que la arena pierde la correlación: `pleuraTexture.ts`. */
+export const SLIDING_BOIL_MM = PLEURA_TEXTURE.params.slidingBoilMm.value;
+/** Hondura (mm) a la que la arena se decorrela el doble de deprisa que junto a la pleura (decisión 73): `pleuraTexture.ts`. */
+export const SLIDING_BOIL_DEPTH_MM = PLEURA_TEXTURE.params.slidingBoilDepthMm.value;
+/**
+ * La serie se suma solo mientras su término puede pasar de esto (la escala del eco hepático sin atenuar es 1): −92 dB. Era la
+ * décima parte del ruido del receptor; decisión 69: con número propio, porque es una cota de cálculo (qué órdenes se suman) y
+ * el ruido, una propiedad del equipo: cambiar uno no debe quitar ni poner réplicas.
+ */
+export const PLEURA_SERIES_FLOOR = 2.5e-5;
 /**
  * Eco de las caras de la pared en sus copias bajo la pleura (decisión 62) sobre el de la pared directa
  * [ESTIMADO 0,25–0,5]: la imagen coherente de una cara especular se degrada en el camino de la reverberación
@@ -352,32 +369,79 @@ export function slidingAmplitude(h: number): number {
  * bajado `caudalMm`: el pulmón que estaba en z + descenso en espiración) a escala del grano a lo largo de
  * la pleura, más h mm hacia dentro (−normal de la piel) a escala del grano en profundidad. lus-sim (decisión 19): `caudalMm`
  * es lo que ha bajado el pulmón bajo la pleura en pD, `lungSlideMm` (el descenso del borde de su columna por la fracción de
- * su altura: el deslizamiento por región); la GPU lo calcula igual.
+ * su altura: el deslizamiento por región); la GPU lo calcula igual. Decisión 69: además, el grano sale del plano de la
+ * imagen (`elevation`, su eje) a razón de una celda cada `SLIDING_BOIL_MM` de deslizamiento: la arena se traslada con el pulmón y a la vez
+ * se decorrela, sin moverse de sitio ni cambiar de tamaño. Decisión 73: más deprisa cuanto más honda (`SLIDING_BOIL_DEPTH_MM`); al mismo
+ * paso, toda la columna cruzaba a la vez los nodos de la retícula, donde el campo es más fuerte, y el modo M salía a franjas verticales.
+ * Quieto no cambia nada. Sin `elevation`, solo se traslada.
  */
-export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number): Vec3 {
+export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number, elevation: Vec3 = [0, 0, 0]): Vec3 {
   const a = h / SLIDING_AX_MM;
+  const b = (caudalMm / SLIDING_BOIL_MM) * (1 + h / SLIDING_BOIL_DEPTH_MM);
   return [
-    pD[0] / SLIDING_LAT_MM - outwardNormal[0] * a,
-    pD[1] / SLIDING_LAT_MM - outwardNormal[1] * a,
-    (pD[2] + caudalMm) / SLIDING_LAT_MM - outwardNormal[2] * a,
+    pD[0] / SLIDING_LAT_MM - outwardNormal[0] * a + elevation[0] * b,
+    pD[1] / SLIDING_LAT_MM - outwardNormal[1] * a + elevation[1] * b,
+    (pD[2] + caudalMm) / SLIDING_LAT_MM - outwardNormal[2] * a + elevation[2] * b,
   ];
 }
 
 /**
- * Campo del deslizamiento (`slidingField` de la pasada B, sin transmisión): `seed` es el uSeed del cuadro. La GLSL ancla además
+ * Campo del deslizamiento sin su amplitud (`slidingScatter` de la pasada B): `seed` es el uSeed del cuadro. La GLSL ancla además
  * la retícula al punto del pulmón antes del latido (`lungPulseInverse`, decisión 32): aquí `pD` llega ya invertido (junto al
  * corazón), o es la pleura misma lejos de él, donde el pulso es 0.
  */
-export function slidingField(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number, seed: number, salt = 0): [number, number] {
-  const f = scattererField(slidingLattice(pD, outwardNormal, caudalMm, h), 1, seed + SLIDING_SALT + salt);
+export function slidingScatter(
+  pD: Vec3,
+  outwardNormal: Vec3,
+  caudalMm: number,
+  h: number,
+  seed: number,
+  salt = 0,
+  elevation?: Vec3,
+): [number, number] {
+  return scattererField(slidingLattice(pD, outwardNormal, caudalMm, h, elevation), 1, seed + SLIDING_SALT + salt);
+}
+
+/** Campo del deslizamiento con su amplitud a h mm bajo la pleura, sin transmisión. */
+export function slidingField(
+  pD: Vec3,
+  outwardNormal: Vec3,
+  caudalMm: number,
+  h: number,
+  seed: number,
+  salt = 0,
+  elevation?: Vec3,
+): [number, number] {
+  const f = slidingScatter(pD, outwardNormal, caudalMm, h, seed, salt, elevation);
   const a = slidingAmplitude(h);
   return [f[0] * a, f[1] * a];
 }
 
 /**
+ * Rugosidad local de la pleura en el punto material pD (decisión 69): su varianza de altura sobre la de la tabla de caras
+ * (0 sería un espejo). Anclada al pulmón, como la arena: baja con él.
+ */
+export function pleuraRoughness(pD: Vec3, caudalMm: number, seed: number): number {
+  const P = PLEURA_TEXTURE.params;
+  const L = P.roughnessScaleMm.value;
+  const n = valueNoise([pD[0] / L, pD[1] / L, (pD[2] + caudalMm) / L], seed + PLEURA_ROUGH_SALT);
+  return Math.max(P.roughnessFloor.value, P.roughnessCentre.value + P.roughnessSwing.value * (2 * n - 1));
+}
+
+/**
+ * Reparto del eco pleural (y de sus réplicas) entre su parte especular y la difusa con la rugosidad local q: Ament da la
+ * coherencia local χ_l = χ^q; la especular, sobre la de la rugosidad de la tabla, es χ_l/χ (< 1/χ, la del espejo), y la difusa se
+ * lleva lo que falta de la energía, √(1 − χ_l²), por la fracción que recoge la sonda.
+ */
+export function pleuraEchoSplit(chi: number, roughness: number): { specular: number; diffuse: number } {
+  const local = chi ** roughness;
+  return { specular: local / chi, diffuse: PLEURA_TEXTURE.params.diffuseAmplitude.value * Math.sqrt(1 - local * local) };
+}
+
+/**
  * Fracción de aire del haz en el cruce de la pleura y peso de las miradas dirigidas bajo la cortina, en GLSL:
  * los comparten B (el borde blando) y K. Usa `elevSigma`, `lateralSigmaMm` (`LATERAL_PSF_GLSL`) y `uElev`, y
- * declara `uHits2`, la salida de la pleura de A0: (D, dz, ΔL dB, tipo) por línea.
+ * declara `uHits2`, la salida de la pleura de A0: (D, dz, 0, tipo) por línea.
  */
 export const CURTAIN_AIR_GLSL = /* glsl */ `
 uniform sampler2D uHits2; // A0 h2 (decisión 61): pleura parietal de cada línea
@@ -404,8 +468,8 @@ float curtainSteerWeight(float r, float D, float fAir) { return D > 0.0 && fAir 
 `;
 
 /**
- * La misma física en GLSL, común a los dos programas de la pasada B (va detrás de `sampleSide`: usa
- * `elevSigma`, `lateralSigmaMm`, `fieldFor`, `anchoredClump`, `interfaceEcho`, `interfaceProfileEcho` con `IFACE_SHIFT`,
+ * La misma física en GLSL, común a los dos programas de la pasada B (va detrás de `fieldFor`: usa
+ * `elevSigma`, `lateralSigmaMm`, `fieldForBase`, `anchoredClump`, `interfaceProfileEcho` con `IFACE_SHIFT`,
  * `wallFaceEchoFlat`, `scattererField`, `uSeed`, `uElev` y `uCurtain`). Lleva `CURTAIN_AIR_GLSL` (y con él `uHits2`).
  */
 /** `pleuraCapMm` en GLSL: la pasada B (en `PLEURA_GLSL`) y, lus-sim (decisión 20), la A (la transmisión dibujada). */
@@ -413,8 +477,7 @@ export const PLEURA_CAP_GLSL = /* glsl */ `
 float pleuraCapMm(float D, float step) { return (max(ceil(D / step - 0.5) - 1.0, 0.0) + 0.5) * step; }
 `;
 
-export const PLEURA_GLSL = /* glsl */ `${CURTAIN_AIR_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}${BRONCHOGRAM_GLSL}${LUNG_SURFACE_GLSL}
-uniform sampler2D uTrans2; // A o2: rayo único (x la mirada 0, y la dirigida): tope de la transmisión sin la lámina
+export const PLEURA_GLSL = /* glsl */ `${CURTAIN_AIR_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}${LUNG_SURFACE_GLSL}
 const float PLEURA_RP = ${glslFloat(PLEURA_RP)};
 uniform float uPleuraRt; // R_t (normalCalibration.ts); el barrido de calibración la cambia
 uniform vec4 uSeriesParts; // espejo, directa, deslizamiento y línea pleural con sus réplicas: 1 salvo en la descomposición de la neblina
@@ -423,6 +486,14 @@ const float SLIDING_EFOLD_MM = ${glslFloat(SLIDING_EFOLD_MM)};
 const float SLIDING_LAT_MM = ${glslFloat(SLIDING_LAT_MM)};
 const float SLIDING_AX_MM = ${glslFloat(SLIDING_AX_MM)};
 const float SLIDING_SALT = ${glslFloat(SLIDING_SALT)};
+const float SLIDING_BOIL_MM = ${glslFloat(SLIDING_BOIL_MM)};
+const float SLIDING_BOIL_DEPTH_MM = ${glslFloat(SLIDING_BOIL_DEPTH_MM)};
+const float PLEURA_ROUGH_MM = ${glslFloat(PLEURA_TEXTURE.params.roughnessScaleMm.value)};
+const float PLEURA_ROUGH_SWING = ${glslFloat(PLEURA_TEXTURE.params.roughnessSwing.value)};
+const float PLEURA_ROUGH_CENTRE = ${glslFloat(PLEURA_TEXTURE.params.roughnessCentre.value)};
+const float PLEURA_ROUGH_FLOOR = ${glslFloat(PLEURA_TEXTURE.params.roughnessFloor.value)};
+const float PLEURA_ROUGH_SALT = ${glslFloat(PLEURA_ROUGH_SALT)};
+const float PLEURA_DIFFUSE = ${glslFloat(PLEURA_TEXTURE.params.diffuseAmplitude.value)};
 const float PLEURA_SERIES_FLOOR = ${glslFloat(PLEURA_SERIES_FLOOR)};
 const float PLEURA_WALL_FIELD_BOUND = ${glslFloat(PLEURA_WALL_FIELD_BOUND)};
 const float WALL_COPY_FACE_GAIN = ${glslFloat(WALL_COPY_FACE_GAIN)};
@@ -444,32 +515,17 @@ float pleuraSeriesEcho(float cosI, float delta) {
 float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM); }
 // Deslizamiento anclado al pulmón (bajado lo que ha bajado el pulmón de su altura y su columna, lungSlideMm: decisión 19;
 // y, junto al corazón, lo que lo ha deslizado el latido, lungPulseInverse: decisión 32), grano alargado a lo largo de la pleura
-// lus-sim (decisión 51): m, el punto material de la pleura antes del latido, calculado una vez en la mirada 0 (lo usan también
-// las trampas de las líneas B)
-vec2 slidingFieldAt(vec3 m, float h, float salt) {
-  vec3 q = (m + vec3(0.0, 0.0, lungSlideMm(m))) / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM);
-  return scattererField(q, 1.0, uSeed + SLIDING_SALT + salt) * slidingAmplitude(h);
-}
-vec2 slidingField(vec3 pD, float h, float salt) { return slidingFieldAt(lungPulseInverse(toMaterial(pD)), h, salt); }
-// Campo del medio de la imagen en p (mirada 0): clasificación (withCurtain = false bajo la pleura de la cortina:
-// lo de detrás de la lámina), tres planos de elevación (¼ ½ ¼, fasor del central), grumos (decisión 56) y eco de
-// interfaz (decisión 57: coherente, fase 0 común a la cara, antes de la transmisión). Una llamada por programa y
-// fuera de bucles: faceGradient, en el eco, es el código más pesado de B. La jacobiana de la compresión de la
-// sonda en p (decisión 63) lleva al mundo la incidencia del eco y de la textura de la pared, en los tres planos.
-vec2 mediumField(vec3 p, vec3 dir, float r, float se, bool withCurtain) {
-  vec3 m = toMaterial(p);
-  Warp w = warpAt(p);
-  Cls c = classifyWith(m, withCurtain);
-  vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);
-  vec2 f1 = sampleSide(p + uElev * se, se, c, withCurtain, w);
-  vec2 f2 = sampleSide(p - uElev * se, se, c, withCurtain, w);
-  float sideMag = 0.5 * length(f0) + 0.25 * (length(f1) + length(f2));
-  vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
-  float clump = uTissueClump4[c.tissue / 4][c.tissue % 4];
-  if (clump > 0.0) field *= anchoredClump(m, se, clump, float(c.tissue) * TISSUE_SALT_STEP);
-  // el pulmón sin aire y los bronquios con aire que lo cruzan (organs/bronchogram.ts), anclados al pulmón
-  if (c.tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m));
-  return field + vec2(interfaceEcho(c, m, dir, r, se, w), 0.0);
+// Decisión 69: m, el punto material de la pleura antes del latido. La arena h mm bajo ella, de amplitud aS, y el eco pleural (o su
+// réplica) eP, con la rugosidad local de la pleura: Ament reparte su energía entre la parte especular (χ_l/χ) y una difusa con el grano de
+// la arena. El grano sale además del plano (uElev) una celda cada SLIDING_BOIL_MM de deslizamiento: hierve al deslizarse, quieto no
+// (pleuraRoughness, pleuraEchoSplit, slidingLattice)
+vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt) {
+  float slide = lungSlideMm(m);
+  vec3 l = m + vec3(0.0, 0.0, slide);
+  float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
+  float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
+  vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
+  return vec2(eP * chiL / chi, 0.0) + scattererField(q, 1.0, uSeed + SLIDING_SALT + salt) * (aS + eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));
 }
 // La pared que copia la serie (decisión 61) en p, con el camino en dir: el prefijo de la pared de classify (piel,
 // costillas y las capas de la decisión 62, sin órganos ni tubos: la muestra está antes de la pleura), moteado

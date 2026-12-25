@@ -458,6 +458,12 @@
     font-size: 12px;
   }
 }
+/* «Hacia D5: 5 cm atrás y 1 cm arriba» cabe entera */
+@container torax (max-width: 330px) {
+  .tx-place {
+    font-size: 11.5px;
+  }
+}
 @container torax (max-width: 310px) {
   .tx-views span {
     display: none;
@@ -467,9 +473,6 @@
   }
   .tx-where strong {
     font-size: 13px;
-  }
-  .tx-place {
-    font-size: 11.5px;
   }
   /* la sonda se desplaza con el dedo o con las flechas: el sitio es para los demás ajustes */
   .tx-pad {

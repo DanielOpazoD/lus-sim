@@ -97,6 +97,20 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
     ).toBe(2);
   });
 
+  it('la pleura es continua: donde se apaga sobre un pulmón blanco se la sigue a la altura de sus vecinas (decisión 69)', () => {
+    const f = syntheticFrame([{ at: 64, width: 1000 }]);
+    // cinco líneas con la pleura 18 dB más tenue y lo más brillante del blanco a 35 mm: el primer eco brillante no es la pleura
+    for (let l = 60; l < 65; l++)
+      for (let s = 0; s < f.samples; s++) {
+        const r = s * f.sampleMm;
+        if (r > 19 && r < 30) f.level[s * f.lines + l] = 22;
+        if (Math.abs(r - 35) < 0.6) f.level[s * f.lines + l] = 36;
+      }
+    const d = detectBLines(f);
+    for (const D of d.pleuraMm) expect(Math.abs(D - 20)).toBeLessThan(1.6);
+    expect(d.confluent && d.count >= 9).toBe(true);
+  });
+
   it('la mediana de la columna: picos sueltos muy brillantes no hacen una línea B', () => {
     expect(detectBLines(syntheticFrame([], { spikes: 100 })).count).toBe(0);
   });

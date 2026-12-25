@@ -5,6 +5,7 @@ import { HeartFailureModel, nearestSite, sitePose } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
 import { zoneCenter, zoneSpan } from '../app/probeLocation';
 import { protocolById, protocolSites } from '../lus/protocols';
+import type { PleuralEffusion } from '../physiology/lungLesions';
 import {
   HEMODYNAMICS,
   aerationFromExcess,
@@ -101,6 +102,7 @@ describe('El mando hemodinámico lleva el agua a la aireación del paciente (dec
     const sentado = fakeSim('sitting');
     const ms = new HeartFailureModel(() => sentado);
     ms.setInput(mando, true);
+    expect(ms.targetPosition).toBe('sitting');
     const acostado = fakeSim('supine');
     const ma = new HeartFailureModel(() => acostado);
     ma.setInput(mando, true);
@@ -123,9 +125,12 @@ describe('El mando hemodinámico lleva el agua a la aireación del paciente (dec
     const anterior = (u: number, z: number): boolean => Math.abs(u) < 100 && z > 0 && z < 120;
     const sentado = meanGas(sim, anterior);
     sim.patient.position = 'supine';
+    // el equilibrio sigue siendo el de sentado hasta que el agua avanza
+    expect(m.targetPosition).toBe('sitting');
     m.setInput(mando, false);
+    expect(m.targetPosition).toBe('supine');
     m.wait(360);
-    // seis horas después el pulmón de delante tiene menos aire que sentado, no más (antes de la decisión 52 bis se secaba)
+    // seis horas después el pulmón de delante tiene menos aire que sentado, no más (antes de la decisión 65 se secaba)
     expect(meanGas(sim, anterior)).toBeLessThanOrEqual(sentado);
     expect(meanGas(sim, anterior)).toBeLessThan(0.75);
   });
@@ -198,12 +203,38 @@ describe('El mando hemodinámico lleva el agua a la aireación del paciente (dec
     expect(tresHoras.rightMl / 350).toBeGreaterThan(0.88);
     m.wait(60 * 24 * 3);
     expect(m.effusionMl()!.rightMl).toBeLessThan(60);
-    // «pulmón normal» lo deja donde esté y deja de moverlo
+    // «agua normal» lo deja donde esté y deja de moverlo: el paciente lo sigue teniendo
     const quieto = sim.patient.lesions.effusion;
     m.reset();
     m.wait(60 * 24);
-    expect(m.effusionMl()).toBeNull();
+    expect(m.effusionMl()).toEqual(quieto);
     expect(sim.patient.lesions.effusion).toBe(quieto);
+  });
+
+  it('el derrame no depende del orden de los botones: ir y volver por «agua normal» da siempre los mismos volúmenes', () => {
+    const sim = fakeSim('sitting');
+    const ficha = { rightMl: 350, leftMl: 170 };
+    sim.patient.lesions = { effusion: { ...ficha } };
+    const m = new HeartFailureModel(() => sim);
+    const at = (mmHg: number): HemodynamicInput => ({ control: { kind: 'pcwp', mmHg }, phenotype: 'hfref', rapMmHg: 10 });
+    const seen = (mmHg: number): PleuralEffusion => (m.setInput(at(mmHg), true), sim.patient.lesions!.effusion!);
+    expect(seen(26.5)).toEqual(ficha);
+    const mild = { ...seen(25) };
+    expect(mild.rightMl).toBeLessThan(ficha.rightMl);
+    expect(mild.rightMl).toBeGreaterThan(100);
+    const severe = { ...seen(35) };
+    expect(severe.rightMl).toBeGreaterThan(ficha.rightMl);
+    // antes, cada «agua normal» tomaba el derrame de ese momento por el de la ficha, y a las seis vueltas llegaba a su tope
+    for (let k = 0; k < 6; k++) {
+      m.reset();
+      // sin mando, el paciente sigue teniendo el que tenía
+      expect(m.effusionMl()).toEqual(sim.patient.lesions.effusion);
+      expect(seen(25)).toEqual(mild);
+      expect(seen(26.5)).toEqual(ficha);
+    }
+    m.reset();
+    expect(seen(8).rightMl).toBeLessThan(5);
+    expect(seen(35)).toEqual(severe);
   });
 
   it('«en equilibrio» el derrame también salta a su volumen final, y vuelve con la congestión; el de otra ficha se toma de nuevo', () => {

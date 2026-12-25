@@ -34,6 +34,11 @@ export const SUBPLEURAL_AERATION = defineParameters('physiology.subpleuralAerati
 /** Aireación subpleural del paciente: `gas[iz·NU + iu]`, la fracción de gas en el nodo (U0 + iu·DU, Z0 + iz·DZ). */
 export interface LungAeration {
   gas: number[];
+  /**
+   * Lo mismo sin la fibrosis (solo con ella; lo escribe `composeAeration`): el gas de las zonas que ha respetado, manchas de 1–2 cm
+   * que la rejilla no resuelve y que da la tabla fina de las lesiones (`anatomy/organs/lungFillBake.ts`).
+   */
+  spared?: number[];
 }
 
 /** Número de nodos de la rejilla. */
@@ -75,6 +80,15 @@ export function subpleuralQuad(gas: readonly number[], u: number, z: number): Su
   const i = Math.min(Math.floor(y), G.NZ - 2);
   const at = (jj: number, ii: number): number => gas[ii * G.NU + jj];
   return { j, i, g: [at(j, i), at(j + 1, i), at(j, i + 1), at(j + 1, i + 1)] };
+}
+
+/**
+ * El cuadrilátero de una línea en una zona respetada de la fibrosis, en la parte `spared` (1, entera): de `q` hacia el de alrededor;
+ * negativo, en una zona retraída: se aleja de él (menos gas).
+ */
+export function sparedQuad(q: SubpleuralQuad, around: SubpleuralQuad, spared: number): SubpleuralQuad {
+  const at = (k: 0 | 1 | 2 | 3): number => q.g[k] + (around.g[k] - q.g[k]) * spared;
+  return { j: q.j, i: q.i, g: [at(0), at(1), at(2), at(3)] };
 }
 
 /**

@@ -12,7 +12,7 @@ import { defineParameters } from '../core/evidence';
  *     de la pleura del cuadro (la mediana de la mitad más brillante) y si debajo, a su doble distancia, hay su reverberación (una
  *     línea A, una línea B o el blanco) a menos de `reverbDb` de ella: bajo una costilla el eco de la cortical no tiene debajo
  *     más que sombra, y un eco de la pared (a menos de `SHALLOW_FRACTION` de la profundidad de las pleuras más brillantes) no
- *     es la pleura.
+ *     es la pleura. Donde la línea se apaga se la sigue a la altura de sus vecinas (`CONTINUITY_MM`).
  *  2. **Nace en la pleura y se sostiene.** El nivel de la columna es la mediana de su nivel entre `startMm` y `startMm + bandMm`
  *     bajo su pleura (la mediana no ve las líneas A, que son finas). Una columna es de línea B si supera el umbral: el nivel de la
  *     pleura del cuadro menos `marginDb` (como el ojo, frente a la pleura del mismo cuadro), si queda `wallContrastDb` sobre la
@@ -32,16 +32,18 @@ import { defineParameters } from '../core/evidence';
  */
 export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
   marginDb: {
-    value: 30,
+    value: 33,
     unit: 'dB',
-    range: [24, 36],
+    range: [30, 36],
     evidence: 'estimado',
     sources: ['brattain-lineasb-2013', 'moshavegh-lineasb-2019'],
     note:
       'Una columna es de línea B si su mediana bajo la pleura queda a menos de esto bajo la línea pleural del cuadro. Los ' +
       'detectores publicados umbralan la intensidad de la columna frente a su entorno (Brattain 2013; Moshavegh 2019); el margen ' +
-      'frente a la pleura es propio. En el gemelo, la neblina del pulmón normal queda 55–65 dB bajo la pleura y una línea B ' +
-      'aislada, 15–25 dB',
+      'frente a la pleura es propio. Era 30 hasta la decisión 70, cuyas trampas nacen 6 dB más abajo. Acotado por los dos lados: con 30 la ' +
+      'congestión grave no llegaba al 60 % de blanco ni la base del paciente 2 a tres líneas; con 36, un pulmón al 45 % de aire salía blanco ' +
+      '(0,82 de la ventana, y la meta F-T27 es menos de la mitad; con 33, 0,38). En el banco de la unión, 114 cuadros por estado: 0 líneas en ' +
+      'todos los sanos y 2,0, 5,1 y 8,6 de media con 26 mmHg, un 50 % y un 35 % de gas',
   },
   startMm: {
     value: 6,
@@ -100,12 +102,16 @@ export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
     note: 'Una columna cuya pared (de −10 a −3 mm sobre su pleura) supera en esto la de las otras líneas no nace en la pleura',
   },
   pleuraFindDb: {
-    value: 10,
+    value: 7,
     unit: 'dB',
     range: [6, 15],
     evidence: 'estimado',
     sources: ['lichtenstein-luci-2014'],
-    note: 'La pleura es el primer eco que llega a esto del máximo de su línea (la línea más brillante de la mitad alta de la imagen)',
+    note:
+      'La pleura es el primer eco que llega a esto del máximo de su línea (la línea más brillante de la mitad alta de la imagen). Era 10 ' +
+      'hasta la decisión 69: con la línea pleural menos dominante, sobre un pulmón blanco (menos eco especular) las fascias de la pared ' +
+      'entraban en ese margen. En el banco de la unión, líneas a ≤ 1,5 mm de la pleura de la anatomía con 10 y con 7: 99 y 99 % en el ' +
+      'sano, 85 y 90 % con un 35 % de gas, y 64 y 81 % con un 20 %',
   },
   shadowDb: {
     value: 20,
@@ -163,10 +169,19 @@ export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
 });
 
 const P = B_LINE_DETECTOR.params;
-/** Cuánto bajo el umbral de la pleura queda la mediana de la pared entre un eco suyo y la pleura saturada bajo él (dB). */
-export const PLEURA_GAP_DB = 10;
+/**
+ * Cuánto bajo el umbral de la pleura queda la mediana de la pared entre un eco suyo y la pleura saturada bajo él (dB). Con el umbral
+ * a 7 dB del máximo son 20 dB bajo el máximo, los mismos que con 10 + 10: si `pleuraFindDb` cambia, cambia con él.
+ */
+export const PLEURA_GAP_DB = 13;
 /** Un eco a menos de esta fracción de la profundidad de la pleura del cuadro es de la pared, no de la pleura. */
 export const SHALLOW_FRACTION = 0.6;
+/**
+ * Decisión 69: la línea pleural es continua. Un eco más de `CONTINUITY_MM` más hondo que la mediana de los de las
+ * `CONTINUITY_LINES` líneas de cada lado no es la pleura, sino lo que hay bajo ella donde se apaga.
+ */
+const CONTINUITY_LINES = 8;
+const CONTINUITY_MM = 1.5;
 
 /**
  * Un cuadro en su rejilla polar: `level[s·lines + l]`, el nivel mostrado (dB) de la muestra s de la línea l, con el recorte de la
@@ -182,6 +197,8 @@ export interface PolarFrame {
   lineStepRad: number;
   /** El blanco de la pantalla (dB), si el nivel está recortado: para reconocer un cuadro saturado. */
   whiteDb?: number;
+  /** El negro de la pantalla (dB), si el nivel sigue por debajo de él: para reconocer un cuadro a oscuras (`lungSolid.ts`). */
+  blackDb?: number;
   /**
    * La ganancia de pantalla más la TGC sobre las del preajuste pulmonar, en dB, en cada muestra en profundidad (o una constante),
    * si la cadena la da: el contador la mira de la piel a la profundidad que lee (la pleura + `startMm` + `bandMm`); si pasa
@@ -208,8 +225,9 @@ export interface BLineFrame {
   thresholdDb: number;
   /** Profundidad de la pleura hallada en cada línea (mm; −1 si no es visible). */
   pleuraMm: number[];
-  /** Líneas con pleura visible. */
+  /** Líneas con pleura visible, y su ancho en la pleura (mm): la que se pudo leer. Con poca, un conteo de 0 no dice que no haya líneas B. */
   visibleLines: number;
+  visibleMm: number;
   /**
    * Ganancia excesiva: el cuadro no se lee. Su conteo es NaN (no 0: ilegible no es «sin líneas B») y `clipBLines` lo descarta.
    * `saturatedBy`: `gain`, fuera del rango de operación (`maxGainOverPresetDb`); `wall`, la pared del cuadro queda a menos de
@@ -254,6 +272,19 @@ export function findPleura(f: PolarFrame): { mm: number[]; peak: number[]; level
     // el pico de ese eco (hasta 2 mm más abajo)
     let best = s;
     for (let k = s; k <= Math.min(s1, s + Math.ceil(2 / f.sampleMm)); k++) if (lv(l, k) > lv(l, best)) best = k;
+    mm[l] = (best + 0.5) * f.sampleMm;
+    peak[l] = lv(l, best);
+  }
+  // la pleura es una línea continua: donde se apaga (su rugosidad y su moteado cambian de un punto a otro) el primer eco es el de
+  // una línea B, más hondo; se sigue la línea a la altura de sus vecinas y se toma ahí su nivel
+  const found = [...mm];
+  for (let l = 0; l < f.lines; l++) {
+    if (!(found[l] > 0)) continue;
+    const near = found.slice(Math.max(0, l - CONTINUITY_LINES), l + CONTINUITY_LINES + 1).filter((D) => D > 0);
+    const D = median(near);
+    if (found[l] - D <= CONTINUITY_MM) continue;
+    let best = Math.max(s0, Math.round((D - CONTINUITY_MM) / f.sampleMm));
+    for (let k = best; k <= Math.min(s1, Math.round((D + CONTINUITY_MM) / f.sampleMm)); k++) if (lv(l, k) > lv(l, best)) best = k;
     mm[l] = (best + 0.5) * f.sampleMm;
     peak[l] = lv(l, best);
   }
@@ -313,6 +344,7 @@ export function detectBLines(f: PolarFrame, skip?: readonly boolean[]): BLineFra
     thresholdDb: Number.NaN,
     pleuraMm: new Array<number>(f.lines).fill(-1),
     visibleLines: 0,
+    visibleMm: 0,
     saturated: true,
     saturatedBy: by,
   });
@@ -405,6 +437,7 @@ export function detectBLines(f: PolarFrame, skip?: readonly boolean[]): BLineFra
     thresholdDb: threshold,
     pleuraMm: pl.mm,
     visibleLines: visible.filter(Boolean).length,
+    visibleMm,
     saturated: false,
     saturatedBy: null,
   };
@@ -416,5 +449,7 @@ export function clipBLines(frames: readonly BLineFrame[]): BLineFrame {
   // los cuadros saturados no se leen; si todos lo están, el clip tampoco (su conteo es NaN)
   const readable = frames.filter((f) => !f.saturated);
   if (readable.length === 0) return frames[0];
-  return readable.reduce((a, b) => (b.count > a.count || (b.count === a.count && b.whiteFraction > a.whiteFraction) ? b : a));
+  const worst = readable.reduce((a, b) => (b.count > a.count || (b.count === a.count && b.whiteFraction > a.whiteFraction) ? b : a));
+  // la pleura que dejó leer el clip es la de sus cuadros, no la del que manda
+  return { ...worst, visibleMm: median(readable.map((f) => f.visibleMm)) };
 }

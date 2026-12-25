@@ -280,10 +280,7 @@ function rail(): Promise<ExamRail> {
           resume,
           setPose: setPoseManual,
           setPosition: setPatientPosition,
-          goTo: (id) => {
-            navigator3D?.goTo(id);
-            return navigator3D !== null;
-          },
+          goTo: (id) => navigator3D?.goTo(id) ?? false,
           loadPatient: (make) => {
             replaced = 'Paciente nuevo';
             const error = session.loadPatient(make);
@@ -314,7 +311,7 @@ const picker = new PatientPicker(CASE_LIST, (id) => {
     .then(async (x) => {
       // construir al paciente ocupa el hilo: antes, un cuadro para que se vea que se prepara
       await nextFrame();
-      const error = x.choose(id);
+      const error = await x.choose(id);
       if (error) return notLoaded(error);
       patientLabel = `${CASE_LIST.find((c) => c.id === id)!.name} · sintético`;
       picker.show(id);

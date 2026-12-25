@@ -6,6 +6,7 @@ import {
   TRANSIENT_AMPLITUDE,
   TRANSIENT_DECAY_MM,
   TRANSIENT_SKIP_MM,
+  TRANSIENT_SKIP_NOISE_FRACTION,
   glslFloat,
   transientScale,
 } from '../ultrasound/receiver';
@@ -96,12 +97,14 @@ function omittedVsNoise(depthMm: number, seed: number): { summed: number; axial:
  * ≈ ruido/7 a la profundidad mínima: un escalón de ≈ 0,1 dB en el suelo de ruido.
  */
 describe('Transitorio del campo cercano bajo el ruido del receptor', () => {
-  it('el corte está donde la escala del transitorio vale ruido/10: D·ln(A·10/ruido) = 38,2 mm', () => {
-    expect(TRANSIENT_SKIP_MM).toBeCloseTo(TRANSIENT_DECAY_MM * Math.log((TRANSIENT_AMPLITUDE * 10) / RECEIVER_NOISE), 10);
+  it('el corte está donde la escala del transitorio vale f·ruido (f ≤ 1/10): D·ln(A/(f·ruido)) = 38,2 mm', () => {
+    const f = TRANSIENT_SKIP_NOISE_FRACTION;
+    expect(f).toBeLessThanOrEqual(1 / 10);
+    expect(TRANSIENT_SKIP_MM).toBeCloseTo(TRANSIENT_DECAY_MM * Math.log(TRANSIENT_AMPLITUDE / (f * RECEIVER_NOISE)), 10);
     expect(TRANSIENT_SKIP_MM).toBeCloseTo(38.19, 2);
-    expect(transientScale(TRANSIENT_SKIP_MM)).toBeLessThanOrEqual((RECEIVER_NOISE / 10) * (1 + 1e-12));
-    // y no antes de lo necesario: medio milímetro antes aún supera ruido/10
-    expect(transientScale(TRANSIENT_SKIP_MM - 0.5)).toBeGreaterThan(RECEIVER_NOISE / 10);
+    expect(transientScale(TRANSIENT_SKIP_MM)).toBeLessThanOrEqual(f * RECEIVER_NOISE * (1 + 1e-12));
+    // y no antes de lo necesario: medio milímetro antes aún supera f·ruido
+    expect(transientScale(TRANSIENT_SKIP_MM - 0.5)).toBeGreaterThan(f * RECEIVER_NOISE);
   });
 
   it('al sumarse, antes de la PSF, lo que se omite es ≤ ruido/10 en rms, con el campo de la pasada B (gemelo TS)', () => {

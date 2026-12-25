@@ -6,6 +6,7 @@ import { CHEST_WALL, RESPIRATORY_WALL } from '../anatomy/organs/chestWall';
 import { HEART } from '../anatomy/organs/heart';
 import { LIVER } from '../anatomy/organs/liver';
 import { SPLEEN } from '../anatomy/organs/spleen';
+import { COLON, LIVER_VESSELS } from '../anatomy/organs/abdominalTubes';
 import { STOMACH } from '../anatomy/organs/stomach';
 import { HILUM_VESSELS } from '../anatomy/organs/vessels';
 import { KIDNEY } from '../anatomy/organs/kidney';
@@ -29,6 +30,8 @@ import { BLUE_UPPER_POSE, SCAN_REACH } from '../probe/probe';
 import { LUNG_PRESET, TGC_REFERENCE } from '../ultrasound/lungPreset';
 import { BONE_TRANSMISSION } from '../ultrasound/boneTransmission';
 import { NORMAL_CALIBRATION } from '../ultrasound/normalCalibration';
+import { PLEURA_TEXTURE } from '../ultrasound/pleuraTexture';
+import { RECEIVER } from '../ultrasound/receiver';
 import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 import { FIDELITY_BENCH } from '../measure/fidelity/parameters';
 import { SUBPLEURAL_AERATION } from '../physiology/lungAeration';
@@ -68,6 +71,8 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   KIDNEY,
   STOMACH,
   HILUM_VESSELS,
+  LIVER_VESSELS,
+  COLON,
   COSTAL_CARTILAGE,
   BLUE_UPPER_POSE,
   SCAN_REACH,
@@ -78,6 +83,8 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   TGC_REFERENCE,
   BONE_TRANSMISSION,
   NORMAL_CALIBRATION,
+  PLEURA_TEXTURE,
+  RECEIVER,
   DIAPHRAGM_EXCURSION,
   RESPIRATORY_WALL,
   FIDELITY_BENCH,

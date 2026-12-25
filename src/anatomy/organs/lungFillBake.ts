@@ -29,7 +29,7 @@ import { pcgHash, u24 } from './subpleuralTraps';
  *    de `lobuleMm`; cada una llega más o menos hondo (± `borderStepMm`), así que la frontera baja a escalones y no es una curva.
  *    Cada celda tiene además su brillo: donde mira al haz y el gas empieza de golpe hay un foco con su haz debajo; donde el aire
  *    vuelve poco a poco, casi nada.
- *  - **Los árboles bronquiales**: uno por parcela de la consolidación, con su tronco hacia el hilio y de 4 a 8 ramas.
+ *  - **El árbol bronquial**: crece del hilio a la consolidación repartiéndose su volumen (`growBronchi`), y el aire se decide por rama.
  *  - **La pleura fibrótica**: a tramos, con la línea perdida donde el contorno es irregular y consolidaciones de pocos milímetros.
  *  - **El derrame**: el nivel que da su volumen, por bisección sobre las columnas de la pared y la cúpula. Donde la capa es gruesa
  *    comprime el pulmón que tiene debajo, y ese pulmón pierde el aire: la lengua de atelectasia que flota en los derrames grandes.
@@ -62,7 +62,7 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
     note: 'Segunda escala de la frontera (acinos y grupos de ellos), con la mitad del escalón [ESTIMACIÓN PROPIA]',
   },
   shardDepthMm: {
-    value: 1.4,
+    value: 2.3,
     unit: 'mm',
     range: [0.5, 2.5],
     evidence: 'estimado',
@@ -81,13 +81,25 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       'Franja bajo la pleura sin bronquios visibles (de este valor a 6 mm más): los de los últimos milímetros miden menos de 1 mm ' +
       '[ESTIMACIÓN PROPIA]',
   },
-  treeSpacingMm: {
-    value: 15,
+  bronchusSpacingMm: {
+    value: 10,
     unit: 'mm',
-    range: [12, 25],
+    range: [8, 20],
     evidence: 'estimado',
-    sources: ['montesantos-arbolbronquial-2016'],
-    note: 'Una rama subsegmentaria con sus hijas por parcela de este lado: 0,5–3 focos por cm² en la imagen [ESTIMACIÓN PROPIA]',
+    sources: ['montesantos-arbolbronquial-2016', 'muellermang-lobulillo-2017'],
+    note:
+      'Un territorio con su última rama visible por cubo de este lado: un lobulillo o dos (1–2,5 cm), y el orden de las vías de ≥ 1 mm ' +
+      'de un pulmón (unas 500 en 2 L: una por cada 4 mL) [ESTIMACIÓN PROPIA]',
+  },
+  terminalRadiusMm: {
+    value: 0.6,
+    unit: 'mm',
+    range: [0.3, 1],
+    evidence: 'derivado',
+    sources: ['montesantos-arbolbronquial-2016', 'haefelibleuer-acino-1988'],
+    note:
+      'Radio de la luz de esa última rama: 1,1–1,4 mm de diámetro a 2 cm de la pleura a lo largo de la vía (`docs/knowledge/anatomy.md`). ' +
+      'Las que ventilan n territorios, ∛n veces más: 0,79 por división, la homotecia medida (0,789)',
   },
   branchAngleDeg: {
     value: 33,
@@ -95,7 +107,30 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
     range: [20, 50],
     evidence: 'documentado',
     sources: ['montesantos-arbolbronquial-2016'],
-    note: 'Ángulo de una rama con el tronco (media de los modelos del árbol bronquial a partir de la TC)',
+    note:
+      'Ángulo de una rama con la suya de antes (media de los modelos del árbol bronquial a partir de la TC). Lo fija el reparto del volumen; ' +
+      'este valor lo acota: 1,5 veces en las últimas y el doble en las demás',
+  },
+  sparedPatchMm: {
+    value: 13,
+    unit: 'mm',
+    range: [10, 25],
+    evidence: 'estimado',
+    sources: ['muellermang-lobulillo-2017', 'manolescu-fibrosis-2018'],
+    note:
+      'Tamaño de las zonas respetadas de la fibrosis: un lobulillo o dos (10–25 mm cada uno), así que una ventana intercostal (≈ 2 cm) ' +
+      'enseña a la vez pleura enferma y sana. Con 42 mm quedaban ventanas enteras normales dentro de la zona [ESTIMACIÓN PROPIA]',
+  },
+  scarGasShift: {
+    value: 0.45,
+    unit: 'fracción',
+    range: [0, 0.8],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018', 'srivastava-epi-2020'],
+    note:
+      'Cuánto se aleja el gas del de alrededor donde la pleura está perdida (1: el doble que en la media de la región): las líneas B de ' +
+      'la fibrosis nacen de la pleura irregular. Con las zonas respetadas (un cuarto) y las perdidas (casi la mitad), la media de la ' +
+      'región sigue siendo su `gas` [ESTIMACIÓN PROPIA]',
   },
   fibrosisSegmentMm: {
     value: 11,
@@ -222,14 +257,14 @@ function consolidationAt(c: Consolidation, u: number, z: number): [number, numbe
   return [h, base * cut];
 }
 
-/** Espesor, brillo de la frontera y pérdida de la línea pleural de la fibrosis en (u, z). */
-function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, number] {
+/** Espesor, brillo de la frontera, pérdida de la línea pleural y parte respetada de la fibrosis en (u, z). */
+function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, number, number] {
   const e = Math.hypot((u - f.u) / f.radiusUMm, (z - f.z) / f.radiusZMm);
-  // zonas respetadas: manchas de unos 4 cm de pleura lisa entre las enfermas
-  const area = lobuleAt(u, z, 42, 201);
-  const spared = u24(area.h) < LUNG_LESIONS.params.sparedFraction.value ? smoothstep(1, 6, area.edge) : 0;
+  // zonas respetadas: manchas de pleura lisa y gas normal entre las enfermas, de un par de lobulillos: caben varias en una ventana
+  const area = lobuleAt(u, z, B.sparedPatchMm.value, 201);
+  const spared = u24(area.h) < LUNG_LESIONS.params.sparedFraction.value ? smoothstep(0, 3, area.edge) : 0;
   const w = (1 - smoothstep(0.85, 1.05, e + 0.08 * valueNoise(u, z, 20, 202))) * (1 - spared);
-  if (w <= 0.02) return [0, 0, 0];
+  if (w <= 0.02) return [0, 0, 0, spared];
   const L = B.fibrosisSegmentMm.value;
   const n = 0.65 * valueNoise(u, z, L, 203) + 0.35 * valueNoise(u, z, 0.45 * L, 204);
   // el contorno irregular (0–3 mm) y, en una de cada tres celdas, una consolidación subpleural pequeña y separada de las demás
@@ -244,7 +279,8 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   }
   if (h < 0.5) h = 0;
   const loss = w * smoothstep(at - 0.1, at + 0.1, n);
-  return [h, 0.5 + 0.5 * u24(nod.h), loss];
+  // el gas de la región, repartido: el de alrededor en lo respetado y menos donde el tabique retrae la pleura; la media no cambia
+  return [h, 0.5 + 0.5 * u24(nod.h), loss, spared - B.scarGasShift.value * loss];
 }
 
 /**
@@ -315,116 +351,149 @@ const unit = (a: Vec3): Vec3 => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-/** Un segmento de bronquio: extremos (el B, del lado del hilio), radio y camino en A; `u`, `z`, los arcos y alturas que cruza. */
+/** Una rama: extremos (A, el periférico; B, el del hilio), radio de la luz y hasta dónde llega el aire desde A (mm; negativo, entera). */
 interface Bronchus {
   a: Vec3;
   b: Vec3;
   r: number;
-  s: number;
-  cells: Set<number>;
+  cut: number;
 }
 
-/** Siembra los árboles de una consolidación. */
-function seedBronchi(
+const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const crossOf = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Gira `dir` hacia `from` hasta que no se aparte de él más de `maxDeg`. */
+function withinAngle(dir: Vec3, from: Vec3, maxDeg: number): Vec3 {
+  const c = clamp(dot(dir, from), -1, 1);
+  const max = (maxDeg * Math.PI) / 180;
+  if (c >= Math.cos(max)) return dir;
+  const side = unit(sub(dir, scale(from, c)));
+  return add(scale(from, Math.cos(max)), side, Math.sin(max));
+}
+
+/**
+ * El árbol bronquial de una consolidación, por división del volumen, como los modelos deterministas (Montesantos 2016): del hilio sale
+ * una rama hacia el centro de los territorios que ha de ventilar, avanza parte del camino y los reparte en dos con el plano que la
+ * contiene; cada hija hace lo mismo hasta quedarse con uno. Salen ramas que se bifurcan, se afinan hacia la periferia y convergen al hilio, sin dibujarlas. Los
+ * territorios, uno por cada `bronchusSpacingMm`³ de la consolidación, fuera de la franja sin bronquios visibles bajo la pleura.
+ *
+ * El aire se decide una vez por rama, del hilio a la periferia: una rama solo lo tiene si lo tiene su madre, y las finas se llenan antes de
+ * exudado; en las últimas llega hasta un frente.
+ */
+export function growBronchi(
   c: Consolidation,
   g: LungFillGeometry,
   thickness: (u: number, z: number) => number,
-  out: Bronchus[],
-  branch: { n: number },
-): void {
-  const S = B.treeSpacingMm.value;
-  const hilum = g.hila[c.u < 0 ? 0 : 1];
+  airFraction: number,
+): Bronchus[] {
+  const S = B.bronchusSpacingMm.value;
   const free = B.bronchiFreeMm.value;
+  let h = hashOf(Math.round(c.u), Math.round(c.z), 301);
+  const rnd = (): number => {
+    h = pcgHash(h);
+    return u24(h);
+  };
+  const lands: Vec3[] = [];
   for (let i = Math.floor((c.u - c.radiusUMm) / S); i <= Math.ceil((c.u + c.radiusUMm) / S); i++)
-    for (let j = Math.floor((c.z - c.radiusZMm) / S); j <= Math.ceil((c.z + c.radiusZMm) / S); j++) {
-      let h = hashOf(i, j, 301);
-      const rnd = (): number => {
-        h = pcgHash(h);
-        return u24(h);
-      };
-      const u = (i + 0.5 + 0.6 * (rnd() - 0.5)) * S;
-      const z = (j + 0.5 + 0.6 * (rnd() - 0.5)) * S;
-      const T = thickness(u, z);
-      if (T < free + 9) continue;
-      // el eje: de la pleura al hilio, sin apartarse más de 40° de la normal (los subsegmentarios se abren en abanico)
-      const pl = g.point(u, z, 0);
-      const inward = unit(sub(g.point(u, z, 10), pl));
-      const toHilum = unit(sub(hilum, pl));
-      let axis = unit(add(inward, toHilum, 0.55));
-      const cosA = axis[0] * inward[0] + axis[1] * inward[1] + axis[2] * inward[2];
-      if (cosA < 0.77) axis = unit(add(axis, inward, 0.6));
-      const depthOf = T - 1;
-      const root = add(pl, axis, depthOf / Math.max(cosA, 0.77));
-      const len = depthOf / Math.max(cosA, 0.77);
-      const trunk = len * (0.38 + 0.14 * rnd());
-      const fork = add(root, axis, -trunk);
-      const seg = (a: Vec3, b: Vec3, r: number, s: number): void => {
-        out.push({ a, b, r, s, cells: new Set() });
-      };
-      // camino: crece hacia el hilio; cada rama en su propio intervalo del hash
-      const lane = (): number => 64 + 512 * branch.n++;
-      seg(fork, root, 1 + 0.3 * rnd(), lane());
-      // dos direcciones perpendiculares al eje: a lo largo del cuerpo y del espacio intercostal, los planos de la sonda
-      const up: Vec3 = [0, 0, 1];
-      const e1 = unit(add(up, axis, -axis[2]));
-      const e2: Vec3 = [axis[1] * e1[2] - axis[2] * e1[1], axis[2] * e1[0] - axis[0] * e1[2], axis[0] * e1[1] - axis[1] * e1[0]];
-      const n = 4 + Math.floor(rnd() * 3);
-      const phase = rnd() * 0.6;
-      for (let k = 0; k < n; k++) {
-        const az = (Math.PI / 2) * k + phase + 0.5 * (rnd() - 0.5) + (k >= 4 ? Math.PI / 4 : 0);
-        const tilt = (B.branchAngleDeg.value * (0.55 + 0.9 * rnd()) * Math.PI) / 180;
-        const start = add(root, axis, -trunk * (k < 2 ? 1 : 0.35 + 0.65 * rnd()));
-        const side = add([e1[0] * Math.cos(az), e1[1] * Math.cos(az), e1[2] * Math.cos(az)], e2, Math.sin(az));
-        const dir = unit(add([-axis[0] * Math.cos(tilt), -axis[1] * Math.cos(tilt), -axis[2] * Math.cos(tilt)], side, Math.sin(tilt)));
-        // hasta la franja sin bronquios bajo la pleura
-        const from = g.insideWallMm(start);
-        const until = free + 6 * rnd();
-        const room = (from - until) / Math.max(0.35, -(dir[0] * inward[0] + dir[1] * inward[1] + dir[2] * inward[2]));
-        let L = Math.min(room, 11 + 12 * rnd());
-        // la pared se curva: una rama oblicua llega a la pleura antes que en la cuenta plana
-        while (L >= 4 && g.insideWallMm(add(start, dir, L)) < until) L -= 1;
-        if (L < 4) continue;
-        const tip = add(start, dir, L);
-        const base = lane();
-        const r = 0.65 + 0.35 * rnd();
-        seg(tip, start, r, base);
+    for (let j = Math.floor((c.z - c.radiusZMm) / S); j <= Math.ceil((c.z + c.radiusZMm) / S); j++)
+      for (let k = 0; k < 3; k++) {
+        const u = (i + 0.5 + 0.7 * (rnd() - 0.5)) * S;
+        const z = (j + 0.5 + 0.7 * (rnd() - 0.5)) * S;
+        const d = free + (2 * k + 0.7 * rnd()) * S;
+        if (d < thickness(u, z) - 2 && (k === 0 || rnd() < 0.35)) lands.push(g.point(u, z, d));
       }
+  const out: Bronchus[] = [];
+  const grow = (from: Vec3, heading: Vec3, own: Vec3[], air: boolean): void => {
+    if (!own.length || out.length > 4000) return;
+    const mid = scale(
+      own.reduce((s, p) => add(s, p), [0, 0, 0] as Vec3),
+      1 / own.length,
+    );
+    const way = sub(mid, from);
+    const last = own.length === 1;
+    const dir = withinAngle(unit(way), heading, last ? 1.5 * B.branchAngleDeg.value : 2 * B.branchAngleDeg.value);
+    // las longitudes bajan 0,79 por división, como los calibres: lo que falta hasta los territorios, repartido entre las que quedan
+    const k79 = 0.79;
+    const share = (1 - k79) / (1 - k79 ** (Math.log2(own.length) + 1));
+    const L = Math.hypot(way[0], way[1], way[2]) * (last ? 1 : share * (0.8 + 0.4 * rnd()));
+    let to = add(from, dir, L);
+    // al girar, la rama puede salir hacia la pleura: se queda fuera de la franja
+    for (let k = 0; k < 20 && g.insideWallMm(to) < free; k++) to = add(from, dir, L * (1 - (k + 1) / 20));
+    const len = Math.hypot(...sub(to, from));
+    // el calibre, por los territorios que ventila (Murray: r³ se reparte; con dos hijas iguales, 0,79 por división)
+    const r = Math.min(B.terminalRadiusMm.value * Math.cbrt(own.length), 2.6);
+    const keep = air && rnd() < airFraction + (1 - airFraction) * (1 - Math.exp(-own.length / 1.5));
+    if (keep && len > 2) out.push({ a: to, b: from, r, cut: last ? len * (0.05 + 0.5 * rnd()) : -1e3 });
+    if (last) return;
+    // el plano: contiene la rama y corta por donde los territorios están más repartidos
+    const e1 = unit(crossOf(dir, Math.abs(dir[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0]));
+    const e2 = crossOf(dir, e1);
+    let xx = 0;
+    let yy = 0;
+    let xy = 0;
+    for (const p of own) {
+      const w = sub(p, mid);
+      const x = dot(w, e1);
+      const y = dot(w, e2);
+      xx += x * x;
+      yy += y * y;
+      xy += x * y;
     }
+    const t = 0.5 * Math.atan2(2 * xy, xx - yy);
+    const axis = add(scale(e1, Math.cos(t)), e2, Math.sin(t));
+    const side = [...own].sort((p, q) => dot(p, axis) - dot(q, axis));
+    const half = clamp(Math.round(side.length * (rnd() < 0.5 ? 0.25 + 0.2 * rnd() : 0.55 + 0.2 * rnd())), 1, side.length - 1);
+    grow(to, dir, side.slice(0, half), keep);
+    grow(to, dir, side.slice(half), keep);
+  };
+  const hilum = g.hila[c.u < 0 ? 0 : 1];
+  if (lands.length) {
+    const mid = scale(
+      lands.reduce((s, p) => add(s, p), [0, 0, 0] as Vec3),
+      1 / lands.length,
+    );
+    grow(hilum, unit(sub(mid, hilum)), lands, true);
+  }
+  // lo que cae fuera del pulmón sin aire no se ve: fuera de la tabla
+  return out.filter((b) =>
+    [0, 0.25, 0.5, 0.75, 1].some((t) => {
+      const p = add(b.a, sub(b.b, b.a), t);
+      return g.insideWallMm(p) < thickness(g.arc(p), p[2]) + 3;
+    }),
+  );
 }
 
-/** Marca las celdas del mapa que cruza un segmento (con el alcance de su brillo) y las escribe en el bloque. */
-function writeBronchi(T: Float32Array, bronchi: Bronchus[], arc: (p: Vec3) => number, airOf: (b: Bronchus) => number): void {
+/** Marca las celdas del mapa que cruza cada rama (con el alcance de su brillo) y las escribe en el bloque. */
+function writeBronchi(T: Float32Array, bronchi: Bronchus[], arc: (p: Vec3) => number): void {
   const G = BRONCHI_GRID;
-  const cells = new Map<number, number[]>();
+  const cells = new Map<number, Set<number>>();
   bronchi.forEach((b, k) => {
     const d = sub(b.b, b.a);
-    const L = Math.hypot(d[0], d[1], d[2]);
-    const n = Math.max(1, Math.ceil(L / 2));
+    const n = Math.max(1, Math.ceil(Math.hypot(d[0], d[1], d[2]) / 2));
     for (let i = 0; i <= n; i++) {
       const p = add(b.a, d, i / n);
       const u = arc(p);
       // el arco de la piel crece con la hondura: el alcance, con margen
       const m = BRONCHUS_REACH_MM;
-      const mu = 1.5 * m;
+      const mu = 1.6 * m;
       for (let j = Math.floor((u - mu - G.U0) / G.D); j <= Math.floor((u + mu - G.U0) / G.D); j++)
         for (let r = Math.floor((p[2] - m - G.Z0) / G.D); r <= Math.floor((p[2] + m - G.Z0) / G.D); r++) {
           if (j < 0 || j >= G.NU || r < 0 || r >= G.NZ) continue;
           const c = r * G.NU + j;
-          if (b.cells.has(c)) continue;
-          b.cells.add(c);
-          const list = cells.get(c) ?? [];
-          if (list.length < BRONCHI_PER_CELL) list.push(k);
-          cells.set(c, list);
+          cells.set(c, (cells.get(c) ?? new Set()).add(k));
         }
     }
   });
   let next = 0;
-  for (const [c, list] of [...cells].sort((a, b) => a[0] - b[0])) {
+  for (const [c, set] of [...cells].sort((a, b) => a[0] - b[0])) {
+    // si no caben, las de más calibre
+    const list = [...set].sort((x, y) => bronchi[y].r - bronchi[x].r).slice(0, BRONCHI_PER_CELL);
     if (next + 2 * list.length > BRONCHI_TEXELS) break;
-    T.set([next, list.length, Math.max(...list.map((k) => airOf(bronchi[k]))), 0], (BRONCHI_CELLS_BASE + c) * 4);
+    T.set([next, list.length, 0, 0], (BRONCHI_CELLS_BASE + c) * 4);
     for (const k of list) {
       const b = bronchi[k];
-      T.set([...b.a, b.r, ...b.b, b.s], (BRONCHI_BASE + next) * 4);
+      T.set([...b.a, b.r, ...b.b, b.cut], (BRONCHI_BASE + next) * 4);
       next += 2;
     }
   }
@@ -525,6 +594,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
         let h = 0;
         let glow = 0;
         let loss = 0;
+        let spared = 0;
         for (const c of cons) {
           if (!near(c, u, z)) continue;
           const v = consolidationAt(c, u, z);
@@ -535,12 +605,13 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
           const v = fibrosisAt(f, u, z);
           if (v[0] > h) [h, glow] = v;
           loss = Math.max(loss, v[2]);
+          if (Math.abs(v[3]) > Math.abs(spared)) spared = v[3];
         }
         if (compressed) {
           const v = compressedAt(compressed(i, j), squeeze[u < 0 ? 0 : 1], u, z);
           if (v[0] > h) [h, glow] = v;
         }
-        if (h > 0 || loss > 0) T.set([h, glow, loss, 0], (LUNG_FILL_TABLE + i * G.NU + j) * 4);
+        if (h > 0 || loss > 0 || spared !== 0) T.set([h, glow, loss, spared], (LUNG_FILL_TABLE + i * G.NU + j) * 4);
       }
     limitSlope(T, LUNG_FILL_TABLE, LUNG_FILL_MAX_SLOPE * G.D);
     // la frontera brilla donde mira al haz (las caras de los escalones, casi paralelas a él, no) y no se queda sin brillo donde
@@ -565,17 +636,11 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
       const i = clamp(Math.round((z - G.Z0) / G.D), 0, G.NZ - 1);
       return T[(LUNG_FILL_TABLE + i * G.NU + j) * 4];
     };
-    const bronchi: Bronchus[] = [];
-    const air = new Map<Bronchus, number>();
-    const counter = { n: 0 };
-    for (const c of cons) {
-      const a = c.bronchialAir ?? LUNG_LESIONS.params.bronchialAirFraction.value;
-      if (a <= 0) continue;
-      const from = bronchi.length;
-      seedBronchi(c, g, thickness, bronchi, counter);
-      for (let k = from; k < bronchi.length; k++) air.set(bronchi[k], a);
-    }
-    if (bronchi.length) writeBronchi(T, bronchi, g.arc, (b) => air.get(b) ?? 0);
+    const bronchi = cons.flatMap((c) => {
+      const air = c.bronchialAir ?? LUNG_LESIONS.params.bronchialAirFraction.value;
+      return air > 0 ? growBronchi(c, g, thickness, air) : [];
+    });
+    if (bronchi.length) writeBronchi(T, bronchi, g.arc);
   }
   return out;
 }

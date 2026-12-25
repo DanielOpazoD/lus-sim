@@ -173,7 +173,7 @@ float domeLift(float x, float y, vec4 dome) {
   float u = (x - dome.x) / dome.z;
   float v = (y - dome.y) / dome.w;
   float rho2 = u * u + v * v;
-  return sqrt(max(0.0, 1.0 - rho2 * rho2));
+  return sqrt(max(0.0, 1.0 - rho2));
 }
 
 // Altura del diafragma: inserción costal (0 en el xifoides, −50 en flancos y espalda) +
@@ -211,13 +211,26 @@ ${HILUM_VESSELS_GLSL}
 // Profundidad bajo la cara interna de la pared (mm; 0 en la pleura parietal). Gemelo: AnatomyScene.insideWallMm
 float insideWallMm(vec3 m) { return -torsoDepth(m) - wallTotalMm(m); }
 
-// Distancia con signo a la columna de VExUS (el cuerpo y el arco posterior; gemelo: sdSpine de primitives.ts)
-float sdSpine(vec3 m) {
-  float dBody = length(m.xy - uSpine.xy) - uSpine.z;
-  float ax = abs(m.x - uSpine.x) - uSpineArch.x;
+// Distancia con signo al arco posterior, las láminas y una transversa por nivel, y su normal (gemelo: sdSpine de primitives.ts)
+float spineArchSd(vec3 m, out vec3 n) {
+  float ax = abs(m.x - uSpine.x);
   float acy = 0.5 * (uSpineArch.y + uSpineArch.z);
   float ay = abs(m.y - acy) - 0.5 * (uSpineArch.z - uSpineArch.y);
-  return min(dBody, length(max(vec2(ax, ay), 0.0)) + min(max(ax, ay), 0.0));
+  float al = ax - SPINE_LAMINA_MM;
+  float lamina = length(max(vec2(al, ay), 0.0)) + min(max(al, ay), 0.0);
+  vec3 t = vec3(ax - uSpineArch.x, ay, transverseDz(m.z) - SPINE_TP_HALF_MM);
+  float transverse = length(max(t, 0.0)) + min(max(t.x, max(t.y, t.z)), 0.0);
+  float side = lamina < transverse ? al : max(t.x, t.z);
+  n = ay >= side
+    ? vec3(0.0, sign(m.y - acy), 0.0)
+    : (lamina < transverse || t.x >= t.z ? vec3(sign(m.x - uSpine.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(fract(m.z / SPINE_SEG_MM) - 0.5)));
+  return min(lamina, transverse);
+}
+
+// Distancia con signo a la columna (el cuerpo y el arco posterior; gemelo: sdSpine de primitives.ts)
+float sdSpine(vec3 m) {
+  vec3 n;
+  return min(length(m.xy - uSpine.xy) - uSpine.z, spineArchSd(m, n));
 }
 
 // La pared de classify: fuera del torso (aire), piel, costillas y las capas de la pared con sus caras (grasa
@@ -268,8 +281,8 @@ bool classifyWall(vec3 m, out Cls c, out float depth, out vec3 tn, out float wal
     return true;
   }
   // lus-sim (decisión 29): la columna dentro de la pared de la espalda, las espinosas y la cara posterior del arco (gemelo:
-  // classifyWall)
-  if (spn < 0.0) { c.tissue = T_VERTEBRA; c.bd = -spn; c.n = tn; return true; }
+  // classifyWall); su frontera, también la de la costilla que solapa la transversa
+  if (spn < 0.0) { c.tissue = T_VERTEBRA; c.bd = min(-spn, ribAny / 1.1); c.n = tn; return true; }
   if (inTube) { c = tc; return true; }
   if (d < wall) {
     // lus-sim (cobertura torácica): sobre el techo de la cúpula pleural, más hondo que la pared del tórax, músculo sin caras
@@ -341,7 +354,7 @@ bool classifyKidneys(vec3 m, inout Cls c, out float perirenal) {
 // El hígado y el bazo bajo el diafragma (dDia: la distancia a su cara abdominal), recortados fuera por la pared o la lámina de
 // la ZOA; la cápsula dibuja su cara salvo donde la manda el diafragma. Antes, los riñones (decisión 43): su grasa gana a la
 // impresión renal, que la solapa. dOut: la distancia a todos (positiva fuera). Gemelo: classifyOrgans de AnatomyScene
-bool classifyOrgans(vec3 m, float dDia, float depth, float u, float inside, float dSpine, vec3 tn, inout Cls c, out float dOut, out float perirenal) {
+bool classifyOrgans(vec3 m, float dDia, float depth, float u, float inside, float dSpine, vec3 tn, vec3 dn, inout Cls c, out float dOut, out float perirenal) {
   float uO;
   float inO;
   c.n = tn;
@@ -382,17 +395,23 @@ bool classifyOrgans(vec3 m, float dDia, float depth, float u, float inside, floa
     if (inner < SPLEEN_CAPSULE_MM && !other) { c.iface = IF_SPLEEN_CAPSULE; c.ifd = inner; }
     return true;
   }
-  // lus-sim (decisión 43): el estómago, tras el bazo: la pared gástrica (T_BOWEL) y la luz, gas sobre su nivel y líquido debajo
-  float dStomach = stomachNear ? stomachSdf(m, uO, min(dDia, wallSide), -depth) : 1e3;
+  // lus-sim (decisión 43): el estómago, tras el bazo: la pared gástrica (T_BOWEL) y la luz, gas sobre su nivel
+  // y, debajo, pared plegada (en ayunas)
+  // bajo la inserción del diafragma, la capa del grosor de la ZOA sigue (el transverso): la cara del estómago no da un escalón
+  float parietal = min(dDia, inO - zoaThicknessMm(uResp.x));
+  float dStomach = stomachNear ? max(stomachSdf(m, uO, parietal, -depth), -parietal) : 1e3;
   if (dStomach < 0.0) {
-    float inner = min(min(min(-dStomach, dDia), wallSide), min(dLiver, dSpleen));
+    float inner = min(-dStomach, min(dLiver, dSpleen));
+    float level = m.y - uLiverS.w;
+    c.tissue = T_BOWEL;
     if (inner < STOMACH_WALL) {
-      c.tissue = T_BOWEL;
       c.bd = min(min(inner, STOMACH_WALL - inner) * ORGAN_SDF_LIPSCHITZ, fatSide);
+      // la cara del gas, solo en la pared parietal (la de detrás la tapa el gas), sin curvatura y con la normal de lo que la recorta: el
+      // tórax (c.n = tn) o, contra el diafragma, la cúpula (decisión 73: con la del tórax, la cara de canto brillaba como si fuera de frente)
+      if (level > 0.0 && inner == parietal) { c.iface = IF_GAS; c.ifd = STOMACH_WALL - inner; c.kc = 0.0; if (inner == dDia) c.n = -dn; }
       return true;
     }
-    float level = m.y - uLiverS.w;
-    c.tissue = level > 0.0 ? T_BOWELGAS : T_FLUID;
+    if (level > 0.0) c.tissue = T_BOWELGAS;
     c.bd = min(min((inner - STOMACH_WALL) * ORGAN_SDF_LIPSCHITZ, abs(level)), fatSide);
     return true;
   }
@@ -423,16 +442,14 @@ Cls classifyAired(vec3 m, bool withCurtain) {
   if (classifyWall(m, c, depth, tn, wall, u)) return c;
   // Columna
   float dBody = length(m.xy - uSpine.xy) - uSpine.z;
-  float ax = abs(m.x - uSpine.x) - uSpineArch.x;
-  float acy = 0.5 * (uSpineArch.y + uSpineArch.z);
-  float ay = abs(m.y - acy) - 0.5 * (uSpineArch.z - uSpineArch.y);
-  float dArch = length(max(vec2(ax, ay), 0.0)) + min(max(ax, ay), 0.0);
+  vec3 archN;
+  float dArch = spineArchSd(m, archN);
   // lus-sim (decisión 29): y las apófisis espinosas (su barra cruza la cara interna de la pared en la línea media)
   float dSpinous = spinousSd(m);
   float dSpine = min(min(dBody, dArch), dSpinous);
   if (dSpine < 0.0) {
     c.tissue = T_VERTEBRA; c.bd = -dSpine;
-    c.n = dSpinous <= min(dBody, dArch) ? vec3(0.0, -1.0, 0.0) : (dBody < dArch ? normalize(vec3(m.xy - uSpine.xy, 0.0)) : (ax > ay ? vec3(sign(m.x - uSpine.x), 0.0, 0.0) : vec3(0.0, sign(m.y - acy), 0.0)));
+    c.n = dSpinous <= min(dBody, dArch) ? vec3(0.0, -1.0, 0.0) : (dBody < dArch ? normalize(vec3(m.xy - uSpine.xy, 0.0)) : archN);
     return c;
   }
   // lus-sim (decisión 18): el arco de la muestra (el de classifyWall: lo calcula donde lo miran el tapón de la ventana
@@ -482,7 +499,7 @@ Cls classifyAired(vec3 m, bool withCurtain) {
   if (classifyTubes(m, c, tubeOut, 0, HV_COUNT)) return c;
   float dOut;
   float perirenal;
-  if (classifyOrgans(m, dDome - DIAPHRAGM_MM, depth, u, inside, dSpine, tn, c, dOut, perirenal)) { c.bd = min(c.bd, tubeOut); return c; }
+  if (classifyOrgans(m, dDome - DIAPHRAGM_MM, depth, u, inside, dSpine, tn, dn, c, dOut, perirenal)) { c.bd = min(c.bd, tubeOut); return c; }
   // Bajo el diafragma, fuera de los órganos, el «resto» (abdomen-generic-tissue). Su distancia a la frontera es la de las
   // interfaces que ganan antes (misma fórmula que scene.classify); detrás del peritoneo parietal posterior, el retroperitoneo
   // (lus-sim, decisión 43; decisión 81 de VExUS), con la columna en su distancia. El cuadrado lumbar necesita la profundidad

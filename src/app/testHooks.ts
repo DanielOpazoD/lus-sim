@@ -25,7 +25,15 @@ import { TISSUES, Tissue } from '../anatomy/tissues';
 import type { Vec3 } from '../core/vec3';
 import type { AnatomyScene } from '../anatomy/scene';
 import { FRAME_PASSES, type PassId } from '../ultrasound/passGraph';
-import { MIRROR_BISECTION_STEPS, boneRunAlongLine, lineHits, pleuraCrossingLine, rayAttenuationDb } from '../ultrasound/transmission';
+import {
+  MIRROR_BISECTION_STEPS,
+  boneRunAlongLine,
+  curtainSegment,
+  lineHits,
+  pleuraCrossingLine,
+  rayAttenuationDb,
+  transmissionHitsLine,
+} from '../ultrasound/transmission';
 import { pleuraCapMm } from '../ultrasound/pleura';
 import { APERTURE_TAPS, boneCoherence, type ApertureGeometry } from '../ultrasound/aperture';
 import { lateralSigmaMm } from '../ultrasound/beamModel';
@@ -55,6 +63,7 @@ import type { RenderMeasureOptions, Simulator } from './simulator';
 import { bLineEquivalence, setLungGas, type BLineEquivalence } from './bLineBench';
 import {
   frameRepeat,
+  hitsQuery,
   pleuraPose,
   setLungLesions,
   surfaceEquivalence,
@@ -216,7 +225,7 @@ export interface TestHooks {
    * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea espiratoria y con la profundidad `depthMm`, el nivel
    * mostrado delante del gas, en su sombra, en su primera reverberación y en el valle (`gasBench.ts`), con el gas de cada línea
    * de la anatomía de TS (el primero que encuentra, antes de cualquier pulmón). `noGas`: la mutación, con la luz del estómago
-   * llena de líquido (el nivel del gas por encima de todo) y las mismas ventanas. Sin `pose`, la del espacio de Traube de la
+   * sin gas, pared plegada (el nivel del gas por encima de todo) y las mismas ventanas. Sin `pose`, la del espacio de Traube de la
    * equivalencia (`coveragePoses`, la LMC izquierda en el EIC7).
    */
   stomachGas: (opts: { pose?: ProbePose; depthMm: number; noGas?: boolean }) => GasStats;
@@ -417,7 +426,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
               if (sim.anatomy.classifyWorld(pointOnLine(sim.frame, t, theta, r), sim.sample).tissue === Tissue.Vertebra) return r;
             return -1;
           });
-          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, vertebra, depthMm, level) };
+          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level) };
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;
@@ -657,8 +666,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         // otro en float64: la suma de A2 difiere entonces en un segmento de ahí en adelante. La clasificación
         // ya la comprueba la equivalencia; aquí se compara la suma hasta ese segmento.
         const eps = opts.ambiguityMm ?? 0.02;
-        const classifyAt = (theta: number, r: number): Tissue =>
-          sim.anatomy.classifyWorld(pointOnLine(sim.frame, tr, theta, r), sim.sample).tissue;
+        const q = hitsQuery(sim);
         let lines = 0;
         let samples = 0;
         let maxDiffDb = 0;
@@ -667,12 +675,18 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         for (let u = 0; u < gpu.lines; u += every) {
           if (gpu.mirrorHit[(gpu.samples - 1) * gpu.lines + u] >= 0) continue;
           const theta = -tr.halfSector + (2 * tr.halfSector * (u + 0.5)) / gpu.lines;
+          // hasta el último segmento de la cortina de la línea (el gemelo de A0), lo de detrás de su lámina: la regla de A1
+          const origin = pointOnLine(sim.frame, tr, theta, 0);
+          const end = pointOnLine(sim.frame, tr, theta, 1);
+          const dir: Vec3 = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
+          const curtainLast = transmissionHitsLine(q, origin, dir, depth, gpu.samples).pleura?.curtainLast ?? -1;
           const tissues: Tissue[] = [];
           lines++;
           for (let k = 0; k < gpu.samples; k++) {
             const r = (k + 0.5) * step;
-            const t = classifyAt(theta, r);
-            if (eps > 0 && (classifyAt(theta, r - eps) !== t || classifyAt(theta, r + eps) !== t)) {
+            const at = (x: number): Tissue => curtainSegment(q, pointOnLine(sim.frame, tr, theta, x), k, curtainLast);
+            const t = at(r);
+            if (eps > 0 && (at(r - eps) !== t || at(r + eps) !== t)) {
               truncatedLines++;
               break;
             }

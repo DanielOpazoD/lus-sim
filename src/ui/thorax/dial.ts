@@ -33,8 +33,13 @@ export class YawDial {
   private enabled = true;
   private held: number | null = null;
 
-  constructor(turn: (yaw: number) => void, signal: AbortSignal) {
+  constructor(turnProbe: (yaw: number) => void, signal: AbortSignal) {
     const { root } = this;
+    // el giro pedido cuenta ya, sin esperar al cuadro que lo muestre: si no, dos toques o dos flechas seguidos parten del mismo ángulo
+    const turn = (yaw: number) => {
+      this.yaw = yaw;
+      turnProbe(yaw);
+    };
     root.className = 'tx-dial';
     root.tabIndex = 0;
     root.setAttribute('role', 'slider');

@@ -205,6 +205,44 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     expect(Math.sqrt(num / den)).toBeCloseTo(Math.exp(-1), 1);
   });
 
+  it('la línea B titila con la respiración: la suma de sus caminos cambia al bajar el pulmón, y con el pulmón quieto no', () => {
+    // el brillo de una trampa (media de la envolvente de τ 15 a 60 mm, como se mide en la imagen) a lo largo de una inspiración
+    // tranquila en la base (0–12 mm): en un clip real, siguiendo la línea, varía un 22 % (coeficiente de variación; es un techo,
+    // porque lleva el ruido del vídeo). Sin variación, la línea B es una regla de luz
+    const bright = (h: number, slide: number): number => {
+      let s = 0;
+      for (let tau = 15; tau <= 60; tau += 0.4) s += Math.hypot(...ringDown(h, tau * (1 + 0.004 * slide), slide));
+      return s;
+    };
+    const cv: number[] = [];
+    let step = 0;
+    for (let k = 0; k < 60; k++) {
+      const h = Math.imul(k + 1, 2654435761) >>> 0;
+      const v = [...Array(25).keys()].map((i) => bright(h, i / 2));
+      const mean = v.reduce((a, b) => a + b, 0) / v.length;
+      cv.push(Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length) / mean);
+      // sin saltos: de un cuadro al siguiente (≈ 0,2 mm a 30 Hz) cambia poco
+      step = Math.max(step, Math.abs(bright(h, 6.2) - bright(h, 6)) / mean);
+    }
+    cv.sort((a, b) => a - b);
+    expect(cv[30]).toBeGreaterThan(0.08);
+    expect(cv[30]).toBeLessThan(0.25);
+    expect(step).toBeLessThan(0.25);
+    // la misma trampa con el pulmón en el mismo sitio, la misma señal; y la energía no depende de la fase
+    expect(ringDown(77, 30, 5)).toEqual(ringDown(77, 30, 5));
+    let e0 = 0;
+    let e1 = 0;
+    for (let k = 0; k < 3000; k++) {
+      const h = Math.imul(k + 1, 2654435761) >>> 0;
+      e0 += Math.hypot(...ringDown(h, 20)) ** 2;
+      e1 += Math.hypot(...ringDown(h, 20, 7)) ** 2;
+    }
+    expect(Math.abs(e1 / e0 - 1)).toBeLessThan(0.05);
+    // el tiempo entra solo por el descenso del pulmón: `trapScan` sin él es la espiración
+    expect(trapScan(geom(0, 3), quadOf(0.5), 0.5, 921, 20, 0)).toEqual(trapScan(geom(0, 3), quadOf(0.5), 0.5, 921, 20));
+    expect(trapScan(geom(0, 3), quadOf(0.5), 0.5, 921, 20, 6).re).not.toBe(trapScan(geom(0, 3), quadOf(0.5), 0.5, 921, 20).re);
+  });
+
   it('la línea B es continua en profundidad: la envolvente de una trampa cambia despacio y casi nunca se corta', () => {
     // correlación de la envolvente a 5 mm y fracción de profundidades donde cae a menos de −15 dB de la media (con el paso del
     // moteado eran ≈ 0 y ≈ 3 %, una escalera de trazos)
@@ -309,14 +347,19 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(src).toContain('vec4 bLineField(vec3 m, vec3 dir, float D, float tau)');
       expect(src).toContain('uint pcgHash(uint v)');
     }
-    // obra «motor de imagen»: por los factores de la superficie del aire (1 en la pleura sin lesiones, lungSurface.ts)
+    // decisión 62: por los factores de la superficie del aire (1 en la pleura sin lesiones, lungSurface.ts)
     expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z * surf.x;');
     expect(FRAG_RAWFIELD).toContain('air += bl.xy * (tD * surf.z);');
     // las expresiones de la GLSL que el gemelo TS replica (una mutación en una sola de las dos la atrapa la e2e; estas, aquí)
     for (const line of [
       'float kappa0 = min(1.0, BL_ACCESS / (6.2831853 * sPhys * sElev));',
-      'float zc = m.z + lungSlideMm(m);',
-      'if (tau >= 0.0) f += kw * ringDown(h, tau);',
+      'float slide = lungSlideMm(m);',
+      'float zc = m.z + slide;',
+      'float tr = tau * (1.0 + BL_STRAIN * slide);',
+      'if (tau >= 0.0) f += kw * ringDown(h, tr, slide);',
+      `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
+      `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
+      'f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);',
       'float dl = k.x * d.x + k.y * d.y;',
       'float de = k.z * d.x + k.w * d.y;',
       'vec4 k = vec4(uL, lat.z, uE, uElev.z);',

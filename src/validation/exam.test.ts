@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
-import { describeSite, describeUnread, Exam } from '../app/exam';
+import { describeSite, describeUnread, Exam, worse } from '../app/exam';
 import { nearestSite } from '../app/heartFailure';
-import { zoneCenter, zoneSpan } from '../app/probeLocation';
+import { spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
+import { protocolById, siteScore, type SiteObservation, type Zone } from '../lus/protocols';
 import { defaultPose } from '../probe/probe';
 
 /** El simulador sin GPU: el paciente de un caso y su escena. */
@@ -165,15 +166,43 @@ describe('El examen de un paciente (decisión 58)', () => {
     exam.start(caseById('patient-2'));
     expect(guide.protocol).toBe('lus12');
   });
+  const lus12 = (id: string): Zone => protocolById('lus12').zones.find((z) => z.id === id)!;
   it('lo que no se puede leer dice por qué y qué hacer; el órgano es el de su lado', () => {
-    const o = (unread: 'bright' | 'dark' | 'noPleura' | 'tissue' | 'oblique') => ({ count: NaN, confluent: false, unread });
-    expect(describeUnread(o('tissue'), 'right').finding).toBe('Tejido: ¿pulmón o hígado?');
-    expect(describeUnread(o('tissue'), 'left').finding).toBe('Tejido: ¿pulmón o bazo?');
-    expect(describeUnread(o('tissue'), 'left').detail).toContain('bazo');
-    expect(describeUnread(o('oblique'), 'right').detail).toContain('enderézala');
-    expect(describeUnread(o('noPleura'), 'right').finding).toBe('No se ve la pleura');
-    expect(describeUnread(o('dark'), 'right').detail).toContain('sube la ganancia');
-    expect(describeUnread(o('bright'), 'right').detail).toContain('bájala');
+    const o = (unread: NonNullable<SiteObservation['unread']>): SiteObservation => ({ count: NaN, confluent: false, unread });
+    expect(describeUnread(o('tissue'), lus12('right-lat-bas')).finding).toBe('Tejido: ¿pulmón o hígado?');
+    expect(describeUnread(o('tissue'), lus12('left-post-bas')).finding).toBe('Tejido: ¿pulmón o bazo?');
+    // cada motivo, con su título y con lo que hay que hacer
+    const what = {
+      tissue: 'Busca el diafragma',
+      oblique: 'enderézala',
+      noPleura: 'entre costillas',
+      depth: 'sube la profundidad',
+      effusion: 'busca otro espacio',
+      dark: 'sube la ganancia',
+      bright: 'baja la ganancia',
+    } as const;
+    const all = (Object.keys(what) as (keyof typeof what)[]).map((k) => ({
+      ...describeUnread(o(k), lus12('right-lat-bas')),
+      todo: what[k],
+    }));
+    expect(new Set(all.map((x) => x.finding)).size).toBe(all.length);
+    const high = { ...describeUnread(o('tissue'), lus12('left-ant-sup')), todo: 'Mueve un poco la sonda' };
+    for (const { finding, detail, todo } of [...all, high]) {
+      expect(detail).toContain(todo);
+      // en la tarjeta del teléfono: un renglón y dos o tres
+      expect(finding.length, finding).toBeLessThanOrEqual(26);
+      expect(detail.length, detail).toBeLessThanOrEqual(100);
+    }
+  });
+  it('en las zonas de arriba el tejido no puede ser hígado ni bazo: no pregunta cuál es', () => {
+    const o: SiteObservation = { count: NaN, confluent: false, unread: 'tissue' };
+    for (const z of protocolById('lus12').zones) {
+      const { finding, detail } = describeUnread(o, z);
+      const high = z.id.endsWith('-sup');
+      expect(finding, z.id).toBe(high ? 'Tejido: ¿pulmón sin aire?' : `Tejido: ¿pulmón o ${z.side === 'right' ? 'hígado' : 'bazo'}?`);
+      // en la pantalla «encima» y «subir» se leen como hondura: se dice con el cuerpo
+      expect(detail, z.id).not.toMatch(/encima|debajo|sube|a la derecha de la imagen/);
+    }
   });
   it('el derrame y la pleura irregular se dicen; sin líneas B, son el hallazgo', () => {
     const base = { count: 0, confluent: false, coverage: 0 };
@@ -209,5 +238,107 @@ describe('El examen de un paciente (decisión 58)', () => {
     next = { count: NaN, confluent: false, unread: 'dark' };
     exam.measure(false);
     expect([...exam.student.values()][0].consolidation).toBe(true);
+  });
+
+  it('juntar dos clips no inventa un grado: el del peor de los dos, con el mayor conteo', () => {
+    const clip = (count: number, coverage: number, more: Partial<SiteObservation> = {}): SiteObservation => ({
+      count,
+      confluent: false,
+      coverage,
+      ...more,
+    });
+    // los dos casos vistos en la aplicación: grado 0 con mucha pleura y grado 1 con más líneas y menos pleura daban un 2
+    expect(siteScore(worse(clip(2, 0.72), clip(6, 0.44)))).toBe(1);
+    expect(siteScore(worse(clip(4, 0.17), clip(2, 0.71)))).toBe(1);
+    expect(worse(clip(2, 0.72), clip(6, 0.44)).count).toBe(6);
+    // cualquier par, en cualquier orden, con cualquier hallazgo y con clips sin leer
+    let seed = 7;
+    const rnd = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const any = (): SiteObservation =>
+      rnd() < 0.1
+        ? clip(NaN, NaN, { consolidation: rnd() < 0.5 })
+        : clip(Math.floor(rnd() * 11), rnd(), { confluent: rnd() < 0.1, consolidation: rnd() < 0.1 });
+    for (let k = 0; k < 20_000; k++) {
+      const [a, b] = [any(), any()];
+      const [ab, ba] = [worse(a, b), worse(b, a)];
+      expect(siteScore(ab), JSON.stringify([a, b])).toBe(Math.max(siteScore(a), siteScore(b)));
+      expect(siteScore(ba)).toBe(siteScore(ab));
+      const counts = [a.count, b.count].filter(Number.isFinite);
+      if (counts.length) expect(ab.count).toBe(Math.max(...counts));
+      else expect(ab.count).toBeNaN();
+    }
+  });
+  it('lo medido con otro protocolo se concluye en la zona donde estaba la sonda, no en la de al lado', () => {
+    const { exam, live } = setup('patient-2');
+    exam.start();
+    exam.setProtocol('stress4');
+    // la piel de D1 que el protocolo de estrés da a su sitio de la axilar anterior
+    const { scene, pose } = live.sim;
+    const span = zoneSpan(scene, lus12('right-ant-sup'));
+    const shared = [0.7, 0.8, 0.9, 0.95].flatMap((a) =>
+      [0.3, 0.5, 0.7, 0.9].map((b) => {
+        const theta = span.thetaMin + a * (span.thetaMax - span.thetaMin);
+        const [top, bottom] = zoneHeights(scene, span, theta);
+        return { phi: spanPhi(span, theta), z: top + b * (bottom - top) };
+      }),
+    );
+    const at = shared.find((p) => {
+      Object.assign(pose, p);
+      return zoneAt(scene, protocolById('lus12'), pose)?.id === 'right-ant-sup' && nearestSite(live.sim, exam.protocol);
+    });
+    expect(at, 'no hay piel de D1 en los 4 sitios de estrés').toBeDefined();
+    expect(exam.measure(false).status).toBe('measured');
+    const measured = (): string[] => exam.lusResult().zones.flatMap((r) => (r.value === null ? [] : [r.zone.id]));
+    expect(measured()).toEqual(['right-ant-sup']);
+    exam.clear();
+    expect(measured()).toEqual([]);
+  });
+  it('con las 12 zonas, lo que se concluye es lo mismo que enseña el riel', () => {
+    const { exam, goTo } = setup('patient-2');
+    exam.start();
+    for (const id of ['right-ant-inf', 'left-lat-bas', 'left-post-sup']) {
+      goTo(id);
+      exam.measure(false);
+    }
+    expect(exam.lusResult()).toEqual(exam.result());
+  });
+  it('los protocolos que cuentan: ni la consolidación vale 0 ni un derrame que tapa el pulmón se queda sin decir', () => {
+    const live = { sim: simOf('patient-3') };
+    let next: SiteObservation = { count: 0, confluent: false, coverage: 0, consolidation: true };
+    const exam = new Exam(
+      () => live.sim,
+      new ZoneGuide(),
+      caseById('patient-3'),
+      (sim, protocol) => {
+        const site = nearestSite(sim, protocol);
+        return site && { site, observation: next, counts: [0] };
+      },
+    );
+    const goTo = (k: number): void => {
+      const z = exam.protocol.zones[k];
+      Object.assign(live.sim.pose, zoneCenter(live.sim.scene, zoneSpan(live.sim.scene, z)));
+    };
+    exam.setProtocol('zones8count');
+    goTo(0);
+    const solid = exam.measure(false);
+    expect(solid).toMatchObject({ status: 'measured', value: 'NE', finding: 'Consolidación' });
+    expect(solid.detail).toContain('este protocolo no cuenta la consolidación');
+    // con tres líneas B la zona ya es positiva, y se cuenta
+    goTo(1);
+    next = { count: 4, confluent: false, coverage: 0.3, consolidation: true };
+    const both = exam.measure(false);
+    expect(both.value).toBe(4);
+    expect(both.detail).not.toContain('no cuenta');
+    goTo(2);
+    next = { count: NaN, confluent: false, effusion: true, unread: 'effusion' };
+    expect(exam.measure(false)).toMatchObject({ status: 'measured', value: 'NE', finding: 'Derrame' });
+    // en el puntaje de 12 zonas la consolidación es un 3, y ese derrame deja la zona sin medir
+    exam.setProtocol('lus12');
+    goTo(0);
+    expect(exam.measure(false)).toMatchObject({ status: 'unreadable', finding: 'Derrame' });
+    next = { count: 0, confluent: false, coverage: 0, consolidation: true };
+    const graded = exam.measure(false);
+    expect(graded.value).toBe(3);
+    expect(graded.detail).not.toContain('no cuenta');
   });
 });

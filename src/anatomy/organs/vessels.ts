@@ -103,6 +103,15 @@ export type HilumVesselId =
   | 'renalArteryRight'
   | 'renalVeinLeft'
   | 'renalArteryLeft'
+  // decisión 68: los vasos del hígado y los ángulos del colon (`organs/abdominalTubes.ts`)
+  | 'hepaticVeinRight'
+  | 'hepaticVeinMiddle'
+  | 'hepaticVeinLeft'
+  | 'portalPosterior'
+  | 'portalAnterior'
+  | 'portalLeft'
+  | 'colonRight'
+  | 'colonLeft'
   // lus-sim (decisión 50): los vasos subclavios, en la misma tabla (`organs/supraclavicular.ts`)
   | 'subclavianArteryRight'
   | 'subclavianVeinRight'
@@ -116,6 +125,8 @@ export interface HilumVessel {
   wallTissue: Tissue;
   wallMm: number;
   lumenInterface: Interface;
+  /** Lo que llena la luz (decisión 68): sangre si falta; gas en el colon. */
+  lumenTissue?: Tissue;
 }
 
 /** Cuánto entra cada vaso en el bazo desde el hilio (mm) [SUPUESTO]: el tronco que se divide en él (Moraes y cols.: 95 % en dos). */
@@ -331,12 +342,19 @@ export function tubeBoundingSphere(t: Tube, marginMm: number): { center: Vec3; r
   return { center: c, r: r + marginMm };
 }
 
-/** Cuántos vasos del hilio tiene la escena (los primeros de la tabla; la GPU los recorre bajo el diafragma) y cuántos nodos admite cada uno. */
+/** Cuántos vasos del hilio tiene la escena (los primeros de la tabla) y cuántos nodos admite cada uno. */
 export const HILUM_VESSEL_COUNT = 6;
-/** lus-sim (decisión 50): los vasos subclavios, tras los del hilio en la misma tabla (la GPU los recorre en la pared, sobre la clavícula). */
+/** Decisión 68: tras ellos, los seis vasos del hígado y los dos ángulos del colon (`organs/abdominalTubes.ts`). */
+export const LIVER_VESSEL_COUNT = 6;
+export const GUT_TUBE_COUNT = 2;
+/** Los tubos que la GPU recorre bajo el diafragma. */
+export const ABDOMEN_TUBE_COUNT = HILUM_VESSEL_COUNT + LIVER_VESSEL_COUNT + GUT_TUBE_COUNT;
+/** lus-sim (decisión 50): los vasos subclavios, los últimos de la misma tabla (la GPU los recorre en la pared, sobre la clavícula). */
 export const SUBCLAVIAN_VESSEL_COUNT = 4;
-/** Todos los vasos de la tabla. */
-export const VESSEL_TABLE_COUNT = HILUM_VESSEL_COUNT + SUBCLAVIAN_VESSEL_COUNT;
+/** Todos los tubos de la tabla. */
+export const VESSEL_TABLE_COUNT = ABDOMEN_TUBE_COUNT + SUBCLAVIAN_VESSEL_COUNT;
+/** El tejido de la luz viaja con el número de nodos en la cabecera del tubo: nodos + este factor × tejido. */
+export const LUMEN_TISSUE_SHIFT = 32;
 export const HILUM_VESSEL_MAX_NODES = 8;
 /** Téxeles por vaso en la textura de escena: la cabecera, la esfera envolvente y sus nodos. */
 export const HILUM_VESSEL_STRIDE = 2 + HILUM_VESSEL_MAX_NODES;
@@ -345,8 +363,8 @@ export const HILUM_VESSEL_BASE = LUNG_BORDER_BASE + LUNG_BORDER_TEXELS;
 export const HILUM_VESSEL_TEXELS = VESSEL_TABLE_COUNT * HILUM_VESSEL_STRIDE;
 
 /**
- * La tabla de los vasos para la textura de escena (float32, como en la GPU): por vaso, (n.º de nodos, grosor de la pared, tejido de
- * la pared, cara de la luz), (centro y radio de la esfera envolvente) y sus nodos (x, y, z, r).
+ * La tabla de los vasos para la textura de escena (float32, como en la GPU): por vaso, (n.º de nodos + 32 × tejido de la luz, grosor
+ * de la pared, tejido de la pared, cara de la luz), (centro y radio de la esfera envolvente) y sus nodos (x, y, z, r).
  */
 export function hilumVesselTable(vessels: readonly HilumVessel[], bounds: ReadonlyArray<{ center: Vec3; r: number }>): Float32Array {
   if (vessels.length !== VESSEL_TABLE_COUNT)
@@ -356,7 +374,7 @@ export function hilumVesselTable(vessels: readonly HilumVessel[], bounds: Readon
     const n = v.tube.nodes.length;
     if (n > HILUM_VESSEL_MAX_NODES) throw new Error(`hilumVesselTable: ${v.id} tiene ${n} nodos (máximo ${HILUM_VESSEL_MAX_NODES})`);
     const o = t * HILUM_VESSEL_STRIDE * 4;
-    out.set([n, v.wallMm, v.wallTissue, v.lumenInterface], o);
+    out.set([n + LUMEN_TISSUE_SHIFT * (v.lumenTissue ?? Tissue.Blood), v.wallMm, v.wallTissue, v.lumenInterface], o);
     out.set([bounds[t].center[0], bounds[t].center[1], bounds[t].center[2], bounds[t].r], o + 4);
     v.tube.nodes.forEach((nd, i) => out.set([nd.p[0], nd.p[1], nd.p[2], nd.r], o + 8 + 4 * i));
   });
@@ -370,7 +388,7 @@ export function hilumVesselTable(vessels: readonly HilumVessel[], bounds: Readon
  */
 export const HILUM_VESSELS_GLSL = /* glsl */ `
 #define HV_BASE ${HILUM_VESSEL_BASE}
-#define HV_COUNT ${HILUM_VESSEL_COUNT}
+#define HV_COUNT ${ABDOMEN_TUBE_COUNT}
 #define HV_SUBCLAVIAN ${SUBCLAVIAN_VESSEL_COUNT}
 #define HV_SUBCLAVIAN_GATE ${SUBCLAVIAN_GATE_MM.toFixed(4)}
 #define HV_BOUND_MARGIN ${VESSEL_BOUND_MARGIN_MM.toFixed(4)}
@@ -406,7 +424,7 @@ float hvTubeQuery(vec3 p, int t, int count, out float rho, out vec3 tangent, out
   }
   return best;
 }
-// t0, t1: el tramo de la tabla (los del hilio, 0 a HV_COUNT; los subclavios, decisión 50, de HV_COUNT a HV_COUNT + HV_SUBCLAVIAN)
+// t0, t1: el tramo de la tabla (los del abdomen, 0 a HV_COUNT; los subclavios, decisión 50, de HV_COUNT a HV_COUNT + HV_SUBCLAVIAN)
 bool classifyTubes(vec3 m, inout Cls c, out float dOut, int t0, int t1) {
   dOut = 1e3;
   int bestT = -1; float bestD = 1e9; float bRho = 0.0; vec3 bTan = vec3(0.0); float bR = 1.0; vec3 bN = vec3(0.0, 1.0, 0.0); float bKc = 1.0;
@@ -419,7 +437,7 @@ bool classifyTubes(vec3 m, inout Cls c, out float dOut, int t0, int t1) {
     if (ds > bs.w) { dOut = min(dOut, ds - bs.w + HV_BOUND_MARGIN); continue; }
     vec4 h0 = sceneTexel(HV_BASE + t * HV_STRIDE);
     float rho; vec3 tg; float rl; vec3 nn; float kk;
-    float sd = hvTubeQuery(m, t, int(h0.x + 0.5), rho, tg, rl, nn, kk);
+    float sd = hvTubeQuery(m, t, int(h0.x + 0.5) % ${LUMEN_TISSUE_SHIFT}, rho, tg, rl, nn, kk);
     dOut = min(dOut, sd - h0.y);
     if (sd < h0.y && sd < bestD) { bestD = sd; bestT = t; bRho = rho; bTan = tg; bR = rl; bN = nn; bKc = kk; }
   }
@@ -427,7 +445,8 @@ bool classifyTubes(vec3 m, inout Cls c, out float dOut, int t0, int t1) {
   vec4 h0 = sceneTexel(HV_BASE + bestT * HV_STRIDE);
   c.n = bN; c.rho = bRho; c.tangent = bTan; c.kc = bKc;
   c.iface = int(h0.w + 0.5); c.ifd = abs(bestD);
-  if (bestD < 0.0) { c.tissue = T_BLOOD; c.bd = -bestD; return true; }
+  // la luz: sangre, o el gas del colon
+  if (bestD < 0.0) { c.tissue = int(h0.x + 0.5) / ${LUMEN_TISSUE_SHIFT}; c.bd = -bestD; return true; }
   c.tissue = int(h0.z + 0.5); c.bd = min(bestD, h0.y - bestD);
   return true;
 }

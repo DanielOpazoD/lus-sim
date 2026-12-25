@@ -30,6 +30,7 @@ import {
   type SiteObservation,
 } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
+import { LUNG_SOLID } from '../measure/lungSolid';
 import { bLineClip, type BLineClip } from './bLineClip';
 import { locateProbe, zoneAt } from './probeLocation';
 import type { Simulator } from './simulator';
@@ -50,6 +51,8 @@ export class HeartFailureModel {
   /** Agua de más por nodo (mL/kg) y su equilibrio. */
   excess: number[] = new Array<number>(SUBPLEURAL_NODES).fill(0);
   target: number[] = new Array<number>(SUBPLEURAL_NODES).fill(0);
+  /** La postura para la que se calculó ese equilibrio: al cambiarla, el agua tiende al de la nueva. */
+  targetPosition: Position | null = null;
   /** Minutos simulados del agua desde el último cambio del mando. */
   minutesSinceChange = 0;
   /** Solo el banco de calibración la cambia (decisión 52). */
@@ -57,8 +60,8 @@ export class HeartFailureModel {
   private depth: RegionDepth[] = [];
   private lung: boolean[] = [];
   /**
-   * El derrame pleural del caso y la congestión que lo acompañaba: con ellos el derrame sigue al mando, diez veces más despacio
-   * que las líneas B (`effusionTargetMl`). `written`, el último volumen escrito en el paciente (el horneado cuesta 6–30 ms: no se
+   * El derrame pleural del caso y la congestión que lo acompañaba: con ellos el derrame sigue al mando, mucho más despacio que
+   * las líneas B (`effusionTargetMl`). `written`, el último volumen escrito en el paciente (el horneado cuesta 6–30 ms: no se
    * reescribe por menos de `EFFUSION_STEP_ML`).
    */
   private effusion: { base: PleuralEffusion; refExcess: number; now: PleuralEffusion; written: PleuralEffusion } | null = null;
@@ -84,7 +87,7 @@ export class HeartFailureModel {
   /**
    * Profundidad bajo la aurícula izquierda de cada nodo, por eje del cuerpo, y si el nodo es pulmón. Se mide **en la pleura**: el
    * nodo está sobre la piel, y la pared (2–4 cm) lo acerca al eje del tronco, lo que recorta el eje antero-posterior (decisión
-   * 52 bis). No depende de la postura: la postura solo decide hacia dónde tira la gravedad (`gravityMmHg`).
+   * 65). No depende de la postura: la postura solo decide hacia dónde tira la gravedad (`gravityMmHg`).
    */
   private geometry(): void {
     const s = this.sim();
@@ -121,11 +124,17 @@ export class HeartFailureModel {
     this.sync();
     this.input = input;
     this.geometry();
-    this.target = steadyExcess(input, this.depth, this.lung, this.position, this.calibration);
+    this.aim(input);
     this.minutesSinceChange = 0;
     if (equilibrate) this.excess = [...this.target];
     this.syncEffusion(equilibrate);
     this.apply();
+  }
+
+  /** El equilibrio que pide el mando en la postura de ahora. */
+  private aim(input: HemodynamicInput): void {
+    this.target = steadyExcess(input, this.depth, this.lung, this.position, this.calibration);
+    this.targetPosition = this.position;
   }
 
   /** Avanza el agua `seconds` segundos (el reloj del simulador o un salto de la interfaz). */
@@ -133,7 +142,7 @@ export class HeartFailureModel {
     this.sync();
     if (seconds <= 0 || !this.input) return;
     this.geometry();
-    this.target = steadyExcess(this.input, this.depth, this.lung, this.position, this.calibration);
+    this.aim(this.input);
     this.excess = relaxExcess(this.excess, this.target, seconds, this.calibration);
     this.minutesSinceChange += seconds / 60;
     this.stepEffusion(seconds);
@@ -147,12 +156,14 @@ export class HeartFailureModel {
 
   /** Vuelve al pulmón normal (sin mando): también olvida el mando, para que «esperar» no lo resucite. */
   reset(): void {
+    this.sync();
     this.input = null;
     this.minutesSinceChange = 0;
     this.excess.fill(0);
     this.target.fill(0);
-    // el derrame es del caso, no del mando: se queda como esté y deja de seguir a la congestión
-    this.effusion = null;
+    // el derrame es del caso, no del mando: se queda como esté y deja de seguir a la congestión, pero no se olvidan su volumen ni la
+    // congestión con que venía. Olvidarlos hacía que el siguiente mando los tomara de lo que hubiera: el derrame dependía del orden de
+    // los botones y crecía a cada vuelta
     const s = this.sim();
     s.patient.lung = undefined;
     s.scene.setLungAeration(undefined);
@@ -201,9 +212,11 @@ export class HeartFailureModel {
     p.lesions = { ...p.lesions, effusion: { ...e.written } };
   }
 
-  /** El derrame que el mando tiene ahora (mL), para el panel del docente y las pruebas; null si el caso no trae derrame. */
+  /** El derrame del paciente ahora (mL), para el panel del docente y las pruebas: el que lleva el mando o, sin él, el suyo; null si no trae. */
   effusionMl(): PleuralEffusion | null {
-    return this.effusion ? { ...this.effusion.now } : null;
+    this.sync();
+    const e = (this.input && this.effusion?.now) ?? this.sim().patient.lesions?.effusion;
+    return e ? { ...e } : null;
   }
 }
 
@@ -218,11 +231,23 @@ export function sitePose(sim: Simulator, s: Site, orientation: Protocol['orienta
   return { phi: c.phi, z: c.z, lift: 0, yaw: orientation === 'intercostal' ? Math.PI / 2 : 0, rock: 0, tilt: 0 };
 }
 
+/** Pleura legible que hace falta para decir que no hay líneas B (mm): la misma que para leer el cuadro. */
+const LEGIBLE_MM = LUNG_SOLID.params.windowMm.value;
+/** Cuánto de lo que se mira puede tapar un derrame sin que un 0 deje de valer. */
+const COVERED_SHARE = LUNG_SOLID.params.coveredShare.value;
+
 /**
  * Lo que un clip dice de su sitio, todo medido en la imagen. Sin pleura con aire a la vista (hueso, solo tejido, la ganancia fuera de
- * rango) el conteo es NaN, con el motivo: un 0 diría que el pulmón está bien.
+ * rango) el conteo es NaN, con el motivo: un 0 diría que el pulmón está bien. El 0 se pide con más cuidado que lo demás: tres líneas B en una
+ * ventana estrecha son un hallazgo, pero ninguna en menos de `LEGIBLE_MM` de pleura no es una pleura sin líneas B. Tampoco si el líquido
+ * tapa más de `COVERED_SHARE`: detrás de él sale un pulmón cuyas líneas B se ven y no se cuentan.
  */
 export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): SiteObservation {
+  const zero = !solid.consolidation && clip.count < 3 && !clip.confluent;
+  // con líquido o tejido llenando la ventana, esa pleura ha de tener aire: un tejido cuya línea no convence no es pulmón sano
+  const filled = solid.effusion || solid.tissueMm >= LEGIBLE_MM;
+  const covered = solid.effusion && solid.fluidMm > COVERED_SHARE * (solid.fluidMm + clip.visibleMm);
+  const blind = zero && (clip.visibleMm < LEGIBLE_MM || (filled && solid.airMm < LEGIBLE_MM) || covered);
   const unread: SiteObservation['unread'] =
     clip.saturated || solid.unreadable === 'bright'
       ? 'bright'
@@ -230,11 +255,17 @@ export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): Sit
         ? 'dark'
         : solid.oblique
           ? 'oblique'
-          : solid.noPleura
-            ? 'noPleura'
-            : solid.tissueOnly
-              ? 'tissue'
-              : undefined;
+          : blind && solid.effusion
+            ? 'effusion'
+            : solid.noPleura
+              ? 'noPleura'
+              : solid.tissueOnly
+                ? 'tissue'
+                : blind
+                  ? solid.shallow
+                    ? 'depth'
+                    : 'noPleura'
+                  : undefined;
   return {
     count: unread ? Number.NaN : clip.count,
     confluent: clip.confluent && !unread,
@@ -292,7 +323,9 @@ export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Sit
   const here = torsoSkinPoint(sim.pose.phi, sim.pose.z, t);
   const zone = zoneAt(sim.scene, protocol, sim.pose);
   // las costillas bajan hacia delante: el sitio más próximo en línea recta puede ser el de otro espacio
-  const ics = zone ? (locateProbe(sim.scene, sim.pose).ics ?? 1) : 0;
+  // sobre la mitad de abajo de la última costilla de la línea no hay espacio: el sitio más próximo se busca desde ella
+  const under = locateProbe(sim.scene, sim.pose);
+  const ics = zone ? (under.ics ?? under.rib ?? 1) : 0;
   const off = (s: Site) => Math.abs(s.ics - ics);
   const nearest = zone ? Math.min(...zone.sites.map(off)) : 0;
   let best: Site | null = null;

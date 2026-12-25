@@ -10,20 +10,28 @@ import { RIBS_PER_SIDE, RIB_TABLE_BASE, RIB_TABLE_COLS, RIB_TABLE_DU_MM, RIB_TAB
 import * as PASSES from '../ultrasound/shaders/passes.glsl';
 import {
   FRAG_COMPOUND,
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
   FRAG_RAWFIELD,
   FRAG_RAWFIELD_STEERED,
   FRAG_TRANS_PREFIX,
   FRAG_TRANS_PREFIX_STEERED,
   FRAG_TRANSMISSION,
   FRAG_TRANSMISSION_STEERED,
+  STEERED_CORE_GLSL,
   STEERED_FIELD_GLSL,
+  STEERED_SIDES_GLSL,
   TISSUE_VEC4,
 } from '../ultrasound/shaders/passes.glsl';
 import { COMPOUND } from '../ultrasound/compound';
+import { MEDIUM_CORE_GLSL, MEDIUM_CURTAIN, MEDIUM_SAME, MEDIUM_SIDES_GLSL } from '../ultrasound/medium';
 import { STEERED_APERTURE_GLSL } from '../ultrasound/aperture';
 import { SPECKLE_LOOK_GLSL } from '../ultrasound/speckleField';
 import { STEERING_GLSL } from '../ultrasound/steering';
 import { STEERED_PREFIX_GLSL } from '../ultrasound/transmission';
+import { inlinedSize } from './support/glslReach';
 
 /**
  * Ranuras vec4 de uniforms que declara un shader (cota superior del empaquetado de GLSL ES 3.0):
@@ -123,6 +131,8 @@ const FRAGMENT_SHADERS = Object.entries(PASSES).filter((e): e is [string, string
 const LOOK_PAIRS = [
   { name: 'FRAG_TRANS_PREFIX', look0: FRAG_TRANS_PREFIX, steered: FRAG_TRANS_PREFIX_STEERED, snippet: STEERED_PREFIX_GLSL },
   { name: 'FRAG_TRANSMISSION', look0: FRAG_TRANSMISSION, steered: FRAG_TRANSMISSION_STEERED, snippet: STEERED_APERTURE_GLSL },
+  { name: 'FRAG_MEDIUM_CORE', look0: FRAG_MEDIUM_CORE, steered: FRAG_MEDIUM_CORE_STEERED, snippet: STEERED_CORE_GLSL },
+  { name: 'FRAG_MEDIUM_SIDES', look0: FRAG_MEDIUM_SIDES, steered: FRAG_MEDIUM_SIDES_STEERED, snippet: STEERED_SIDES_GLSL },
   { name: 'FRAG_RAWFIELD', look0: FRAG_RAWFIELD, steered: FRAG_RAWFIELD_STEERED, snippet: STEERED_FIELD_GLSL },
 ] as const;
 
@@ -142,7 +152,9 @@ const functionsOf = (src: string): string[] =>
 function steeredIdentifiers(look0: string, steered: string): string[] {
   const own = (f: (src: string) => Set<string>) => [...f(steered)].filter((n) => !f(look0).has(n));
   const fns = [STEERING_GLSL, SPECKLE_LOOK_GLSL, STEERED_PREFIX_GLSL, STEERED_APERTURE_GLSL, STEERED_FIELD_GLSL].flatMap(functionsOf);
-  return [...new Set([...own(declaredUniforms), ...own(declaredOutputs), ...fns])].sort();
+  // los del medio (B0 y B1, `medium.ts`) llevan además funciones comunes a las dos miradas: cuentan las suyas, `steered…` y `…Ph`
+  const medium = [STEERED_CORE_GLSL, STEERED_SIDES_GLSL].flatMap(functionsOf).filter((n) => /^steered|Ph$/.test(n));
+  return [...new Set([...own(declaredUniforms), ...own(declaredOutputs), ...fns, ...medium])].sort();
 }
 
 /** Los identificadores de la mirada dirigida que aparecen en un programa (fuera de los comentarios). */
@@ -184,6 +196,27 @@ describe('Límites del shader con margen para crecer', () => {
     expect(ANATOMY_GLSL).not.toMatch(/i & 255/);
     // cada tejido tiene su #define en GLSL
     expect((ANATOMY_GLSL.match(/#define T_[A-Z_]+ \d+/g) ?? []).length).toBe(TISSUE_COUNT);
+  });
+
+  // B0 le deja a B1 en un número el tejido del centro y dos banderas (`mediumCode`): si un tejido llegara a 64, o una bandera pisara a
+  // otra, los lados se dibujarían con otro tejido sin ningún error
+  it('el código que B0 deja a B1 separa el tejido de sus dos banderas y es exacto en float32', () => {
+    expect(TISSUE_COUNT).toBeLessThanOrEqual(MEDIUM_SAME);
+    expect(MEDIUM_CURTAIN).toBe(2 * MEDIUM_SAME);
+    for (let tissue = 0; tissue < TISSUE_COUNT; tissue++)
+      for (const same of [false, true])
+        for (const curtain of [false, true]) {
+          const code = Math.fround(tissue + (same ? MEDIUM_SAME : 0) + (curtain ? MEDIUM_CURTAIN : 0));
+          expect([code % MEDIUM_SAME, code % MEDIUM_CURTAIN >= MEDIUM_SAME, code >= MEDIUM_CURTAIN]).toEqual([tissue, same, curtain]);
+        }
+    expect(FRAG_MEDIUM_CORE).toContain(
+      `return float(c.tissue + (c.bd > se + 0.5 ? ${MEDIUM_SAME} : 0) + (withCurtain ? ${MEDIUM_CURTAIN} : 0));`,
+    );
+    for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED]) {
+      expect(src).toContain(`int tissue = code % ${MEDIUM_SAME};`);
+      expect(src).toContain(`bool same = code % ${MEDIUM_CURTAIN} >= ${MEDIUM_SAME};`);
+      expect(src).toContain(`bool withCurtain = code >= ${MEDIUM_CURTAIN};`);
+    }
   });
 
   // Las constantes de TS entran en el GLSL interpoladas (`${...}`); un identificador suelto como
@@ -249,11 +282,17 @@ describe('Límites del shader con margen para crecer', () => {
   // Composición espacial (decisión 58, T7): WebGL2 garantiza 16 unidades de textura por shader de
   // fragmentos. Los programas de la mirada 0 conservan los samplers de siempre; el dirigido de B cambia A o0
   // por A o3 (la mirada dirigida), el de A suma el prefijo dirigido de A2 y K lee una textura por mirada. Los
-  // dos de B leen además la pleura parietal de A0 (uHits2) y el rayo único de A (uTrans2), decisión 61.
+  // dos de B leen además la pleura parietal de A0 (uHits2), decisión 61 (y el rayo único de A, uTrans2, hasta que A1 dejó de
+  // cobrar la lámina de la cortina a lo que hay detrás).
   it('cada shader de fragmentos declara ≤ 16 samplers; B, A y K, los de su diseño', () => {
     for (const [name, src] of FRAGMENT_SHADERS) expect(samplersOf(src).length, name).toBeLessThanOrEqual(16);
-    expect(samplersOf(FRAG_RAWFIELD)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans0', 'uTrans1', 'uHits2', 'uTrans2']);
-    expect(samplersOf(FRAG_RAWFIELD_STEERED)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans1', 'uTrans3', 'uHits2', 'uTrans2']);
+    expect(samplersOf(FRAG_RAWFIELD)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans0', 'uTrans1', 'uMedium', 'uHits2']);
+    expect(samplersOf(FRAG_RAWFIELD_STEERED)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans1', 'uTrans3', 'uMedium', 'uHits2']);
+    // el medio en dos programas (`medium.ts`): B0 lee la cortina de cada línea; B1, lo que dejó B0
+    expect(samplersOf(FRAG_MEDIUM_CORE)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans0', 'uTrans1', 'uHits2']);
+    expect(samplersOf(FRAG_MEDIUM_CORE_STEERED)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans1', 'uTrans3', 'uHits2']);
+    expect(samplersOf(FRAG_MEDIUM_SIDES)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans0', 'uTrans1', 'uMediumCore']);
+    expect(samplersOf(FRAG_MEDIUM_SIDES_STEERED)).toEqual(['uSceneTex', 'uHeartVol', 'uCoupling', 'uTrans1', 'uTrans3', 'uMediumCore']);
     // lus-sim (decisión 20): A lee además la pleura y la costilla de cada línea (A0 h2 y h3), y el prefijo dirigido de A2,
     // la costilla (h3)
     expect(samplersOf(FRAG_TRANSMISSION)).toEqual(['uCoupling', 'uPre0', 'uPre1', 'uHits0', 'uHits2', 'uHits3']);
@@ -326,17 +365,27 @@ describe('Límites del shader con margen para crecer', () => {
   // línea: su reirradiación bajo la pleura (`bl.xy`), lo que quitan a cada reflexión en ella (χ por ρ = `bl.z`, también la línea
   // pleural) y el punto material de la pleura calculado una vez para ellas y el deslizamiento (`slidingFieldAt`); con el pulmón
   // normal (`lungMayOpen` falso) ρ = 1 y las cuentas son las de antes. Después (cc7ac3c98daa86b1 → la de abajo), solo el comentario
-  // renumerado de la decisión 50 a la 51. Después (083c790b2d89fcb6 → la de abajo, obra «motor de imagen»), la superficie del aire de
+  // renumerado de la decisión 50 a la 51. Después (083c790b2d89fcb6 → la de abajo, decisión 62), la superficie del aire de
   // la línea puede ser la del pulmón tras líquido o tras pulmón sin aire (`lungSurface.ts`): su incidencia, la coherencia (`surf.x`),
   // la línea (`surf.y`, `seriesIncidence`, `surfaceDelta`), los haces (`surf.z`) y el punto de sus trampas (`shredTrapPoint`). Sin
-  // lesiones el tipo es 3 y son productos por 1: la imagen es la de antes salvo el último bit (`e2e/lesiones.spec.ts`).
+  // lesiones el tipo es 3 y son productos por 1: la imagen es la de antes salvo el último bit (`e2e/lesiones.spec.ts`). Después
+  // (03529bfa9eb4e825 → 73c9026583797cb4, decisión 68), la transmisión de lo que hay detrás de la cortina es la de la apertura, sin
+  // la cuenta de quitarle la lámina (ΔL) ni el tope del rayo único, que apagaba de golpe la línea que rozaba el borde: A1 ya no cobra
+  // la lámina (`curtainSegment`); la sombra sucia del gas decae con 15 mm y no con 40 (paga el camino por el tejido, que la TGC
+  // compensa), y el eco del diafragma recibe la σ elevacional (`elevationalSpread`). Al unirla con la decisión 69 (→ la de abajo),
+  // el eco pleural y la arena van juntos en `pleuraAndSliding`, con la rugosidad local de la pleura y la decorrelación de la arena al
+  // deslizarse; el punto material de la pleura, en toda línea con cortina. Después (1dd1036fb43f97a4 → la de abajo), el tejido de la
+  // imagen lo leen B0 y B1 y B lo toma ya hecho (`uMedium`, `medium.ts`): las mismas cuentas, repartidas porque el programa entero no
+  // cabía en SwiftShader; las huellas de los main de B0 y B1 entran aquí.
   it('el main de los programas de la mirada 0 es, letra a letra, el de antes de la composición', () => {
     const mainOf = (src: string): string => src.slice(src.lastIndexOf('\nvoid main() {'));
     const print = (src: string): string => createHash('sha256').update(mainOf(src)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(LOOK_PAIRS.map((p) => [p.name, print(p.look0)]))).toEqual({
       FRAG_TRANS_PREFIX: '96cbff76912bf550',
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
-      FRAG_RAWFIELD: '03529bfa9eb4e825',
+      FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
+      FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',
+      FRAG_RAWFIELD: '0c33226c2b6c5983',
     });
     // y el resto de B es el mismo texto en los dos programas: solo cambian sus entradas y su main
     const inputs0 = 'uniform sampler2D uTrans0;\nuniform sampler2D uTrans1;\n';
@@ -387,8 +436,11 @@ describe('Límites del shader con margen para crecer', () => {
     const budget: Record<string, number> = {
       FRAG_TRANS_HITS: 2,
       FRAG_TRANS_SEGMENTS: 1,
-      FRAG_RAWFIELD: 3,
-      FRAG_RAWFIELD_STEERED: 3,
+      // las tres de la pasada B, repartidas entre sus programas (`medium.ts`): el plano central en B0 y los de elevación en B1
+      FRAG_MEDIUM_CORE: 1,
+      FRAG_MEDIUM_CORE_STEERED: 1,
+      FRAG_MEDIUM_SIDES: 2,
+      FRAG_MEDIUM_SIDES_STEERED: 2,
       FRAG_QUERY: 1,
       FRAG_TISSUEMAP: 1,
     };
@@ -403,11 +455,59 @@ describe('Límites del shader con margen para crecer', () => {
     // el detector ve la regresión: la muestra completa del medio (con su eco de interfaz) en el bucle de la serie
     const inLoop = FRAG_RAWFIELD.replace(
       'vec2 f = wallField(pointOnLine(dir0, d), dir0, elevSigma(d), wD);',
-      'vec2 f = mediumField(pointOnLine(dir0, d), dir0, d, elevSigma(d), true);',
-    );
-    expect(inLoop).not.toBe(FRAG_RAWFIELD);
+      'vec2 f = mediumCore(pointOnLine(dir0, d), dir0, d, elevSigma(d), true).xy;',
+    ).replace('\nvoid main() {', `${MEDIUM_CORE_GLSL}\nvoid main() {`);
+    expect(inLoop).toContain('vec2 f = mediumCore(');
     const g = glslCallGraph(inLoop);
     expect(loopBodies(g).some((b) => reaches(g, b, 'faceGradient'))).toBe(true);
+  });
+
+  // Tamaño del programa con cada llamada puesta en línea (`support/glslReach.ts`), que es como lo compila SwiftShader. Con las lesiones
+  // la pasada B pasó de 165 000 a 224 000 piezas y el proceso gráfico del CI (Linux x86, Chromium sin GPU) moría con un fallo de
+  // segmento (salida 139) al dibujarla por primera vez, sin ningún error de WebGL: todas las e2e con la imagen en negro. En arm64 no
+  // se reproduce, así que en una Mac no se ve. De ahí los tres programas del medio (`medium.ts`). Lo medido en el CI, por el programa
+  // que decide (B0, B1 y A0 «con más» llevan copias de más de código de verdad, vivo, puestas solo para medir):
+  //
+  //   vive                                                     muere
+  //   116 414  A0, el mayor de hoy                             155 028  B0 con una muestra central más y su moteado
+  //   144 616  B0 con una muestra central más                  164 226  B0 con 2 clasificaciones (de una, solo el tejido)
+  //   158 001  B1 con una clasificación                        164 274  B0 con 2 clasificaciones enteras
+  //   162 286  A0 con una clasificación                        203 811  B1 con 2 clasificaciones
+  //   164 610  B entera, antes de las lesiones (y 165 676)     208 158  A0 con 2 clasificaciones
+  //   203 827  B1 con 2 clasificaciones (de una, el tejido)    223 715  B entera, con las lesiones (y 224 663)
+  //   221 499  B1 con 2 planos de elevación                    276 185  B1 con 3 planos de elevación
+  //
+  // El tamaño NO predice la muerte: entre 155 000 y 222 000 hay de las dos, según cuánto de lo calculado siga vivo a la vez (se probó a
+  // descontar lo que el compilador puede tirar de una clasificación de la que solo se lee el tejido: con ningún peso, de 0 a 1, quedan los
+  // 11 que viven por debajo de los 12 que mueren). Así que el techo es una cota prudente: bajo él no
+  // ha muerto ninguno, y queda por debajo de lo que vivió con el código más denso (144 616). Pasarlo no quiere decir que muera, sino que
+  // hay que medirlo en el CI o partir el programa; la B entera de antes de las lesiones, que vivía, tampoco lo pasaría.
+  const INLINED_CEILING = 140_000;
+  it(`ningún programa pasa de ${INLINED_CEILING} piezas de código en línea: SwiftShader moría al dibujar la pasada B`, () => {
+    for (const [name, src] of FRAGMENT_SHADERS) expect(inlinedSize(src), name).toBeLessThanOrEqual(INLINED_CEILING);
+    // la guarda ve lo que pasó: el medio entero (B0 y B1) otra vez dentro de B
+    const whole = FRAG_RAWFIELD.replace(
+      '\nvoid main() {',
+      `${MEDIUM_CORE_GLSL}${MEDIUM_SIDES_GLSL}
+vec2 wholeMedium(vec3 p, vec3 dir, float r) { return mediumField(mediumCore(p, dir, r, 1.0, true), p, dir, 1.0); }
+void main() {
+  oField = wholeMedium(uAnchorP0, uAnchorE0, 1.0);`,
+    );
+    expect(inlinedSize(whole)).toBeGreaterThan(1.5 * INLINED_CEILING);
+  });
+
+  it('la medida cuenta cada copia que entra en main y nada de lo que no se alcanza', () => {
+    const body = 'float f(float x) { return x * 2.0 + 1.0; }\n'; // 6 piezas: return x * 2.0 + 1.0
+    expect(inlinedSize(`${body}void main() { }`)).toBe(0);
+    expect(inlinedSize(`${body}void main() { a = f(b); }`)).toBe(4 + 6);
+    expect(inlinedSize(`${body}void main() { a = f(b); a = f(c); }`)).toBe(2 * (4 + 6));
+    // por dos caminos, y una llamada dentro de otra
+    expect(inlinedSize(`${body}float g(float x) { return f(f(x)); }\nvoid main() { a = g(b); }`)).toBe(4 + (4 + 2 * 6));
+    // los comentarios no cuentan; las sobrecargas se distinguen por sus argumentos, también con comas dentro de un paréntesis
+    expect(inlinedSize(`${body}// f(b)\n/* f(b) */\nvoid main() { a = f(b); /* f(c) */ }`)).toBe(4 + 6);
+    const over = `${body}float f(float x, vec2 y) { return x; }\n`;
+    expect(inlinedSize(`${over}void main() { a = f(b, vec2(c, d)); }`)).toBe(7 + 2);
+    expect(() => inlinedSize(`${body}void main() { a = f(b, c, d); }`)).toThrow(/3 argumentos/);
   });
 
   // El lado de cada costilla es un dato (decisión 16): el shader ya no corta en x > 15 mm; la escena tiene las dos parrillas

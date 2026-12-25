@@ -147,7 +147,7 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
     name: 'uRibParams',
     type: 'vec4',
     doc: 'semigrosor radial de la costilla, complejo pleural, cáscara calcificada del cartílago, 0',
-    value: (s) => [s.ribCage.halfThickness, s.ribCage.pleuraComplex, s.ribCage.calcifiedRim, 0],
+    value: (s) => [s.ribCage.halfThickness, s.ribCage.pleuraComplex, s.ribCage.calcifiedRim, s.ribCage.cartilageHalfThickness],
   },
   {
     name: 'uSternum',

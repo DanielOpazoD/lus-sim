@@ -23,10 +23,16 @@ export interface ProbeLocation {
    * y `spine`. Sobre la 1.ª costilla: por delante, `infraclavicular`, `clavicle` y `supraclavicular`; en el resto, `above`.
    */
   area: 'thorax' | 'below' | 'notch' | 'sternum' | 'epigastrium' | 'spine' | 'infraclavicular' | 'clavicle' | 'supraclavicular' | 'above';
-  /** El espacio intercostal que contiene el centro (entre las líneas medias de dos costillas); null fuera de la parrilla. */
+  /**
+   * El espacio intercostal que contiene el centro (entre las líneas medias de dos costillas que llegan a la línea); null fuera de la
+   * parrilla y en la mitad de abajo de la última costilla de la línea: debajo no hay espacio (en la escapular y la paravertebral, la
+   * 12.ª: hay 11).
+   */
   ics: number | null;
   /** La costilla cuyo ancho contiene el centro; null si está en el espacio. */
   rib: number | null;
+  /** Bajo el centro, la costilla `rib` es ya su cartílago (por dentro de la unión condrocostal). */
+  cartilage: boolean;
 }
 
 const sideSign = (s: Side): -1 | 1 => (s === 'right' ? -1 : 1);
@@ -39,13 +45,21 @@ const lineTheta = (scene: AnatomyScene, line: ThoraxLine): number => thetaOf(tho
 const skinArc = (scene: AnatomyScene, theta: number): number =>
   Math.abs(wallArc(torsoSkinPoint(phiOf(theta, 'left'), 0, scene.torso), scene.torso));
 
-/** Altura (mm) de la línea media de la costilla n bajo la piel en θ; donde la costilla no llega, la de su extremo. */
-function ribHeight(scene: AnatomyScene, n: number, theta: number, side: Side): { z: number; reaches: boolean } {
+/** Una costilla bajo la piel en θ: la altura (mm) de su línea media (donde no llega, la de su extremo), su semialto y si es cartílago. */
+interface RibUnder {
+  z: number;
+  reaches: boolean;
+  half: number;
+  cartilage: boolean;
+}
+
+function ribHeight(scene: AnatomyScene, n: number, theta: number, side: Side): RibUnder {
   const k = scene.ribs.findIndex((r) => r.number === n && r.side === sideSign(side));
   const rib = scene.ribs[k];
   const au = ribLineArc(phiOf(theta, side), scene.torso, scene.ribCage);
   const clamped = Math.max(rib.uEnd, Math.min(rib.uPost, au));
-  return { z: ribTableZ(scene.ribCage, k, clamped), reaches: au === clamped };
+  const reaches = au === clamped;
+  return { z: ribTableZ(scene.ribCage, k, clamped), reaches, half: rib.halfWidth, cartilage: reaches && au < rib.uCc };
 }
 
 /** Alturas (mm) del borde inferior y del superior de la clavícula en θ; más allá de sus extremos, las del extremo. */
@@ -72,7 +86,7 @@ export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | '
       line = l;
     }
   }
-  const at = { side, region, line, ics: null, rib: null };
+  const at = { side, region, line, ics: null, rib: null, cartilage: false };
   const sternum = scene.ribCage.sternum;
   const x = Math.abs(scene.torso.a * Math.cos(pose.phi));
   if (region === 'anterior' && pose.z <= sternum.zTop && pose.z >= sternum.zTip && x <= sternumHalfWidth(pose.z, scene.ribCage))
@@ -84,13 +98,16 @@ export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | '
     const front = pose.z > sternum.zTop ? 'notch' : pose.z >= 0 ? 'sternum' : 'epigastrium';
     return { ...at, area: region === 'posterior' ? 'spine' : front };
   }
-  const half = scene.ribs[0].halfWidth;
   // las costillas de arriba que no llegan hasta aquí (junto al manubrio o a la columna) separan igual los espacios, a la altura de su
   // extremo; las de abajo, no: bajo el reborde ya no hay espacios
   for (let i = 0; i < 12; i++) {
-    const { z, reaches } = heights[i];
+    const { z, reaches, half, cartilage } = heights[i];
     if (i > first && !reaches) continue;
-    if (reaches && Math.abs(pose.z - z) <= half) return { ...at, area: 'thorax', rib: i + 1, ics: pose.z > z && i > 0 ? i : i + 1 };
+    if (reaches && Math.abs(pose.z - z) <= half) {
+      // la costilla y el espacio del lado del que está el centro; por debajo de la última que llega a la línea, ninguno
+      const ics = pose.z > z && i > 0 ? i : heights[i + 1]?.reaches ? i + 1 : null;
+      return { ...at, area: 'thorax', rib: i + 1, ics, cartilage };
+    }
     if (pose.z <= z) continue;
     if (i > 0) return { ...at, area: 'thorax', ics: i };
     if (region !== 'anterior') return { ...at, area: 'above' };
@@ -233,6 +250,10 @@ export const lineLabel = (l: ThoraxLine): string => LINE_LABEL[l];
 /** «3.er espacio», «4.º espacio». */
 const ordinalSpace = (n: number): string => `${n}.${n === 1 || n === 3 ? 'er' : 'º'} espacio`;
 
+/** «sobre la 5.ª costilla» o, por dentro de la unión condrocostal, «sobre el 5.º cartílago». */
+const ordinalRib = (n: number, cartilage: boolean): string =>
+  cartilage ? `sobre el ${n}.${n === 1 || n === 3 ? 'er' : 'º'} cartílago` : `sobre la ${n}.ª costilla`;
+
 /** La ubicación en palabras: la región («Derecho anterior») y lo que la precisa («3.er espacio · medioclavicular»). */
 export function locationParts(l: ProbeLocation): { region: string; place: string } {
   const where = spaceLabel(l);
@@ -250,10 +271,15 @@ const AREA_LABEL: Record<Exclude<ProbeLocation['area'], 'thorax'>, string> = {
   infraclavicular: 'bajo la clavícula',
   clavicle: 'clavícula',
   supraclavicular: 'fosa supraclavicular',
-  above: 'sobre la 1.ª costilla',
+  above: 'por encima de la 1.ª costilla',
 };
-/** La altura en palabras: el espacio intercostal o, fuera de la parrilla, el reparo. */
-export const spaceLabel = (l: ProbeLocation): string => (l.area === 'thorax' ? ordinalSpace(l.ics ?? 0) : AREA_LABEL[l.area]);
+/** La altura en palabras: la costilla bajo el centro (allí solo se ve hueso), el espacio intercostal o, fuera de la parrilla, el reparo. */
+export function spaceLabel(l: ProbeLocation): string {
+  if (l.area !== 'thorax') return AREA_LABEL[l.area];
+  if (l.rib !== null) return ordinalRib(l.rib, l.cartilage);
+  if (l.ics === null) throw new Error('probeLocation: sobre la parrilla, sin costilla ni espacio');
+  return ordinalSpace(l.ics);
+}
 
 /** «2 cm hacia la cabeza y 3 cm hacia la espalda»: cómo llegar a la zona. */
 export function offsetText(o: ZoneOffset): string {

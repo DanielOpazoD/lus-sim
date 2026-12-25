@@ -7,7 +7,7 @@ import type { LungLesions } from '../../physiology/lungLesions';
 import { defaultPatient } from '../../physiology/patientState';
 import type { HitsLineQuery } from '../../ultrasound/transmission';
 
-/** Lesiones de referencia de las pruebas (y de las fotos de la obra «motor de imagen»). */
+/** Lesiones de referencia de las pruebas (decisiones 62 y 63). */
 export const LOBAR: LungLesions = {
   consolidations: [{ u: -300, z: 5, radiusUMm: 95, radiusZMm: 60, thicknessMm: 48, lobe: 'lower' }],
 };

@@ -9,7 +9,7 @@ import type { Consolidation, LungLesions } from './lungLesions';
  */
 export const LUNG_LESIONS = defineParameters('physiology.lungLesions', {
   haloGasFraction: {
-    value: 0.45,
+    value: 0.4,
     unit: 'fracción',
     range: [0.35, 0.6],
     evidence: 'estimado',
@@ -36,11 +36,11 @@ export const LUNG_LESIONS = defineParameters('physiology.lungLesions', {
     evidence: 'estimado',
     sources: ['lichtenstein-broncograma-2009'],
     note:
-      'Parte del recorrido de los bronquios de una consolidación que conserva aire: el resto lo llena el exudado y el broncograma ' +
-      'se ve a tramos, como trazos y puntos sueltos [ESTIMACIÓN PROPIA]',
+      'Parte del recorrido de los bronquios de una consolidación que conserva aire (con 0,55 queda el 62 %): se decide por rama, y el ' +
+      'exudado llena antes las finas [ESTIMACIÓN PROPIA]',
   },
   fibrosisPatchGas: {
-    value: 0.1,
+    value: 0.06,
     unit: 'fracción',
     range: [0, 0.2],
     evidence: 'estimado',
@@ -50,14 +50,15 @@ export const LUNG_LESIONS = defineParameters('physiology.lungLesions', {
       '(5,6 mm de mediana en la fibrosis pulmonar idiopática, ± 2) [ESTIMACIÓN PROPIA]',
   },
   sparedFraction: {
-    value: 0.2,
+    value: 0.25,
     unit: 'fracción',
     range: [0, 0.4],
     evidence: 'estimado',
     sources: ['volpicelli-consenso-2012', 'manolescu-fibrosis-2018'],
     note:
-      'Parte de una región fibrosa que queda respetada (pleura lisa y gas normal): la distribución es heterogénea, con zonas ' +
-      'normales entre las enfermas, a diferencia del edema [ESTIMACIÓN PROPIA]',
+      'Parte de una región fibrosa que queda respetada (pleura lisa y el gas de alrededor), en manchas de un lobulillo o dos ' +
+      '(`sparedPatchMm`): la distribución es heterogénea, con zonas normales junto a las enfermas dentro de la misma ventana, a ' +
+      'diferencia del edema [ESTIMACIÓN PROPIA]',
   },
 });
 
@@ -106,13 +107,14 @@ function nodeNoise(i: number, salt: number): number {
 
 /**
  * La aireación que ve la imagen: la del agua del paciente (`patient.lung`, que escribe el modelo hemodinámico) con el gas de sus
- * lesiones, el menor de los dos en cada nodo. Las lesiones no se escriben en `patient.lung`: así el agua puede ir y venir sin
+ * lesiones, el menor de los dos en cada nodo; con fibrosis, además, el que habría sin ella, para sus zonas respetadas. Las lesiones no se escriben en `patient.lung`: así el agua puede ir y venir sin
  * borrarlas, y la fibrosis no cambia con la postura ni con el diurético. Sin lesiones devuelve `water` tal cual.
  */
 export function composeAeration(water: LungAeration | undefined, lesions: LungLesions | undefined): LungAeration | undefined {
   if (!lesions || !(lesions.consolidations?.length || lesions.fibrosis?.length)) return water;
   const normal = SUBPLEURAL_AERATION.params.normalGasFraction.value;
   const gas = new Array<number>(SUBPLEURAL_NODES);
+  const spared = new Array<number>(SUBPLEURAL_NODES);
   for (let i = 0; i < SUBPLEURAL_NODES; i++) {
     const { u, z } = subpleuralNode(i);
     const base = water ? water.gas[i] : normal;
@@ -122,14 +124,15 @@ export function composeAeration(water: LungAeration | undefined, lesions: LungLe
       const w = 1 - smooth(d / P.haloWidthMm.value);
       if (w > 0) g = Math.min(g, base + (Math.min(base, c.haloGas ?? P.haloGasFraction.value) - base) * w);
     }
+    spared[i] = g;
     for (const f of lesions.fibrosis ?? []) {
       const d = regionDistanceMm(f, u, z);
       const w = 1 - smooth((d + 20) / 40);
-      if (w <= 0 || nodeNoise(i, 1) < P.sparedFraction.value) continue;
+      if (w <= 0) continue;
       const own = Math.min(1, Math.max(0, f.gas + P.fibrosisPatchGas.value * (2 * nodeNoise(i, 2) - 1)));
       g = Math.min(g, base + (Math.min(base, own) - base) * w);
     }
     gas[i] = g;
   }
-  return { gas };
+  return lesions.fibrosis?.length ? { gas, spared } : { gas };
 }

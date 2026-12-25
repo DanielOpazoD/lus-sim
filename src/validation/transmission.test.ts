@@ -8,7 +8,7 @@ import { COMPOUND, lookTheta } from '../ultrasound/compound';
 import { glslFloat } from '../ultrasound/receiver';
 import { IFACE_REACH_MM } from '../ultrasound/interfaceEcho';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
-import { FRAG_RAWFIELD, FRAG_TRANS_HITS, FRAG_TRANS_PREFIX } from '../ultrasound/shaders/passes.glsl';
+import { FRAG_MEDIUM_CORE, FRAG_MEDIUM_SIDES, FRAG_RAWFIELD, FRAG_TRANS_HITS, FRAG_TRANS_PREFIX } from '../ultrasound/shaders/passes.glsl';
 import { alongLineMm, lookCoverage, steerBeta } from '../ultrasound/steering';
 import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
 import {
@@ -84,8 +84,8 @@ describe('Espejo en el cruce exacto con el pulmón', () => {
     // la pasada B necesita el espejo desde r_m − alcance del eco pleural, y lo refleja solo tras r_m
     expect(FRAG_TRANS_PREFIX).toContain(`h1.w < (kf + 1.0) * step + ${IFACE_REACH_MM.toFixed(4)} ? h1.w : -1.0`);
     expect(FRAG_TRANS_PREFIX).toContain('(h0.y == h0.x ? h1.w : (h0.y + 0.5) * step)');
-    expect(FRAG_RAWFIELD).toContain('if (mirrorHit >= 0.0 && r > mirrorHit)');
-    expect(FRAG_RAWFIELD).toContain('pleuraEcho(r - mirrorHit, dir0, normalize(t1.xyz))');
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_SIDES]) expect(src).toContain('if (mirrorHit >= 0.0 && r > mirrorHit)');
+    expect(FRAG_RAWFIELD).toContain('pleuraEcho(r - mirrorHit, dir0, normalize(t1.xyz), elevSigma(r))');
   });
 });
 

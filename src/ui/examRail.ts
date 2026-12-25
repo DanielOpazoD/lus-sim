@@ -3,8 +3,10 @@ import { Exam, type ExamReading } from '../app/exam';
 import { zoneAt, zoneCenter, zoneSpan } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import type { ZoneGuide } from '../app/zoneGuide';
+import { loadLungLesions } from '../anatomy/organs/lungLesionRuntime';
 import { caseById } from '../cases';
 import { evaluateProtocol, siteKey, type ProtocolResult, type Zone, type ZoneResult } from '../lus/protocols';
+import { hasLesions } from '../physiology/lungLesions';
 import type { PatientState } from '../physiology/patientState';
 import type { PatientPosition, ProbePose } from '../probe/probe';
 import { Conclusion } from './conclusion';
@@ -23,7 +25,7 @@ export interface ExamRailOptions {
   resume: () => void;
   setPose: (pose: ProbePose) => void;
   setPosition: (position: PatientPosition) => void;
-  /** Lleva la sonda y la cámara a la zona; falso si el tórax no está (la sonda va igual). */
+  /** Lleva la sonda y la cámara a la zona; falso si el tórax no puede (la sonda va igual). */
   goTo: (zoneId: string) => boolean;
   /** Cambia el paciente del simulador (transaccional); devuelve el error, o null. */
   loadPatient: (make: () => PatientState) => unknown;
@@ -33,8 +35,9 @@ export interface ExamRailOptions {
 }
 
 /**
- * Por debajo de este acoplamiento medio (0–1) la sonda no apoya: el eco no llega a la pleura y el clip daría grado 0. Medido en el
- * paciente 2: apoyada e inclinada hasta 40° no baja de 0,33; separada, el grado se conserva hasta 3 mm (0,10) y es 0 desde 3,75 mm (0,02).
+ * Por debajo de este acoplamiento medio (0–1) la sonda no apoya. El detector ya no da un grado falso con la sonda al aire, pero solo ve la
+ * imagen y se equivoca de causa: desde 4 mm lee «casi negra: sube la ganancia», y a 3,5 mm, «hay hueso delante» o un grado con la mitad de
+ * las líneas. Medido en los pacientes 1 a 3: apoyada, girada o inclinada hasta 40°, no baja de 0,33; separada 2 mm, 0,65; 3 mm, 0,10; 4 mm, 0.
  */
 const MIN_COUPLING = 0.15;
 
@@ -111,16 +114,30 @@ export class ExamRail {
   }
 
   /** Cambia de paciente y empieza su examen; si no se pudo, sigue el anterior y devuelve el error. */
-  choose(id: string): unknown {
+  async choose(id: string): Promise<unknown> {
     const next = caseById(id);
-    this.loading = true;
     let error: unknown;
+    // primero, el código de sus lesiones: sin él se vería, y se mediría, un pulmón sano
+    if (hasLesions(next.patient().lesions)) {
+      try {
+        await loadLungLesions();
+      } catch (e) {
+        return e;
+      }
+    }
+    // la zona que esperaba a reanudar era del paciente de antes: el nuevo empieza en su punto de partida
+    const { pending } = this;
+    this.pending = null;
+    this.loading = true;
     try {
       error = this.options.loadPatient(() => next.patient());
     } finally {
       this.loading = false;
     }
-    if (error) return error;
+    if (error) {
+      this.pending = pending;
+      return error;
+    }
     this.exam.start(next);
     this.describe();
     this.changed('');
@@ -245,27 +262,31 @@ export class ExamRail {
         this.dismiss(e);
       };
       const action = pose.lift > 0 ? { label: 'Apoyar', run: press } : undefined;
-      return this.say(still, 'No se ve la pleura', 'La sonda no apoya en la piel.', action);
+      return this.say(still, 'La sonda no apoya', 'El aire corta el ultrasonido: apóyala en la piel y mide de nuevo.', action);
     }
     const r = this.exam.measure(frozen());
     if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
     const { here } = this;
     const { next } = r;
     this.holds = r.zone ? () => this.here === here : still;
-    this.card.show(
-      r,
-      this.alone(r),
-      this.scored,
-      next
-        ? {
-            label: `Ir a ${zoneCode(next.label)}`,
-            run: (e) => {
-              this.visit(next.id);
-              this.settle(e);
-            },
-          }
-        : undefined,
-    );
+    let action: CardAction | undefined;
+    if (next)
+      action = {
+        label: `Ir a ${zoneCode(next.label)}`,
+        run: (e) => {
+          this.visit(next.id);
+          this.settle(e);
+        },
+      };
+    else if (r.observation?.unread === 'oblique')
+      action = {
+        label: 'Enderezar',
+        run: (e) => {
+          setPose({ ...getSim().pose, tilt: 0 });
+          this.dismiss(e);
+        },
+      };
+    this.card.show(r, this.alone(r), this.scored, action);
   }
 
   /** Lo que vale este espacio por sí solo. */
@@ -279,7 +300,7 @@ export class ExamRail {
     return this.exam.protocol.value === 'score';
   }
 
-  /** Dónde está la sonda ahora: el botón dice qué zona mediría. Y, al reanudar, la sonda va a la zona que esperaba. */
+  /** Dónde está la sonda ahora: su zona se marca y el botón dice cuál mediría. Y, al reanudar, la sonda va a la zona que esperaba. */
   sync(): void {
     if (this.pending && !this.options.frozen()) return this.visit(this.pending);
     const sim = this.options.getSim();
@@ -287,7 +308,9 @@ export class ExamRail {
     const moved = here !== this.here;
     this.here = here;
     if (!this.holds()) this.clear();
-    if (moved) this.renderActions();
+    if (!moved) return;
+    this.renderMarks();
+    this.renderActions();
   }
 
   private describe(): void {
@@ -340,20 +363,31 @@ export class ExamRail {
 
   private render(): void {
     this.drawPills();
+    for (const { zone, value } of this.exam.result().zones) {
+      const pill = this.pills.get(zone.id)!;
+      pill.dataset.value = value === null ? '' : String(value);
+      pill.replaceChildren(el('span', '', zoneCode(zone.label)), gradeChip(value, this.scored));
+    }
+    this.renderMarks();
+    this.renderActions();
+    this.teacher?.render();
+  }
+
+  /** La zona marcada es donde está la sonda, la que mediría el botón; la que sigue lleva otra marca, más tenue. */
+  private renderMarks(): void {
     const r = this.exam.result();
     // sin nada medido ni elegido, se empieza por la primera
     const target = this.options.guide.target ?? (this.exam.student.size ? null : r.zones[0].zone.id);
     for (const { zone, value } of r.zones) {
       const pill = this.pills.get(zone.id)!;
+      const here = zone === this.here;
+      const next = zone.id === target && !here;
       const state = value === null ? 'sin medir' : value === 'NE' ? 'no se pudo leer' : this.scored ? `grado ${value}` : `${value}`;
-      pill.setAttribute('aria-label', `${zone.label}, ${state}`);
-      if (zone.id === target) pill.setAttribute('aria-current', 'step');
+      pill.setAttribute('aria-label', [zone.label, ...(next ? ['siguiente'] : []), state].join(', '));
+      if (here) pill.setAttribute('aria-current', 'location');
       else pill.removeAttribute('aria-current');
-      pill.dataset.value = value === null ? '' : String(value);
-      pill.replaceChildren(el('span', '', zoneCode(zone.label)), gradeChip(value, this.scored));
+      pill.toggleAttribute('data-next', next);
     }
-    this.renderActions();
-    this.teacher?.render();
   }
 
   private renderActions(): void {

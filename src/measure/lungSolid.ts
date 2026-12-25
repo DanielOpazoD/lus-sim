@@ -2,24 +2,28 @@ import { defineParameters } from '../core/evidence';
 import { findPleura, outOfGainRange, type PolarFrame } from './bLines';
 
 /**
- * Lo que no es aire bajo la pared, medido sobre la señal (lus-sim, obra de casos): tejido, líquido y la rotura de la línea pleural,
+ * Lo que no es aire bajo la pared, medido sobre la señal (lus-sim, decisión 64): tejido, líquido y la rotura de la línea pleural,
  * en el mismo cuadro polar que cuenta las líneas B (`measure/bLines.ts`) y con la misma regla: ni la pleura, ni las costillas, ni la
  * lesión vienen del modelo. Todo se compara con la **pared del propio cuadro** (W, la mediana de su moteado entre `wallFromMm` y
  * `wallToMm`), no con un nivel fijo: así aguanta la ganancia.
  *
  *  1. **Ventanas.** Una línea cuyo primer eco fuerte no deja nada debajo es una costilla; los tramos entre costillas son las
  *     ventanas. La profundidad de la línea pleural sale de las costillas del cuadro (la pleura queda unos milímetros bajo la
- *     cortical: el signo del murciélago) o, sin costillas, de la propia pleura.
+ *     cortical: el signo del murciélago) o, sin costillas, de la propia pleura. Dentro de la ventana se **sigue** su eco de una línea a la
+ *     siguiente (`trackPleura`): con la sonda paralela a las costillas la pleura baja más de un centímetro de un borde al otro, y con una
+ *     sola profundidad lo que quedaba encima, la pared, pasaba por un pulmón sin aire.
  *  2. **Cada línea.** *Aire*: el eco de la pleura es fuerte (`strongDb` sobre W) o lo que hay debajo es blanco (`whiteDb`).
- *     *Líquido*: una banda negra de `fluidMm` o más entre la línea parietal y otro eco. *Tejido*: moteado como el de la pared,
- *     sostenido `tissueMm` o más, sin eco fuerte encima.
+ *     *Líquido*: una banda negra del todo (`fluidFloorDb`) de `fluidMm` o más entre la línea parietal y otro eco. *Tejido*: moteado como el
+ *     de la pared, sostenido `tissueMm` o más, sin eco fuerte encima pero con el de su línea pleural (`tissueLineDb`).
  *  3. **Consolidación** es tejido con aire dentro o en su borde profundo: ecos compactos, brillantes frente al tejido (el
  *     broncograma), o un borde brillante quebrado (el signo del jirón). El hígado, el bazo y el riñón dan tejido y líneas finas y
- *     continuas (el diafragma, la cápsula), que no cuentan. Tejido sin esos signos es solo eso, `tissue`: pulmón o hígado.
+ *     continuas (el diafragma, la cápsula), que no cuentan; el gas del colon tapa el haz y deja negro detrás, y tampoco. Tejido sin esos signos es solo eso, `tissue`: pulmón o hígado.
  *  4. **Derrame** es la banda negra entre dos líneas: la parietal arriba y, abajo, el pulmón o un órgano (el signo del cuadrángulo).
  *     Las cavidades del corazón no tienen la línea parietal encima.
- *  5. **Pleura irregular.** En cada ventana con aire se ajusta una curva suave al borde de la línea pleural; los tramos de
- *     `breakMinMm` a `breakMaxMm` donde la línea falta o se hunde son roturas, y se suma su largo.
+ *  5. **Pleura irregular.** En cada ventana con aire se ajusta una curva suave al borde de arriba de la línea pleural; donde bajo ella
+ *     hay un eco compacto que brilla tanto o más que la propia línea, la pleura está hundida (retraída, con un foco sin aire encima), y
+ *     se suma su largo. Que la línea se apague a trechos no basta: su rugosidad cambia de un punto a otro también en el pulmón sano.
+ *     Un eco hundido largo y liso es otra superficie (el diafragma, el pulmón tras una lámina de líquido) y no cuenta.
  *
  * Lo que no hace: no distingue la neumonía de la atelectasia ni del infarto, no sigue el broncograma en el tiempo y no mide el
  * volumen del derrame.
@@ -87,6 +91,17 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     sources: ['reissig-nac-2012'],
     note: 'Ancho de tejido en la pleura para informarlo: medio espacio intercostal',
   },
+  tissueLineDb: {
+    value: 11,
+    unit: 'dB',
+    range: [10, 13],
+    evidence: 'estimado',
+    sources: ['lichtenstein-consolidacion-2004'],
+    note:
+      'Eco de la línea pleural sobre el tejido, frente a la pared (la mediana de sus líneas): el pulmón sin aire y el hígado empiezan en ' +
+      'ella. Sin él es la propia pared, vista por debajo de la profundidad que dio un hueso vecino. En el banco, 13 dB o más en los 166 ' +
+      'cuadros de la consolidación y menos de 10 en los ocho falsos de la fibrosis',
+  },
   tissueRunMm: {
     value: 6,
     unit: 'mm',
@@ -98,12 +113,15 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
       'pleural o el borde de una sombra',
   },
   focusDb: {
-    value: 14,
+    value: 16,
     unit: 'dB',
     range: [10, 18],
     evidence: 'estimado',
     sources: ['lichtenstein-broncograma-2009', 'targhetta-consolidacion-1992', 'yang-consolidacion-1992'],
-    note: 'Un eco es aire atrapado (broncograma, borde en jirones) si supera en esto la mediana del tejido de su línea',
+    note:
+      'Un eco es aire atrapado (broncograma, borde en jirones) si supera en esto la mediana del tejido de su línea. Decisión 73: 16 en ' +
+      'vez de 14, lo que ha bajado la grasa retroperitoneal (0,8 → 0,5, −2 dB); sin eso, el seno del riñón pasaba por una inclusión ' +
+      'bajo la 11.ª costilla (consolidaciones falsas en el reborde, 9 de 208; con 16, 0 de 210)',
   },
   focusMm: {
     value: 3,
@@ -139,6 +157,17 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     sources: ['reissig-nac-2012'],
     note: 'Las inclusiones se buscan hasta aquí bajo la pleura: más hondo, el seno del riñón y los vasos del hígado las imitan',
   },
+  focusShadowDb: {
+    value: 14,
+    unit: 'dB',
+    range: [12, 18],
+    evidence: 'estimado',
+    sources: ['lichtenstein-broncograma-2009'],
+    note:
+      'Un eco compacto con esto o más de caída bajo la pared, de 3 a 15 mm detrás, tapa el haz: es el gas del colon o el borde de un hueso. ' +
+      'El aire de un bronquio, más estrecho que el haz, deja ver el pulmón de detrás. En el banco de la unión el colon bajo el hígado da −18 a ' +
+      '−21 dB y las lesiones, −14 o más arriba en el 95 % de sus ecos (114 de 114 cuadros siguen leyéndose)',
+  },
   shredWidthMm: {
     value: 8,
     unit: 'mm',
@@ -153,7 +182,9 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     range: [0.45, 1],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
-    note: 'Desviación típica de ese borde frente a su recta. El diafragma y las cápsulas del gemelo dan 0,1–0,6; los jirones, 0,4–8',
+    note:
+      'Desviación típica de ese borde frente a su parábola (una cápsula curva es lisa: frente a la recta, la del riñón daba 0,8). El diafragma y ' +
+      'las cápsulas del gemelo dan 0,1–0,6; los jirones, 0,4–8',
   },
   shredDb: {
     value: 18,
@@ -205,13 +236,97 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     sources: ['balik-derrame-2006'],
     note: 'Tejido tras la banda, frente a la pared: el líquido no atenúa y el órgano de detrás se ve más claro',
   },
-  pleuraDropDb: {
-    value: 10,
+  fluidFloorDb: {
+    value: 2,
     unit: 'dB',
-    range: [6, 15],
+    range: [1, 4],
+    evidence: 'estimado',
+    sources: ['balik-derrame-2006', 'vignon-derrame-2005'],
+    note:
+      'La banda del derrame es negra del todo: la mediana de sus celdas queda a no más de esto del suelo de la imagen. La cuña oscura que ' +
+      'sale bajo la línea pleural junto al esternón, donde el pulmón se adelgaza sobre el corazón, queda más clara',
+  },
+  trackGapMm: {
+    value: 4,
+    unit: 'mm',
+    range: [1, 5],
+    evidence: 'estimado',
+    sources: ['lichtenstein-luci-2014'],
+    note: 'La línea pleural se sigue de una línea de la sonda a la siguiente saltando huecos de hasta esto: el moteado la apaga a trechos',
+  },
+  trackSlope: {
+    value: 0.75,
+    unit: 'mm/mm',
+    range: [0.5, 1],
+    evidence: 'estimado',
+    sources: ['lichtenstein-consolidacion-2004'],
+    note:
+      'Pendiente más empinada con que se sigue (unos 37°): con la sonda paralela a las costillas la pleura cruza el sector en cuesta suave, ' +
+      'y el borde de un pulmón sin aire se hunde de golpe',
+  },
+  deepShare: {
+    value: 0.3,
+    unit: '1',
+    range: [0.2, 0.5],
+    evidence: 'estimado',
+    sources: ['lichtenstein-luci-2014'],
+    note:
+      'Donde no se sigue la pleura a la profundidad de su ventana, una línea fuerte más honda lo es si cruza esta parte del tramo y es lisa ' +
+      '(`shredRoughMm`): el borde de un pulmón sin aire es quebrado',
+  },
+  pleuraDropDb: {
+    value: 16,
+    unit: 'dB',
+    range: [12, 18],
     evidence: 'estimado',
     sources: ['buda-frecuencia-2021', 'reissig-fibrosis-2003'],
-    note: 'La línea pleural falta donde su eco cae más de esto bajo la mediana de su ventana',
+    note:
+      'El borde de arriba de la línea pleural es el primer eco a menos de esto bajo la mediana de su ventana: así entra también la ' +
+      'parietal sobre un foco sin aire, 10–20 dB más tenue',
+  },
+  pleuraOverWallDb: {
+    value: 18,
+    unit: 'dB',
+    range: [16, 22],
+    evidence: 'estimado',
+    sources: ['reissig-fibrosis-2003'],
+    note:
+      'Y al menos esto sobre la pared, la línea de la ventana y ese borde: las fascias de delante quedan 6–16 dB sobre ella. Con 16, el ' +
+      '2,5 % de falsos en el edema',
+  },
+  sunkFromMm: {
+    value: 0.8,
+    unit: 'mm',
+    range: [0.6, 1.2],
+    evidence: 'estimado',
+    sources: ['buda-frecuencia-2021', 'reissig-fibrosis-2003'],
+    note: 'El eco hundido se busca desde aquí bajo la curva de la línea pleural: más cerca es la propia línea y su cola',
+  },
+  sunkToMm: {
+    value: 5,
+    unit: 'mm',
+    range: [4, 6],
+    evidence: 'estimado',
+    sources: ['reissig-fibrosis-2003'],
+    note: 'Y hasta aquí: los focos sin aire de la fibrosis del gemelo miden de fondo 1,8 mm de mediana y 3,6 en el percentil 95',
+  },
+  sunkDb: {
+    value: 16,
+    unit: 'dB',
+    range: [12, 20],
+    evidence: 'estimado',
+    sources: ['reissig-fibrosis-2003'],
+    note: 'Brillo mínimo de ese eco sobre la pared: es la cara del aire, retraída',
+  },
+  sunkOverDb: {
+    value: 12,
+    unit: 'dB',
+    range: [8, 15],
+    evidence: 'estimado',
+    sources: ['reissig-fibrosis-2003'],
+    note:
+      'Y sobre lo que hay de 1,5 a 5 mm más abajo: es un eco compacto. Una línea B no lo cumple: baja poco a poco. Con 6, el 3 % de falsos ' +
+      'en el edema; con 12, el 0,4',
   },
   breakMinMm: {
     value: 0.8,
@@ -219,41 +334,38 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     range: [0.5, 1.5],
     evidence: 'estimado',
     sources: ['reissig-fibrosis-2003'],
-    note: 'Rotura más corta que se cuenta: dos líneas de la sonda; una sola la da el moteado',
+    note: 'Hundimiento más corto que se cuenta: dos líneas de la sonda; una sola la da el moteado',
   },
-  breakMaxMm: {
+  flatMm: {
     value: 5,
     unit: 'mm',
     range: [4, 8],
     evidence: 'estimado',
     sources: ['reissig-fibrosis-2003'],
-    note: 'Y la más larga: un hueco mayor es la sombra de un hueso o el borde de otra cosa',
-  },
-  breakDepthMm: {
-    value: 0.6,
-    unit: 'mm',
-    range: [0.4, 1],
-    evidence: 'estimado',
-    sources: ['buda-frecuencia-2021', 'reissig-fibrosis-2003'],
-    note: 'La línea está hundida si su borde queda esto más hondo que la curva de su ventana (sano: 0,02 mm de media, 0,12 el máximo)',
+    note:
+      'Un eco hundido más largo que esto y liso (`shredRoughMm`) es otra superficie: el diafragma, la fascia que se tomó por la línea o el ' +
+      'pulmón tras una lámina de líquido',
   },
   brokenMm: {
-    value: 1.4,
+    value: 2,
     unit: 'mm',
-    range: [1, 3],
+    range: [1.4, 3],
     evidence: 'estimado',
     sources: ['buda-frecuencia-2021', 'reissig-fibrosis-2003'],
-    note: 'Suma de roturas del cuadro desde la que la pleura es irregular. En el gemelo, 0 en el percentil 95 del sano y del edema',
+    note:
+      'Suma de hundimientos del cuadro desde la que la pleura es irregular. En el banco de la unión (2 070 cuadros), 0 de 553 sanos, el 0,4 % ' +
+      'de los de edema y el 58–66 % de los de fibrosis con 9 mm o más de pleura retraída',
   },
   maxTiltRad: {
-    value: 0.3,
+    value: 0.25,
     unit: 'rad',
     range: [0.2, 0.35],
     evidence: 'estimado',
     sources: ['volpicelli-consenso-2012'],
     note:
       'Inclinación de la sonda desde la que no se concluye tejido ni pleura irregular: la pleura deja de ser un espejo y la neblina de ' +
-      'debajo lo imita. Con 0,5 rad, 53 de 72 cuadros del pulmón sano y 21 de 72 del fibroso; con 0,2, ninguno',
+      'debajo lo imita. En el banco de la unión (60 cuadros por ángulo), en la fibrosis salen consolidaciones falsas desde 0,3 rad (2) y ninguna con ' +
+      '0,25 o menos; con 0,5, 46 de 60 cuadros del pulmón sano parecen tejido',
   },
   windowMm: {
     value: 10,
@@ -262,6 +374,17 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     evidence: 'estimado',
     sources: ['volpicelli-consenso-2012'],
     note: 'Pleura, tejido o líquido a la vista para poder leer el cuadro: menos es hueso, no pulmón (medio espacio intercostal)',
+  },
+  coveredShare: {
+    value: 0.33,
+    unit: '1',
+    range: [0.2, 0.5],
+    evidence: 'estimado',
+    sources: ['volpicelli-consenso-2012'],
+    note:
+      'Parte de la pleura legible y del líquido, juntos, que puede tapar un derrame sin que deje de valer un 0: las líneas B que salen del ' +
+      'pulmón de detrás no se cuentan. Con 0,33, de los 26 ceros con derrame del banco quedan 6, todos con 13 mm o más de pulmón pegado a ' +
+      'la pared; con 0,5 quedaban 17, algunos con todo el pulmón detrás del líquido',
   },
 });
 
@@ -299,7 +422,7 @@ export interface SolidFrame {
   inclusions: number;
   /** Grosor del derrame (mm; mediana de sus líneas; 0 sin él). */
   fluidDepthMm: number;
-  /** Largo de pleura mirado y largo roto (mm). */
+  /** Largo de pleura mirado y largo hundido (mm). */
   pleuraMm: number;
   brokenMm: number;
   consolidation: boolean;
@@ -311,6 +434,8 @@ export interface SolidFrame {
   irregularPleura: boolean;
   /** No se ve la pleura ni lo que hay bajo ella: hueso o mal contacto. */
   noPleura: boolean;
+  /** El doble de la profundidad de la pleura no cabe en el cuadro: ni sus líneas A ni la columna donde se buscan las líneas B. */
+  shallow: boolean;
   /** La ganancia no deja leer el cuadro. */
   unreadable: 'bright' | 'dark' | null;
   lines: LineKind[];
@@ -471,12 +596,101 @@ function findWindows(f: PolarFrame, c: Cells, k: Scale): Window[] {
   return windows.filter((w) => w.depth > 0);
 }
 
-/** Lo que hay bajo la pleura en la línea l de una ventana (paso 2), con la celda donde empieza y el grosor (mm) del líquido. */
-function readLine(c: Cells, k: Scale, w: Window, l: number): { kind: LineKind; top: number; end: number; fluidMm: number } {
+/**
+ * La celda de la línea pleural en cada línea de una ventana, siguiendo su eco fuerte de vecina en vecina; −1 donde no se sigue. Una sola
+ * profundidad vale para el espacio corto entre dos costillas; con la sonda paralela a ellas la ventana es el sector entero y la pleura va
+ * de 17 mm en un borde a 30 en el otro. Sigue el brillo y no la réplica a 2D (`findPleura`), que en la pleura oblicua se apaga.
+ */
+function trackPleura(c: Cells, k: Scale, w: Window, pitch: (mm: number) => number): number[] {
+  const n = w.b - w.a;
+  const mm = pitch(w.depth);
+  const gap = Math.max(1, Math.round(P.trackGapMm.value / mm));
+  // la pendiente se mira en un tramo de unos 4 mm: de una línea a la siguiente la celda de 1 mm da saltos
+  const span = Math.max(gap + 1, Math.round(4 / mm));
+  const fall = P.trackSlope.value * span * mm;
+  const echo = (i: number, j: number): number => c.peak[j * c.lines + w.a + i];
+  /** El eco fuerte más brillante de la línea i entre dos celdas; −1 sin él. */
+  const strongest = (i: number, lo: number, hi: number, least = k.strong): number => {
+    let best = -1;
+    for (let j = Math.max(5, lo); j <= Math.min(c.rows - 1, hi); j++) {
+      if (echo(i, j) >= least && (best < 0 || echo(i, j) > echo(i, best))) best = j;
+    }
+    return best;
+  };
+  const path = new Array<number>(n).fill(-1);
+  /** Sigue la línea desde un punto, a los dos lados y sin salir de [a, b); devuelve lo que recorrió. */
+  const follow = (seed: number, at: number, a: number, b: number): Map<number, number> => {
+    const got = new Map([[seed, at]]);
+    // la línea se apaga a trechos, pero no hasta aquí: el mismo corte con que se cuentan sus roturas (`pleuraBreaks`)
+    const least = Math.max(echo(seed, at) - P.pleuraDropDb.value, k.wall + 20);
+    for (const dir of [1, -1])
+      for (let i = seed + dir, last = seed; i >= a && i < b && Math.abs(i - last) <= gap; i += dir) {
+        // tras un hueco puede haber seguido subiendo o bajando
+        const reach = Math.max(1, Math.round(P.trackSlope.value * Math.abs(i - last) * mm));
+        const j = strongest(i, got.get(last)! - reach, got.get(last)! + reach, least);
+        if (j < 0) continue;
+        const back = got.get(i - span * dir);
+        if (back !== undefined && Math.abs(back - j) > fall) break;
+        got.set(i, j);
+        last = i;
+      }
+    return got;
+  };
+  const seeds = path.flatMap((_, i) => (strongest(i, w.depth - 2, w.depth + 2) > 0 ? [i] : []));
+  if (seeds.length) {
+    const seed = seeds[seeds.length >> 1];
+    follow(seed, strongest(seed, w.depth - 2, w.depth + 2), 0, n).forEach((j, i) => (path[i] = j));
+  }
+  // donde no llega, la pleura puede estar más honda: el borde hondo del sector, o la espalda alta al salir de la escápula, que da la
+  // profundidad de la ventana. Una línea fuerte de ahí abajo es la pleura si cruza buena parte de ese tramo y es lisa
+  const lost: [number, number][] = [];
+  path.forEach((j, i) => {
+    if (j >= 0) return;
+    if (path[i - 1] < 0) lost[lost.length - 1][1] = i + 1;
+    else lost.push([i, i + 1]);
+  });
+  for (const [a, b] of lost) {
+    const wide = b - a;
+    if (wide * mm < P.tissueWidthMm.value) continue;
+    // se empieza por su eco más brillante
+    let seed = -1;
+    let at = -1;
+    for (let i = a; i < b; i++) {
+      const j = strongest(i, w.depth, DEEPEST_PLEURA_MM);
+      if (j > 0 && (seed < 0 || echo(i, j) > echo(seed, at))) [seed, at] = [i, j];
+    }
+    if (seed < 0) continue;
+    const got = follow(seed, at, a, b);
+    const line = [...got].sort(([x], [y]) => x - y);
+    if (line.length < P.deepShare.value * wide || roughness(line.map(([, j]) => j)) >= P.shredRoughMm.value) continue;
+    // y es la pleura de todo el tramo: lo que hay delante, donde se apaga, sigue siendo pared
+    for (let i = a, k = 0; i < b; i++) {
+      while (k + 1 < line.length && Math.abs(line[k + 1][0] - i) <= Math.abs(line[k][0] - i)) k++;
+      path[i] = line[k][1];
+    }
+  }
+  return path;
+}
+
+/** El eco más brillante de la línea l donde se buscó su pleura (dB). */
+const lineEcho = (c: Cells, at: number, l: number): number => Math.max(...[-2, -1, 0, 1, 2].map((d) => c.peak[(at + d) * c.lines + l]));
+
+/** Lo que hay bajo la pleura en una línea: qué es, las celdas donde empieza y acaba y el grosor (mm) del líquido. */
+interface LineReading {
+  kind: LineKind;
+  top: number;
+  end: number;
+  fluidMm: number;
+}
+
+/**
+ * Lo que hay bajo la pleura en la línea l de una ventana (paso 2). `D`, la celda de su pleura: la suya, si se siguió hasta aquí,
+ * o la de la ventana.
+ */
+function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
   const { lines: L, rows, level, peak } = c;
   const lv = (j: number): number => level[j * L + l];
   const pk = (j: number): number => peak[j * L + l];
-  const D = w.depth;
   const out = (kind: LineKind, top = D, end = D, fluidMm = 0) => ({ kind, top, end, fluidMm });
   // la pared ha de verse por encima: si no, es el borde de una sombra
   let seen = 0;
@@ -500,9 +714,12 @@ function readLine(c: Cells, k: Scale, w: Window, l: number): { kind: LineKind; t
       const far = Math.max(pk(end - 1), pk(end), pk(end + 1), pk(end + 2));
       const behind: number[] = [];
       for (let j = end + 3; j < Math.min(rows, end + 13); j++) behind.push(lv(j));
+      const band: number[] = [];
+      for (let j = start + 1; j < end - 1; j++) band.push(lv(j));
       const lined = parietal >= k.wall + P.parietalDb.value;
       const backed = far >= k.wall + P.farDb.value || median(behind) >= k.wall + P.farTissueDb.value;
-      return lined && backed ? out('fluid', start, end, thick) : out('unclear', start, end);
+      const black = median(band) <= k.floor + P.fluidFloorDb.value;
+      return lined && backed && black ? out('fluid', start, end, thick) : out('unclear', start, end);
     }
   }
 
@@ -523,7 +740,7 @@ function readLine(c: Cells, k: Scale, w: Window, l: number): { kind: LineKind; t
 }
 
 /** Aire dentro del tejido (paso 3): los ecos compactos y los bordes quebrados. */
-function countInclusions(c: Cells, lines: ReturnType<typeof readLine>[], pitch: (mm: number) => number, wall: number): number {
+function countInclusions(c: Cells, lines: readonly LineReading[], pitch: (mm: number) => number, wall: number): number {
   const { lines: L, rows, level, peak } = c;
   const over = new Float32Array(rows * L);
   for (let l = 0; l < L; l++) {
@@ -537,6 +754,15 @@ function countInclusions(c: Cells, lines: ReturnType<typeof readLine>[], pitch: 
       if (d >= P.focusDb.value) over[j * L + l] = d;
     }
   }
+  /** Un eco que tapa el haz: detrás de sus líneas, negro (`focusShadowDb`). */
+  const shadows = (ls: readonly number[], bottoms: readonly number[]): boolean => {
+    const behind = ls.flatMap((l, n) => {
+      const v: number[] = [];
+      for (let j = bottoms[n] + 3; j < Math.min(rows, bottoms[n] + 15); j++) v.push(level[j * L + l]);
+      return v;
+    });
+    return behind.length > 0 && median(behind) < wall - P.focusShadowDb.value;
+  };
   let found = 0;
   const seen = new Uint8Array(rows * L);
   for (let i = 0; i < over.length; i++) {
@@ -579,7 +805,8 @@ function countInclusions(c: Cells, lines: ReturnType<typeof readLine>[], pitch: 
       width >= 1.2 &&
       width <= P.focusAspect.value * height &&
       width * height >= P.focusAreaMm2.value &&
-      depth <= P.focusDepthMm.value;
+      depth <= P.focusDepthMm.value &&
+      !shadows(ls, bottoms);
     const shred =
       width >= P.shredWidthMm.value &&
       bright >= P.shredDb.value &&
@@ -590,19 +817,19 @@ function countInclusions(c: Cells, lines: ReturnType<typeof readLine>[], pitch: 
   return found;
 }
 
-/** Desviación típica de una línea frente a su recta. */
+/** Desviación típica de una línea frente a su parábola: una cápsula curva es lisa. */
 function roughness(y: readonly number[]): number {
   const n = y.length;
-  const mx = (n - 1) / 2;
-  const my = y.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0;
-  let sxx = 0;
-  y.forEach((v, i) => {
-    sxy += (i - mx) * (v - my);
-    sxx += (i - mx) ** 2;
-  });
-  const b = sxx > 0 ? sxy / sxx : 0;
-  return Math.sqrt(y.reduce((a, v, i) => a + (v - my - b * (i - mx)) ** 2, 0) / n);
+  if (n < 4) return 0;
+  // base ortogonal en la rejilla: 1, t, t² − su media
+  const t = y.map((_, i) => i - (n - 1) / 2);
+  const m2 = t.reduce((a, v) => a + v * v, 0) / n;
+  const q = t.map((v) => v * v - m2);
+  const mean = y.reduce((a, b) => a + b, 0) / n;
+  const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((sum, v, i) => sum + v * b[i], 0);
+  const b1 = dot(t, y) / dot(t, t);
+  const b2 = dot(q, y) / dot(q, q);
+  return Math.sqrt(y.reduce((a, v, i) => a + (v - mean - b1 * t[i] - b2 * q[i]) ** 2, 0) / n);
 }
 
 /** Una parábola por los puntos (x, y), que descarta los que se apartan (mínimos cuadrados con recorte cada vez más ceñido). */
@@ -650,15 +877,20 @@ function smoothCurve(x: readonly number[], y: readonly number[]): (x: number) =>
   return at;
 }
 
-/** Las roturas de la línea pleural de las ventanas con aire (paso 5): el largo mirado y el roto (mm). */
+/** Cuánto sobre la profundidad de su ventana puede quedar la línea pleural (mm): más arriba están la fascia y el borde de la costilla. */
+const PLEURA_UP_MM = 2.5;
+
+/** Los hundimientos de la línea pleural en las ventanas con aire (paso 5): el largo mirado y el hundido (mm). */
 function pleuraBreaks(
   f: PolarFrame,
   windows: readonly Window[],
   k: Scale,
   pitch: (mm: number) => number,
+  read: ReadonlyArray<{ kind: LineKind }>,
 ): { seen: number; broken: number } {
   const L = f.lines;
   const at = (mm: number): number => Math.max(0, Math.min(f.samples - 1, Math.round(mm / f.sampleMm - 0.5)));
+  const least = k.wall + P.pleuraOverWallDb.value;
   let seen = 0;
   let broken = 0;
   // sin costillas la ventana es el sector entero: se mira por tramos, que la pleura de punta a punta no es una parábola
@@ -669,7 +901,7 @@ function pleuraBreaks(
   });
   for (const w of spans) {
     if (w.b - w.a < 10) continue;
-    const from = at(w.depth - 4);
+    const from = at(w.depth - PLEURA_UP_MM);
     const to = at(w.depth + 6);
     const peaks: number[] = [];
     for (let l = w.a; l < w.b; l++) {
@@ -678,48 +910,52 @@ function pleuraBreaks(
       peaks.push(m);
     }
     const pleura = median(peaks);
-    if (pleura < k.strong) continue;
-    const cut = Math.max(pleura - P.pleuraDropDb.value, k.wall + 20);
-    /** El borde de arriba de la línea pleural entre dos profundidades (mm); NaN si falta. */
-    const edge = (l: number, a: number, b: number): number => {
-      for (let s = a; s <= b; s++) if (f.level[s * L + l] >= cut) return (s + 0.5) * f.sampleMm;
-      return Number.NaN;
-    };
+    // sin línea, o con tejido o líquido en media ventana, no hay pleura con aire que mirar
+    let solid = 0;
+    for (let l = w.a; l < w.b; l++) if (read[l].kind === 'tissue' || read[l].kind === 'fluid') solid++;
+    if (pleura < least || 2 * solid > w.b - w.a) continue;
+    const cut = Math.max(pleura - P.pleuraDropDb.value, least);
+    // el borde de arriba de la línea pleural
     const x: number[] = [];
     const y: number[] = [];
     for (let l = w.a; l < w.b; l++) {
-      const e = edge(l, from, to);
-      if (Number.isFinite(e)) {
-        x.push(l);
-        y.push(e);
-      }
+      let s = from;
+      while (s <= to && f.level[s * L + l] < cut) s++;
+      if (s > to) continue;
+      x.push(l);
+      y.push((s + 0.5) * f.sampleMm);
     }
     if (x.length < 8) continue;
     const curve = smoothCurve(x, y);
     // bajo la sombra de otro hueso (la punta de la escápula) la línea se apaga: eso no es una rotura
-    const shaded = (i: number): boolean => {
-      for (let s = at(5); s < at(w.depth - 4); s++) if (f.level[s * L + w.a + i] >= k.strong) return true;
+    const shaded = (l: number): boolean => {
+      for (let s = at(5); s < at(w.depth - 4); s++) if (f.level[s * L + l] >= k.strong) return true;
       return false;
     };
-    const whole = peaks.map((_, i) => {
-      const c = curve(w.a + i);
-      return edge(w.a + i, at(c - 0.8), at(c + 0.9)) - c <= P.breakDepthMm.value;
-    });
-    const first = whole.indexOf(true);
-    if (first < 0) continue;
-    const last = whole.lastIndexOf(true);
+    /** La profundidad del eco hundido de una línea (mm); −1 sin él. */
+    const sunk = (l: number): number => {
+      const c = curve(l);
+      const top = at(c + P.sunkFromMm.value + 0.2);
+      let deep = top;
+      for (let s = top; s <= at(c + P.sunkToMm.value); s++) if (f.level[s * L + l] > f.level[deep * L + l]) deep = s;
+      const v = f.level[deep * L + l];
+      // en el borde de la búsqueda es la cola de la propia línea
+      if (deep === top || v < k.wall + P.sunkDb.value) return -1;
+      for (let s = at(c - 1); s <= at(c + P.sunkFromMm.value); s++) if (f.level[s * L + l] > v) return -1;
+      const below: number[] = [];
+      for (let s = deep + Math.round(1.5 / f.sampleMm); s <= deep + Math.round(5 / f.sampleMm) && s < f.samples; s++)
+        below.push(f.level[s * L + l]);
+      return v - median(below) >= P.sunkOverDb.value && !shaded(l) ? (deep + 0.5) * f.sampleMm : -1;
+    };
     const mm = pitch(w.depth);
-    seen += (last - first + 1) * mm;
-    for (let i = first, run = 0, shadow = false; i <= last; i++) {
-      if (!whole[i]) {
-        run++;
-        shadow ||= shaded(i);
-      } else {
-        // solo las roturas de dentro, con pleura a los dos lados: el borde de una ventana es la sombra de la costilla
-        if (!shadow && run * mm >= P.breakMinMm.value && run * mm <= P.breakMaxMm.value) broken += run * mm;
-        run = 0;
-        shadow = false;
-      }
+    seen += (w.b - w.a) * mm;
+    for (let l = w.a; l < w.b; l++) {
+      const run: number[] = [];
+      for (let d = sunk(l); d > 0; d = l + run.length < w.b ? sunk(l + run.length) : -1) run.push(d);
+      const wide = run.length * mm;
+      const flat = wide >= P.flatMm.value && roughness(run) < P.shredRoughMm.value;
+      if (wide >= P.breakMinMm.value && !flat) broken += wide;
+      l += run.length;
     }
   }
   return { seen, broken };
@@ -741,18 +977,19 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     effusion: false,
     irregularPleura: false,
     noPleura: false,
+    shallow: false,
     unreadable: null,
     lines: new Array<LineKind>(f.lines).fill('none'),
   };
   if (f.gainOverPresetDb !== undefined && outOfGainRange(f, findPleura(f).mm)) return { ...empty, unreadable: 'bright' };
   const c = cells(f);
-  // el suelo de la pantalla: el nivel más bajo del cuadro
-  let bottom = Infinity;
+  // el suelo de la pantalla o, si no se dice, el nivel más bajo del cuadro: en uno sin sombras, el pulmón no es ese negro
+  let bottom = f.blackDb ?? Infinity;
   for (const v of c.level) bottom = Math.min(bottom, v);
   const wall = wallLevel(c, bottom);
   const floor = Math.max(bottom, wall - SHADOW_DB);
   const white = f.whiteDb ?? Infinity;
-  if (Number.isNaN(wall) || wall < bottom + FOOTROOM_DB) return { ...empty, unreadable: 'dark' };
+  if (Number.isNaN(wall) || wall < (f.blackDb ?? bottom) + FOOTROOM_DB) return { ...empty, unreadable: 'dark' };
   if (wall > white - HEADROOM_DB) return { ...empty, unreadable: 'bright' };
   const k: Scale = {
     wall,
@@ -763,9 +1000,20 @@ export function detectSolid(f: PolarFrame): SolidFrame {
   };
   const windows = findWindows(f, c, k);
   const pitch = (mm: number): number => (f.apexMm > 0 ? (f.apexMm + mm) * f.lineStepRad : f.lineStepRad);
-  const read = Array.from({ length: f.lines }, (): ReturnType<typeof readLine> => ({ kind: 'none', top: 0, end: 0, fluidMm: 0 }));
+  // cada línea, con la celda donde se buscó su pleura
+  const read = Array.from({ length: f.lines }, (): LineReading & { from: number } => ({
+    kind: 'none',
+    top: 0,
+    end: 0,
+    fluidMm: 0,
+    from: 0,
+  }));
   for (const w of windows) {
-    for (let l = w.a; l < w.b; l++) read[l] = readLine(c, k, w, l);
+    const own = trackPleura(c, k, w, pitch);
+    for (let l = w.a; l < w.b; l++) {
+      const from = own[l - w.a] > 0 ? own[l - w.a] : w.depth;
+      read[l] = { ...readLine(c, k, from, l), from };
+    }
     for (let l = w.a; l < w.b; l++) {
       if (read[l].kind !== 'tissue') continue;
       const from = l;
@@ -779,12 +1027,13 @@ export function detectSolid(f: PolarFrame): SolidFrame {
   const tissueMm = width('tissue');
   const fluidMm = width('fluid');
   const effusion = fluidMm >= P.fluidWidthMm.value;
-  const hasTissue = tissueMm >= P.tissueWidthMm.value;
+  const pleuraEcho = read.flatMap((r, l) => (r.kind === 'tissue' ? [lineEcho(c, r.from, l)] : []));
+  const hasTissue = tissueMm >= P.tissueWidthMm.value && median(pleuraEcho) >= wall + P.tissueLineDb.value;
   const inclusions = hasTissue ? countInclusions(c, read, pitch, wall) : 0;
   const tilted = Math.abs(f.tiltRad ?? 0) > P.maxTiltRad.value;
   const consolidation = inclusions > 0 && !tilted;
   const noPleura = airMm + tissueMm + fluidMm < P.windowMm.value;
-  const breaks = pleuraBreaks(f, windows, k, pitch);
+  const breaks = pleuraBreaks(f, windows, k, pitch, read);
   return {
     airMm,
     tissueMm,
@@ -800,6 +1049,7 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     // donde empieza el líquido la línea pleural se dobla y se aparta: eso no es una rotura
     irregularPleura: breaks.broken >= P.brokenMm.value && !tilted && !effusion,
     noPleura,
+    shallow: 2 * median(read.flatMap((r) => (r.kind === 'air' ? [r.top] : []))) + 2 >= f.samples * f.sampleMm,
     unreadable: null,
     lines: read.map((r) => r.kind),
   };
@@ -831,6 +1081,7 @@ export function clipSolid(frames: readonly SolidFrame[]): SolidFrame {
     oblique: most((x) => x.oblique),
     irregularPleura: !effusion && most((x) => x.irregularPleura),
     noPleura: most((x) => x.noPleura),
+    shallow: most((x) => x.shallow),
     unreadable: null,
     lines: readable[readable.length - 1].lines,
   };

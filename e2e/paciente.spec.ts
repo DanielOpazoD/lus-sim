@@ -94,14 +94,16 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await zone(page, 'D4').click();
   await expect.poll(async () => Math.abs((await patient(page)).phi - before.phi)).toBeGreaterThan(0.05);
   await expect(measure(page)).toHaveText('Medir zona D4');
-  await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'step');
+  await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'location');
   await measure(page).click();
   await expect(reading(page)).toContainText('D4 · ', { timeout: 120_000 });
   await expect(reading(page)).toContainText(/\d+ líneas B, \d+ % de la pleura/);
   await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
-  // la zona siguiente se propone; la sonda no se mueve sola
-  await expect(zone(page, 'D5')).toHaveAttribute('aria-current', 'step');
+  // la zona siguiente se propone con otra marca; la sonda no se mueve sola, y la marcada sigue siendo la del botón
+  await expect(zone(page, 'D5')).toHaveAttribute('data-next');
+  await expect(zone(page, 'D5')).toHaveAccessibleName('D5 posterior superior, siguiente, sin medir');
+  await expect(page.locator('.zone[aria-current]')).toHaveText(/^D4/);
   await expect(measure(page)).toHaveText('Medir zona D4');
   const { phi } = await patient(page);
   // y las teclas siguen moviéndola tras pulsar un botón
@@ -110,6 +112,8 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await page.keyboard.up('d');
   await reading(page).getByRole('button', { name: 'Ir a D5' }).click();
   await expect(measure(page)).toHaveText('Medir zona D5');
+  await expect(page.locator('.zone[aria-current]')).toHaveText(/^D5/);
+  await expect(page.locator('.zone[data-next]')).toHaveCount(0);
   await expect(reading(page)).toBeEmpty();
 
   // fuera de las zonas, y congelada, lo dice en el mismo sitio
@@ -130,13 +134,19 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await page.locator('#conclude').click();
   const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
   await expect(conclusion).toContainText('Llevas 1 de 12 zonas');
-  await expect(conclusion).not.toContainText('Qué lo sostiene');
+  await expect(conclusion).not.toContainText(/Qué sostiene el diagnóstico|Por qué no/);
   const check = conclusion.getByRole('button', { name: 'Comprobar' });
   await expect(check).toBeDisabled();
   await conclusion.getByRole('radio', { name: /Neumonía/ }).check();
   await check.click();
   await expect(conclusion.getByRole('status')).toContainText('No es lo más probable');
   await expect(conclusion).toContainText('Insuficiencia cardiaca descompensada');
+  // al fallar, lo primero bajo el veredicto es por qué no es lo que se eligió, entero
+  const why = conclusion.locator('.verdict + h3');
+  await expect(why).toHaveText('Por qué no es neumonía bacteriana');
+  await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser un foco en un lado.*no hay consolidación\.$/);
+  await expect(conclusion).toContainText('Qué sostiene el diagnóstico');
+  await expect(conclusion).not.toContainText('Por qué no las otras');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
   await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
@@ -165,6 +175,18 @@ test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua bor
   await conclusion.getByRole('radio', { name: /Insuficiencia cardiaca/ }).check();
   await conclusion.getByRole('button', { name: 'Comprobar' }).click();
   await expect(conclusion.getByRole('status')).toContainText('Correcto');
+  // al acertar, el porqué de las otras cinco espera plegado
+  const others = conclusion.locator('.why');
+  await expect(others.locator('dt').first()).toBeHidden();
+  await others.getByText('Por qué no las otras').click();
+  await expect(others.locator('dt:visible')).toHaveText([
+    'Pulmón normal',
+    'Neumonía bacteriana',
+    'Enfermedad pulmonar intersticial',
+    'Derrame pleural aislado',
+    'Atelectasia',
+  ]);
+  await expect(others.locator('dd:visible')).toHaveCount(5);
   const grades = await page.locator('.zone').evaluateAll((all) => all.map((z) => Number((z as HTMLElement).dataset.value)));
   const total = grades.reduce((sum, g) => sum + g, 0);
   expect(total).toBeGreaterThan(0);
@@ -191,6 +213,10 @@ test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua bor
   await measure(page).click();
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas', { timeout: 120_000 });
   await settings.getByRole('button', { name: /^Docente/ }).click();
+  // el equilibrio es el de una postura, y el derrame se da por lado
+  const teacher = page.getByRole('dialog', { name: 'Docente' });
+  await expect(teacher).toContainText(/En equilibrio, sentado: \d+,\d mL\/kg/, { timeout: 60_000 });
+  await expect(teacher).toContainText(/Derrame: derecho 3\d\d mL, izquierdo 1\d\d mL/);
   await page.getByRole('button', { name: 'Esperar 10 min' }).click({ timeout: 60_000 });
   await expect(reading(page)).toContainText('El agua del pulmón cambió');
   await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
@@ -200,6 +226,12 @@ test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua bor
   await page.getByRole('option', { name: /Paciente 1/ }).click();
   await expect(page.getByRole('dialog', { name: 'Historia' })).toContainText('Paciente 1', { timeout: 60_000 });
   expect(await patient(page)).toMatchObject({ wet: false });
+  // el derrame solo se dice si el paciente lo tiene
+  await page.getByRole('button', { name: 'Explorar' }).click();
+  await page.locator('#settings-toggle').click();
+  await settings.getByRole('button', { name: /^Docente/ }).click();
+  await expect(teacher).toContainText('sin mando aplicado');
+  await expect(teacher).not.toContainText('Derrame:');
   expect(errors).toEqual([]);
 });
 
@@ -212,7 +244,7 @@ test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y
   await move(page, { lift: 5 });
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.meanCoupling()), { timeout: 60_000 }).toBeLessThan(0.05);
   await measured(page);
-  await expect(reading(page)).toContainText('No se ve la pleura');
+  await expect(reading(page)).toContainText('La sonda no apoya');
   await expect(zone(page, 'D4')).toHaveAccessibleName(/sin medir$/);
   await reading(page).getByRole('button', { name: 'Apoyar' }).click();
   await expect(reading(page)).toBeEmpty();
@@ -232,6 +264,54 @@ test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y
   await measured(page);
   await expect(zone(page, 'D4')).toHaveAccessibleName(/grado [1-3]$/);
   expect(errors).toEqual(['console: [gpu] contexto WebGL perdido']);
+});
+
+test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da grado', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await boot(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await zone(page, 'D4').click();
+  await still(page);
+  const gain = page.getByRole('slider', { name: 'Ganancia' });
+  const preset = await gain.inputValue();
+  const unread = async (title: string, todo: string) => {
+    await expect(reading(page)).toContainText(title);
+    await expect(reading(page)).toContainText(todo);
+    await expect(reading(page).getByRole('img', { name: 'Sin leer' })).toBeVisible();
+    await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
+  };
+  // la ganancia, en sus dos extremos
+  for (const [end, title, todo] of [
+    ['min', 'Imagen casi negra', 'sube la ganancia'],
+    ['max', 'Imagen demasiado clara', 'baja la ganancia'],
+  ] as const) {
+    await gain.fill((await gain.getAttribute(end))!);
+    await measured(page);
+    await unread(`D4 · ${title}`, todo);
+  }
+  await gain.fill(preset);
+  // muy inclinada: el botón la endereza
+  await move(page, { tilt: 0.6 });
+  await measured(page);
+  await unread('D4 · Sonda muy inclinada', 'enderézala');
+  await reading(page).getByRole('button', { name: 'Enderezar' }).click();
+  await expect(reading(page)).toBeEmpty();
+  expect(await page.evaluate(() => window.__lusTest!.sim().pose.tilt)).toBe(0);
+  // a lo largo de una costilla: hueso delante
+  await zone(page, 'D5').click();
+  await still(page);
+  const { z } = await patient(page);
+  let bone = false;
+  for (const dz of [15, 10, -10, -15]) {
+    await move(page, { z: z + dz, yaw: Math.PI / 2 });
+    await expect(measure(page)).toHaveText('Medir zona D5');
+    await measured(page);
+    bone = (await reading(page).innerText()).includes('No se ve la pleura');
+    if (bone) break;
+  }
+  expect(bone, 'ninguna pose dio hueso delante').toBe(true);
+  await unread('D5 · No se ve la pleura', 'entre costillas');
+  expect(errors).toEqual([]);
 });
 
 test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta', async ({ page }) => {
@@ -435,6 +515,97 @@ test('lo que no llega se dice y se puede reintentar: el examen, el docente, el t
   for (const what of ['examRail', 'heartFailurePanel', 'thorax', 'sin memoria']) expect(errors.join('\n')).toContain(what);
 });
 
+test('la zona que esperaba a reanudar es del paciente de antes: el nuevo empieza en su punto de partida', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await boot(page);
+  await page.locator('#freeze').click();
+  await zone(page, 'I6').click();
+  await expect(reading(page)).toContainText('La sonda se moverá al reanudar');
+  // si el nuevo no se puede construir, la zona sigue esperando
+  await page.evaluate(() => {
+    const r = window.__lusTest!.sim().renderer;
+    const setScene = r.setScene.bind(r);
+    r.setScene = () => {
+      r.setScene = setScene;
+      throw new Error('prueba: sin memoria');
+    };
+  });
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 3/ }).click();
+  await expect(page.locator('.banner')).toContainText('No se pudo cargar el paciente', { timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 1');
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 3/ }).click();
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 3');
+  await expect(page.locator('#live-chip')).toHaveText('En vivo');
+  const start = await patient(page);
+  await expect(measure(page)).toHaveText('Medir zona D1');
+  await expect(page.locator('.zone[aria-current]')).toHaveText(/^D1/);
+  await page.waitForTimeout(1500);
+  expect((await patient(page)).phi).toBe(start.phi);
+  expect(errors.join('\n')).toContain('sin memoria');
+});
+
+test('sin el código de sus lesiones el paciente no se pone: ni se ve ni se mide un pulmón sano; al volver a elegirlo, llega', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  // los ganchos de prueba traen ese código consigo: aquí no llegan, y todo se mira desde fuera
+  const lesions = /\/lungFillBake-.*\.js/;
+  let asked = 0;
+  await page.route(lesions, (route) => {
+    asked++;
+    return route.abort();
+  });
+  const noHooks = page.waitForEvent('console', { predicate: (m) => /ganchos de prueba/.test(m.text()), timeout: 120_000 });
+  await page.goto('/?e2e=1&corazon=0');
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 120_000 });
+  await noHooks;
+  asked = 0;
+  expect(await page.evaluate(() => typeof window.__lusTest)).toBe('undefined');
+  const choose = async (n: number) => {
+    await page.locator('#patient-button').click();
+    await page.getByRole('option', { name: new RegExp(`Paciente ${n}`) }).click();
+  };
+  await choose(3);
+  await expect(page.locator('.banner')).toContainText(/No se pudo cargar el paciente: .*lungFillBake/, { timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 1');
+  await expect(page.getByRole('dialog', { name: 'Historia' })).toBeHidden();
+  // una petición por intento, no una por cuadro
+  await page.waitForTimeout(500);
+  expect(asked).toBe(1);
+  // si tarda y mientras se elige a otro, queda el último, y el primero no aparece después
+  await page.unroute(lesions);
+  let arrive: () => void = () => undefined;
+  const later = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(lesions, async (route) => {
+    asked++;
+    await later;
+    await route.continue();
+  });
+  await choose(3);
+  await expect(page.locator('#patient-reason')).toHaveText('Preparando…');
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 1');
+  await choose(4);
+  arrive();
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 4');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 4');
+  await expect(page.locator('#hud-tl')).toContainText('Paciente 4');
+  expect(asked).toBe(2);
+  // ya en la memoria, no se vuelve a pedir
+  await choose(3);
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 3');
+  await zone(page, 'D6').click();
+  await expect(measure(page)).toHaveText('Medir zona D6');
+  await measured(page);
+  await expect(reading(page)).toContainText('D6 · Consolidación');
+  expect(asked).toBe(2);
+});
+
 /** Lo que falla en la disposición de ahora; vacío, si todo cabe, nada se pisa y los botones se pueden tocar. */
 const faults = (page: Page) =>
   page.evaluate(() => {
@@ -533,6 +704,60 @@ const SIZES = [
   [1440, 900],
   [1920, 1080],
 ] as const;
+
+test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqué de la respuesta se leen enteros', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = await boot(page);
+  /** Los px que le faltan al texto: con su ancho real, porque `scrollWidth` redondea y calla un recorte de una letra. */
+  const missing = (selector: string) =>
+    page.locator(selector).evaluateAll((all) =>
+      Math.max(
+        ...all.map((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return range.getBoundingClientRect().width - e.getBoundingClientRect().width;
+        }),
+      ),
+    );
+  const sizes = [
+    [1440, 900],
+    [1024, 700],
+    [390, 844],
+    [360, 740],
+    [844, 390],
+  ] as const;
+  for (const [patientName, wrong, title] of [
+    [/Paciente 2/, 'Derrame pleural aislado', 'Por qué no es derrame pleural aislado'],
+    [/Paciente 3/, 'Atelectasia', 'Por qué no es atelectasia'],
+    [/Paciente 4/, 'Insuficiencia cardiaca con edema pulmonar', 'Por qué no es insuficiencia cardiaca con edema pulmonar'],
+  ] as const) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await choosePatient(page, patientName);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => missing('#patient-reason'), { message: `${patientName}, ${width} × ${height}` }).toBeLessThanOrEqual(0.5);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await measured(page);
+    await page.locator('#conclude').click();
+    const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
+    await conclusion.getByRole('radio', { name: wrong }).check();
+    await conclusion.getByRole('button', { name: 'Comprobar' }).click();
+    await expect(conclusion.locator('.verdict + h3')).toHaveText(title);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      const text = conclusion.locator('.verdict + h3 + p');
+      await text.scrollIntoViewIfNeeded();
+      expect(await missing('.verdict + h3, .verdict + h3 + p'), `${title}, ${width} × ${height}`).toBeLessThanOrEqual(0.5);
+      // ni recortado a lo alto
+      expect(await text.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press('Escape');
+    await expect(conclusion).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});
 
 test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medida, en modo M y congelada', async ({ page }) => {
   test.setTimeout(600_000);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ANATOMY_GLSL, COMPRESSION_BASE } from '../anatomy/gpu/anatomy.glsl';
 import { PROBE_COMPRESSION } from '../anatomy/compression';
 import {
+  COSTOTRANSVERSE_OVERLAP_MM,
   MAX_RIBS,
   RIBCAGE,
   RIBCAGE_GLSL,
@@ -10,14 +11,16 @@ import {
   RIB_TABLE_COLS,
   RIB_TABLE_DU_MM,
   pleuraNormalDepth,
+  ribHalfThicknessAt,
   ribLineArc,
   ribLinePoint,
   ribScan,
   ribTableZ,
   sternumHalfWidth,
+  vertebraZ,
 } from '../anatomy/organs/ribcage';
 import { wallArc } from '../anatomy/organs/wall';
-import { torsoDepth } from '../anatomy/primitives';
+import { torsoDepth, torsoNormal, torsoSkinPoint } from '../anatomy/primitives';
 import { AnatomyScene, BASELINE_INSTANT } from '../anatomy/scene';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { Tissue } from '../anatomy/tissues';
@@ -66,7 +69,8 @@ function tauOf(u: number): number {
 }
 /** Punto de la línea media de la costilla n (derecha) en |u| = au. */
 const onRib = (n: number, au: number): Vec3 => {
-  const p = atNormal(tauOf(au), cage.pleuraComplex + cage.halfThickness, z(n, au));
+  // la línea media, al semigrosor del tramo: el del cartílago por dentro de la unión, el del hueso por fuera
+  const p = atNormal(tauOf(au), cage.pleuraComplex + ribHalfThicknessAt(au, cage.ribs[n - 1], cage), z(n, au));
   return [-p[0], p[1], p[2]];
 };
 
@@ -121,7 +125,7 @@ describe('esternón: manubrio, cuerpo y xifoides (Gray, «The Sternum» y «Surf
 });
 
 describe('cartílagos y extremos de las costillas (Gray, «The Costal Cartilages» y «The Ribs»)', () => {
-  it('uniones condrocostales: cartílago por dentro, hueso por fuera; la 4.ª y la 5.ª bajo la piel a 7–8 cm de la línea media; hacia fuera en orden de la 1.ª a la 10.ª', () => {
+  it('uniones condrocostales: cartílago por dentro, hueso por fuera; la 5.ª bajo la piel a 7–8 cm de la línea media y las 1.ª–4.ª donde las miden dos tórax; hacia fuera en orden de la 1.ª a la 10.ª', () => {
     /** |u| bajo la línea de piel a x mm de la línea media (anatomía de superficie). */
     const skinU = (x: number) => ribLineArc(Math.PI - Math.acos(x / t.a), t, cage);
     for (let n = 1; n <= 10; n++) {
@@ -130,10 +134,15 @@ describe('cartílagos y extremos de las costillas (Gray, «The Costal Cartilages
       expect(cls(onRib(n, r.uCc + 1)).tissue, `${n}.ª`).toBe(Tissue.Bone);
       if (n > 1) expect(r.uCc, `${n}.ª por fuera de la ${n - 1}.ª`).toBeGreaterThan(ribOf(scene, n - 1).uCc);
     }
-    for (const n of [4, 5]) {
-      expect(ribOf(scene, n).uCc, `${n}.ª`).toBeGreaterThanOrEqual(skinU(70));
-      expect(ribOf(scene, n).uCc, `${n}.ª`).toBeLessThanOrEqual(skinU(80));
-    }
+    // la 5.ª, los 7–8 cm que la base deriva del pezón de Gray. La 4.ª también los llevaba (72), y la 1.ª–3.ª, 54–66; medidas
+    // (24-12-2026), las uniones 1.ª–4.ª están a 45, 42, 47 y 56 mm en BodyParts3D y la 2.ª–4.ª a 32–59 en s0028 (los dos lados)
+    // [DISCREPANCIA con la derivación del pezón]: a ≤ 5 mm de las del varón de BodyParts3D
+    expect(ribOf(scene, 5).uCc).toBeGreaterThanOrEqual(skinU(70));
+    expect(ribOf(scene, 5).uCc).toBeLessThanOrEqual(skinU(80));
+    [45, 42, 47, 56].forEach((x, i) => {
+      expect(ribOf(scene, i + 1).uCc, `${i + 1}.ª`).toBeGreaterThanOrEqual(skinU(x - 5));
+      expect(ribOf(scene, i + 1).uCc, `${i + 1}.ª`).toBeLessThanOrEqual(skinU(x + 5));
+    });
     // la 7.ª, por dentro de la medioclavicular; la 8.ª, en ella (la reflexión pleural de Gray cruza su unión en la línea
     // mamaria): la sonda en la medioclavicular corta el 8.º cartílago a ≤ 3 mm de la unión
     const mcl = cage.stations.midclavicular;
@@ -148,8 +157,9 @@ describe('cartílagos y extremos de las costillas (Gray, «The Costal Cartilages
     const length = (n: number) => ribOf(scene, n).uCc - ribOf(scene, n).uEnd;
     for (let n = 2; n <= 7; n++) expect(length(n), `${n}.ª frente a ${n - 1}.ª`).toBeGreaterThan(length(n - 1));
     for (let n = 8; n <= 10; n++) expect(length(n), `${n}.ª frente a ${n - 1}.ª`).toBeLessThan(length(n - 1));
-    // la 1.ª, de ≈ 3 cm; la 10.ª, todavía de ≥ 1 cm
-    expect(length(1)).toBeGreaterThanOrEqual(25);
+    // la 1.ª, de ≈ 2 cm (con la unión medida, a 45 mm de la línea media, y el semiancho del manubrio, ≈ 25: el límite era 25 con la
+    // unión supuesta a 54); la 10.ª, todavía de ≥ 1 cm
+    expect(length(1)).toBeGreaterThanOrEqual(18);
     expect(length(1)).toBeLessThanOrEqual(40);
     expect(length(10)).toBeGreaterThanOrEqual(10);
   });
@@ -162,9 +172,15 @@ describe('cartílagos y extremos de las costillas (Gray, «The Costal Cartilages
       // la de arriba sigue más allá de la punta (la de abajo no llega al esternón)
       expect(ribOf(scene, n - 1).uEnd, `${n}.ª`).toBeLessThan(r.uEnd);
     }
+    // la 11.ª, entre las axilares posterior y media (los tres hemitórax medidos); la 12.ª, a 101 ± 21 mm de la línea media (Tempo)
+    expect(ribOf(scene, 11).uEnd).toBeGreaterThan(cage.stations.midaxillary);
+    expect(ribOf(scene, 11).uEnd).toBeLessThan(cage.stations.posteriorAxillary);
+    const tip = onRib(12, ribOf(scene, 12).uEnd + 0.01);
+    expect(Math.abs(tip[0])).toBeCloseTo(101, 0);
+    expect(tip[1]).toBeLessThan(0);
+    expect(ribOf(scene, 12).uEnd).toBeGreaterThan(cage.stations.posteriorAxillary);
     for (const n of [11, 12]) {
       const r = ribOf(scene, n);
-      expect(r.uEnd, `${n}.ª`).toBeGreaterThan(cage.stations.anteriorAxillary);
       expect(cls(onRib(n, r.uEnd + 1)).tissue, `${n}.ª`).toBe(Tissue.Cartilage);
       expect(cls(onRib(n, r.uCc + 2)).tissue, `${n}.ª`).toBe(Tissue.Bone);
       // por delante de la punta, nada de la costilla
@@ -178,9 +194,89 @@ describe('cartílagos y extremos de las costillas (Gray, «The Costal Cartilages
     for (let n = 1; n <= 12; n++) {
       const r = ribOf(scene, n);
       const p = onRib(n, r.uPost);
-      expect(Math.abs(p[0]), `${n}.ª`).toBeCloseTo(scene.spine.archHalfWidth + 6, 0);
+      // la solapa 2 mm (24-12-2026; antes acababa 6 mm por fuera)
+      expect(Math.abs(p[0]), `${n}.ª`).toBeCloseTo(scene.spine.archHalfWidth - COSTOTRANSVERSE_OVERLAP_MM, 0);
       expect([Tissue.Bone, Tissue.Cartilage], `${n}.ª`).not.toContain(cls(onRib(n, r.uPost + 3)).tissue);
     }
+  });
+
+  // La costilla se articula con su transversa: en el corte a la altura de la articulación no hay ventana de pulmón entre las dos.
+  // Hasta el 24-12-2026 la había en toda la espalda (x 30–41 mm). Mutación comprobada: con el extremo en `archHalfWidth + 6`, falla
+  it('a la altura de cada transversa, de la lámina a la costilla no hay hueco: hueso en toda la fila, y nada sobresale por detrás', () => {
+    for (const side of [-1, 1])
+      for (let n = 1; n <= 12; n++) {
+        const zT = vertebraZ(n);
+        for (let x = 0; x <= 45; x += 1) {
+          const skin = torsoSkinPoint(1.5 * Math.PI + side * Math.asin(x / t.a), zT, t);
+          const N = torsoNormal(skin, t);
+          let first = Infinity;
+          // ± 4 mm: la costilla baja hacia fuera desde la transversa
+          for (const z of [zT, zT - 4])
+            for (let d = 4; d < 45; d += 0.5) {
+              const k = cls([skin[0] - N[0] * d, skin[1] - N[1] * d, z]).tissue;
+              if (k !== Tissue.Bone && k !== Tissue.Vertebra) continue;
+              first = Math.min(first, d);
+              break;
+            }
+          expect(first, `${n}.ª, x ${side * x}`).toBeLessThan(32);
+          // la costilla que solapa la transversa no pasa de su cara posterior (27 mm) en más de medio grosor costal y su pared fina
+          if (x > scene.spine.laminaHalfWidth) expect(first, `${n}.ª, x ${side * x}`).toBeGreaterThan(20);
+        }
+      }
+  });
+
+  it('entre dos transversas vecinas y dos costillas, el pulmón: la ventana del espacio paravertebral', () => {
+    for (const side of [-1, 1])
+      for (let n = 2; n <= 8; n++) {
+        const z = 0.5 * (vertebraZ(n) + vertebraZ(n + 1));
+        const skin = torsoSkinPoint(1.5 * Math.PI + side * Math.asin(22 / t.a), z, t);
+        const N = torsoNormal(skin, t);
+        const deep = scene.wallThicknessAt(skin) + 3;
+        for (let d = 1; d < deep; d += 0.5)
+          expect([Tissue.Bone, Tissue.Vertebra], `EIC${n}, ${d} mm`).not.toContain(cls([skin[0] - N[0] * d, skin[1] - N[1] * d, z]).tissue);
+        expect(cls([skin[0] - N[0] * deep, skin[1] - N[1] * deep, z]).tissue, `EIC${n}`).toBe(Tissue.Lung);
+      }
+  });
+});
+
+describe('el grosor del cartílago costal', () => {
+  /** Tramo (mm por la normal) de cartílago o hueso de la costilla n en |u| = au, a la altura de su línea media. */
+  const crossed = (n: number, au: number) => {
+    const tau = tauOf(au);
+    let first = NaN;
+    let last = NaN;
+    for (let nP = 0; nP < 14; nP += 0.05) {
+      const k = cls(atNormal(tau, nP, z(n, au))).tissue;
+      if (k !== Tissue.Cartilage && k !== Tissue.Bone) continue;
+      if (Number.isNaN(first)) first = nP;
+      last = nP;
+    }
+    return { first, last };
+  };
+
+  it('9 mm en el cartílago (7–9 en BodyParts3D; más de media pared en Smereczyński y cols.) y 4,7 en el hueso, con la misma cara interna y la pared por delante', () => {
+    for (let n = 1; n <= 10; n++) {
+      const r = ribOf(scene, n);
+      const bone = crossed(n, r.uCc + 5);
+      expect(bone.last - bone.first, `${n}.ª, hueso`).toBeCloseTo(4.7, 0);
+      const cart = crossed(n, r.uCc - 12);
+      expect(cart.last - cart.first, `${n}.ª, cartílago`).toBeGreaterThan(8.8);
+      expect(cart.last - cart.first, `${n}.ª, cartílago`).toBeLessThan(9.2);
+      // la cara interna, a `pleuraComplex` de la pleura en los dos
+      expect(Math.abs(cart.first - bone.first), `${n}.ª`).toBeLessThanOrEqual(0.1);
+      // y sale de la pared: la piel y la grasa quedan por delante
+      const p = atNormal(tauOf(r.uCc - 12), cart.last + 0.1, z(n, r.uCc - 12));
+      expect(-torsoDepth(p, t), `${n}.ª, piel`).toBeGreaterThan(5);
+    }
+  });
+
+  it('pasa de uno a otro sin escalón en 10 mm, y las puntas libres de la 11.ª y la 12.ª no engruesan', () => {
+    const r = ribOf(scene, 5);
+    const h = (d: number) => ribHalfThicknessAt(r.uCc - d, r, cage);
+    expect(h(0)).toBe(cage.halfThickness);
+    expect(h(5)).toBeCloseTo(0.5 * (cage.halfThickness + cage.cartilageHalfThickness), 9);
+    expect(h(10)).toBeCloseTo(cage.cartilageHalfThickness, 9);
+    for (const n of [11, 12]) expect(ribHalfThicknessAt(ribOf(scene, n).uEnd, ribOf(scene, n), cage)).toBe(cage.halfThickness);
   });
 });
 

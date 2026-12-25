@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { KIDNEY, KIDNEY_NEAR_MARGIN_MM, KIDNEY_RADII, KIDNEY_REACH_MM, perirenalDistance } from '../anatomy/organs/kidney';
 import { spinousTipZ } from '../anatomy/organs/ribcage';
 import { STOMACH } from '../anatomy/organs/stomach';
-import { torsoDepth } from '../anatomy/primitives';
+import { Interface } from '../anatomy/interfaces';
+import { torsoDepth, torsoNormal } from '../anatomy/primitives';
 import { AnatomyScene, BASELINE_INSTANT } from '../anatomy/scene';
 import { Tissue } from '../anatomy/tissues';
 import { GAS_WINDOW, gasWindows } from '../app/gasBench';
@@ -61,6 +62,27 @@ describe('El estómago bajo la cúpula izquierda (decisión 43; Fidler y cols., 
     const [lo, hi] = STOMACH.params.wallMm.range!;
     expect(top - y).toBeGreaterThanOrEqual(lo - h);
     expect(top - y).toBeLessThanOrEqual(hi);
+  });
+
+  it('la cara de su gas mira a lo que lo recorta: contra el diafragma, la normal de la cúpula y no la del tórax (decisión 73)', () => {
+    let dome = 0;
+    let wall = 0;
+    for (const { m, t } of pts) {
+      if (t !== Tissue.Bowel) continue;
+      const c = scene.classify(m, BASELINE_INSTANT);
+      const f = c.interface === Interface.GasLumen ? scene.faceGradient(m, BASELINE_INSTANT) : null;
+      if (!f) continue;
+      const d = scene.faceGradient(m, BASELINE_INSTANT, 'dome')!.normal;
+      const w = torsoNormal(m, scene.torso);
+      const toDome = -(f.normal[0] * d[0] + f.normal[1] * d[1] + f.normal[2] * d[2]);
+      const toWall = f.normal[0] * w[0] + f.normal[1] * w[1] + f.normal[2] * w[2];
+      // hacia fuera del gas, unitaria y una de las dos
+      expect(Math.max(toDome, toWall)).toBeGreaterThan(0.9999);
+      if (toDome > toWall) dome++;
+      else wall++;
+    }
+    expect(dome).toBeGreaterThan(20);
+    expect(wall).toBeGreaterThan(20);
   });
 
   it('está a la izquierda, delante del bazo y bajo el diafragma: nada en la línea media ni detrás de la LAP', () => {

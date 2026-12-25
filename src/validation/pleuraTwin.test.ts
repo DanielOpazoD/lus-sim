@@ -53,14 +53,17 @@ function band(
 }
 
 describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)', () => {
-  it('la línea pleural satura ≥ 0,8 mm a 0–15° (la más brillante de la imagen) y se apaga a 30°', () => {
+  it('la línea pleural satura ≥ 0,8 mm (mediana) a 0–15° (la más brillante de la imagen) y se apaga a 30°', () => {
+    // decisión 69: la mediana, y no el mínimo, porque la rugosidad de la pleura cambia de un punto a otro; donde es más rugosa
+    // la línea sigue, más fina: nunca falta
     const widths = central.map((u) => {
       let w = 0;
       for (let r = full.D[u] - 3; r <= full.D[u] + 3; r += 0.02) if (greyAt(envAt(full, u, r), r, liver) >= 250) w += 0.02;
       return w;
     });
     // gemelo: 1,26–1,34 mm (1,24–1,30 antes de las capas de la decisión 62)
-    expect(Math.min(...widths)).toBeGreaterThanOrEqual(0.8);
+    expect(median(widths)).toBeGreaterThanOrEqual(0.8);
+    expect(Math.min(...widths)).toBeGreaterThan(0.3);
     const edge = [...Array(LINES).keys()].filter((u) => Math.abs(Math.abs(thetaOf(u)) - 30 * deg) < 0.4 * deg);
     for (const u of edge) {
       let pk = 0;
@@ -68,6 +71,33 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
       expect(pk).toBeLessThan(250);
     }
   });
+
+  it('la línea pleural varía a lo largo de la pleura sin subir de nivel (decisión 69): la media, a ±1,5 dB de la de rugosidad media', () => {
+    const peaks = (o: PleuraTwinOut) =>
+      hazeLines.map((u) => {
+        let m = 0;
+        for (let r = o.D[u] - 1; r <= o.D[u] + 1; r += 0.05) m = Math.max(m, envAt(o, u, r));
+        return m;
+      });
+    const db = (v: number[]) => 10 * Math.log10(v.reduce((a, x) => a + x * x, 0) / v.length);
+    const spread = (v: number[]) => {
+      const l = v.map((x) => 20 * Math.log10(x));
+      const m = l.reduce((a, x) => a + x, 0) / l.length;
+      return Math.sqrt(l.reduce((a, x) => a + (x - m) ** 2, 0) / l.length);
+    };
+    const levels: number[] = [];
+    const spreads: number[] = [];
+    // cinco pulmones: un solo pulmón ve cuatro o cinco celdas de rugosidad en la imagen
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const textured = peaks(seed === 1 ? full : simulatePleura({ edgeMm: -Infinity, seed }));
+      const even = peaks(simulatePleura({ edgeMm: -Infinity, seed, evenPleura: true }));
+      levels.push(db(textured) - db(even));
+      spreads.push(spread(textured) - spread(even));
+    }
+    const mean = (v: number[]) => v.reduce((a, x) => a + x, 0) / v.length;
+    expect(Math.abs(mean(levels)), levels.join(' ')).toBeLessThan(1.5);
+    expect(mean(spreads), spreads.join(' ')).toBeGreaterThan(1);
+  }, 600_000);
 
   it('neblina bajo la pleura: mediana 0,35–0,9 del hígado en [D + 2, 2D − 2] y más oscura en el intervalo siguiente', () => {
     const grey = (u: number, r: number) => greyAt(envAt(full, u, r), r, liver);

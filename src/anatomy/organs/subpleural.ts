@@ -129,7 +129,7 @@ const TP = SUBPLEURAL_TRAPS.params;
 /** Primer téxel de la tabla de la aireación subpleural en la textura de escena: tras la rejilla del volumen del corazón. */
 export const SUBPLEURAL_TABLE_BASE = HEART_VOL_BASE + HEART_VOL_TEXELS;
 /**
- * Un téxel por nodo de la rejilla, (fracción de gas, 0, 0, 0), y uno más de resumen, (la menor fracción de gas del pulmón, 0, 0,
+ * Un téxel por nodo de la rejilla, (fracción de gas, la de las zonas respetadas de la fibrosis, 0, 0), y uno más de resumen, (la menor fracción de gas del pulmón, 0, 0,
  * 0): con ella la pasada B decide con una sola lectura si en el pulmón puede haber alguna trampa abierta.
  */
 export const SUBPLEURAL_TABLE_TEXELS = SUBPLEURAL_NODES + 1;
@@ -147,6 +147,7 @@ export function subpleuralTable(lung: LungAeration | undefined): Float32Array {
   let min = Infinity;
   for (let i = 0; i < SUBPLEURAL_NODES; i++) {
     t[i * 4] = lung ? lung.gas[i] : normal;
+    t[i * 4 + 1] = lung?.spared ? lung.spared[i] : t[i * 4];
     min = Math.min(min, t[i * 4]);
   }
   t[SUBPLEURAL_NODES * 4] = min;
@@ -158,7 +159,8 @@ const G = SUBPLEURAL_GRID;
 
 /**
  * Gemelo GLSL (en la pasada B y en la consulta de puntos): usa `sceneTexel`. `subpleuralQuad` lee los cuatro nodos una vez; las
- * trampas vecinas de una línea se deciden con ellos (`quadGas`, prolongado), como en TS.
+ * trampas vecinas de una línea se deciden con ellos (`quadGas`, prolongado), como en TS. Con fibrosis, repartidos entre las
+ * zonas respetadas y las retraídas (`lungFillTexel`, w; `sparedQuad`).
  */
 export const SUBPLEURAL_GLSL = /* glsl */ `
 #define SP_BASE ${SUBPLEURAL_TABLE_BASE}
@@ -176,7 +178,9 @@ SpQuad subpleuralQuad(float u, float z) {
   int k = SP_BASE + i * SP_NU + j;
   SpQuad q;
   q.corner = vec2(SP_GRID.x + float(j) * SP_GRID.y, SP_GRID.z + float(i) * SP_GRID.w);
-  q.g = vec4(sceneTexel(k).x, sceneTexel(k + 1).x, sceneTexel(k + SP_NU).x, sceneTexel(k + SP_NU + 1).x);
+  float s = LF_MAX_ROUGH > 0.0 ? lungFillTexel(u, z).w : 0.0;
+  vec2 w = vec2(1.0 - s, s);
+  q.g = vec4(dot(sceneTexel(k).xy, w), dot(sceneTexel(k + 1).xy, w), dot(sceneTexel(k + SP_NU).xy, w), dot(sceneTexel(k + SP_NU + 1).xy, w));
   return q;
 }
 float quadGas(SpQuad q, float u, float z) {

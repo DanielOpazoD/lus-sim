@@ -1,7 +1,8 @@
 # Decisiones de diseño
 
 Formato (práctica de EchoTwin y VExUS): entrada numerada, nunca renumerada; una decisión superada se
-marca `[Estado: superada por N]` dentro de su propio título. Cada entrada lleva la medición o la
+marca `[Estado: superada por N]` dentro de su propio título, y si solo lo está en parte,
+`[Estado: sustituida en parte por N]`, con una nota al principio que dice qué. Cada entrada lleva la medición o la
 observación que la motivó y sigue la plantilla de `CONTRIBUTING.md`. Referencias: «guía» =
 `docs/GUIDE.md`; «base» = `docs/KNOWLEDGE.md`. `docs/DECISIONS_INDEX.md` se genera con
 `npm run docs:index`.
@@ -4452,7 +4453,10 @@ calibres de adultos sanos y la ausencia de un umbral validado para la vena espl�
   las fuentes: aplicado.
 - `npm run check`, la e2e con SwiftShader y el CI de la PR.
 
-## 47. Sin las tarjetas de los puntos BLUE: la sonda se explora libre sobre el tórax
+## 47. Sin las tarjetas de los puntos BLUE: la sonda se explora libre sobre el tórax [Estado: sustituida en parte por 59]
+
+**Sustituida en parte por la 59 (2026-12-24).** Las tarjetas de los puntos no vuelven, pero tocar una zona del examen lleva allí la
+sonda. La 57 ya había devuelto la referencia sobre la piel.
 
 **Fecha.** 2026-10-04.
 
@@ -4478,7 +4482,12 @@ arrastre, y comprueban la pose del cuadro mostrado en lugar de la tarjeta resalt
 **Verificación.** `npm run check`; la e2e de la adquisición, el humo y el navegador 3D con SwiftShader; ninguna referencia a las
 tarjetas queda en `src/` ni en `index.html`.
 
-## 48. Los brazos arriba en el maniquí y la sonda hasta la fosa supraclavicular, por encima del vértice
+## 48. Los brazos arriba en el maniquí y la sonda hasta la fosa supraclavicular, por encima del vértice [Estado: sustituida en parte por 60]
+
+**Sustituida en parte por la 60 (2026-12-24).** El maniquí con cabeza y manos (`humanTorso.ts`, `thoraxAppearance.test.ts`) ya no existe,
+y en el tórax 3D la axila acaba donde empieza el brazo que se ve: z 194 mm en la línea axilar anterior, 130 en la media y 93 en la
+posterior. Siguen vigentes el tope de 225 mm del motor, que vale arrastrando sobre la imagen y con el teclado, la celda de la fosa
+supraclavicular y que la anatomía no cambia con los brazos arriba.
 
 **Fecha.** 2026-10-04.
 
@@ -4935,7 +4944,12 @@ número de los confluentes por sus máximos (fallan sus pruebas
 sintéticas); una mutación de la GLSL sola (κ con π, sin `lungSlideMm`, la reirradiación sin el hash) la atrapan las expresiones
 de `bLines.test.ts` y la equivalencia de la e2e.
 
-## 52. Los protocolos de insuficiencia cardiaca con un mando hemodinámico: de la presión de llenado al agua, a la aireación y al puntaje medido
+## 52. Los protocolos de insuficiencia cardiaca con un mando hemodinámico: de la presión de llenado al agua, a la aireación y al puntaje medido [Estado: sustituida en parte por 59, 63, 64 y 65]
+
+**Sustituida en parte.** Por la 65: la ley postural (de un término a tres, con `gravityTransmission` de 1 a 0,45), la τ de bajada (de 180 a
+500 min) y las cifras de la calibración. Por la 63 y la 64: el modelo ya tiene derrame, y el examen lo lee en la imagen. Por la 59: el
+panel es el cajón «Docente» de Ajustes, y «Medir aquí» se llama «Medir zona». Siguen vigentes la cadena de la presión al agua, las
+bisagras, la τ de subida y las reglas de los protocolos.
 
 **Fecha.** 2026-10-05.
 
@@ -5254,7 +5268,24 @@ nuevo con «Borrar medidas». Un clip con la ganancia saturada no se puede conta
 espacio y la línea son los de la parrilla; las fronteras siguen la costilla, la clavícula y la axilar anterior; los puntos BLUE, la
 espalda, el esternón y el abdomen. `exam.test.ts`: tres espacios de D4, repetir y el clip ilegible. `heartFailureModel.test.ts`: «Medir aquí» acepta el centro de las 8 zonas y rechaza el esternón y el abdomen.
 
-## 57. Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre
+## 57. Las zonas del protocolo se ven sobre la piel y la ubicación se lee siempre [Estado: sustituida en parte por 59 y 60]
+
+**Sustituida en parte por la 59 y la 60 (2026-12-24).** Tocar una zona ya lleva la sonda: proponerla, no. Han cambiado el encuadre, la
+disposición de los mandos y dónde se ocultan las zonas (menú «Capas»). Siguen vigentes las zonas dibujadas con el criterio de la
+medida, la ubicación escrita con palabras y que nombrar el órgano o el hallazgo es tarea del alumno.
+
+**Enmienda (2026-12-25): proponer una zona no mueve nada, tampoco la cámara.** Tras medir D6, la cámara giraba al frente para enseñar I1, la
+siguiente, y la sonda, que seguía en la espalda, dejaba de verse. Sustituye a «Proponerla gira la cámara», más abajo, y a la frase
+equivalente de la 58:
+
+- Proponer una zona solo la resalta, en la cuadrícula y en el cuerpo si está a la vista. La cámara y la sonda van a ella cuando se pide: al
+  tocar la zona o con «Ir a…».
+- En la cuadrícula, la marca fuerte (`aria-current="location"`) es la zona donde está la sonda, la misma que dice «Medir zona…». La propuesta
+  lleva un borde discontinuo (`data-next`) y «siguiente» en su nombre accesible.
+- Al cambiar de paciente la sonda vuelve a su punto de partida; si no se ve desde la vista de ese momento, la cámara va con ella. Una zona
+  tocada con la imagen congelada espera a reanudar, pero solo si sigue el mismo paciente.
+- `ThoraxNavigator.goTo` dice si pudo. Si el cuerpo no ha llegado, o el tórax perdió su contexto o falló, el examen lleva la sonda; y si se
+  cae a mitad de camino, la sonda acaba donde iba.
 
 **Fecha.** 2026-12-24.
 
@@ -5291,7 +5322,11 @@ zonas no participan en la selección de la piel. El chunk del tórax pasa de 540
 encuadre abarca toda la piel explorable a cualquier proporción; los textos de la ventana. `e2e/navegacion3d.spec.ts`: el rótulo y la
 zona activa coinciden en tres zonas y «Zonas» las oculta. `e2e/humanNavigator.spec.ts`: el tórax entero cabe en el teléfono.
 
-## 58. Pacientes que se eligen: una causa y una ficha, con el examen al lado de la imagen
+## 58. Pacientes que se eligen: una causa y una ficha, con el examen al lado de la imagen [Estado: sustituida en parte por 59, 65 y 66]
+
+**Sustituida en parte.** Por la 59: el panel del examen, «Ficha», «Respuesta» y «Medir aquí», y las 8 zonas del comienzo, que son 12. Por la
+65: la calibración del paciente 2 (PCWP 26,5 en vez de 26), sus sumas, «El caso vale sentado» y la ausencia de derrame. Por la enmienda de la
+57: que el tórax gire para enseñar la zona siguiente. La 66 añade dos pacientes. Siguen vigentes que un caso es una causa y nunca un número de líneas B, y cómo se carga y se restablece.
 
 **Fecha.** 2026-12-24.
 
@@ -5338,3 +5373,459 @@ en el centro de cada zona salen positivas las cuatro inferiores (dos por lado: d
 el estado. `exam.test.ts`: el agua en equilibrio al empezar, el orden de las zonas, congelado, fuera de zona, ilegible y restablecer,
 también acostado. `heartBake.test.ts`: cambiar de paciente a mitad del horneado. `e2e/paciente.spec.ts`: de la elección a la medida,
 sin tapar el tórax ni la barra del equipo, y restablecer conserva el caso; lo que se ve en seis pantallas, de 390 × 664 a 1280 × 720.
+
+## 59. Interfaz nueva: un carril, la imagen y una barra; el examen termina en una conclusión
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** O4/O5, a pedido del autor: la interfaz seguía siendo primitiva y la navegación, poco intuitiva. Medido a 1440 × 900 con
+el examen abierto: 33 mandos a la vista, 27 botones con borde y la imagen en el 37 % de la pantalla. En el teléfono, el tórax y el
+examen se turnaban, y con B + M congelado «Reanudar» quedaba fuera de la pantalla. El recorrido del alumno no terminaba: la tarea
+pedía decidir la causa y no había dónde responder, y «Respuesta» se abría sin haber medido nada.
+
+**Opciones.** (a) Retocar la interfaz de tres columnas: el sector se ajusta al ancho, y la tercera columna es justo lo que se lo quita.
+(b) Copiar la de VExUS con sus pestañas y pasos: arrastra funciones que aquí no existen (Doppler, cuatro ventanas). (c) Rehacerla con
+el lenguaje de VExUS y EchoTwin (carril claro, imagen a sangre, un solo botón relleno en el carril) alrededor de lo que hace quien
+aprende: elegir, mover, medir y concluir.
+
+**Decisión.** (c).
+
+- **Disposición.** A la izquierda, un carril blanco: marca, paciente, signos vitales, tórax y examen. Lo demás es la imagen, con una
+  barra debajo. El carril mide 320, 346, 388 o 420 px, por escalones enteros: con un ancho fraccionario la imagen empezaba a medio
+  píxel. En vertical, la imagen arriba y debajo la barra, el tórax y el examen; todo a la vista sin desplazar la página, de 260 × 560 a
+  1920 × 1080. Por debajo de 480 × 280 en horizontal o de 260 × 460 en vertical, la página se desplaza.
+- **Paciente.** Un selector propio (`listbox`) con nombre, edad y motivo. Al elegir se abre su «Historia», que nunca nombra el
+  diagnóstico. El examen empieza con el protocolo de 12 zonas (`lus12`), y no con las 8 de la 58.
+- **Tocar una zona lleva allí la sonda.** Sustituye esa parte de las decisiones 47 y 57 («enseñan a pulsar, no a explorar»). La sonda
+  queda en el centro de la zona y el alumno busca desde ahí el peor espacio. Tras medir, la zona siguiente solo se propone: nada mueve
+  la sonda sin un toque. Las zonas posteriores sientan al paciente, y se dice. Tocada con la imagen congelada, la zona espera: la sonda
+  va al reanudar. «Medir zona» espera a que la sonda llegue; antes se medía la zona que dejaba.
+- **La lectura, sobre la imagen.** «Medir zona» deja una tarjeta con el grado, el hallazgo y el detalle; fuera de zona o con la imagen
+  congelada, lo dice en el mismo sitio. El grado es el de ese espacio; si la zona ya tenía uno peor, se dice que no baja. Cada tarjeta
+  lleva la condición con la que es cierta y se retira cuando deja de cumplirse; también con su botón o con Escape.
+- **Sin imagen no hay grado.** Con la GPU perdida o con la sonda al aire (acoplamiento medio menor de 0,15), «Medir zona» lo dice y no
+  apunta nada: el detector no ve líneas B y daba un 0, «sin patrón intersticial», en un pulmón con edema. El umbral se midió en el
+  paciente 2: apoyada e inclinada hasta 40° no baja de 0,33; separada, el grado se conserva hasta 3 mm (0,10) y es 0 desde 3,75 mm
+  (0,02).
+- **«Concluir» sustituye a «Respuesta».** Se activa con la primera zona medida. Hace la pregunta del caso y, solo tras «Comprobar»,
+  enseña el diagnóstico, qué lo sostiene, lo medido frente a lo esperado en cada zona y los límites del modelo. La suma LUS (0–36) sale
+  solo con las 12 zonas.
+- **Barra.** 2D | M, Profundidad y Ganancia directas, Distancia, Ajustes y Congelar. El foco y el rango dinámico están en Ajustes. Al
+  congelar, el cine ocupa el sitio de los deslizadores y se reproduce a la velocidad de la adquisición (tecla P). La línea M se
+  arrastra sobre la imagen o se coloca con un toque.
+- **Cajones.** Ajustes no es modal: encoge la imagen en vez de taparla. En vertical, la historia, la conclusión y la ayuda sí lo son: lo
+  de detrás queda inerte y las teclas no llegan a la sonda. En los demás queda inerte solo lo que el cajón tapa, y las teclas de leer
+  (flechas, Espacio, Inicio y Fin) son del cajón. De quién es cada tecla lo decide una sola función, `keyTaken`
+  (`src/ui/keyboardShortcuts.ts`). Un Escape cierra una sola cosa. Los mandos del docente (52 y 58) son un segundo nivel de Ajustes, con
+  las mismas funciones, y allí está también la exportación de datos del cuadro.
+- **Imagen.** Tres renglones de datos fuera de lo insonado; la regla, fija a la derecha y escalada con la densidad de la pantalla (medía
+  5,5 px en Retina), es la misma en B y en M.
+- **Primera vez.** Tres pistas que se cierran y no vuelven. Si el navegador no deja guardar, salen cada vez y se registra.
+- **Lo que no llega se dice.** Si el examen no se descarga, el carril lo dice y ofrece «Reintentar»; el docente, los ajustes y el informe
+  técnico avisan con un cartel; sin el tórax, tocar una zona lleva la sonda igual.
+- **Objetivos táctiles.** 40 px de alto como mínimo. La excepción en ancho es cerrar una tarjeta, 32 × 40, para no quitarle texto en el
+  teléfono: cumple el mínimo de 24 × 24 de WCAG 2.2 (2.5.8, AA), no el de 44 × 44 (2.5.5, AAA).
+- **Nombre.** La aplicación se presenta como «LUS LAB»; el repositorio y el paquete siguen siendo lus-sim.
+
+Desaparecen el diálogo de ajustes y su consola, el panel del examen con su plegado y el botón «Ficha», las ventanas de profundidad,
+ganancia y foco con «Listo», «Mostrar / Ocultar tórax», «Respuesta», «Borrar medidas» (lo hace «Repetir examen»), «Nueva franja»,
+«Colocar línea», el ajuste fino de M y el pie de página.
+
+**Consecuencias.** La hoja de estilos se parte en dos: la de la entrada, con un límite de 20 kB, y `src/ui/sheets.css`, que llega con el
+examen, justo tras la primera imagen: no ahorra descarga, solo la saca de la entrada. El examen, los ajustes, los mandos del docente y
+las pistas son chunks diferidos. Por sí sola, la interfaz bajó la entrada de 332,8 a 330,6 kB y subió el total de 1066,6 a 1074,3; las
+cifras vigentes del bundle están en `tools/ci/bundle-budget.ts`. Quien use el ratón o el dedo sobre una tarjeta no mueve la sonda. El
+examen, su puntaje de 12 zonas y la lectura de cada una son de `src/app/exam.ts` y `src/lus/protocols.ts`; lo que el examen sabe leer,
+además de líneas B, es la decisión 64.
+
+**Verificación.** `e2e/paciente.spec.ts`: el recorrido con el teclado, las 12 zonas, la conclusión y la suma; y en catorce tamaños y
+cinco estados (en vivo, con los ajustes, con una medida, en M y congelada) que nada se sale, se pisa ni se corta, que los botones miden
+40 px de alto o más, que los datos no caen sobre lo insonado y que un cajón no deja al alcance del teclado lo que tapa. Se comprobó con
+tres mutaciones (barra desplazada, datos sobre el sector, nombre del paciente estrecho) y las detecta. También la GPU perdida, la sonda
+al aire, las tarjetas que caducan, lo que no se descarga, el foco, las teclas y el dedo (Chromium con toques emulados).
+`uiInput.test.ts`: un gesto que empieza en una tarjeta no captura el puntero. `cineInput.test.ts`: la reproducción. **Sin comprobar**:
+dedos y lector de pantalla en un teléfono real; Safari y Firefox; los colores forzados, solo emulados en Chromium.
+
+**Enmienda (2026-12-25): conclusión, lectura y carga.**
+
+- **El porqué de la respuesta.** Al fallar, bajo el veredicto va «Por qué no es <lo elegido>», entero. Al acertar, las demás opciones quedan
+  plegadas en «Por qué no las otras». El veredicto separa «No es lo más probable» de «Lo más probable: …»: juntos se leían como una sola
+  frase.
+- **Acertar no es haberlo visto.** Se sigue pudiendo concluir con una zona: impedirlo no enseña nada. Pero cada caso
+  dice qué hay que haber medido para afirmar su diagnóstico (`ClinicalCase.proof`: las 12 zonas en el sano, dos zonas positivas por lado en el
+  edema y la fibrosis, el pulmón sin aire en la neumonía). Sin eso el veredicto es «Correcto, pero aún no lo puedes afirmar», sigue «Qué
+  falta ver», con las zonas donde buscarlo, y no se cuenta «1 de 1 con el grado esperado»: una zona sana no apoya una neumonía. Antes, medir
+  solo D1 y elegir la opción correcta se felicitaba igual.
+- **Lo esperado es el peor espacio de la zona**, y la tabla dice también lo que da su centro cuando se queda corto (enmienda de la 66).
+- **El umbral de acoplamiento (`MIN_COUPLING`, 0,15) se queda.** El detector ya no da un grado falso con la sonda al aire, pero se equivoca de
+  causa: desde 4 mm lee «casi negra: sube la ganancia»; a 3,5 mm, «hay hueso delante» o un grado 1 con 3 líneas en vez de 7. Medido en los
+  pacientes 1 a 3: apoyada, girada o inclinada hasta 40°, el acoplamiento no baja de 0,33; separada 2 mm, 0,65; 3 mm, 0,10; 4 mm, 0.
+- **El panel del docente** dice la postura del equilibrio (`HeartFailureModel.targetPosition`) y el derrame de cada lado; `effusionMl()` devuelve
+  también el de un paciente sin mando aplicado (antes, null). «Pulmón normal» pasa a «Agua normal»: solo quita el agua, no la lesión.
+- **Los cortes de congestión son de la insuficiencia cardiaca.** Con una neumonía o una fibrosis, el panel decía «PCWP por encima de la bisagra»
+  y «riesgo de reingreso», y Imanishi 2023 excluyó precisamente esos enfermos. Sin el mando de un corazón que falla se callan esas banderas
+  y las bandas («moderada», «grave»), y se dice por qué; las del síndrome intersticial, que no son de una causa, se quedan. Los cortes no
+  cambian.
+
+## 60. Un cuerpo realista en el tórax 3D y una navegación de tocar, arrastrar y girar
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** O4/O5, a pedido del autor: el panel 3D debía ser mucho más realista y más fácil de manejar. El maniquí era procedural, de
+superficies lisas; mover la sonda pedía elegir antes un modo, y los mandos ocupaban varias filas de botones.
+
+**Opciones.** (a) Mejorar el maniquí por funciones: la parrilla y los órganos seguirían pareciendo esquemas. (b) Un cuerpo ajeno entero:
+sus costillas no caen donde las del modelo, y la sonda se apoyaría en un espacio y la imagen mostraría otro. (c) Huesos y órganos de
+datos abiertos, deformados hasta la parrilla del modelo, con la piel esculpida sobre su elipse.
+
+**Decisión.** (c).
+
+- **El cuerpo es un binario propio** (`torax.bin`, 746,0 kB y 188 731 triángulos, en `src/ui/thorax/assets/`) que hace
+  `tools/thorax/build.ts` y sale igual byte a byte. Costillas, esternón y vértebras de BodyParts3D; pulmones, corazón, hígado y bazo de
+  TotalSegmentator (caso s0028); los dos CC BY 4.0, citados con sus autores en el menú «Capas» y en `docs/PROVENANCE.md`. Los datos
+  de origen no están en el repositorio.
+- **Lo que se ve está donde explora la sonda.** Las costillas 2.ª a 12.ª quedan a 0,75 mm de media de las del modelo (máximo, 3,37), y
+  el centro de cada espacio intercostal, a 0,55 (máximo, 2,11). La piel es la elipse del modelo más una altura. Nada de esto entra en la
+  imagen. Junto al reborde costal los cartílagos se funden, como en el cuerpo, y el modelo los deja separados.
+- **Los límites que se exploran.** El borde del pulmón dibujado cae a menos de 5 mm del que ve la sonda (delante a la izquierda, a menos
+  de 15, por la incisura cardiaca). El hígado llega hasta la base del pulmón. El bazo, que en el caso de origen queda unos 4 cm alto, se
+  baja 2: dentro del del modelo y tras las costillas 9.ª a 11.ª, sin asomar de la parrilla.
+- **Tres maneras de verlo**, en un menú: «Piel», «Ventana» (la de entrada: costillas y pulmón bajo la sonda) y «Transparente»; y cuatro
+  vistas: Frente, Derecho, Izquierdo y Espalda.
+- **Sin modos para mover.** Tocar la piel lleva la sonda (unos 0,4 s); arrastrarla la deja bajo el dedo; arrastrar fuera gira el
+  cuerpo; la rueda o dos dedos acercan. La cámara sigue a la sonda, también con el teclado. Un dial la gira en el sentido de su aguja;
+  mover 5 mm, bascular, inclinar y presionar están plegados en «Ajuste fino». La postura se cambia junto al modelo. Congelado, la sonda
+  no se mueve y se dice por qué.
+- **Las zonas del protocolo**, pintadas en la piel con el criterio de «Medir zona», llevan su grado con color y número. Al ir a una se
+  llega a su centro; si lo tapa el brazo, al espacio libre más cercano. Al ir a una posterior se mira de espaldas.
+- **Lo que se haga a mitad de camino vale para el destino.** Medir, congelar o tocar otro mando hace llegar antes a la sonda. Lo que
+  otro cambie por el camino (la presión, la inclinación) se respeta.
+- **Si el cuerpo no carga**, se dice, queda uno simple con el que la sonda se mueve igual, y se puede reintentar.
+- **Cambia la decisión 48.** Por la axila, en el tórax 3D ya no se llega a z 225 mm, sino a 194 en la línea axilar anterior, 130 en la
+  media y 93 en la posterior, donde empieza el brazo levantado que se ve. Por delante y por detrás sigue en 225. **Quedan así fuera del
+  alcance del ratón ocho celdas del requisito de `docs/MISSION.md`**, cuatro por lado: el 1.er espacio en la axilar media y los tres
+  primeros en la axilar posterior. A ellas se llega arrastrando sobre la imagen o con el teclado, que conservan el alcance de la 48. El
+  tope es una medida de la piel esculpida, no de una fuente: **conviene que lo revise un clínico**.
+- Sustituye el maniquí de la decisión 25 y los mandos de la 23 y la 57.
+
+**Consecuencias.** El chunk del tórax pasa a 620,4 kB (límite, 640) y el binario tiene su propio límite, 800. Todo se pide después de la
+primera imagen; el JS inicial no cambia por esto. Las decisiones anteriores nombran `humanTorso.ts` y `thoraxAppearance.test.ts`, que ya
+no existen: son historia y se quedan como están. **El binario depende de las costillas, del borde del pulmón y del bazo del motor**: si
+cambian, `thoraxBody.test.ts` falla y hay que rehacerlo con los datos de origen (`docs/PROVENANCE.md`).
+
+**Verificación.** `thoraxBody.test.ts`, sobre el binario publicado: los once espacios de cada lado en las siete líneas (número, sitio a
+menos de 4 mm y anchura), los límites de pulmón, hígado y bazo, la ida y vuelta entre piel y modelo a menos de 1 mm, y ningún hueso ni
+órgano fuera de la piel. `thoraxZones.test.ts`, `thoraxCamera.test.ts`, `thoraxInput.test.ts` y `thoraxGeometry.test.ts`.
+`e2e/navegacion3d.spec.ts`: el contacto queda a menos de 3 px de donde se toca o se suelta. `e2e/humanNavigator.spec.ts`: el presupuesto
+por cuadro, ningún cuadro en reposo, el teléfono y el cuerpo de reserva. `coverage.test.ts` mide el alcance del motor, no el del ratón
+sobre el cuerpo: sigue en 138 de 140 celdas y no ve las ocho de arriba.
+
+## 61. Las líneas B son continuas de la pleura al fondo
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** Con la reirradiación de la decisión 51 cada línea B salía cortada en eslabones a lo largo del haz, como una escalera de
+trazos, y el pulmón blanco era un moteado uniforme. En los clips la línea es continua y su brillo no cambia con el paso del moteado.
+
+**Opciones.** (a) Suavizar la imagen en profundidad después de formarla: borra también el moteado de la pared y es un retoque, no física.
+(b) Alargar la correlación de toda la señal de la trampa: quedan trazos más largos, pero sigue cortándose donde la envolvente pasa por
+cero. (c) Repartir la energía de la trampa entre un tono de amplitud constante (la resonancia en una banda estrecha), una parte que
+cambia despacio y un resto con el grano del moteado.
+
+**Decisión.** (c). El tono lleva 0,65 de la energía y el grano, 0,12; la parte lenta cambia cada 24 mm. El campo difuso de la inundación
+alveolar lleva también una parte lenta (0,25), que da al pulmón blanco un veteado radial tenue. El gemelo en TS vive en
+`src/ultrasound/bLineTraps.ts`, aparte de `src/ultrasound/bLines.ts`, para no viajar en la entrada del bundle. Los valores vigentes y su
+rango están en `docs/APPROXIMATIONS.md`, «Líneas B».
+
+**Consecuencias.** Las ganancias de la pasada B se recalibraron con el gemelo B → C → D para que el nivel de las líneas no cambiara. El
+detector cuenta lo mismo que antes con cada nivel de aire. Ninguno de los repartos tiene cifra publicada: son estimaciones, a la espera
+de clips con líneas B en el banco.
+
+**Verificación.** `bLines.test.ts`: la energía media de la reirradiación, sus tres partes y la equivalencia entre la GLSL y el gemelo.
+`bLinesTwin.test.ts`: las metas de recuento y de cobertura de la decisión 51 sobre la imagen del gemelo. `e2e/lineasB.spec.ts`: lo mismo
+en la GPU.
+
+## 62. La consolidación, el derrame y la fibrosis como estado físico del paciente
+
+**Fecha.** 2026-12-24.
+
+**Contexto.** El motor solo conocía el gas subpleural: podía dar un pulmón normal o uno con agua. Hacían falta la neumonía, el derrame y
+la enfermedad intersticial, y sin dibujar sus signos (guía §5).
+
+**Opciones.** (a) Texturas o clips superpuestos con cada signo: prohibido por la guía. (b) Calcular la superficie del aire dentro de la
+pasada B: el programa crecía y la GPU de Apple (M4, ANGLE sobre Metal) dejaba muestras al azar sin ningún error. (c) Describir la lesión
+como datos del paciente, hornear su geometría en la CPU y que la pasada A0 publique qué superficie ve cada línea.
+
+**Decisión.** (c).
+
+- `patient.lesions` (`src/physiology/lungLesions.ts`) guarda consolidaciones, mililitros de líquido por lado y regiones fibrosas. Solo
+  datos. La escena compone su gas con el del agua (`composeAeration`): el modelo hemodinámico no las borra.
+- La CPU hornea una tabla fina del pulmón (2,5 mm) y los segmentos de los bronquios en la textura de escena, sin ningún uniform nuevo.
+  Va en un chunk diferido, `lungFillBake`, que se pide con el primer paciente que trae una lesión.
+- A0 publica qué superficie de aire ve cada línea: la pleura, el pulmón bajo el líquido o la frontera en jirones
+  (`src/ultrasound/lungSurface.ts`). La frontera no tiene imagen especular: sin líneas A, y con haces que nacen de sus focos.
+- La consolidación lleva su broncograma aéreo (`src/anatomy/organs/bronchogram.ts`), que avanza con la inspiración, la cisura que la
+  corta y un halo de pulmón con menos gas, que da líneas B alrededor.
+- El líquido busca su nivel a partir del volumen pedido, con la gravedad de la postura, y llena el seno costofrénico y el espacio
+  subpulmonar (63). Lo calibrado es la separación de las pleuras en la base, no el volumen que resulta.
+- La fibrosis tiene su propio gas, independiente de la postura y del agua, con zonas respetadas y la línea pleural perdida a tramos.
+
+**Consecuencias.** La pasada B no admite más código sin quitar otro. Lo que estas lesiones no tienen (tabiques en el derrame, panal en
+la fibrosis, broncograma líquido) está en `docs/LIMITATIONS.md`, y lo estimado, en `docs/APPROXIMATIONS.md`. La consolidación de una
+neumonía y la de otra causa se verían igual: el modelo describe el pulmón, no la causa.
+
+**Verificación.** `lungLesions.test.ts`: sin lesiones, la anatomía de siempre en todo el tórax; el agua no borra las lesiones; la
+frontera en escalones de 5–12 mm; el broncograma respeta la franja bajo la pleura y avanza al inspirar; el volumen del derrame frente a
+la regla de Balik; la fibrosis, igual sentado y acostado. `e2e/lesiones.spec.ts`: el mismo cuadro repetido sale bit a bit igual, quitar
+la lesión devuelve la imagen de antes, los gemelos coinciden con la GPU y el chunk solo se pide con una lesión. **Sin comprobar**: la
+repetición bit a bit en una GPU que no sea de Apple.
+
+**Enmienda (2026-12-25).**
+
+- **El código de las lesiones se carga antes de poner al paciente** (`ExamRail.choose`). Si falla, se dice, sigue el paciente anterior y al
+  volver a elegirlo se pide otra vez, con una petición por intento. Antes se veía un pulmón sano hasta que llegaba, y si la descarga fallaba
+  no se volvía a pedir hasta recargar la página.
+- **El líquido de la escena ocupa entre un 28 y un 40 % menos que los mililitros pedidos** (`docs/APPROXIMATIONS.md`): los mililitros son el
+  volumen clínico que da la separación de la regla de Balik.
+
+## 63. El derrame: sinusoide en milímetros, pulmón comprimido y una sola vertical
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Medido sobre la 62: la inspiración escalaba el espesor del líquido, y con 16 mm de descenso del diafragma la pleura visceral
+se movía 1,1–1,6 mm, cuando en modo M se ven varios. El pulmón bajo un derrame grande seguía lleno de aire. Y el agua del pulmón y el
+líquido usaban inclinaciones distintas para el mismo paciente sentado: el líquido asomaba por delante, donde a 45° no llega.
+
+**Opciones.** Para la sinusoide: (a) un porcentaje mayor del espesor, que con mucho líquido la exagera y con poco la borra; (b) una
+excursión en milímetros, que no depende de cuánto líquido haya. Para la postura: (a) dos inclinaciones, cada una con su ajuste; (b) una
+sola para todo lo que cae por la gravedad.
+
+**Decisión.** Las (b).
+
+- La excursión se **resta**: 0,5 mm por milímetro de diafragma, 8 mm en una respiración normal, con mucho líquido o con poco. Una capa
+  fina desaparece al inspirar.
+- Un derrame de más de unos 550 mL por lado deja sin aire el pulmón sumergido, también en la base: la lengua que flota en el líquido.
+  Aparece poco a poco entre 400 y 700 mL. Es una estimación propia: no se encontró un umbral publicado.
+- `src/physiology/posture.ts` da la única vertical del cuerpo (45° sentado, 75° acostado) al agua del pulmón y al líquido. Sentado, el
+  líquido ya no rodea el tórax por igual: es más grueso detrás.
+- El paso del seno a la capa es redondeado, sin la esquina que se veía como una arista.
+
+**Consecuencias.** El derrame del paciente 2 (350 y 170 mL) no comprime el pulmón. El horneado tarda de 5 a 27 ms; con la máquina muy
+cargada se midieron 73. Por eso el derrame que sigue al mando hemodinámico (65) se reescribe solo cuando cambia 20 mL. El nivel se
+calcula en espiración: al inspirar la capa se adelgaza sin repartir el volumen.
+
+**Verificación.** `lungLesions.test.ts`: la visceral se acerca los mismos milímetros con mucho líquido o con poco, la capa fina
+desaparece, la lengua crece con el volumen y no existe por debajo del umbral, y el seno pasa a la capa sin esquina.
+`e2e/lesiones.spec.ts`: el derrame en la GPU.
+
+## 64. El examen lee la consolidación, el derrame y la pleura en la señal
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** El examen solo contaba líneas B. Una neumonía daba 0 o un número sin sentido, y un cuadro de hueso daba 0, como un pulmón
+sano.
+
+**Opciones.** (a) Leer la lesión del estado del paciente: rompe la regla de que todo lo que se mide sale de la imagen, y daría grado 3
+con la sonda mal puesta. (b) Un umbral de brillo fijo: cambia con la ganancia. (c) Clasificar cada línea del cuadro comparándola con la
+pared de ese mismo cuadro.
+
+**Decisión.** (c).
+
+- `src/measure/lungSolid.ts` clasifica cada línea del cuadro polar: aire, tejido, líquido o dudoso. Nunca lee el estado del paciente.
+- **Consolidación**: tejido de 15 mm o más **y** aire dentro o un borde profundo quebrado. Sin esos signos la lectura es «Tejido:
+  ¿pulmón o hígado?» (o bazo, a la izquierda). Da grado 3.
+- **Derrame**: banda negra de 4 mm o más entre dos líneas. Se anota y no puntúa. **Pleura irregular**: suma de roturas de 0,8 a 5 mm;
+  no se informa si hay derrame. Una rotura bajo la sombra de otro hueso (la punta de la escápula) no cuenta.
+- **Lo que no se pudo leer no es un 0.** `SiteObservation.unread` dice por qué: demasiado brillante, demasiado oscuro, sin pleura a la
+  vista, tejido sin aire o sonda muy inclinada. El conteo es NaN, y la zona, «no evaluable» o parcial.
+- Con más de 0,3 rad (17°) de inclinación, si parece tejido se pide enderezar la sonda: con el haz oblicuo la pleura deja de ser un
+  espejo y la neblina lo imita.
+- Trabaja en dB, sin el techo de la pantalla y con el suelo a 28 dB bajo la pared: subir o bajar la ganancia no cambia la lectura.
+- El grado sale de lo leído: 3, consolidación; 2, líneas B en más de la mitad de la pleura; 1, tres o más líneas o alguna confluente;
+  0, lo demás. Un clip se lee por mayoría de sus cuadros legibles.
+- La medida falla con un error, y no con un clip sin líneas, si se pierde el contexto de la GPU o si las lesiones aún no se han
+  cargado (`src/app/bLineClip.ts`).
+
+**Consecuencias.** No distingue la neumonía de la atelectasia ni del infarto, no sigue el broncograma en el tiempo y no mide el volumen
+del derrame. Una zona con líquido y sin líneas B da grado 0 (`hf-effusion-not-scored`). En los protocolos de conteo o de zonas
+positivas, una zona con derrame sale «no evaluable». **Está ajustado a la imagen con que se midió: si la imagen cambia hay que repetir
+el banco**, y esta tabla es el único sitio donde se anota.
+
+Banco del 2026-12-25, con la GPU real (Apple M4) y ganancias de 0, −10 y +10 dB sobre el preajuste; da lo mismo en las tres:
+
+| Qué                                                    | Resultado            |
+| ------------------------------------------------------ | -------------------- |
+| Consolidación falsa, sobre pulmón / bajo el reborde    | 0 de 1262 / 6 de 284 |
+| Consolidación verdadera                                | 94 de 110            |
+| Derrame falso, sobre pulmón / bajo el reborde          | 0 de 1482 / 0 de 312 |
+| Pleura irregular falsa, sobre pulmón / bajo el reborde | 4 de 1419 / 0 de 330 |
+| Cuadros ilegibles                                      | 0 de 2484            |
+
+Son cuadros del simulador, no de pacientes, y los umbrales se ajustaron en parte sobre ellos: con imágenes nuevas la especificidad será
+algo peor. Se midió antes de añadir la lengua de atelectasia (63), que no aparece por debajo de 400 mL.
+
+**Enmienda (2026-12-25): ni hallazgos donde no los hay ni un 0 a ciegas.** Con la sonda paralela a las costillas la pleura cruza el sector en
+cuesta, y leerla a una sola profundidad daba una consolidación en el sano; bajo la punta de la escápula pasaba lo mismo con el músculo. Junto al
+esternón izquierdo, el pulmón que se adelgaza sobre el corazón daba un derrame. Y un cuadro sin pleura a la vista podía dar 0.
+
+- La línea pleural se sigue de una línea de la sonda a la siguiente (`trackPleura`). Un tejido necesita encima el eco de esa línea, 11 dB sobre la
+  pared; la banda del derrame ha de estar a 2 dB o menos del negro.
+- Un 0 pide 10 mm de pleura legible, y con aire si líquido o tejido llenan la ventana. `unread` gana dos motivos: `depth`, no cabe lo que hay bajo la
+  pleura, y `effusion`, el líquido no deja contar. Sustituye a «una zona con líquido y sin líneas B da grado 0»: solo si deja ver esos 10 mm y el
+  líquido no tapa más de un tercio de lo que se mira (`coveredShare`). El contador se salta las líneas con líquido, y detrás de una lámina fina se
+  ven haces que no cuenta: en la base derecha del paciente 2 la tarjeta decía «0, 1 línea B» con seis en la imagen.
+- Se mide sin composición y con el rango dinámico del preajuste, o el de la pantalla si es mayor: son ajustes de cómo se ve, no de lo que hay.
+- Dos clips del mismo sitio dan el mayor conteo y el grado del peor de los dos, con la proporción de pleura de ese clip. Antes se tomaba lo
+  mayor de cada uno, y un 0 y un 1 podían dar un 2.
+- La conclusión lee siempre las 12 zonas, en un mapa propio, aunque el docente mida con otro protocolo: las zonas de los demás abarcan otra piel.
+- En los protocolos que cuentan líneas, una consolidación sin tres líneas B es «no evaluable». Ninguna fuente dice cuánto vale: es una regla del
+  simulador.
+
+**Descartado:** seguir la pleura solo por su réplica a doble profundidad, que se apaga donde es oblicua y dejaba 4 de 9 consolidaciones falsas;
+pedir más ancho al derrame o verlo en todos los cuadros, que perdía derrames verdaderos; y bajar el corte del eco para recuperar un clip de la
+grabación de comprobación, que dejaría de comprobar nada.
+
+El banco está ahora en el repositorio (`e2e/bancoDetector.spec.ts` y `tools/detector/table.ts`) y esta tabla sustituye a la anterior, que solo tenía
+la sonda recta o poco girada. GPU real (Apple M4), 0 dB; con −10 y +10 dB cambian como mucho 3 clips por fila.
+
+| Qué                                 | Sentado     | Sentado, otra rejilla | Acostado    |
+| ----------------------------------- | ----------- | --------------------- | ----------- |
+| Consolidación verdadera             | 159 de 168  | 160 de 167            | 164 de 173  |
+| Derrame verdadero                   | 138 de 187  | 132 de 188            | 87 de 144   |
+| Consolidación falsa                 | 1 de 3952   | 0 de 4103             | 0 de 4125   |
+| Derrame falso                       | 0 de 3945   | 0 de 4095             | 0 de 4140   |
+| Grado 0 sin 10 mm de pleura legible | 0 de 4204   | 0 de 4348             | 0 de 4396   |
+| Pleura irregular sin fibrosis       | 23 de 3160  | 7 de 3220             | 12 de 3256  |
+| Grado 0 en una zona enferma         | 79 de 1376  | 67 de 1456            | 107 de 1472 |
+| Clips sin leer                      | 206 de 4204 | 390 de 4348           | 147 de 4396 |
+
+Los umbrales se eligieron con la primera columna. La consolidación falsa que queda es del paciente 2, con un derrame grande delante. Son cuadros del
+simulador, no de pacientes.
+
+**Verificación.** `lungSolid.test.ts`, sobre cuadros sintéticos: tejido con aire y sin él, borde quebrado y liso, banda negra con la línea
+parietal y sin ella, el líquido normal de 2 mm, la pleura rota, la ganancia, la sombra de la escápula, la sonda inclinada y el cuadro de
+solo hueso; la pleura en cuesta, la banda que no es del todo negra, el cuadro sin profundidad y el derrame que no deja contar.
+`e2e/casos.spec.ts`: los pacientes 3 y 4 por la interfaz, y que inclinar la sonda no inventa una consolidación. `e2e/examen.spec.ts`: en el sano, la
+sonda paralela a las costillas y el borde del esternón; la composición y el rango dinámico; la profundidad corta; y que la consolidación verdadera se
+sigue leyendo con la sonda girada.
+
+## 65. La postura en tres términos, y un derrame que sigue a la congestión
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** La 52 repartía el agua con un solo término, el gradiente hidrostático. En supino toda el agua se iba a la espalda y las zonas
+anteriores se secaban al cabo de las horas, al revés que en el paciente: junto a la cama, el puntaje es algo mayor acostado (Frasure 2015) y las bases siguen siendo lo más mojado (Schober 1985). El caso «valía sentado» y la 58 lo decía. Además, un paciente con
+insuficiencia cardiaca no podía tener derrame.
+
+**Opciones.** (a) Bajar el gradiente hasta que el supino no se seque: las bases dejan de distinguirse también sentado. (b) Añadir la
+subida entera de la presión de llenado al acostarse, 5 ± 4 mmHg (Santos 2015): todas las zonas saturan. (c) Tres términos, cada uno con
+su evidencia, y la magnitud de los dos posturales calibrada contra el cambio que se mide junto a la cama.
+
+**Decisión.** (c).
+
+- **La presión de llenado** sube al acostarse (`supinePfillRiseMmHg`, 0,25 mmHg). **El gradiente** se mide en la pleura y no en la
+  piel, llega en parte (`gravityTransmission`, 0,45) y se reparte entre los dos ejes del tronco según la postura; en el eje
+  antero-posterior, menos (`dorsalTransmission`, 0,30). **La capacidad residual funcional** se pierde en parte (`supineGasLoss`, 0,045):
+  es el término inmediato, el de los primeros minutos.
+- Los 0,25 mmHg están **muy por debajo** de los que mide Santos: la cadena convierte 1 mmHg en ≈ 12 líneas de la suma de 8 zonas. Es una
+  calibración, y se declara como tal (`hf-postural-gain`).
+- `tauDownMin` pasa de 180 a 500 min, contra la caída que publica Cortellaro 2017.
+- **El derrame del caso sigue al agua de más**, con una τ de 1800 min al bajar (Lindner 2020), 3,6 veces la del agua, y de 360 al subir.
+  El modelo no crea derrames donde el caso no los puso. «Aplicar en equilibrio» lo lleva a su volumen final.
+- **El paciente 2 se calibra como lo mide el alumno**: sentado, un clip en el centro de cada zona, con su derrame. Pasa de 26 a
+  26,5 mmHg de PCWP, y tiene 350 mL de líquido a la derecha y 170 a la izquierda.
+
+**Consecuencias.** Sustituye en la 52 la ley postural y la τ de bajada, y en la 58, la calibración del paciente 2, sus sumas y el aviso de
+que solo valía sentado. La postura va ahora en el sentido del paciente, pero la suma sigue siendo muy sensible: medio mmHg la mueve de 7
+a 12 líneas, y el pulmón entero cruza de golpe el umbral de las trampas (`hf-partial-calibration`). Las cifras medidas se anotan solo
+aquí; los demás documentos remiten a estas tablas.
+
+Suma de 8 zonas del paciente 2, un clip en cada centro, medida el 2026-12-25 con la GPU real (Apple M4):
+
+| Estado                             | Líneas                                      | Publicado                       |
+| ---------------------------------- | ------------------------------------------- | ------------------------------- |
+| Sentado, con el derrame            | 29–30 (sin él, 30–31)                       | 32, RIC 27–38 (Palazzuoli 2022) |
+| Sentado, con 26 / 27 mmHg          | 22 / 41                                     | —                               |
+| Acostado, a los 5 / 15 / 60 min    | 33–34 / 38 / 41 (× 1,13 / 1,27–1,30 / 1,39) | puntaje + 20 % (Frasure 2015)   |
+| Diurético (PCWP 20), 3 h           | 15–16 (− 46 a − 48 %)                       | − 54 % (Cortellaro 2017)        |
+| Diurético, 6 h / 24 h              | 4–5 / 0                                     | − 76 % a las 24 h               |
+| Derrame derecho a las 3 / 6 / 24 h | 318 / 289 / 165 mL                          | —                               |
+
+La presión y el agua frente a las series, sentado y con PAD 8, con el mismo detector:
+
+| Mando                                   | Líneas del modelo | Publicado                                         |
+| --------------------------------------- | ----------------- | ------------------------------------------------- |
+| FE reducida, 8 zonas, PCWP 24 / 26 / 30 | 1 / 21 / 76       | ≈ 1 hasta 24 y ≈ 24 desde 25 mmHg (Imanishi 2023) |
+| FE preservada, 8 zonas, PCWP 22         | ≈ 20              | ≈ 8 entre 19 y 24 mmHg (Imanishi 2023)            |
+| EVLWI 10 / 15 / 20 mL/kg, 28 sitios     | 2 / 212 / 278     | 14 / 25 / 36 (Mayr 2022)                          |
+
+**Verificación.** `heartFailureModel.test.ts`: los tres términos, las zonas anteriores no se secan con las horas acostado, la profundidad
+se mide en la pleura, los vértices se aclaran antes que las bases, y el derrame sigue al mando a saltos de 20 mL y salta a su volumen en
+equilibrio. `heartFailure.test.ts`: las leyes, sin la escena. `e2e/protocolosIC.spec.ts`: al acostarlo hay más líneas en un cuarto de hora,
+las de delante no se secan a las seis horas y el derrame va muy por detrás del agua.
+
+## 66. Pacientes 3 y 4: una neumonía y una fibrosis, y una pregunta que no se resuelve por descarte
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** O4/O5. Con un sano y un edema (58), contar líneas B bastaba para acertar. Las dos confusiones que importan son la del foco de
+un solo lado y la de las líneas B que no son agua.
+
+**Opciones.** (a) Variantes del edema con otra presión: enseñan gravedad, no diagnóstico diferencial. (b) Casos con sus hallazgos escritos
+por zona: rompe la guía (§5). (c) Casos que guardan la lesión (62), y el alumno la encuentra midiendo (64).
+
+**Decisión.** (c).
+
+- **Paciente 3**, 58 años, tos y dolor al respirar: neumonía del lóbulo inferior derecho. Se ve de lado y por detrás; por delante, casi nada.
+- **Paciente 4**, 74 años, falta de aire al caminar desde hace año y medio: fibrosis con patrón de neumonía intersticial usual, en los dos
+  lados, con la pleura rota a trechos y zonas respetadas. Las líneas B no cambian con la postura ni con el mando.
+- El caso guarda la lesión, no el hallazgo (`src/cases/lesions.ts`). Los pacientes 2, 3 y 4 empiezan sentados.
+- **La pregunta tiene las mismas seis opciones para todos**: pulmón normal, edema por insuficiencia cardiaca, neumonía, enfermedad
+  intersticial, derrame aislado y atelectasia. Las dos últimas no tienen paciente propio: con una opción por paciente, el último saldría
+  por descarte.
+- `ClinicalCase.explain` (`src/cases/explain.ts`) dice por qué no cada opción incorrecta, y la conclusión lo muestra (enmienda de la 59).
+- El centro de D5 e I5 pasa a la línea paravertebral, entre la escápula y la columna: antes caía sobre la escápula.
+
+**Consecuencias.** Las historias, los signos y los volúmenes son ficticios. Los valores que entran en el modelo están en
+`docs/APPROXIMATIONS.md` («Pacientes virtuales») y lo que les falta, en `docs/LIMITATIONS.md`; ninguno está validado por revisión clínica
+externa. Lo que cada zona debe dar está en `expected`, en `src/cases/index.ts`.
+
+Examen de 12 zonas por la interfaz, tres veces por paciente, el 2026-12-25 con la GPU real (Apple M4), con un clip en el centro de cada
+zona. Grado / líneas B; C, consolidación; D, derrame; p, pleura irregular en alguna de las tres. Si la imagen cambia hay que repetirlo, y
+esta tabla es el único sitio donde se anota:
+
+| Paciente | D1    | D2      | D3      | D4      | D5      | D6    | I1        | I2    | I3  | I4    | I5    | I6      |
+| -------- | ----- | ------- | ------- | ------- | ------- | ----- | --------- | ----- | --- | ----- | ----- | ------- |
+| 1        | 0/0   | 0/0     | 0/0     | 0/0     | 0/0     | 0/0   | 0/0       | 0/0   | 0/0 | 0/0   | 0/0   | 0/0     |
+| 2        | 0/2   | 1/5–6   | 0–1/2–3 | 1/6–7 D | 0–1/2–3 | 1/6 D | 0/1–2     | 1/3–5 | 0/1 | 1/5–6 | 0/1   | 1/4–5 D |
+| 3        | 0/0   | 0/0     | 1/3     | 3 C     | 1/3     | 3 C   | 0/0       | 0/0   | 0/0 | 0/0   | 0/0   | 0/0     |
+| 4        | 0/2 p | 1/4–5 p | 1/5     | 2/8–9   | 1/7–9 p | 2/9 p | 0–1/2–3 p | 1/5 p | 1/6 | 2/9   | 2/7 p | 2/7–9 p |
+
+**Enmienda (2026-12-25): lo esperado es el peor espacio de la zona.** `expected` se había fijado con esa tabla, un clip en cada centro, y el
+examen puntúa otra cosa: el peor espacio de la zona. A quien la recorría entera y daba con la neumonía en los espacios bajos de D3 y D5, la
+conclusión le decía «revisa». Ampliar el rango a 0–3 no enseña nada. Ahora `grade` es el de la zona entera y `center`, opcional, lo que da el
+centro cuando puede quedarse corto. La tabla de la conclusión separa tres casos: dentro de lo esperado; «busca más», lo del centro, que está
+bien medido pero no es el peor espacio; y «revisa», ni una cosa ni la otra. En D1 y D2 del paciente 3, junto a la axila, se admite grado 1: son
+las líneas B que rodean la neumonía. En los espacios bajos de D3 la lesión entra y sale del campo al respirar: el mismo sitio da de 1 a 3 según
+el clip. En los de D5, casi siempre 3.
+
+Banco del peor espacio, el 2026-12-25 con la misma GPU: 36 sitios por zona (el centro y una rejilla de 5 anchuras por 7 alturas, hasta sus
+bordes), tres clips en cada uno a distinta fase de la respiración, dos rondas. Centro → peor espacio, el del sitio que da más grado en la
+mayoría de sus clips. Es el único sitio donde se anota, y se repite, si cambian la imagen, el detector o las lesiones, con
+`npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts`:
+
+| Paciente | D1    | D2    | D3      | D4    | D5      | D6    | I1      | I2    | I3    | I4    | I5    | I6    |
+| -------- | ----- | ----- | ------- | ----- | ------- | ----- | ------- | ----- | ----- | ----- | ----- | ----- |
+| 1        | 0 → 0 | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 2        | 0 → 1 | 1 → 1 | 0–1 → 1 | 1 → 2 | 0–1 → 1 | 1 → 2 | 0–1 → 1 | 1 → 1 | 0 → 1 | 1 → 1 | 0 → 1 | 1 → 2 |
+| 3        | 0 → 1 | 0 → 1 | 1 → 3   | 3 → 3 | 1 → 3   | 3 → 3 | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 4        | 0 → 1 | 1 → 2 | 1 → 2   | 2 → 2 | 1 → 2   | 2 → 2 | 0 → 1   | 1 → 2 | 1 → 2 | 2 → 2 | 2 → 2 | 2 → 2 |
+
+Los cuatro pacientes caen en lo esperado en las dos rondas y ningún clip suelto se sale. Quedan sin leer unos 50 clips de 1296 en los pacientes 1 y 3, 60
+en el 4 y 110 en el 2: la escápula y el derrame.
+
+**Verificación.** `cases.test.ts`: los textos del alumno no nombran el diagnóstico ni lo que va a encontrar, cada zona tiene su hallazgo
+esperado, cada opción incorrecta tiene su porqué y los pacientes 3 y 4 traen la lesión, no el hallazgo; qué basta y qué no para afirmar cada
+diagnóstico. `e2e/casos.spec.ts`: la base derecha del paciente 3 es pulmón sin aire y lo demás, normal; acertar con solo D1 no se da por
+visto; en el centro de D3 y D5 se ve menos, y en el último espacio de D5, la lesión; el 4 da líneas B en las dos bases y pleura irregular en los dos
+lados, sin consolidación.

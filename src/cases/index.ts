@@ -16,11 +16,29 @@ export interface Vital {
   readonly value: string;
 }
 
-/** Lo que el paciente debe enseñar en unas zonas con la técnica correcta: el grado LUS, entre dos, y cómo se ve. */
+type Grade = 0 | 1 | 2 | 3;
+/** Un grado LUS entre dos. */
+export type GradeRange = readonly [min: Grade, max: Grade];
+
+/**
+ * Lo que el paciente enseña en unas zonas con la técnica correcta. Se mide recorriendo la zona entera (`e2e/peorEspacio.spec.ts`), no
+ * solo su centro: es el examen que se pide.
+ */
 export interface ExpectedFinding {
   readonly zones: readonly string[];
-  readonly grade: readonly [min: 0 | 1 | 2 | 3, max: 0 | 1 | 2 | 3];
+  /** El grado de la zona: el de su peor espacio. */
+  readonly grade: GradeRange;
+  /** Lo que da el centro, donde la sonda queda al tocar la zona, si puede no llegar a ese grado: ahí se ve menos de lo que hay. */
+  readonly center?: GradeRange;
   readonly finding: string;
+}
+
+/** Lo que hay que haber medido para afirmar el diagnóstico con la imagen; sin eso, acertar es haber leído la historia. */
+export interface Proof {
+  /** De esas zonas, cuántas con ese grado o más. Hacen falta todos los grupos. */
+  readonly needs: ReadonlyArray<{ readonly zones: readonly string[]; readonly grade: Grade; readonly count: number }>;
+  /** Qué falta y dónde está; se lee después de responder. */
+  readonly missing: string;
 }
 
 export interface ClinicalCase extends CaseEntry {
@@ -36,6 +54,7 @@ export interface ClinicalCase extends CaseEntry {
     readonly correct: string;
   };
   readonly expected: readonly ExpectedFinding[];
+  readonly proof: Proof;
   /** Un estado nuevo en cada llamada. */
   patient(): PatientState;
   /** La presión que llena de agua el pulmón, ya en equilibrio al empezar; null, pulmón normal. */
@@ -70,7 +89,8 @@ export const DYSPNEA_66 = defineParameters('cases.dyspnea66', {
       'Derrame pleural derecho del caso: en la IC aguda el derrame es bilateral en el 58 % y unilateral derecho en el 27 %, nunca ' +
       'al revés sin otra causa (Morales-Rull 2018), y la trepopnea sobre el lado derecho acompaña ese predominio (de Araujo 2012). ' +
       'El volumen, elegido con la GPU para que se vea en la zona posterior basal sin tapar las líneas B de las de encima, equivale ' +
-      'a ≈ 18 mm de separación de las pleuras por la regla de Balik (V ≈ 20 · separación) [ESTIMACIÓN PROPIA]',
+      'a ≈ 18 mm de separación de las pleuras por la regla de Balik (V ≈ 20 · separación) [ESTIMACIÓN PROPIA]. Es el volumen que da esa ' +
+      'separación: el líquido de la escena, contado en vóxeles, ocupa menos (249 mL sentado)',
   },
   effusionLeftMl: {
     value: 170,
@@ -130,6 +150,12 @@ const QUESTION = (prompt: string, correct: (typeof DIAGNOSES)[number]['id']): Cl
 /** Las zonas de los dos lados con esos nombres (`lus/protocols.ts`). */
 const ZONES = (...names: string[]): string[] => names.flatMap((n) => [`right-${n}`, `left-${n}`]);
 const ALL = ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas', 'post-sup', 'post-bas');
+/** Síndrome intersticial difuso: dos zonas positivas o más en cada lado (Volpicelli 2026; la misma regla que `lus/protocols.ts`). */
+const DIFFUSE: Proof['needs'] = (['right-', 'left-'] as const).map((side) => ({
+  zones: ALL.filter((z) => z.startsWith(side)),
+  grade: 1,
+  count: 2,
+}));
 
 const entry = (id: string): CaseEntry => CASE_LIST.find((c) => c.id === id)!;
 
@@ -146,6 +172,10 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     task: 'Reconoce la imagen normal en las 12 zonas: te servirá para comparar.',
     question: QUESTION('¿Cómo es este pulmón?', 'normal'),
     expected: [{ zones: ALL, grade: [0, 0], finding: 'Pleura fina que se desliza y líneas A; a lo sumo una línea B aislada.' }],
+    proof: {
+      needs: [{ zones: ALL, grade: 0, count: ALL.length }],
+      missing: 'Las demás zonas. Para decir que el pulmón es normal hay que medir las 12: un foco puede estar justo en la que falta.',
+    },
     patient: defaultPatient,
     filling: null,
     answer: {
@@ -176,7 +206,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('ant-sup', 'lat-sup', 'post-sup'),
         grade: [0, 1],
-        finding: 'Pocas líneas B separadas (1–3 por campo): arriba el pulmón aún está casi seco.',
+        finding: 'Pocas líneas B separadas (1–3 por campo), más hacia el borde de abajo de la zona: arriba el pulmón aún está casi seco.',
       },
       {
         zones: ZONES('ant-inf', 'lat-bas'),
@@ -186,11 +216,19 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('post-bas'),
         grade: [1, 2],
+        // uno de cada nueve clips del centro cuenta dos líneas anchas, y con menos de tres el grado es 0
+        center: [0, 1],
         finding:
-          'Lo más mojado del tórax: líneas B múltiples y, en la parte declive, líquido pleural —más a la derecha— con el pulmón ' +
-          'que flota dentro. Explóralas sentado.',
+          'Lo más mojado del tórax: líneas B múltiples, en algún espacio muy juntas, y, en la parte declive, líquido pleural —más a la ' +
+          'derecha— con el pulmón que flota dentro. Explóralas sentado.',
       },
     ],
+    proof: {
+      needs: DIFFUSE,
+      missing:
+        'El edema da líneas B, tres o más por campo, en al menos dos zonas de cada lado, y lo que mediste aún no lo cumple. Empieza ' +
+        'por las de abajo: D2, D4, D6, I2, I4 e I6.',
+    },
     patient: () => ({
       ...defaultPatient(),
       id: 'patient-2',
@@ -198,17 +236,17 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       heartRateBpm: P2.heartRateBpm.value,
       respiratoryRateMin: P2.respiratoryRateMin.value,
       position: 'sitting',
-      // el derrame es un dato del caso; a partir de ahí lo lleva el mando hemodinámico, que lo reabsorbe diez veces más despacio
-      // que las líneas B (`HeartFailureModel`)
+      // el derrame es un dato del caso; a partir de ahí lo lleva el mando hemodinámico, que lo reabsorbe mucho más despacio que
+      // las líneas B (`HeartFailureModel`)
       lesions: { effusion: { rightMl: P2.effusionRightMl.value, leftMl: P2.effusionLeftMl.value } },
     }),
     filling: { control: { kind: 'pcwp', mmHg: P2.pcwp.value }, phenotype: 'hfref', rapMmHg: P2.rap.value },
     answer: {
       diagnosis: 'Insuficiencia cardiaca descompensada: edema pulmonar.',
       findings:
-        'Líneas B a los dos lados, más y más juntas hacia las bases y hacia la espalda, con pleura fina y deslizamiento ' +
-        'conservado: síndrome intersticial difuso (dos o más zonas positivas por lado). Con un clip por zona suelen ser positivas ' +
-        'las inferiores y las posteriores; buscando el peor espacio, casi todas. En las bases posteriores hay además líquido ' +
+        'Líneas B a los dos lados, más y más juntas hacia las bases, con pleura fina y deslizamiento conservado: síndrome ' +
+        'intersticial difuso (dos o más zonas positivas por lado). Con un clip por zona suelen ser positivas las de abajo, por ' +
+        'delante, de lado y por detrás; arriba, casi solo si buscas el peor espacio. En las bases posteriores hay además líquido ' +
         'pleural, mayor a la derecha, con el pulmón flotando dentro. Apoya un origen cardiaco frente a una neumonía, que suele ' +
         'dejar zonas sanas, pleura irregular o consolidación. Al acostarlo aparecen más líneas en unos minutos, y al sentarlo se ' +
         'aclaran: la postura cambia lo que se ve, así que explora siempre igual. Si lo descongestionas con el mando, las líneas B ' +
@@ -235,7 +273,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'T', name: 'Temperatura', value: '38,9 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P3.heartRateBpm.value} lpm` },
     ],
-    task: 'Explora las 12 zonas, también la espalda, y decide qué explica su dolor.',
+    task: 'Explora las 12 zonas y decide qué explica su dolor.',
     question: QUESTION('¿Qué explica su dolor?', 'pneumonia'),
     expected: [
       {
@@ -245,15 +283,28 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       },
       {
         zones: ['right-lat-sup', 'right-post-sup'],
-        grade: [0, 1],
-        finding: 'Algunas líneas B hacia la base, junto a la lesión; el resto, líneas A.',
+        grade: [3, 3],
+        center: [0, 1],
+        finding:
+          'Arriba y en el centro, líneas A o algunas líneas B. En los espacios más bajos de la zona asoma la lesión: pulmón sin aire, como ' +
+          'en la base. En D3 entra y sale de la imagen al respirar: si no la ves, vuelve a medir.',
       },
       {
-        zones: ['right-ant-sup', 'right-ant-inf', ...ALL.filter((z) => z.startsWith('left-'))],
+        zones: ['right-ant-sup', 'right-ant-inf'],
+        grade: [0, 1],
+        finding: 'Líneas A. En el borde de la axila, junto a la neumonía, algunas líneas B separadas.',
+      },
+      {
+        zones: ALL.filter((z) => z.startsWith('left-')),
         grade: [0, 0],
         finding: 'Líneas A; a lo sumo una línea B aislada.',
       },
     ],
+    proof: {
+      // vale cualquier zona donde se haya visto, también una de las de arriba si se llegó a su espacio más bajo
+      needs: [{ zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas'], grade: 3, count: 1 }],
+      missing: 'El pulmón sin aire, que en lo que mediste no se ve. Está en la base derecha, de lado y por detrás: búscalo en D4 y en D6.',
+    },
     patient: () => ({
       ...defaultPatient(),
       id: 'patient-3',
@@ -269,7 +320,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       findings:
         'Pulmón sin aire en la base derecha, de lado y por detrás: es gris como el hígado, pero dentro se ve el aire de los bronquios. ' +
         'Su borde profundo es irregular y alrededor hay líneas B. El resto del pulmón es normal: es un foco de un solo lado, al revés ' +
-        'que el edema cardiaco. Por delante no se ve nada: sin mirar el costado y la espalda se escapa.',
+        'que el edema cardiaco. Por delante es casi normal: sin mirar el costado y la espalda se escapa.',
       limits:
         'la ecografía muestra la consolidación, no el germen: el neumococo es el más probable por la historia, y lo confirman los ' +
         'cultivos o el antígeno. Una atelectasia, un infarto pulmonar o un tumor también dan pulmón sin aire. Falta el derrame pequeño que ' +
@@ -279,7 +330,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
   {
     ...entry('patient-4'),
     history: [
-      'Varón, exfumador (30 paquetes-año). Le falta el aire al caminar, cada vez más, y tiene tos seca.',
+      'Varón, exfumador (30 paquetes-año). Desde hace año y medio le falta el aire al caminar, cada vez más, y tiene tos seca.',
       'Lo trataron dos veces «del corazón»: orinó más y perdió 2 kg, pero siguió igual.',
       'Duerme con una almohada. No se le hinchan las piernas.',
     ],
@@ -293,7 +344,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'T', name: 'Temperatura', value: '36,6 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P4.heartRateBpm.value} lpm` },
     ],
-    task: 'Explora las 12 zonas y decide qué explica su falta de aire. Mira la línea pleural, no solo lo que hay debajo.',
+    task: 'Explora las 12 zonas y decide qué explica su falta de aire.',
     question: QUESTION('¿Qué explica su falta de aire?', 'fibrosis'),
     expected: [
       {
@@ -305,11 +356,27 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('lat-sup', 'post-sup'),
         grade: [1, 2],
-        finding: 'Líneas B repartidas de forma desigual, con tramos de pleura normal entre ellas.',
+        finding:
+          'Líneas B repartidas de forma desigual, con tramos de pleura normal entre ellas: separadas en unos espacios y juntas en otros.',
       },
-      { zones: ZONES('ant-inf'), grade: [0, 1], finding: 'Líneas B separadas; la pleura ya es irregular.' },
-      { zones: ZONES('ant-sup'), grade: [0, 1], finding: 'Casi normal, con líneas A: una zona respetada.' },
+      {
+        zones: ZONES('ant-inf'),
+        grade: [1, 2],
+        center: [0, 1],
+        finding: 'Pocas líneas B separadas en el centro; en otros espacios de la zona, más y más juntas. La pleura ya es irregular.',
+      },
+      {
+        zones: ZONES('ant-sup'),
+        grade: [0, 1],
+        finding: 'Casi normal, con líneas A: una zona respetada. En su borde de abajo empiezan las líneas B.',
+      },
     ],
+    proof: {
+      needs: DIFFUSE,
+      missing:
+        'Esta fibrosis da líneas B, tres o más por campo, en al menos dos zonas de cada lado, bajo una línea pleural rota a trechos, y lo que ' +
+        'mediste aún no lo cumple. Empieza por las bases: D4, D6, I4 e I6.',
+    },
     patient: () => ({
       ...defaultPatient(),
       id: 'patient-4',

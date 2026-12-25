@@ -58,12 +58,15 @@ export function fuseCage(
   const signed = field.data;
   for (let k = 0, n = 0; k < nz; k++)
     for (let j = 0; j < ny; j++) {
-      // a más de un paso de la superficie, el nudo siguiente está del mismo lado: solo se pregunta junto a ella
+      // a más de un paso de la superficie, el nudo siguiente está del mismo lado: solo se pregunta junto a ella. Se pregunta hasta dos pasos
+      // porque pegado al borde de un hueso abierto la respuesta duda, y un «dentro» falso seguía por toda la fila: una esquirla de 12 cm
+      // en el cuello al mover la rejilla (25-12-2026)
       let inside = false;
       let previous = BAND;
       for (let i = 0; i < nx; i++, n++) {
         const d = Math.min(bone[n], soft[n]);
-        if (previous <= step) inside = winding.at(grid.origin[0] + i * step, grid.origin[1] + j * step, grid.origin[2] + k * step) > 0.5;
+        if (previous <= 2 * step)
+          inside = winding.at(grid.origin[0] + i * step, grid.origin[1] + j * step, grid.origin[2] + k * step) > 0.5;
         previous = d;
         signed[n] = inside ? d : -d;
         if (soft[n] < bone[n]) owner[n] = softOwner[n];

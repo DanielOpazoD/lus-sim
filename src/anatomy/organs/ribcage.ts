@@ -15,7 +15,9 @@ import { WALL, wallArc, wallPerimeter, wallTotalMm } from './wall';
  * cuya línea media corre, en la métrica radial de la pared (`torsoDepth`), a una profundidad fija bajo la piel: su cara
  * interna queda a `pleuraComplexMm` de la cara interna de la pared, la pleura parietal (la parrilla forra la cavidad
  * pleural), así que la pleura está `crestToPleuraMm` bajo la cresta costal en todo el tórax (meta A-T7) aunque la pared
- * cambie de grosor. A lo largo de la costilla la coordenada es u, la longitud de arco de la piel desde la línea media
+ * cambie de grosor. El cartílago costal es más grueso que el hueso (`cartilageThicknessMm`, un óvalo hipoecoico que ocupa más
+ * de media pared): el grosor pasa del uno al otro en los `cartilageTaperMm` mediales a la unión condrocostal
+ * (`ribHalfThicknessAt`), con la misma cara interna. A lo largo de la costilla la coordenada es u, la longitud de arco de la piel desde la línea media
  * anterior (`wallArc`, la de la pared: + a la izquierda); la altura de su línea media, z(u), viaja en una tabla (una
  * columna cada `RIB_TABLE_DU_MM` de |u|, en la textura de escena desde `RIB_TABLE_BASE`) que TS y GLSL interpolan igual.
  *
@@ -24,7 +26,7 @@ import { WALL, wallArc, wallPerimeter, wallTotalMm } from './wall';
  *     de la mitad de su cuerpo; los segmentos torácicos miden 28 cm / 12 (Gray, «The Vertebral Column as a Whole»), con
  *     z = 0 en la unión xifoesternal, al nivel del disco T9–T10 (Gray, «Surface Markings of the Thorax»);
  *  2. la 5.ª costilla como referencia: en la línea medioclavicular a la altura de la 9.ª junto a la columna (la línea de
- *     Treves que cita Gray) y, entre ahí y la columna, en un plano inclinado (su altura lineal en la coordenada
+ *     Treves que cita Gray) más `fifthRibAboveTrevesMm` y, entre ahí y la columna, en un plano inclinado (su altura lineal en la coordenada
  *     anteroposterior: el ángulo costal sagital de Robinson y cols.);
  *  3. los anchos de los 11 espacios intercostales como perfiles a lo largo de u, dados en estaciones: junto a la columna
  *     (un segmento vertebral menos el alto costal), en la axilar posterior y en la media (Kim y cols.), en la
@@ -52,11 +54,13 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
     unit: 'mm',
     range: [13, 15],
     evidence: 'documentado',
-    sources: ['kimys-espaciosic-2014'],
+    sources: ['kimys-espaciosic-2014', 'holcombe-seccioncostal-2024', 'mitsuhashi-bodyparts3d-2009'],
     note:
       'Alto craneocaudal de la costilla en ecografía, 13,2–15,2 ± 2 mm en las costillas inferiores laterales derechas (LAA, LAM, ' +
       'LAP; 466 pacientes); el avatar de la base (anatomy.md §2.3) lo extiende a todas. El cartílago lleva el mismo [SUPUESTO: ' +
-      'Gray dice que se afina hacia el esternón, sin cifras]. Se calibra con la anatomía, no con la imagen (decisión 16)',
+      'Gray dice que se afina hacia el esternón, sin cifras]. Se calibra con la anatomía, no con la imagen (decisión 16). ' +
+      'El mismo en las doce: en el varón de BodyParts3D crece de 14 a 19 mm de la 1.ª a la 7.ª en la medioclavicular, y en ' +
+      'la TC de 240 adultos las altas tienen la sección menor (Holcombe y cols.) [SIMPLIFICACIÓN]',
   },
   crestToPleuraMm: {
     value: 5,
@@ -65,6 +69,29 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
     evidence: 'consenso',
     sources: ['lichtenstein-luci-2014'],
     note: 'La línea pleural «medio centímetro» bajo la línea costal en el adulto (Fig. 2): de la cresta de la costilla a la pleura parietal',
+  },
+  cartilageThicknessMm: {
+    value: 9,
+    unit: 'mm',
+    range: [6, 10],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'smereczynski-paredtoracica-2017', 'hwang-cartilago-2015'],
+    note:
+      'Grosor radial del cartílago costal. En la paraesternal, los de la malla de BodyParts3D (un varón) miden 7–9 mm de grosor por ' +
+      '15–19 de alto [medido sobre la malla, 24-12-2026]; el 10.º, el más fino, 5,7 ± 0,9 (Hwang y cols., resumen); en la figura 25 ' +
+      'de Smereczyński y cols. el óvalo ocupa ≈ 62 % de la distancia de la piel a la pleura [medido en pantalla]: 9 de los 16 mm de ' +
+      'la pared de delante son el 56 %. Hasta el 24-12-2026 llevaba el grosor del hueso, 4,7 (29 %): el haz lo cruzaba sin dejar huella',
+  },
+  cartilageTaperMm: {
+    value: 10,
+    unit: 'mm',
+    range: [5, 20],
+    evidence: 'estimado',
+    sources: [],
+    note:
+      'Largo (mm de piel, por dentro de la unión condrocostal) en el que el grosor pasa del hueso al del cartílago [SUPUESTO: sin ' +
+      'medida; evita un escalón en la cara anterior]. Las puntas libres de la 11.ª y la 12.ª conservan el del hueso («pointed ' +
+      'extremities», Gray)',
   },
   pleuraComplexMm: {
     value: 0.3,
@@ -208,54 +235,75 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
       'Costal Cartilages»). El rango no baja de 1 mm: en la paraesternal son dos cartílagos con su espacio (la cuenta por línea)',
   },
   midclavicularIcs1Mm: {
-    value: 36,
+    value: 21.5,
     unit: 'mm',
-    range: [25, 45],
+    range: [8, 23],
     evidence: 'estimado',
-    sources: ['gray-anatomia-1918'],
+    sources: ['gray-anatomia-1918', 'mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
     note:
-      '1.er espacio en la medioclavicular: el que deja la 1.ª costilla subiendo un poco hacia fuera desde el manubrio («the ' +
-      'first descends a little», su cartílago hacia el esternón, Gray). En el tronco cilíndrico la 1.ª costilla corre bajo la ' +
-      'medioclavicular; en el tórax real está tras la clavícula (limitación `thorax-cylindrical-cage`)',
+      '1.er espacio en la medioclavicular: lo que queda entre la 2.ª costilla y la 1.ª con esta a la altura del varón de BodyParts3D ' +
+      '(148 mm sobre la unión xifoesternal; el modelo, 148,6), que es también la que pone la cúpula pleural a la profundidad medida ' +
+      '(A-T24). En los tres hemitórax medidos, 13, 8 y 12 mm; su anchura publicada en adultos, NO ENCONTRADA: el del modelo queda ' +
+      'ancho porque la 5.ª costilla la sujeta la línea de Treves (`fifthRibAboveTrevesMm`). Hasta el 24-12-2026, 36: las dos ' +
+      'costillas en los bordes del campo, sin signo del murciélago',
   },
   midclavicularIcs2Mm: {
-    value: 18,
+    value: 19.6,
     unit: 'mm',
-    range: [14, 22],
+    range: [14, 24],
     evidence: 'derivado',
-    sources: ['seong-espaciosic-2020', 'gray-anatomia-1918'],
+    sources: ['sasaki-espaciosic-2019', 'seong-espaciosic-2020', 'gray-anatomia-1918', 'wasserthal-totalsegmentator-2023'],
     note:
-      'EIC2 del avatar en la medioclavicular (anatomy.md §2.3, derivado): el 2.º paraesternal de Seong y Woo, 18,1, llevado a la ' +
-      'medioclavicular; el más ancho de los anteriores (Gray)',
+      'EIC2 en la medioclavicular: el 2.º paraesternal, 20,6 ± 3,5 mm en 296 reconstrucciones (Sasaki y cols., medido en la ' +
+      'operación) y 18,1 ± 3,7 en angio-TC (Seong y Woo), llevado a la medioclavicular (20 y 23 en los dos lados de la TC medida, 13 ' +
+      'en BodyParts3D). [ELECCIÓN PROPIA entre las dos cifras.] Hasta el 24-12-2026, 18',
   },
   midclavicularIcs3to4Mm: {
-    value: 14,
+    value: 17,
     unit: 'mm',
-    range: [10, 17],
+    range: [10, 23],
     evidence: 'derivado',
-    sources: ['seong-espaciosic-2020', 'kimys-espaciosic-2014'],
-    note: 'EIC3–4 del avatar en la medioclavicular (anatomy.md §2.3): entre el 3.º paraesternal de Seong y los laterales de Kim',
+    sources: ['sasaki-espaciosic-2019', 'seong-espaciosic-2020', 'kimh-espaciosic-2013', 'cook-mamaria-2016', 'kimys-espaciosic-2014'],
+    note:
+      'EIC3–4 en la medioclavicular (anatomy.md §2.3): el 3.º paraesternal, 14,0 ± 4,4 mm (Sasaki y cols.), 12,3 ± 3,0 (Seong y Woo), ' +
+      '18,3 ± 2,9 en los espacios elegidos para operar (Kim H. y cols., 2.º y 3.º juntos) y menos de 15 solo en el 25 % de 110 ' +
+      'mujeres (Cook y cols., angio-TC), y los laterales de Kim Y. S., 17,2–19,7. [ELECCIÓN PROPIA entre esas cifras.] Hasta el ' +
+      '24-12-2026, 14: la 2.ª, la 3.ª y la 4.ª costilla quedaban 21–26 mm por debajo de su sitio en el varón de BodyParts3D; ahora, 8–15',
   },
   midclavicularIcs5Mm: {
-    value: 15,
+    value: 15.7,
     unit: 'mm',
     range: [12, 18],
     evidence: 'derivado',
-    sources: ['seong-espaciosic-2020', 'kimys-espaciosic-2014'],
+    sources: ['seong-espaciosic-2020', 'kimys-espaciosic-2014', 'mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
     note:
-      'EIC5 del avatar en la medioclavicular (anatomy.md §2.3). [DISCREPANCIA] con Gray, que da los anteriores del 5.º al 9.º ' +
-      '«comparatively narrow»: manda la base',
+      'EIC5 en la medioclavicular: 15 en el avatar (anatomy.md §2.3) y en BodyParts3D, 20 y 17 en los dos lados de la TC medida; lo ' +
+      'más ancho que deja la imagen en los 12–18 mm de la base (la sonda lo ensancha ×1,14). [DISCREPANCIA] con Gray, que da los ' +
+      'anteriores del 5.º al 9.º «comparatively narrow»: manda la base. Hasta el 24-12-2026, 15',
   },
   midclavicularIcs6to7Mm: {
-    value: 13,
+    value: 15,
     unit: 'mm',
     range: [10, 16],
     evidence: 'estimado',
-    sources: ['gray-anatomia-1918'],
+    sources: ['gray-anatomia-1918', 'mitsuhashi-bodyparts3d-2009'],
     note:
-      'EIC6–7 en la medioclavicular, «comparatively narrow» (Gray): algo menos que el EIC5 de la base. Son los espacios del seno ' +
+      'EIC6–7 en la medioclavicular: el 6.º de BodyParts3D, 15 mm (hasta el 24-12-2026, 13), algo menos que el EIC5 ' +
+      '(«comparatively narrow», Gray). Son los espacios del seno ' +
       'costofrénico de Gray en esa línea, del borde del pulmón en espiración (la 6.ª costilla) a la reflexión pleural (el 8.º ' +
       'cartílago); la escena los pone ahí desde la decisión 18 (`organs/lungBorder.ts`)',
+  },
+  fifthRibAboveTrevesMm: {
+    value: 5.8,
+    unit: 'mm',
+    range: [0, 27],
+    evidence: 'derivado',
+    sources: ['gray-anatomia-1918', 'mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
+    note:
+      'Cuánto queda la 5.ª costilla en la medioclavicular por encima de la línea de Treves que cita Gray (la altura de la 9.ª junto a ' +
+      'la columna, z 11,7). En los tres hemitórax medidos, 12, 22 y 27 mm. [ELECCIÓN PROPIA] Lo más que sube sin dejar de estar en la ' +
+      'línea de Treves (a ≤ medio alto costal, A-T19) y con el borde del pulmón en reposo, la 6.ª costilla, 10 mm bajo la unión ' +
+      'xifoesternal (la cortina, `chestWall.test.ts`). Hasta el 24-12-2026, 0',
   },
   midclavicularIcs8Mm: {
     value: 5,
@@ -311,16 +359,54 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
     sources: ['kimys-espaciosic-2014'],
     note: 'EIC posterior bajo del avatar (anatomy.md §2.3): los dos más bajos en la LAP, 17,2 y 14,5 mm',
   },
-  costochondral4to5XMm: {
-    value: 75,
+  costochondral1XMm: {
+    value: 44,
+    unit: 'mm',
+    range: [38, 56],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
+    note:
+      'Unión condrocostal de la 1.ª costilla: x de la línea de piel bajo la que la sonda (por la normal) corta la unión, como la ' +
+      'medioclavicular. En BodyParts3D, 45 mm [medido, 24-12-2026]. Las de la 2.ª–4.ª, 42–56 en BodyParts3D y 32–59 en el tórax ' +
+      's0028 de TotalSegmentator (los dos lados): los valores de aquí, a ≤ 3 mm de BodyParts3D, con el orden de Gray (cada cartílago, ' +
+      'más largo que el de arriba). Son dos cuerpos, no una distribución. Hasta el 24-12-2026, 54–72 (75 + (n − 4,5)·6): la paraesternal ' +
+      'cruzaba cartílago donde hay hueso',
+  },
+  costochondral2XMm: {
+    value: 45,
+    unit: 'mm',
+    range: [32, 56],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
+    note: 'Ídem, de la 2.ª (BodyParts3D, 42)',
+  },
+  costochondral3XMm: {
+    value: 49,
+    unit: 'mm',
+    range: [38, 60],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
+    note: 'Ídem, de la 3.ª (BodyParts3D, 47)',
+  },
+  costochondral4XMm: {
+    value: 58,
+    unit: 'mm',
+    range: [50, 80],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023', 'gray-anatomia-1918'],
+    note:
+      'Ídem, de la 4.ª (BodyParts3D, 56; s0028, hasta 59). [DISCREPANCIA] con los 7–8 cm que anatomy.md §2.3 deriva del pezón de ' +
+      'Gray para la 4.ª–5.ª: se conservan para la 5.ª',
+  },
+  costochondral5XMm: {
+    value: 78,
     unit: 'mm',
     range: [70, 80],
     evidence: 'derivado',
-    sources: ['gray-anatomia-1918'],
+    sources: ['gray-anatomia-1918', 'mitsuhashi-bodyparts3d-2009'],
     note:
-      'Unión condrocostal de las costillas 4.ª–5.ª a 7–8 cm de la línea media (anatomy.md §2.3): el pezón a 9–10 cm y a 2 cm de ' +
-      'ella (Gray). Es anatomía de superficie: la x de la línea de piel bajo la que la sonda (por la normal) corta la unión, como ' +
-      'la medioclavicular; la de la 4.ª y la 5.ª, 75 ∓ el paso',
+      'Unión condrocostal de la 5.ª, a 7–8 cm de la línea media (anatomy.md §2.3): el pezón a 9–10 cm y a 2 cm de ella (Gray); en ' +
+      'BodyParts3D, 73. De ella salen las de la 6.ª–8.ª con el paso `costochondralStepMm`',
   },
   costochondralStepMm: {
     value: 6,
@@ -329,10 +415,10 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
     evidence: 'estimado',
     sources: ['gray-anatomia-1918'],
     note:
-      'Los cartílagos «increase in length from the first to the seventh» (Gray): la unión condrocostal de la n-ésima (1–8) bajo ' +
-      'la línea de piel a 75 + (n − 4,5)·6 mm de la línea media (la 1.ª a 54, con un cartílago de ≈ 3 cm; la 7.ª a 90, por ' +
-      'dentro de la medioclavicular; la 8.ª a 96, 1 mm de piel por fuera de ella: la reflexión pleural cruza el 8.º cartílago ' +
-      'junto a su unión en la línea mamaria, Gray)',
+      'Los cartílagos «increase in length from the first to the seventh» (Gray): la unión condrocostal de la n-ésima (5–8) bajo ' +
+      'la línea de piel a 78 + (n − 5)·6 mm de la línea media (la 6.ª a 84; en BodyParts3D, 83; la 7.ª a 90, por dentro de la ' +
+      'medioclavicular; la 8.ª a 96, 1 mm de piel por fuera de ella: la reflexión pleural cruza el 8.º cartílago junto a su unión ' +
+      'en la línea mamaria, Gray)',
   },
   costochondralLowStepMm: {
     value: 12,
@@ -363,21 +449,27 @@ export const RIBCAGE = defineParameters('anatomy.ribcage', {
     sources: ['gray-anatomia-1918'],
     note: 'Paso entre las puntas de los cartílagos 8.º, 9.º y 10.º a lo largo del reborde costal',
   },
-  tip11BeforeMidaxillaryMm: {
-    value: 20,
-    unit: 'mm',
-    range: [0, 40],
-    evidence: 'estimado',
-    sources: ['gray-anatomia-1918'],
-    note: 'La punta libre de la 11.ª, 20 mm de piel por delante de la axilar media: con la 12.ª forma el costado de la abertura inferior (Gray, «The Thorax»)',
+  tip11TowardsMidaxillary: {
+    value: 0.5,
+    unit: 'fracción',
+    range: [0, 1],
+    evidence: 'derivado',
+    sources: ['mitsuhashi-bodyparts3d-2009', 'wasserthal-totalsegmentator-2023'],
+    note:
+      'La punta libre de la 11.ª, entre la axilar posterior (0) y la media (1), por la piel. En los tres hemitórax medidos (el varón ' +
+      'de BodyParts3D y los dos lados de s0028) la 11.ª cruza la axilar posterior y no llega a la media: a medio camino [ELECCIÓN ' +
+      'PROPIA dentro de ese intervalo]. Hasta el 24-12-2026, 20 mm por delante de la media',
   },
-  tip12BeforePosteriorAxillaryMm: {
-    value: 10,
+  tip12XMm: {
+    value: 101,
     unit: 'mm',
-    range: [-20, 30],
-    evidence: 'estimado',
-    sources: ['gray-anatomia-1918'],
-    note: 'La punta libre de la 12.ª, junto a la axilar posterior: es mucho más corta que la 11.ª (Gray, «The Ribs»)',
+    range: [46, 136],
+    evidence: 'documentado',
+    sources: ['tempo-costilla12-2023'],
+    note:
+      'De la línea media a la punta de la 12.ª, en el plano axial: 101 ± 21 mm a la derecha y 102 ± 19 a la izquierda en la TC de ' +
+      '100 adultos (Tempo y cols.; el rango, el de sus lados derechos); 84 en BodyParts3D y 72 y 89 en s0028. No llega a la axilar ' +
+      'posterior en ninguno de los tres. Hasta el 24-12-2026 llegaba a 142',
   },
   floatingCapMm: {
     value: 12,
@@ -676,8 +768,10 @@ export interface RibCage {
   /** Las 24 costillas: derechas 1–12 y después izquierdas 1–12 (el orden de `uRibs` y de la tabla). */
   ribs: RibSpec[];
   sternum: SternumSpec;
-  /** Semigrosor radial de la costilla y del cartílago (mm). */
+  /** Semigrosor radial de la costilla ósea (mm). */
   halfThickness: number;
+  /** Semigrosor radial del cartílago costal (mm), a más de `RIBCAGE.cartilageTaperMm` de su unión (`ribHalfThicknessAt`). */
+  cartilageHalfThickness: number;
   /** Complejo pleura + fascia entre la cara interna de la costilla y la de la pared (mm). */
   pleuraComplex: number;
   /** Fracción del semieje de la sección calcificada en la periferia del cartílago (0: sin calcificación). */
@@ -1056,11 +1150,11 @@ export function clavicleSd(m: Vec3, t: Torso, cage: Pick<RibCage, 'clavicle'>): 
  */
 export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}): RibCage {
   const P = RIBCAGE.params;
-  const hw = 0.5 * P.ribHeightMm.value;
   const ht = 0.5 * (P.crestToPleuraMm.value - P.pleuraComplexMm.value);
   const cd = (tau: number) => wallAtTau(tau, t) - P.pleuraComplexMm.value - ht;
   const seg = P.thoracicSegmentMm.value;
-  const rib = 2 * hw;
+  const rib = P.ribHeightMm.value;
+  const postW = seg - rib;
 
   // estaciones (|u| de la cáscara costal); las de las líneas, por la normal de la piel, donde la sonda corta la línea media
   // de las costillas (la misma cuenta que `ribLineArc`, antes de tener la parrilla)
@@ -1073,7 +1167,16 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
   // |u| bajo la línea de piel a x mm de la línea media (anatomía de superficie, como la medioclavicular)
   const skinU = (x: number) => lineU(Math.PI - Math.acos(x / t.a));
   // x de la línea de piel de la unión condrocostal n-ésima (1–8)
-  const ccX = (n: number) => P.costochondral4to5XMm.value + (n - 4.5) * P.costochondralStepMm.value;
+  const ccX = (n: number) =>
+    n === 1
+      ? P.costochondral1XMm.value
+      : n === 2
+        ? P.costochondral2XMm.value
+        : n === 3
+          ? P.costochondral3XMm.value
+          : n === 4
+            ? P.costochondral4XMm.value
+            : P.costochondral5XMm.value + (n - 5) * P.costochondralStepMm.value;
   const bodyHw = P.sternumBodyHalfWidthMm.value;
   const st: RibCageStations = {
     sternal: xU(bodyHw),
@@ -1082,8 +1185,8 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
     anteriorAxillary: lineU(thoraxLinePhi('anteriorAxillary', t)),
     midaxillary: lineU(thoraxLinePhi('midaxillary', t)),
     posteriorAxillary: lineU(thoraxLinePhi('posteriorAxillary', t)),
-    posterior: xU(spine.archHalfWidth + 6, true),
-    trevesZ: 0.5 * seg,
+    posterior: xU(spine.archHalfWidth - COSTOTRANSVERSE_OVERLAP_MM, true),
+    trevesZ: 0.5 * seg + P.fifthRibAboveTrevesMm.value,
   };
   if (st.posterior > (RIB_TABLE_COLS - 2) * RIB_TABLE_DU_MM)
     throw new Error(`parrilla: |u| posterior ${st.posterior.toFixed(1)} fuera de la tabla`);
@@ -1121,7 +1224,6 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
   const lamW = (k: number) =>
     dI + (k <= 4 ? P.midaxillaryIcs1to4Mm.value : k <= 6 ? P.midaxillaryIcs5to6Mm.value : P.lateralLowIcsMm.value);
   const lapW = (k: number) => dI + (k <= 6 ? P.posteriorAxillaryIcs1to6Mm.value : P.posteriorAxillaryIcs7to11Mm.value);
-  const postW = seg - rib;
   // la 5.ª costilla en la paraesternal: la 7.ª en la unión xifoesternal (z = 0) más dos costillas y los espacios 5.º y 6.º
   const z5ps = 2 * rib + psW[5] + psW[6];
   // el 1.er espacio paraesternal: del 1.er cartílago (bajo la escotadura) a la 2.ª costilla
@@ -1184,6 +1286,7 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
     ribs: [],
     sternum,
     halfThickness: ht,
+    cartilageHalfThickness: 0.5 * P.cartilageThicknessMm.value,
     pleuraComplex: P.pleuraComplexMm.value,
     // la cáscara de un volumen fraccional V de la elipse: 1 − √(1 − V) de su semieje
     calcifiedRim: 1 - Math.sqrt(1 - calcified),
@@ -1192,21 +1295,25 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
     clavicle: buildClavicle(t, P.jugularNotchZMm.value, opts.female ?? false),
     scapula: buildScapula(t, opts.female ?? false, opts.scapulaCoverMm ?? 6.5),
   };
+  // |u| del extremo esternal: el eje del cartílago (a su semigrosor de la cara interna) toca el borde del esternón
+  const cartCd = (tau: number) => wallAtTau(tau, t) - P.pleuraComplexMm.value - cage.cartilageHalfThickness;
+  const cartU = (x: number) => arcOfTau(tauOfX(x, cartCd, t, false), t);
   const specs: Omit<RibSpec, 'side'>[] = [];
   for (let n = 1; n <= RIBS_PER_SIDE; n++) {
     let uEnd: number;
     let uCc: number;
     if (n <= 7) {
-      uEnd = xU(sternumHalfWidth(zRib(n, st.sternal), cage));
+      uEnd = cartU(sternumHalfWidth(zRib(n, st.sternal), cage));
       uCc = skinU(ccX(n));
     } else if (n <= 10) {
       uEnd = tip(n);
       uCc = skinU(ccX(8) + (n - 8) * P.costochondralLowStepMm.value);
     } else {
-      uEnd = n === 11 ? st.midaxillary - P.tip11BeforeMidaxillaryMm.value : st.posteriorAxillary - P.tip12BeforePosteriorAxillaryMm.value;
+      const u11 = st.posteriorAxillary + (st.midaxillary - st.posteriorAxillary) * P.tip11TowardsMidaxillary.value;
+      uEnd = n === 11 ? u11 : xU(P.tip12XMm.value, true);
       uCc = uEnd + P.floatingCapMm.value;
     }
-    specs.push({ number: n, uEnd, uCc, uPost: st.posterior, halfWidth: hw });
+    specs.push({ number: n, uEnd, uCc, uPost: st.posterior, halfWidth: 0.5 * rib });
   }
   for (const side of [-1, 1] as const) for (const s of specs) cage.ribs.push({ ...s, side });
 
@@ -1238,7 +1345,7 @@ export function buildRibCage(t: Torso, spine: Spine, opts: RibCageOptions = {}):
  * Los extremos posteriores de las costillas sobre la pared construida (lus-sim, decisión 29): la parrilla se construye con la
  * pared baja en todo el tronco (las alturas de la pared salen de ella, `setChestWallCage`), y donde la pared alta de la espalda
  * es más gruesa la costilla queda más honda y su extremo, más cerca de la línea media. Con la pared ya construida, cada extremo
- * vuelve a quedar a `x` mm de la línea media (la punta de la transversa más el margen) a la altura de la costilla.
+ * vuelve a quedar a `x` mm de la línea media (la punta de la transversa menos lo que la solapa) a la altura de la costilla.
  */
 export function setRibPosteriorEnds(cage: RibCage, t: Torso, x: number): void {
   cage.ribs.forEach((r, k) => {
@@ -1299,6 +1406,22 @@ export function ribTableZ(cage: RibCage, k: number, au: number): number {
   return ribZGroup(cage, s, Math.floor(j / 4), au)[j % 4];
 }
 
+/** Lo que la costilla solapa la punta de su apófisis transversa (mm): la articulación costotransversa no deja ventana [SUPUESTO]. */
+export const COSTOTRANSVERSE_OVERLAP_MM = 2;
+
+/** Largo de cartílago (mm de piel) por debajo del cual la costilla conserva el grosor del hueso: las puntas libres (11.ª y 12.ª). */
+export const RIB_FREE_TIP_MM = 20;
+
+/**
+ * Semigrosor radial (mm) de la costilla en |u| = au: el del hueso y, por dentro de la unión condrocostal, el del cartílago, al que
+ * llega en `cartilageTaperMm`. Las puntas libres (cartílago más corto que `RIB_FREE_TIP_MM`) no engruesan. Gemelo GLSL.
+ */
+export function ribHalfThicknessAt(au: number, rib: RibSpec, cage: RibCage): number {
+  if (rib.uCc - rib.uEnd < RIB_FREE_TIP_MM) return cage.halfThickness;
+  const f = Math.min(1, Math.max(0, (rib.uCc - au) / RIBCAGE.params.cartilageTaperMm.value));
+  return mix(cage.halfThickness, cage.cartilageHalfThickness, f);
+}
+
 /**
  * Distancia (mm, no euclídea: la de la sección elíptica, por la normal y en z) de una muestra a `nP` mm de la pleura (por la
  * normal), con |u| = au y altura z, a la costilla `rib` cuya línea media está a la altura zc en ese |u|; 1e3 fuera de su
@@ -1308,7 +1431,7 @@ export function ribSdAt(nP: number, au: number, z: number, zc: number, rib: RibS
   const cartilage = au < rib.uCc;
   if (au < rib.uEnd || au > rib.uPost) return { d: 1e3, cartilage };
   const dz = z - zc;
-  const ht = cage.halfThickness;
+  const ht = ribHalfThicknessAt(au, rib, cage);
   const qx = Math.abs(nP - cage.pleuraComplex - ht) / ht;
   const qz = Math.abs(dz) / rib.halfWidth;
   return { d: (Math.sqrt(qx * qx + qz * qz) - 1) * Math.min(ht, rib.halfWidth), cartilage };
@@ -1374,7 +1497,7 @@ export function ribScan(m: Vec3, d: number, u: number, t: Torso, cage: RibCage, 
       out.ribI = MAX_RIBS;
     }
   }
-  if (nP >= cage.pleuraComplex + 2 * cage.halfThickness + WALL.ribSearchMarginMm) return out;
+  if (nP >= cage.pleuraComplex + 2 * cage.cartilageHalfThickness + WALL.ribSearchMarginMm) return out;
   const au = Math.abs(u);
   const s = u < 0 ? 0 : 1;
   const zc = [...ribZGroup(cage, s, 0, au), ...ribZGroup(cage, s, 1, au), ...ribZGroup(cage, s, 2, au)];
@@ -1383,7 +1506,7 @@ export function ribScan(m: Vec3, d: number, u: number, t: Torso, cage: RibCage, 
     const rib = cage.ribs[i];
     const r = ribSdAt(nP, au, m[2], zc[j], rib, cage);
     if (r.d < 0) {
-      const rim = r.d > -cage.calcifiedRim * Math.min(cage.halfThickness, rib.halfWidth);
+      const rim = r.d > -cage.calcifiedRim * Math.min(ribHalfThicknessAt(au, rib, cage), rib.halfWidth);
       return { ...out, inside: i, inD: r.d, cartilage: r.cartilage && !rim };
     }
     out.ribAny = Math.min(out.ribAny, r.d);
@@ -1457,11 +1580,12 @@ export function clavicleTangent(p: Vec3, t: Torso, cage: Pick<RibCage, 'clavicle
 export function ribCurvature(p: Vec3, k: number, t: Torso, cage: RibCage): number {
   if (k === MAX_RIBS || k === SCAPULA_INDEX) return 0;
   if (k === CLAVICLE_INDEX) return 1 / cage.clavicle.radius;
-  const a = cage.halfThickness;
+  const au = Math.abs(wallArc(p, t));
+  const a = ribHalfThicknessAt(au, cage.ribs[k], cage);
   const b = cage.ribs[k].halfWidth;
   const nP = pleuraNormalDepth(p, -torsoDepth(p, t), t);
   const qx = Math.abs(nP - cage.pleuraComplex - a) / a;
-  const qz = Math.abs(p[2] - ribTableZ(cage, k, Math.abs(wallArc(p, t)))) / b;
+  const qz = Math.abs(p[2] - ribTableZ(cage, k, au)) / b;
   const l = Math.hypot(qx, qz);
   const c = l > 0 ? qx / l : 1;
   const sn = l > 0 ? qz / l : 0;
@@ -1470,7 +1594,7 @@ export function ribCurvature(p: Vec3, k: number, t: Torso, cage: RibCage): numbe
 
 /**
  * Gemelo GLSL. Usa uWall, uRibs[MAX_RIBS] = (uEnd, uCc, uPost, halfWidth), uRibParams = (halfThickness, complejo pleural,
- * cáscara calcificada, 0), uSternum = (zTop, zAngle, zTip, grosor), uSternumW = (semiancho del manubrio, del cuerpo, del
+ * cáscara calcificada, semigrosor del cartílago), uSternum = (zTop, zAngle, zTip, grosor), uSternumW = (semiancho del manubrio, del cuerpo, del
  * xifoides, 0), la tabla en la textura de escena (`sceneTexel`), `torsoDepth` y `wallArc`.
  */
 export const RIBCAGE_GLSL = /* glsl */ `
@@ -1479,6 +1603,8 @@ export const RIBCAGE_GLSL = /* glsl */ `
 #define RIB_DU ${RIB_TABLE_DU_MM.toFixed(4)}
 #define RIB_BASE ${RIB_TABLE_BASE}
 #define RIB_SEARCH_MARGIN_MM ${WALL.ribSearchMarginMm.toFixed(4)}
+#define RIB_FREE_TIP_MM ${RIB_FREE_TIP_MM.toFixed(4)}
+#define CARTILAGE_TAPER_MM ${RIBCAGE.params.cartilageTaperMm.value.toFixed(4)}
 float ribMetric(vec3 m) {
   float r = length(m.xy);
   if (r < 1e-6) return 1.0;
@@ -1549,11 +1675,15 @@ float ribTableZ(int k, float au) {
   int r = j - 4 * (j / 4);
   return r == 0 ? v.x : (r == 1 ? v.y : (r == 2 ? v.z : v.w));
 }
+float ribHalfThicknessAt(float au, vec4 rib) {
+  if (rib.y - rib.x < RIB_FREE_TIP_MM) return uRibParams.x;
+  return mix(uRibParams.x, uRibParams.w, clamp((rib.y - au) / CARTILAGE_TAPER_MM, 0.0, 1.0));
+}
 float ribSdAt(float nP, float au, float z, float zc, vec4 rib, out bool cartilage) {
   cartilage = au < rib.y;
   if (au < rib.x || au > rib.z) return 1e3;
   float dz = z - zc;
-  float ht = uRibParams.x;
+  float ht = ribHalfThicknessAt(au, rib);
   float qx = abs(nP - uRibParams.y - ht) / ht;
   float qz = abs(dz) / rib.w;
   return (sqrt(qx * qx + qz * qz) - 1.0) * min(ht, rib.w);
@@ -1591,7 +1721,7 @@ int ribScan(vec3 m, float d, float u, float wall, out float inD, out bool cartil
     ribAny = min(ribAny, sd);
     if (!xc && sd < ribD) { ribD = sd; ribI = MAX_RIBS; }
   }
-  if (nP >= uRibParams.y + 2.0 * uRibParams.x + RIB_SEARCH_MARGIN_MM) return -1;
+  if (nP >= uRibParams.y + 2.0 * uRibParams.w + RIB_SEARCH_MARGIN_MM) return -1;
   float au = abs(u);
   int s = u < 0.0 ? 0 : 1;
   float zc[RIBS_PER_SIDE];
@@ -1605,7 +1735,7 @@ int ribScan(vec3 m, float d, float u, float wall, out float inD, out bool cartil
     bool c;
     float rd = ribSdAt(nP, au, m.z, zc[j], rib, c);
     if (rd < 0.0) {
-      bool rim = rd > -uRibParams.z * min(uRibParams.x, rib.w);
+      bool rim = rd > -uRibParams.z * min(ribHalfThicknessAt(au, rib), rib.w);
       inD = rd; cartilage = c && !rim;
       return i;
     }
@@ -1648,11 +1778,12 @@ vec3 ribTangent(vec3 p, int k) {
 float ribCurvature(vec3 p, int k) {
   if (k == MAX_RIBS || k == SCAPULA_INDEX) return 0.0;
   if (k == CLAVICLE_INDEX) return 1.0 / uClavicleR.x;
-  float a = uRibParams.x;
+  float au = abs(wallArc(p));
+  float a = ribHalfThicknessAt(au, uRibs[k]);
   float b = uRibs[k].w;
   float nP = pleuraNormalDepth(p, -torsoDepth(p), wallTotalMm(p));
   float qx = abs(nP - uRibParams.y - a) / a;
-  float qz = abs(p.z - ribTableZ(k, abs(wallArc(p)))) / b;
+  float qz = abs(p.z - ribTableZ(k, au)) / b;
   float l = length(vec2(qx, qz));
   float c = l > 0.0 ? qx / l : 1.0;
   float sn = l > 0.0 ? qz / l : 0.0;

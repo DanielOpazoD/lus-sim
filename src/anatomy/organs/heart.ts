@@ -73,6 +73,18 @@ export const HEART = defineParameters('anatomy.heart', {
     sources: ['gray-anatomia-1918'],
     note: 'Ápex cardiaco: 5.º EIC, 9 cm a la izquierda de la línea media (Gray; anatomy.md §1.6)',
   },
+  apexBelowSpaceMm: {
+    value: 5.2,
+    unit: 'mm',
+    range: [0, 7.8],
+    evidence: 'estimado',
+    sources: ['gray-anatomia-1918'],
+    note:
+      'Cuánto queda el ápex bajo el centro del 5.º EIC: Gray lo pone en el espacio, no en su centro, y el corazón descansa en el ' +
+      'diafragma. Con las costillas de delante a su altura (25-12-2026) el espacio subió 5,2 mm y el diafragma no: en el centro, el ' +
+      'pulmón se metía bajo el 43 % de la base del corazón en vez del 35 % y el corte subcostal lo veía peor. El rango, el medio ancho ' +
+      'del espacio [SUPUESTO]',
+  },
   apexCoverMm: {
     value: 10,
     unit: 'mm',
@@ -396,9 +408,9 @@ export function echoTwinOrigin(t: Torso, cage: RibCage): EchoTwinOrigin {
  */
 export function buildHeart(t: Torso, cage: RibCage): Heart {
   const P = HEART.params;
-  // el ápex: la pleura bajo la piel de abscisa apexOffsetMm en el centro de su EIC, apexCoverMm hacia dentro
+  // el ápex: la pleura bajo la piel de abscisa apexOffsetMm en su EIC, apexCoverMm hacia dentro
   const apexU = Math.abs(wallArc(torsoSkinPoint(Math.acos(P.apexOffsetMm.value / t.a), 0, t), t));
-  const aw = pleuraUnderSkin(P.apexOffsetMm.value, icsZ(cage, 5, apexU), t).p;
+  const aw = pleuraUnderSkin(P.apexOffsetMm.value, icsZ(cage, 5, apexU) - P.apexBelowSpaceMm.value, t).p;
   const na = wallInnerNormal(aw, t);
   const apex: Vec3 = [aw[0] - na[0] * P.apexCoverMm.value, aw[1] - na[1] * P.apexCoverMm.value, aw[2] - na[2] * P.apexCoverMm.value];
   // la ventana
@@ -456,9 +468,12 @@ export function heartVoxel(h: Heart, m: Vec3, phase = 0): { tissue: Tissue | -1;
   const k = Math.floor(q[2]);
   const beat = h.beat !== null && k >= h.beat.k0 && k < h.beat.k1;
   const { idx, dq } = decodeHeartVoxel(v.voxel(Math.floor(q[0]), Math.floor(q[1]), k, beat), phase);
-  const d = Math.min(HEART_VOXEL_BD_CAP_MM, Math.max(0, dq * 0.5 - 2 * VOXEL_HALF_DIAGONAL * v.voxelMm));
+  const d = heartVoxelBoundMm(dq, v.voxelMm);
   return idx > 0 ? { tissue: HEART_PALETTE[idx - 1], d } : { tissue: -1, d };
 }
+/** La distancia a la frontera (mm) que da un vóxel cuya distancia guardada son `dq` medios milímetros. */
+export const heartVoxelBoundMm = (dq: number, voxelMm: number): number =>
+  Math.min(HEART_VOXEL_BD_CAP_MM, Math.max(0, dq * 0.5 - 2 * VOXEL_HALF_DIAGONAL * voxelMm));
 /** Semidiagonal del vóxel en lados: la distancia del centro a una esquina. */
 const VOXEL_HALF_DIAGONAL = Math.sqrt(3) / 2;
 /**

@@ -1,10 +1,10 @@
 # lus-sim — simulador de ecografía pulmonar
 
-Simulador educativo de ecografía pulmonar (LUS) que corre entero en el navegador. La imagen no será un
-vídeo ni un atlas de fotogramas: cada cuadro saldrá de una cadena causal —paciente virtual → anatomía y
+Simulador educativo de ecografía pulmonar (LUS) que corre entero en el navegador. La imagen no es un
+vídeo ni un atlas de fotogramas: cada cuadro sale de una cadena causal —paciente virtual → anatomía y
 fisiología → interacción acústica → señal → procesamiento del ecógrafo → imagen en modo B y M →
-observables → puntaje— de modo que las líneas A y B, el deslizamiento, el punto pulmonar, la
-consolidación o el derrame **emerjan** de la física y no se pinten.
+observables → puntaje— de modo que las líneas A y B, el deslizamiento, la consolidación o el derrame
+**emergen** de la física y no se pintan. El neumotórax y su punto pulmonar aún no están.
 
 > ### Aviso
 >
@@ -19,17 +19,20 @@ convenciones y el motor de VExUS, portado con registro de procedencia.
 
 ## Estado (v0.1.0, fase 0 cerrada)
 
-La rama principal forma la ecografía del pulmón normal con el motor TypeScript/WebGL2 y añade un navegador
-3D del tórax para mover y orientar la sonda (decisión 23). La imagen, el contacto efectivo y el cine comparten
-la misma adquisición. Profundidad, ganancia y foco se editan desde una barra compacta; orientación fina,
-respiración y procesamiento están en ajustes contextuales. El cuerpo del navegador parte de datos abiertos (huesos de
-BodyParts3D, © The Database Center for Life Science; órganos de TotalSegmentator; los dos CC BY 4.0, `docs/PROVENANCE.md`), ajustado a la
-parrilla del modelo; es solo presentación y no modifica la anatomía acústica.
+La aplicación se llama **LUS LAB**; el repositorio y el paquete, lus-sim. Forma la imagen de cuatro pacientes
+ficticios con el motor TypeScript/WebGL2, y se maneja desde un tórax 3D en el que se toca o se arrastra para llevar la sonda
+(decisiones 59 y 60). El primero es un adulto sano; los otros consultan por falta de aire (66 años), por tos y dolor al respirar (58) y por
+falta de aire al caminar desde hace año y medio (74). El diagnóstico no se dice aquí: lo da la conclusión del examen. Cada caso describe el
+pulmón (`src/cases/index.ts`), nunca el número de líneas B ni el puntaje: eso lo mide un detector sobre la imagen que se formó.
 
-El alcance es modo B con una línea M opcional, un adulto sintético y un transductor convexo. La navegación
-representa la anatomía paramétrica del motor; no constituye un atlas anatómico segmentado ni valida por sí
-sola la fidelidad clínica. M registra una línea del mismo cuadro, a la cadencia de B, no como un modo M
-dedicado de alta frecuencia. Uso, límites y procedencia incremental de esta ampliación: `docs/MMODE.md`.
+El alcance es modo B con una línea M opcional y un transductor convexo. M registra una línea del mismo cuadro a la cadencia del reloj de
+simulación (hasta 250 columnas por segundo, decisión 54), no a la de un modo M dedicado. Nada de esto está validado con pacientes ni por
+revisión clínica externa. Uso y límites: `docs/MMODE.md`, `docs/REVIEW.md` y `docs/LIMITATIONS.md`.
+
+El cuerpo del tórax 3D es solo presentación: está ajustado a la parrilla del modelo y no modifica la anatomía acústica. Parte de datos
+abiertos con licencia CC BY 4.0, modificados (`docs/PROVENANCE.md`): los huesos, de BodyParts3D, © The Database Center for Life Science; los
+órganos, del conjunto de datos de TotalSegmentator (Wasserthal y cols.), DOI
+[10.5281/zenodo.22688904](https://doi.org/10.5281/zenodo.22688904).
 
 Ya existe:
 
@@ -45,10 +48,15 @@ Ya existe:
 - (fase 1, paso B2a) la formación de imagen en la GPU (`src/ultrasound/renderer.ts`) con la anatomía GLSL del tórax
   (`src/anatomy/gpu/anatomy.glsl.ts`) y el preajuste pulmonar (`src/ultrasound/lungPreset.ts`), probada en la e2e
   (`e2e/imagen.spec.ts`): equivalencia TS ↔ GLSL, moteado de Rayleigh y líneas A a múltiplos de la pleura;
-- (fase 1, paso B2b) la aplicación (`src/main.ts`): la imagen a la vista con la sonda libre, los puntos de partida
-  BLUE, los mandos del equipo, el HUD y la recuperación de la pérdida del contexto WebGL (`e2e/smoke.spec.ts`);
-- (decisión 23) navegador torácico 3D con transductor, marcador y plano de corte coherentes; controles
-  contextuales y cine con estado espacial y respiratorio histórico;
+- (fase 1, paso B2b) la aplicación (`src/main.ts`): la imagen a la vista con la sonda libre,
+  los mandos del equipo, el HUD y la recuperación de la pérdida del contexto WebGL (`e2e/smoke.spec.ts`);
+- (decisiones 23 y 60) el tórax 3D, con transductor, marcador y plano de corte coherentes con el cuadro que se ve, y el cine, con su
+  pose y su respiración históricas;
+- las líneas B, que abre el agua del pulmón (`src/ultrasound/bLines.ts`, decisiones 51 y 61), y la consolidación, el derrame y la fibrosis
+  como estado del paciente (`src/physiology/lungLesions.ts`, decisiones 62 y 63);
+- el examen (`src/app/exam.ts`): 12 zonas con grado 0–3 leído sobre la señal (`src/measure/bLines.ts`, `src/measure/lungSolid.ts`,
+  decisión 64), una pregunta por caso y la comparación con lo esperado; y, para el docente, la presión de llenado que llena de agua el
+  pulmón (`docs/HEART_FAILURE.md`, decisiones 52 y 65);
 - vista B + M con selección de línea, teclado, barrido 4/8 s y revisión por el cine; sin mezclar
   posiciones o ajustes diferentes ni reconstruir un registro que no se adquirió (`docs/MMODE.md`);
 - las guardas: capas (`src/validation/layers.test.ts`), documentación y bibliografía
@@ -74,7 +82,7 @@ Elige un paciente, lee su historia y lleva la sonda a cada una de las 12 zonas: 
 zona** da el grado de lo que se ve (0–3) y **Concluir** hace la pregunta del caso y compara tu examen con lo esperado.
 
 **M** muestra una línea de la imagen a lo largo del tiempo: arrástrala o toca donde la quieras, y mantén la sonda quieta. **Congelar**
-permite recorrer el cine, medir una distancia y guardar la imagen. En **Ajustes** están la postura, la respiración, la orientación de la
+permite recorrer el cine, medir una distancia y guardar la imagen. En **Ajustes** están la postura (también junto al tórax), la respiración, la orientación de la
 sonda y los mandos del equipo; dentro, **Docente** cambia la presión de llenado y enseña lo que mide el modelo.
 
 **Distancia** congela la imagen y permite colocar dos extremos con toques o teclado. **Guardar imagen** descarga el cuadro B mostrado (PNG)
@@ -101,26 +109,29 @@ npm run fidelity:geometry -- --out <carpeta fuera del repo>  # propuestas de geo
 
 ## Documentos
 
-| Documento                | Qué contiene                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `docs/MISSION.md`        | Misión, objetivos medibles y cómo se prioriza: cada PR declara qué objetivo mueve.               |
-| `docs/GUIDE.md`          | Guía de desarrollo: misión, principios, reglas de física y de proceso. Documento rector.         |
-| `docs/KNOWLEDGE.md`      | Base de conocimiento: física, anatomía, fisiopatología y clínica con fuentes verificadas.        |
-| `docs/REFERENCES.md`     | Bibliografía con claves (`[@clave]` en los documentos, `sources` en el código).                  |
-| `docs/DECISIONS.md`      | Decisiones de diseño numeradas (índice en `docs/DECISIONS_INDEX.md`).                            |
-| `docs/ARCHITECTURE.md`   | Tres estados, capas y reglas de dependencia.                                                     |
-| `docs/PROVENANCE.md`     | Código portado de VExUS y EchoTwin: origen, commit y estado.                                     |
-| `docs/UNIFICATION.md`    | Cómo se unirá con VExUS y EchoTwin y qué reglas lo hacen barato.                                 |
-| `docs/HEART_FAILURE.md`  | Propuesta sin implementar: protocolos de insuficiencia cardiaca y presión de llenado → líneas B. |
-| `docs/ROADMAP.md`        | Fases, entregables y criterios de cierre.                                                        |
-| `docs/TESTING.md`        | Estrategia de pruebas.                                                                           |
-| `docs/LIMITATIONS.md`    | Limitaciones conocidas, con identificador.                                                       |
-| `docs/APPROXIMATIONS.md` | Parámetros estimados pendientes de calibración.                                                  |
-| `docs/GLOSSARY.md`       | Términos clínicos, físicos y del código.                                                         |
-| `CONTRIBUTING.md`        | Flujo de trabajo, commits, plantilla de decisión, publicación.                                   |
-| `CLAUDE.md`              | Guía para agentes.                                                                               |
+| Documento                | Qué contiene                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `docs/MISSION.md`        | Misión, objetivos medibles y cómo se prioriza: cada PR declara qué objetivo mueve.            |
+| `docs/GUIDE.md`          | Guía de desarrollo: misión, principios, reglas de física y de proceso. Documento rector.      |
+| `docs/KNOWLEDGE.md`      | Base de conocimiento: física, anatomía, fisiopatología y clínica con fuentes verificadas.     |
+| `docs/REFERENCES.md`     | Bibliografía con claves (`[@clave]` en los documentos, `sources` en el código).               |
+| `docs/DECISIONS.md`      | Decisiones de diseño numeradas (índice en `docs/DECISIONS_INDEX.md`).                         |
+| `docs/ARCHITECTURE.md`   | Tres estados, capas y reglas de dependencia.                                                  |
+| `docs/PROVENANCE.md`     | Código portado de VExUS y EchoTwin: origen, commit y estado.                                  |
+| `docs/UNIFICATION.md`    | Cómo se unirá con VExUS y EchoTwin y qué reglas lo hacen barato.                              |
+| `docs/HEART_FAILURE.md`  | Insuficiencia cardiaca: de la presión de llenado a las líneas B, y sus protocolos; qué falta. |
+| `docs/MMODE.md`          | La línea M: uso, contratos y límites.                                                         |
+| `docs/REVIEW.md`         | Calibre manual, guardar la imagen y sus datos.                                                |
+| `docs/ROADMAP.md`        | Fases, entregables y criterios de cierre.                                                     |
+| `docs/TESTING.md`        | Estrategia de pruebas.                                                                        |
+| `docs/LIMITATIONS.md`    | Limitaciones conocidas, con identificador.                                                    |
+| `docs/APPROXIMATIONS.md` | Parámetros estimados pendientes de calibración.                                               |
+| `docs/GLOSSARY.md`       | Términos clínicos, físicos y del código.                                                      |
+| `CONTRIBUTING.md`        | Flujo de trabajo, commits, plantilla de decisión, publicación.                                |
+| `CLAUDE.md`              | Guía para agentes.                                                                            |
 
 ## Licencia
 
-MIT (`LICENSE`). Las imágenes o datos de terceros que alguna vez se incorporen llevarán su licencia y
-atribución en un archivo propio.
+MIT (`LICENSE`), salvo el cuerpo del tórax 3D (`src/ui/thorax/assets/`), que deriva de datos con licencia CC BY 4.0: su manifiesto,
+`torax.json`, lleva las fuentes, la atribución y los cambios. Cualquier otro dato de terceros que se incorpore llevará lo mismo en un
+archivo propio.

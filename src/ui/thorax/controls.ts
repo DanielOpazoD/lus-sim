@@ -18,7 +18,7 @@ const VIEWS = [
   { id: 'back', label: 'Espalda', short: 'Espalda', azimuth: -Math.PI / 2 },
 ] as const;
 const CREDIT =
-  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Órganos: TotalSegmentator, CC BY 4.0. Adaptados.';
+  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel, DOI 10.5281/zenodo.22688904, CC BY 4.0. Modificados.';
 
 export interface ControlActions {
   view(azimuth: number): void;

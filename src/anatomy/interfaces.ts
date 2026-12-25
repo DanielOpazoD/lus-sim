@@ -34,7 +34,8 @@ export enum Interface {
   IvcLumen = 2,
   PortalLumen = 3,
   ArteryLumen = 4,
-  DuctLumen = 5,
+  /** Cara del gas del estómago y del colon, desde su pared (decisión 68); en VExUS, la luz biliar, que lus-sim no porta. */
+  GasLumen = 5,
   /**
    * Caras del líquido pleural y pleura sobre el pulmón sin aire (lus-sim, `organs/lungFill.ts`); en VExUS, la luz de la vesícula,
    * que lus-sim no porta.
@@ -71,7 +72,7 @@ export enum Interface {
 
 export const INTERFACE_COUNT = 23;
 /** Las caras de tubo van primero (ids ≤ esta): solo ellas llevan coherencia de curvatura. */
-export const LAST_TUBE_INTERFACE = Interface.DuctLumen;
+export const LAST_TUBE_INTERFACE = Interface.GasLumen;
 /** Caras de las capas de la pared (decisión 62): ids consecutivos de `SkinFat` a `Peritoneum`. */
 export const FIRST_WALL_INTERFACE = Interface.SkinFat;
 export const LAST_WALL_INTERFACE = Interface.Peritoneum;
@@ -127,7 +128,7 @@ export const INTERFACE_GLSL_NAME: Record<Interface, string> = {
   [Interface.IvcLumen]: 'IF_IVC',
   [Interface.PortalLumen]: 'IF_PORTAL',
   [Interface.ArteryLumen]: 'IF_ARTERY',
-  [Interface.DuctLumen]: 'IF_DUCT',
+  [Interface.GasLumen]: 'IF_GAS',
   [Interface.PleuralFace]: 'IF_PLEURAL_FACE',
   [Interface.LiverCapsule]: 'IF_LIVER_CAPSULE',
   [Interface.DiaphragmLiver]: 'IF_DIAPHRAGM_LIVER',
@@ -225,14 +226,15 @@ export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
     twoSided: true,
     source: 'pared arterial con elastina y colágeno [ESTIMADO]',
   },
-  [Interface.DuctLumen]: {
-    name: 'luz biliar',
-    sides: [Tissue.ArteryWall, Tissue.Fluid],
+  [Interface.GasLumen]: {
+    name: 'gas del tubo digestivo (mucosa / gas)',
+    sides: [Tissue.Bowel, Tissue.BowelGas],
     floor: 0,
-    roughnessMm: 0.02,
-    slopeRms: 0.21,
-    twoSided: true,
-    source: 'Fresnel pared biliar / bilis (TISSUES)',
+    roughnessMm: 0.06,
+    slopeRms: 0.45,
+    twoSided: false,
+    source:
+      'Fresnel pared / gas (TISSUES), |R| ≈ 0,9996, como la pleura; la mucosa plegada y el contenido lo reparten: s 0,45 y σz 0,06 mm [ESTIMADO], más ancha y menos brillante que la línea pleural; de un lado: la dibuja la pared (detrás del gas no hay eco propio)',
   },
   [Interface.PleuralFace]: {
     name: 'cara del líquido pleural o pleura sobre pulmón sin aire',
@@ -267,9 +269,10 @@ export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
     sides: [Tissue.Diaphragm, Tissue.Lung],
     floor: 0,
     roughnessMm: 0.09,
-    slopeRms: 0.21,
+    slopeRms: 0.45,
     twoSided: true,
-    source: 'Fresnel tejido / gas; σz es el mando de nivel de su parte coherente, en [0,085; 0,095] [ESTIMADO]',
+    source:
+      'Fresnel tejido / gas; σz es el mando de nivel de su parte coherente, en [0,085; 0,095] [ESTIMADO]; s 0,45 [ESTIMADO por la imagen]: las ventanas intercostales ven la cúpula a 51–61° de su normal (mediana por vista) y con s 0,21 (la que VExUS fijó para la subcostal, casi perpendicular) su eco caía 30–40 dB y el diafragma no se dibujaba, cuando en la ecografía clínica es la línea curva y ecogénica continua que separa el hígado o el bazo del pulmón (Lobo 2017, PMC5305137, figs. 2 y 5: 121 y 184 de gris frente a 22 del hígado y 74 del bazo; Boccatonda 2024, PMC11172328, fig. 2C). Es una cara plegada a la escala de milímetros (fibras, tendón, pleura visceral), no un espejo. A 0° cuesta 6,6 dB',
   },
   [Interface.RenalCapsule]: {
     name: 'cápsula renal',
@@ -368,21 +371,21 @@ export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
     name: 'cortical costal',
     sides: [Tissue.Muscle, Tissue.Bone],
     floor: 0,
-    roughnessMm: 0.045,
-    slopeRms: 0.15,
+    roughnessMm: 0.065,
+    slopeRms: 0.2,
     twoSided: false,
     source:
-      'Fresnel músculo / hueso 0,59 (TISSUES, IT’IS); s 0,15 y σz 0,045 (periostio y cortical algo irregulares a 3,5 MHz) [ESTIMADO]: su parte coherente queda bajo la de la pleura parietal (σz 0,05, |R| ≈ 1), la cara más brillante de la tabla (decisión 61); coherencia de curvatura de su sección',
+      'Fresnel músculo / hueso 0,59 (TISSUES, IT’IS), 4,6 dB bajo el de la pleura con aire; s 0,2 y σz 0,065 (periostio, inserciones de los intercostales y poros de la cortical) [ESTIMADO por la imagen]: la línea pleural es la más brillante de la imagen (decisión 61). Con 0,15 y 0,045, los de cuando la pleura era un espejo sin variación, la cortical igualaba o pasaba la mediana de la pleura en cuatro de las doce zonas (decisión 72: 158–162 de gris frente a 154–164); la pleura con su rugosidad local (σz 0,043–0,08, `pleuraTexture.ts`) refleja de media menos que la de la tabla, y el hueso, más irregular que ella, no puede quedar más liso. Son −6,4 dB a incidencia normal y −3,2 a 15°; coherencia de curvatura de su sección',
   },
   [Interface.Perichondrium]: {
     name: 'pericondrio',
     sides: [Tissue.Cartilage, Tissue.Muscle],
-    floor: 0.025,
-    roughnessMm: 0.06,
-    slopeRms: 0.3,
+    floor: 0.08,
+    roughnessMm: 0.045,
+    slopeRms: 0.15,
     twoSided: false,
     source:
-      'Fresnel cartílago / músculo 0,021 (TISSUES); lámina densa de colágeno: suelo 0,025, σz 0,06 y s 0,3 como las fascias [ESTIMADO]: su eco especular (K·|R|·Λ·χ a 2,5 MHz) queda en 9,8 dB a 0° y 5,9 a 30°; con el suelo 0,06, σz 0,03 y s 0,2 (25,8 y 10,6), en la subxifoidea los cortes de los cartílagos del reborde eran una cadena de rizos blancos (capturas con GPU, 25-09-2026)',
+      'Fresnel cartílago / músculo 0,021 (TISSUES); lámina densa de colágeno: suelo 0,08, σz 0,045 y s 0,15 (una lámina más lisa que la cortical: sin poros ni inserciones) [ESTIMADO por la imagen]: el cartílago costal se ve como un óvalo hipoecoico bien dibujado, con el borde anterior brillante (Smereczyński 2017, PMC5647615, figs. 4, 10 y 25), y con 0,025/0,06/0,3 (9,8 dB a 0° y 5,9 a 30°) no tenía contorno. El lóbulo estrecho es lo que evita la cadena de rizos blancos que daban en la subxifoidea 0,06/0,03/0,2 (25,8 dB a 0° y 10,6 a 30°; decisión 62 de VExUS): a 30° cae con la cara',
   },
   [Interface.SpleenCapsule]: {
     name: 'cápsula del bazo',

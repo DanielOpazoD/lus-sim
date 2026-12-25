@@ -26,7 +26,7 @@ import { GREY_CURVE } from '../src/ultrasound/greyMap';
  *     0,94–0,96 (BLUE superior) y 1,28–1,30 (PLAPS) frente a 1,57 (GPU y SwiftShader, sobre main a04ba7c). El músculo sin
  *     estructura (`speckleMask`) casi no tiene parches en estas vistas (3 y 0): su moteado lo vigila `imagen.spec.ts` en la
  *     zona paraesternal (SNR de Rayleigh). El mapa de la región no puede darse por fiable, y la asimetría en dB lo delata
- *     (1,09–1,12; banda 1,48–1,68, estrechada tras la revisión adversarial), igual que su grano lateral, 3 px,
+ *     (1,09–1,12, y 1,41 en el BLUE superior con las estrías del músculo de la decisión 69; banda 1,48–1,68, estrechada tras la revisión adversarial), igual que su grano lateral, 3 px,
  *     grueso para teselas de 16 px.
  *
  * La pared del simulador está en grises 50–65 con el preajuste: para que el moteado cubra el mapa, cada vista se adquiere a

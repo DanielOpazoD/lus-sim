@@ -1,5 +1,5 @@
 /**
- * Lo que ocupa el sitio del aire en el tórax (lus-sim, obra «motor de imagen»): la parte del estado del paciente que describe
+ * Lo que ocupa el sitio del aire en el tórax (lus-sim, decisión 62): la parte del estado del paciente que describe
  * consolidaciones, derrame pleural y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
  * no de la imagen: regiones sin aire, un volumen de líquido y regiones fibrosas, nunca un signo, un puntaje ni un hallazgo por
  * zona (guía §5). Lo que se ve (el tejido gris, el borde en jirones, el broncograma, la pleura rota, las líneas B del halo) sale
@@ -35,7 +35,11 @@ export interface Consolidation {
   haloGas?: number;
 }
 
-/** Derrame pleural: el volumen de cada lado (mL). Dónde se acumula lo decide la gravedad con la postura del paciente. */
+/**
+ * Derrame pleural: el volumen de cada lado (mL). Dónde se acumula lo decide la gravedad con la postura del paciente. Es el volumen clínico, el
+ * que daría la separación de las pleuras en la base (regla de Balik); el líquido que la escena llega a contener es entre un 28 y un 40 %
+ * menor (`docs/APPROXIMATIONS.md`).
+ */
 export interface PleuralEffusion {
   rightMl: number;
   leftMl: number;

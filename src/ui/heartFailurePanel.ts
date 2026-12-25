@@ -55,6 +55,33 @@ export function formatTotal(p: Protocol, r: ProtocolResult | null): string {
   return `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}${r.band ? ` · ${r.band}` : ''}`;
 }
 
+/** Las banderas que salen de series de pacientes con insuficiencia cardiaca: en otro enfermo no dicen nada. */
+const HEART_FAILURE_ONLY = new Set(['platz-ambulatorio-2016', 'imanishi-pcwp-2023', 'gargani-pronostico-2015', 'platz-alta-2019']);
+
+/**
+ * ¿Valen aquí los cortes de congestión? Solo si el docente ha puesto el mando de un corazón que falla. Contar líneas B no da la presión
+ * de llenado de una neumonía ni de una fibrosis: Imanishi 2023 las excluyó.
+ */
+export const isHeartFailure = (input: { phenotype: Phenotype } | null): boolean => input !== null && input.phenotype !== 'healthy';
+
+/** Las reglas del protocolo que se cumplen, con su fuente, y las que no valen en este enfermo. */
+export function protocolNotes(
+  p: Protocol,
+  results: ReadonlyArray<readonly [who: string, r: ProtocolResult | null]>,
+  failing: boolean,
+): string[] {
+  const only = (source: string) => HEART_FAILURE_ONLY.has(source);
+  const met = results.flatMap(([who, r]) =>
+    p.flags
+      .filter((f) => r?.flags.includes(f.label) && (failing || !only(f.source)))
+      .map((f) => `${who}${only(f.source) ? ', en la insuficiencia cardiaca' : ''}: ${f.label} [${f.source}]`),
+  );
+  const none = !failing && (p.bands.length > 0 || p.flags.some((f) => only(f.source)));
+  return none
+    ? [...met, 'Los cortes de congestión, presión y reingreso son de pacientes con insuficiencia cardiaca: aquí no se aplican.']
+    : met;
+}
+
 /** Las zonas positivas por lado solo dicen algo en los esquemas de zonas, no en los 28 sitios ni en los 4 sitios de estrés. */
 export const showsSideCounts = (p: Protocol): boolean => p.id !== 'blue28' && p.id !== 'stress4';
 
@@ -206,7 +233,7 @@ export class HeartFailureControls {
     ).setAttribute('aria-label', 'Esperar 1 h');
     button(
       time,
-      'Pulmón normal',
+      'Agua normal',
       changing(() => this.exam.water.reset()),
     );
     g.append(
@@ -277,12 +304,16 @@ export class HeartFailureControls {
     this.data.disabled = !this.options.frozen();
     const { water } = this.exam;
     const e = water.evlwi();
-    setText(
-      this.status,
-      water.input
-        ? `EVLWI ${formatNumber(e.now, 1)} mL/kg · en equilibrio ${formatNumber(e.steady, 1)} · ${formatNumber(water.minutesSinceChange, 0)} min desde el cambio`
-        : 'Pulmón normal, sin mando aplicado',
-    );
+    const ml = water.effusionMl();
+    const lines = water.input
+      ? [
+          `EVLWI ${formatNumber(e.now, 1)} mL/kg · ${formatNumber(water.minutesSinceChange, 0)} min desde el cambio`,
+          `En equilibrio, ${water.targetPosition === 'sitting' ? 'sentado' : 'acostado'}: ${formatNumber(e.steady, 1)} mL/kg`,
+        ]
+      : ['Agua del pulmón normal, sin mando aplicado'];
+    if (ml && ml.rightMl + ml.leftMl >= 1)
+      lines.push(`Derrame: derecho ${formatNumber(ml.rightMl, 0)} mL, izquierdo ${formatNumber(ml.leftMl, 0)} mL`);
+    setText(this.status, lines.join('\n'));
   }
 
   render(): void {
@@ -294,9 +325,12 @@ export class HeartFailureControls {
     const truth = this.exam.truthResult();
     this.map.replaceChildren(this.drawMap(protocolSites(p)));
     this.totals.replaceChildren();
+    const failing = isHeartFailure(this.exam.water.input);
+    // las bandas gradúan la congestión: sin ella, solo la suma
+    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r);
     const rows = [
       ['', 'Medido', 'Modelo'],
-      ['Total', formatTotal(p, student), formatTotal(p, truth)],
+      ['Total', total(student), total(truth)],
       ...(showsSideCounts(p)
         ? [
             [
@@ -312,12 +346,9 @@ export class HeartFailureControls {
       row.append(...cells.map((t, j) => el(i === 0 || j === 0 ? 'th' : 'td', '', t)));
       this.totals.append(row);
     }
-    const flagged = new Set([...student.flags.map((f) => `Medido: ${f}`), ...(truth?.flags ?? []).map((f) => `Modelo: ${f}`)]);
+    const results = [['Medido', student] as const, ['Modelo', truth] as const];
     this.flags.replaceChildren(
-      ...[...flagged].map((f) => {
-        const source = p.flags.find((x) => f.endsWith(x.label))?.source;
-        return el('li', '', source ? `${f} [${source}]` : f);
-      }),
+      ...protocolNotes(p, results, failing).map((t) => el('li', '', t)),
       el('li', '', `${p.description} Fuentes: ${p.sources.join(', ')}.`),
       el('li', '', 'No hay una conversión validada entre los protocolos de 4, 8 y 28 zonas.'),
     );

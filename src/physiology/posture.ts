@@ -1,7 +1,7 @@
 import { defineParameters } from '../core/evidence';
 
 /**
- * La postura del paciente como inclinación del tronco (lus-sim, decisión 52 bis). Una sola para todo lo que cae por la gravedad: el
+ * La postura del paciente como inclinación del tronco (lus-sim, decisión 65). Una sola para todo lo que cae por la gravedad: el
  * agua del pulmón (`hemodynamics.ts`) y el líquido pleural (`anatomy/organs/lungFillBake.ts`). Con dos, el derrame del paciente
  * «sentado» se repartía como si estuviera erguido y su edema como a 45°: el líquido asomaba por delante, donde a 45° no llega.
  */

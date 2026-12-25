@@ -4,7 +4,7 @@ import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from './subpleural';
 import { zoaThicknessMm } from './lungBorder';
 
 /**
- * Lo que ocupa el espacio del pulmón aireado (lus-sim, obra «motor de imagen»): **líquido pleural**, entre las dos pleuras, y
+ * Lo que ocupa el espacio del pulmón aireado (lus-sim, decisiones 62 y 63): **líquido pleural**, entre las dos pleuras, y
  * **pulmón sin aire**, desde la pleura visceral hasta su frontera con el pulmón aireado. Sale de las lesiones del paciente
  * (`physiology/lungLesions.ts`), horneadas en la CPU (`lungFillBake.ts`) en un bloque de la textura de escena que TS y la GPU leen
  * igual; el shader no evalúa ruido.
@@ -122,9 +122,9 @@ export const emptyLungFill = (): LungFill => ({ data: new Float32Array(LUNG_FILL
 
 /**
  * Lectura bilineal de la tabla fina en (u, z) (gemelo GLSL `lungFillTexel`): espesor sin aire (mm), brillo de la frontera (0–1,5) y
- * parte de la línea pleural perdida (0–1).
+ * parte de la línea pleural perdida (0–1) y reparto del gas de la fibrosis (1, el de alrededor; 0, el de la región; negativo, menos).
  */
-export function lungFillAt(f: LungFill, u: number, z: number): [number, number, number] {
+export function lungFillAt(f: LungFill, u: number, z: number): [number, number, number, number] {
   const G = LUNG_FILL_GRID;
   const x = clamp((u - G.U0) / G.D, 0, G.NU - 1);
   const y = clamp((z - G.Z0) / G.D, 0, G.NZ - 1);
@@ -138,7 +138,7 @@ export function lungFillAt(f: LungFill, u: number, z: number): [number, number, 
     const b = at(i + 1, j, c) + (at(i + 1, j + 1, c) - at(i + 1, j, c)) * fx;
     return a + (b - a) * fy;
   };
-  return [mix(0), mix(1), mix(2)];
+  return [mix(0), mix(1), mix(2), mix(3)];
 }
 
 /**
@@ -250,7 +250,7 @@ const float LF_FLUID_CAP = ${f4(P.maxFluidMm.value)};
 const float LF_SINUSOID = ${f4(P.sinusoidPerMm.value)};
 const float LF_SULCUS = ${f4(P.sulcusSlope.value)};
 const float LF_COMPRESSED = ${f4(P.compressionFromMm.value)};
-// (espesor sin aire, brillo de la frontera, línea pleural perdida, 0)
+// (espesor sin aire, brillo de la frontera, línea pleural perdida, reparto del gas de la fibrosis)
 vec4 lungFillTexel(float u, float z) {
   float x = clamp((u - LF_GRID.x) / LF_GRID.z, 0.0, float(LF_NU - 1));
   float y = clamp((z - LF_GRID.y) / LF_GRID.z, 0.0, float(LF_NZ - 1));

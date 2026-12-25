@@ -31,7 +31,11 @@ import {
   pleuraCoherence,
   pleuraSeriesEcho,
   pleuraTerms,
+  PLEURA_SERIES_FLOOR,
+  pleuraEchoSplit,
+  pleuraRoughness,
   slidingField,
+  slidingScatter,
 } from '../../ultrasound/pleura';
 import { RECEIVER_NOISE } from '../../ultrasound/receiver';
 import { ALVEOLAR_SOURCE, B_LINES, TRAP_SOURCE } from '../../ultrasound/bLines';
@@ -72,6 +76,8 @@ const TGC_CAP_DB = 50;
 /** Pared del adulto de referencia (mm): la pleura está a WALL[2] bajo la cara, en y. */
 export const WALL = [2, 16, 28] as const;
 const CAPSULE_MM = 0.8;
+/** Eje de elevación de este gemelo (la pared es extruida en x): por él hierve la arena al deslizarse (`slidingLattice`). */
+const ELEVATION: Vec3 = [1, 0, 0];
 /**
  * Caras de la pared plana (decisión 62, `organs/wall.ts` sin ondulación, en la pared lateral): profundidad de
  * cada una bajo la cara. La transversalis deja la grasa preperitoneal del hábito encima de la pleura.
@@ -141,6 +147,8 @@ export interface PleuraTwinOpts {
   focusMm?: number;
   /** Desplazamiento elevacional del plano (mm): otro corte del mismo pulmón. */
   elevationMm?: number;
+  /** Decisión 69: la pleura con su rugosidad media en todas partes (la referencia de los niveles), sin variación ni parte difusa. */
+  evenPleura?: boolean;
   /** Sin la reirradiación de las trampas (solo su pérdida en la serie): la mutación de las pruebas. */
   noReradiation?: boolean;
   /**
@@ -367,7 +375,20 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
         let ai = 0;
         for (const term of pleuraTerms(r, D, tD, pleuraCoherence(c, K0), T, undefined, rho)) {
           if (term.family === 'pleura') {
-            if (parts.pleura) ar += term.gain * pleuraSeriesEcho(c, term.depth, K0);
+            // con la rugosidad local de la pleura (decisión 69, `pleuraAndSliding` de la GPU): su parte especular y la difusa, con
+            // el grano de la arena
+            if (!parts.pleura) continue;
+            const echo = term.gain * pleuraSeriesEcho(c, term.depth, K0);
+            if (!(echo > PLEURA_SERIES_FLOOR)) continue;
+            if (o.evenPleura) {
+              ar += echo;
+              continue;
+            }
+            const chi = pleuraCoherence(c, K0);
+            const split = pleuraEchoSplit(chi, pleuraRoughness(pD, caudal, salt));
+            const s = slidingScatter(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
+            ar += echo * (split.specular + split.diffuse * s[0]);
+            ai += echo * split.diffuse * s[1];
             continue;
           }
           if (!parts.series || !parts[term.family]) continue;
@@ -380,7 +401,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
           ai += f[1] * term.gain;
         }
         if (under && parts.sliding) {
-          const s = slidingField(pD, [0, -1, 0], caudal, r - D, salt);
+          const s = slidingField(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
           ar += s[0] * tD;
           ai += s[1] * tD;
         }

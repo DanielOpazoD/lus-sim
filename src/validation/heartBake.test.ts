@@ -85,6 +85,29 @@ describe('el horneado del volumen del corazón', () => {
     },
   );
 
+  it(
+    'tras perder el contexto, el renderizador nuevo hornea también el latido: el corazón no queda quieto',
+    { timeout: 300_000 },
+    async () => {
+      const rec = recordingGl({ width: 320, height: 240 });
+      const until = async (done: () => boolean) => {
+        for (let i = 0; i < 2000 && !done(); i++) await macrotask();
+        expect(done()).toBe(true);
+      };
+      const sim = new Simulator(clonePatient(defaultPatient()), rec.canvas);
+      await until(() => sim.scene.heart.beat !== null);
+      const nz = sim.scene.heart.cardiac!.vol.dims[2];
+      const before = bakeDraws(rec).length;
+      sim.rebuildRenderer(rec.canvas);
+      // el volumen nuevo empieza en telediástole: la escena no puede decir que late hasta que lo tenga
+      expect(sim.scene.heart.beat).toBeNull();
+      await until(() => sim.scene.heart.beat !== null);
+      expect(sim.scene.heart.beat).toEqual({ k0: 0, k1: nz });
+      expect(sim.renderer.heartBeatLayers).toMatchObject({ k0: 0, k1: nz });
+      expect(bakeDraws(rec).length - before).toBe(2 * nz);
+    },
+  );
+
   it('un horneado fallido saca el corazón de la escena, se informa una vez y no se reintenta', async () => {
     const rec = recordingGl({ width: 320, height: 240 }, { fail: { frag: bakeFrag, stage: 'link' } });
     const reported = () => errorLog.recent(50).find((e) => e.source === 'gpu' && e.message.includes('heartBake'));

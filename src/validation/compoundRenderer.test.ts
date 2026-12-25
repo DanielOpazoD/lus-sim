@@ -8,6 +8,10 @@ import { COMPOUND, lookSalt, lookTheta } from '../ultrasound/compound';
 import {
   FRAG_COMPOUND,
   FRAG_LATERAL,
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
   FRAG_RAWFIELD,
   FRAG_RAWFIELD_STEERED,
   FRAG_SCANCONVERT,
@@ -40,6 +44,8 @@ registerCardiac(null);
 const PAIRS = {
   prefix: [FRAG_TRANS_PREFIX, FRAG_TRANS_PREFIX_STEERED],
   trans: [FRAG_TRANSMISSION, FRAG_TRANSMISSION_STEERED],
+  core: [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED],
+  sides: [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED],
   raw: [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED],
 } as const;
 type PairId = keyof typeof PAIRS;
@@ -60,6 +66,8 @@ function rig(compound = true) {
     return {
       prefix: by(...PAIRS.prefix),
       trans: by(...PAIRS.trans),
+      core: by(...PAIRS.core),
+      sides: by(...PAIRS.sides),
       raw: by(...PAIRS.raw),
       lateral: by(FRAG_LATERAL),
       k: by(FRAG_COMPOUND),
@@ -263,7 +271,13 @@ describe('dos programas por pasada con miradas (WebGL falso)', () => {
   });
 
   it('repeatPass repite el programa de la mirada del cuadro, no el otro', () => {
-    const passes = { prefix: 'transmissionPrefix', trans: 'transmission', raw: 'rawField' } as const;
+    const passes = {
+      prefix: 'transmissionPrefix',
+      trans: 'transmission',
+      core: 'mediumCore',
+      sides: 'mediumSides',
+      raw: 'rawField',
+    } as const;
     for (const id of PAIR_IDS) {
       const { sim, draws } = rig(true);
       for (let look = 0; look < COMPOUND.order.length; look++) {
@@ -285,7 +299,8 @@ describe('dos programas por pasada con miradas (WebGL falso)', () => {
     const { sim, frame, deleted, canvas } = rig(true);
     const before = [frame(), frame()];
     const old = new Set(before.flatMap((f) => PAIR_IDS.map((id) => f[id].program)));
-    expect(old.size).toBe(6);
+    // dos por pasada con miradas: A2, A, B0, B1 y B
+    expect(old.size).toBe(2 * PAIR_IDS.length);
     sim.rebuildRenderer(canvas);
     for (const p of old) expect(deleted.has(p!)).toBe(false);
     // el anillo empieza de nuevo: la mirada 0 y luego +θ, con programas nuevos y vivos

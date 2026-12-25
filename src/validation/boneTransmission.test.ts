@@ -142,13 +142,13 @@ describe('la costilla como lente: la media del cono con la fase del hueso', () =
       'p += 2.0 * a[j] * a[m] * cos(kPh * d) * exp(-0.5 * (uBoneCoh.z * d) * (uBoneCoh.z * d));',
       'return sqrt(max(p, 0.0)) / float(AP_TAPS);',
       'if (!bone) return sum / float(AP_TAPS);',
-      'return apConeMean(line, k, halfTx, uBoneCoh.x, step, uBoneCoh.w > 0.5) * apConeMean(line, k, halfRx, uBoneCoh.y, step, false);',
+      'return edge * apConeMean(line, k, halfTx, uBoneCoh.x, step, uBoneCoh.w > 0.5) * apConeMean(line, k, halfRx, uBoneCoh.y, step, false);',
       'return mean * (c / plain) * (c / plain);',
       'return boneChordMm(clamp(l, 0, int(uLinesF) - 1), (float(k) + 0.5) * step);',
     ])
       expect(APERTURE_GLSL, line).toContain(line);
     expect(STEERED_APERTURE_GLSL).toContain(
-      'return apConeMeanSteer(line, k, halfTx, uBoneCoh.x, uBoneCoh.w > 0.5) * apConeMeanSteer(line, k, halfRx, uBoneCoh.y, false);',
+      'return edge * apConeMeanSteer(line, k, halfTx, uBoneCoh.x, shift, uBoneCoh.w > 0.5) * apConeMeanSteer(line, k, halfRx, uBoneCoh.y, shift, false);',
     );
     expect(STEERED_APERTURE_GLSL).toContain('return texelFetch(uPreSteerX, ivec2(l, k), 0).z;');
     expect(BONE_CHORD_GLSL).toContain('return h3.x < 0.0 ? 0.0 : max(0.0, min(h3.y, r) - h3.x);');
@@ -271,6 +271,8 @@ describe('los lóbulos laterales de una línea ven lo de al lado a través de su
     );
     expect(FRAG_LATERAL).toContain('accP += gp * sh * vec2(ph.x * f.x - ph.y * f.y, ph.x * f.y + ph.y * f.x);');
     expect(FRAG_LATERAL).toContain('accM += gm * f;');
+    // las vecinas fuera del arreglo no entran (exists de `lateralKernelParts`)
+    expect(FRAG_LATERAL).toContain('if (ku < 0.0 || ku > 1.0) continue;');
   });
 
   it('el núcleo en dos partes es el de siempre, y con los factores en 1 la pasada D no cambia', () => {
@@ -424,9 +426,14 @@ describe('paridades de la GPU (los gemelos que usa la e2e)', () => {
     const Ia = twin.incoherent(deep.l, deep.k);
     const Td = twin.drawn(deep.l, kDeep);
     const Id = twin.drawnIncoherent(deep.l, kDeep);
-    expect(noisy.apertureMaxDiffDb).toBeGreaterThan(0.01);
+    // decisión 73: con 13 tomas por cono la muestra más cancelada queda 1 dB menos cancelada y la cruda da 0,009; en vez de la cota de
+    // 0,01, su valor exacto, 20·log10(1 + ε·I/T), con el redondeo del
+    // float32 en que viaja la muestra (≤ 1e-6 dB), y que es muchas veces la de potencia: la cruda exagera el mismo error
+    expect(noisy.apertureMaxDiffDb).toBeCloseTo(20 * Math.log10(1 + (eps * Ia) / Ta), 5);
+    expect(noisy.apertureMaxDiffDb).toBeGreaterThan(10 * noisy.apertureMaxPowerDiffDb);
     expect(noisy.apertureMaxPowerDiffDb).toBeCloseTo(expected(Ta, Ia), 6);
-    expect(noisy.drawnMaxDiffDb).toBeGreaterThan(0.01);
+    expect(noisy.drawnMaxDiffDb).toBeCloseTo(20 * Math.log10(1 + (eps * Id) / Td), 5);
+    expect(noisy.drawnMaxDiffDb).toBeGreaterThan(10 * noisy.drawnMaxPowerDiffDb);
     expect(noisy.drawnMaxPowerDiffDb).toBeCloseTo(expected(Td, Id), 6);
     expect(noisy.apertureMaxPowerDiffDb).toBeLessThan(0.001);
     expect(Id).toBe(twin.incoherent(deep.l, kCap));

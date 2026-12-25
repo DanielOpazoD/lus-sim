@@ -35,8 +35,11 @@ export interface ThoraxNavigatorOptions {
 export interface ThoraxNavigator {
   /** Desde el bucle de la aplicación: avanza las transiciones y redibuja solo si algo cambió. */
   sync(): void;
-  /** Lleva la sonda al centro de una zona del protocolo y gira la cámara hacia ella; con la imagen congelada, solo la cámara. */
-  goTo(zoneId: string): void;
+  /**
+   * Lleva la sonda al centro de una zona del protocolo y gira la cámara hacia ella; con la imagen congelada, solo la cámara. Falso si aún
+   * no puede (el cuerpo no ha llegado, o se perdió): la sonda la mueve entonces quien lo pide.
+   */
+  goTo(zoneId: string): boolean;
   dispose(): void;
 }
 
@@ -110,7 +113,6 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   let placeState = '';
   let zonesState = '';
   let zonesOf = '';
-  let shownTarget: string | null = null;
   let windowDue = 0;
   /** Desplazamiento de la sonda en curso: de una pose a otra, sobre la piel. `own`: lo que nadie más ha tocado por el camino. */
   let glide: { from: ProbePose; to: ProbePose; start: number; ms: number; last: ProbePose; own: (keyof ProbePose)[] } | null = null;
@@ -372,8 +374,13 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   );
   function setState(next: typeof state): void {
     state = next;
-    if (next !== 'true') host.dataset.ready = next;
+    if (next === 'true') return;
+    host.dataset.ready = next;
+    // parado, `sync()` ya no la desliza: la sonda acaba donde se la mandó
+    arrive();
   }
+  /** Lo que no se ve no se dibuja, ni desliza la sonda. */
+  const shown = (): boolean => !document.hidden && width > 0 && height > 0 && canvas.getClientRects().length > 0;
 
   /** Trae el cuerpo y prepara la GPU sin parar la imagen. Sin el detallado, el simple, y se dice. */
   async function load(): Promise<void> {
@@ -413,6 +420,9 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   /** Viste el cuerpo y la sonda con el modelo del simulador. */
   function adopt(sim: Simulator): void {
     if (body && (sim.scene !== model || surface === null || stage.uniforms.torso.value.x !== sim.scene.torso.a)) {
+      // otro paciente deja la sonda en su punto de partida: si no se ve desde aquí, la cámara vuelve con ella
+      const { phi } = sim.pose;
+      if (sim.scene !== model && rig.behind(phi) !== 0) go({ azimuth: viewOf(phi), elevation: HOME.elevation });
       model = sim.scene;
       surface = new BodySurface(model.torso, body.surface);
       zonesOf = '';
@@ -447,13 +457,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     const next = `${active}|${version}`;
     if (next === zonesState) return;
     zonesState = next;
+    // la zona propuesta solo se resalta: ni la sonda ni la cámara se mueven hasta que se pide ir (`goTo`)
     zones.paint({ active, target, values });
-    // una zona recién propuesta se enseña girando la cámara; la sonda no se mueve (decisión 47)
-    if (target !== shownTarget) {
-      shownTarget = target;
-      const mark = zones.find(target);
-      if (mark && target !== active) go({ azimuth: viewOf(mark.phi), elevation: HOME.elevation });
-    }
     dirty = true;
   }
 
@@ -505,7 +510,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   return {
     sync(): void {
       if (disposed || state === 'error' || state === 'lost') return;
-      if (document.hidden || width <= 0 || height <= 0 || !canvas.getClientRects().length) return;
+      if (!shown()) return;
       try {
         const now = performance.now();
         const dt = Math.min(100, now - before);
@@ -544,18 +549,23 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         fail(error);
       }
     },
-    goTo(zoneId: string): void {
+    goTo(zoneId: string): boolean {
       const sim = options.getSim();
       const mark = zones.find(zoneId);
-      if (!mark || !surface) return;
+      if (!mark || !surface || state !== 'true') return false;
       go({ azimuth: viewOf(mark.phi), elevation: HOME.elevation });
-      if (sim.frozen) return controls.say(FROZEN);
+      if (sim.frozen) {
+        controls.say(FROZEN);
+        return true;
+      }
       const to = { ...sim.pose, phi: mark.phi, z: mark.z, yaw: 0, rock: 0, tilt: 0, lift: 0 };
       if (surface.reachable(to, position()).refusal === 'dorso') {
         options.setPosition('sitting');
         controls.say('Paciente sentado para llegar a la espalda');
       }
       glideTo(surface.reachable(to, position()).pose, 70);
+      if (!shown()) arrive();
+      return true;
     },
     dispose(): void {
       if (disposed) return;

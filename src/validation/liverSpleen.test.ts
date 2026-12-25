@@ -4,7 +4,7 @@ import { LIVER, RENAL_IMPRESSION_ROUND_MM, liverEdgeZ } from '../anatomy/organs/
 import { perirenalDistance, renalImpression } from '../anatomy/organs/kidney';
 import { lungBorderAt } from '../anatomy/organs/lungBorder';
 import { probeHitPoint, ribLineArc, ribTableZ, spinousTipZ } from '../anatomy/organs/ribcage';
-import { SPLEEN, SPLEEN_GASTRIC_ACROSS, buildSpleen, costalMarginZ, pointAtArc, spleenBelowMarginMm } from '../anatomy/organs/spleen';
+import { SPLEEN, SPLEEN_GASTRIC_ACROSS, buildSpleen, pointAtArc, spleenBelowMarginMm, spleenFloorZ } from '../anatomy/organs/spleen';
 import { wallArc } from '../anatomy/organs/wall';
 import { torsoSkinPoint } from '../anatomy/primitives';
 import { AnatomyScene, BASELINE_INSTANT } from '../anatomy/scene';
@@ -223,6 +223,8 @@ interface SpleenColumn {
   along: number;
   across: number;
   runs: Array<[number, number]>;
+  /** Los tejidos que hay entre dos tramos de bazo (vacío si es uno solo). */
+  between: Set<Tissue>;
   before: Tissue;
   /** El punto de bazo de la columna más adelante (mayor y). */
   front: Vec3;
@@ -240,6 +242,8 @@ function spleenColumns(s: AnatomyScene): SpleenColumn[] {
       const runs: Array<[number, number]> = [];
       let before = Tissue.Air;
       let prev = Tissue.Air;
+      const between = new Set<Tissue>();
+      let gap: Tissue[] = [];
       let front: Vec3 = [0, -Infinity, 0];
       for (let d = 0; d <= sp.maxSkinDepth + 10; d += 0.25) {
         const m = pointAtArc(u, z, d, s.torso);
@@ -248,15 +252,20 @@ function spleenColumns(s: AnatomyScene): SpleenColumn[] {
           if (m[1] > front[1]) front = m;
           if (prev !== Tissue.Spleen) {
             if (!runs.length) before = prev;
+            else for (const g of gap) between.add(g);
+            gap = [];
             runs.push([d, d + 0.25]);
           } else runs[runs.length - 1][1] = d + 0.25;
-        }
+        } else if (runs.length) gap.push(t);
         prev = t;
       }
-      if (runs.length) out.push({ along, across, runs, before, front });
+      if (runs.length) out.push({ along, across, runs, between, before, front });
     }
   return out;
 }
+
+/** Lo que ponen los vasos del hilio (decisión 46) dentro del bazo. */
+const HILAR_TISSUES: ReadonlySet<Tissue> = new Set([Tissue.Blood, Tissue.VesselWallPortal, Tissue.VesselWallThin]);
 
 /** Las columnas del bazo de los seis hábitos (se calculan una vez). */
 let habitusColumns: Array<{ id: string; scene: AnatomyScene; cols: SpleenColumn[] }> | null = null;
@@ -328,12 +337,14 @@ describe('El bazo normal bajo la cúpula izquierda (decisiones 37 y 43; Chow y c
   });
 
   // Ningún tejido del «resto» ni del retroperitoneo parte el bazo (la revisión halló rendijas de 0,25–1,25 mm y, en el obeso,
-  // 4–8 mm de grasa: la impresión renal saltaba lejos del riñón y la sombra lo cortaba con un plano coronal)
+  // 4–8 mm de grasa: la impresión renal saltaba lejos del riñón y la sombra lo cortaba con un plano coronal). Los vasos del hilio
+  // (decisión 46) sí entran en él: tras la pared de la vena, en el borde del hilio del obeso, queda una muestra de bazo (24-12-2026,
+  // con el bazo 0,4 mm más adelante); ahí el tramo lo parte solo el vaso
   it('es un solo tramo en cada columna radial, cada 0,25 mm, en los seis hábitos', () => {
     for (const { id, cols } of spleenColumnsByHabitus()) {
       expect(cols.length, id).toBeGreaterThan(150);
       const split = cols
-        .filter((c) => c.runs.length > 1)
+        .filter((c) => c.runs.length > 1 && [...c.between].some((x) => !HILAR_TISSUES.has(x)))
         .map((c) => `${c.along.toFixed(0)},${c.across.toFixed(0)}: ${JSON.stringify(c.runs)}`);
       expect(split, id).toEqual([]);
     }
@@ -383,25 +394,30 @@ describe('El bazo normal bajo la cúpula izquierda (decisiones 37 y 43; Chow y c
     return Infinity;
   }
 
-  // `costalMarginZ` frente a las costillas que clasifica la escena (independiente de su fórmula): donde hay costilla, el borde
-  // inferior de la más baja; en las puntas libres de la 11.ª y la 12.ª, el de la punta
-  it('el reborde costal de la construcción es el de las costillas que se clasifican', () => {
-    const k = (n: number) => scene.ribs.find((r) => r.number === n && r.side === 1)!;
-    const t11 = k(11).uEnd;
-    const t12 = k(12).uEnd;
-    for (const u of [t11 - 30, t11 - 10, t11 + 1, t12 + 1, t12 + 20, t12 + 50])
-      expect(Math.abs(lowestRibTissueZ(u) - costalMarginZ(scene.ribCage, u)), `u ${u.toFixed(0)}`).toBeLessThan(1.5);
+  // `spleenFloorZ` frente a las costillas que clasifica la escena (independiente de su fórmula): donde el suelo es una costilla (la
+  // 10.ª por delante, la 12.ª por detrás de su punta), el borde inferior de la más baja
+  it('el suelo del lecho del bazo es el borde de las costillas que se clasifican, donde llegan', () => {
+    const st = scene.ribCage.stations;
+    const f11 = st.midaxillary - SPLEEN.params.rib11LineAheadOfMidaxillaryMm.value;
+    const t12 = scene.ribs.find((r) => r.number === 12 && r.side === 1)!.uEnd;
+    for (const u of [f11 - 30, f11 - 10, t12 + 1, t12 + 20, t12 + 50])
+      expect(Math.abs(lowestRibTissueZ(u) - spleenFloorZ(scene.ribCage, u)), `u ${u.toFixed(0)}`).toBeLessThan(1.5);
+    // y donde la 11.ª sí está, su línea: a 1 mm, por detrás de su punta y por delante de la de la 12.ª, junto al sitio de esta
+    const t11 = scene.ribs.find((r) => r.number === 11 && r.side === 1)!.uEnd;
+    expect(t11).toBeGreaterThan(st.midaxillary);
+    expect(spleenFloorZ(scene.ribCage, t11)).toBeLessThan(lowestRibTissueZ(t11 + 1));
   });
 
-  // un bazo normal no se palpa: no pasa del reborde costal (Gray: su cara diafragmática, tras las costillas 9.ª–11.ª, y su borde
-  // posterior en el borde inferior de la 11.ª; la TC, entre la 10.ª y la 12.ª). Detrás, su borde posterior llega a la 12.ª: se
-  // admite medio alto de costilla bajo su borde inferior. Con el centro en el sitio de la primera versión de la decisión 43 (su
-  // extremo anterior a 26,6 mm de la LAM de la piel), 41 mL pasaban hasta 46 mm bajo el reborde
-  it('queda dentro de la parrilla: ningún punto pasa del reborde costal (el bazo normal no se palpa)', () => {
+  // un bazo normal no se palpa (Gray: su cara diafragmática, tras las costillas 9.ª–11.ª, y su borde posterior en el borde inferior de
+  // la 11.ª; la TC, entre la 10.ª y la 12.ª, con el eje en la 11.ª). Detrás, su borde posterior llega a la 12.ª: se admite medio alto
+  // de costilla bajo su borde inferior. Hasta el 24-12-2026 el suelo era el reborde de las costillas: las puntas de la 11.ª y la 12.ª
+  // llegaban a z −137 en el flanco. Medidas (Tempo y cols.; dos tórax), acaban antes, y su extremo anterior (que la TC pone por delante
+  // de la axilar media) queda en el flanco, bajo la 10.ª, en la línea de la 11.ª prolongada
+  it('queda entre la 10.ª costilla y las líneas de la 11.ª y la 12.ª: ningún punto pasa de su suelo (el bazo normal no se palpa)', () => {
     const t = scene.torso;
     const hw = scene.ribs.find((r) => r.number === 12 && r.side === 1)!.halfWidth;
     let worst = -Infinity;
-    for (const p of pts) worst = Math.max(worst, costalMarginZ(scene.ribCage, wallArc(p, t)) - p[2]);
+    for (const p of pts) worst = Math.max(worst, spleenFloorZ(scene.ribCage, wallArc(p, t)) - p[2]);
     expect(worst).toBeLessThanOrEqual(hw);
     expect(spleenBelowMarginMm(scene.spleen, scene.ribCage)).toBeLessThanOrEqual(0);
   });

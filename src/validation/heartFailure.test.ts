@@ -29,7 +29,7 @@ import {
   type ProtocolId,
   type SiteObservation,
 } from '../lus/protocols';
-import { formatTotal, showsSideCounts } from '../ui/heartFailurePanel';
+import { formatTotal, isHeartFailure, protocolNotes, showsSideCounts } from '../ui/heartFailurePanel';
 
 /**
  * La cadena de la presión al agua y a la aireación (decisión 52, `physiology/hemodynamics.ts`) y las reglas puras de los
@@ -178,7 +178,7 @@ describe('Los valores de la cadena, fijados (g, β, k, la bisagra y las cinétic
     expect(uno(5, 'supine')).toBeCloseTo(0.614148, 6);
   });
 
-  it('el derrame sigue a la congestión y se reabsorbe diez veces más despacio que el agua', () => {
+  it('el derrame sigue a la congestión y se reabsorbe más de tres veces más despacio que el agua', () => {
     const base = { rightMl: 350, leftMl: 170 };
     // el volumen de equilibrio es el de la ficha escalado por el agua de más que pide el mando
     expect(effusionTargetMl(base, 5, 2.5)).toEqual({ rightMl: 175, leftMl: 85 });
@@ -474,6 +474,35 @@ describe('Lo que el panel puede afirmar: banda solo con el protocolo completo, y
     );
     expect(r28.partialZones).toBe(1);
     expect(r28.band).toBeNull();
+  });
+
+  it('los cortes de congestión, presión y reingreso solo valen con un corazón que falla: no en una neumonía ni en una fibrosis', () => {
+    expect(isHeartFailure(null)).toBe(false);
+    expect(isHeartFailure({ phenotype: 'healthy' })).toBe(false);
+    expect(isHeartFailure({ phenotype: 'hfref' })).toBe(true);
+    const wet = (p: Protocol) =>
+      evaluateProtocol(
+        p,
+        obs(p, () => ({ count: 9, confluent: true })),
+      );
+    // todas las banderas de las series de insuficiencia cardiaca, y ninguna más, callan sin el mando
+    const heart = { blue28: 1, zones8count: 2, zones4platz: 1, stress4: 0 } as const;
+    for (const [id, n] of Object.entries(heart)) {
+      const p = protocolById(id as ProtocolId);
+      const failing = protocolNotes(p, [['Medido', wet(p)]], true);
+      expect(failing, id).toHaveLength(n);
+      for (const t of failing) expect(t).toMatch(/^Medido, en la insuficiencia cardiaca: /);
+      const other = protocolNotes(p, [['Medido', wet(p)]], false);
+      expect(other, id).toHaveLength(1);
+      expect(other[0]).toContain('aquí no se aplican');
+    }
+    // el síndrome intersticial difuso no es de una causa: se dice siempre, y sin aviso donde no hay ningún corte de congestión
+    for (const id of ['lus12', 'zones8score', 'zones6'] as const) {
+      const p = protocolById(id);
+      expect(protocolNotes(p, [['Modelo', wet(p)]], false), id).toEqual(protocolNotes(p, [['Modelo', wet(p)]], true));
+      expect(protocolNotes(p, [['Modelo', wet(p)]], false)[0], id).toMatch(/^Modelo: .*difuso/);
+    }
+    expect(protocolNotes(protocolById('zones8count'), [['Modelo', null]], true)).toEqual([]);
   });
 
   it('la fila «zonas + der./izq.» solo en los esquemas de zonas', () => {

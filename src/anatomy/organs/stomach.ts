@@ -16,11 +16,12 @@ import { wallArc } from './wall';
  * de Traube: de la altura del 5.º espacio en la LMC (el fondo) al reborde costal en su centro (entre las puntas de los cartílagos
  * 10.º y 11.º), y del extremo del 8.º cartílago (el vértice del triángulo, junto al lóbulo izquierdo) al centro del bazo (que se
  * clasifica antes y lo recorta, como el hígado). Su grosor, el que da el volumen del estómago en ayunas (Fidler y cols.) a ese
- * contorno. La pared (Henry y cols.) es el tejido del «resto» (el intestino de VExUS), sin sus capas; la luz, líquido, con el gas
- * arriba: en supino, el de la parte más anterior (y alta) de la luz, hasta su volumen en ayunas (Fidler y cols.), por un nivel
- * horizontal. Sin antro, píloro ni cardias (`stomach-traube-lens`).
- *
- * TS y GLSL (uniforms del esquema único: `uStomach` y lo que cabe en las ranuras libres de otros) viven aquí juntos.
+ * contorno. La pared (Henry y cols.) es el tejido del «resto» (el intestino de VExUS), sin sus capas; dentro, el gas arriba: en
+ * supino, el de la parte más anterior (y alta) de la luz, hasta su volumen en ayunas (Fidler y cols.), por un nivel horizontal. Bajo
+ * el nivel, la lente es estómago en ayunas, pared plegada y no una bolsa de líquido: el líquido libre son 35 ± 7 mL (Mudie y cols.,
+ * RM), que en supino se reúnen atrás, en el fondo, lejos de las ventanas; no se modela. Hasta la decisión 68 llenaba la lente
+ * (≈ 144 mL, cuatro veces más) y su banda de 2,5–7,5 mm bajo la pared lateral se leía como un derrame. Sin antro, píloro ni cardias
+ * (`stomach-traube-lens`).
  */
 export const STOMACH = defineParameters('anatomy.stomach', {
   fundusIcs: {
@@ -47,11 +48,11 @@ export const STOMACH = defineParameters('anatomy.stomach', {
     unit: 'mL',
     range: [122, 212],
     evidence: 'documentado',
-    sources: ['fidler-estomago-2009', 'henry-estomago-2007'],
+    sources: ['fidler-estomago-2009', 'henry-estomago-2007', 'mudie-estomago-2014'],
     note:
       'Fidler y cols. (RM en supino, 20 voluntarios sanos en ayunas, HASTE): el volumen gástrico en ayunas, 167 ± 10 mL (media ± ' +
       'EEM; la DE, ≈ 10·√20 = 45: el rango). Henry y cols. (TC de 19 adultos de IMC normal): 143 ± 97 cm³. Todo en el medio ' +
-      'elipsoide (el modelo no tiene antro) [SUPUESTO]',
+      'elipsoide (el modelo no tiene antro) [SUPUESTO]. De él, líquido libre solo 35 ± 7 mL (Mudie y cols.): no se modela',
   },
   wallMm: {
     value: 3.61,
@@ -84,7 +85,7 @@ export interface StomachShape {
   readonly radii: Vec3;
   /** Profundidad máxima bajo la piel (mm): la de la rampa de la cúpula (`rimFarMm`) más el grueso (como el bazo). */
   readonly maxSkinDepth: number;
-  /** y del nivel del gas (supino: la gravedad va a −y); la luz por encima es gas. */
+  /** y del nivel del gas (supino: la gravedad va a −y); la luz por encima es gas; por debajo, estómago colapsado. */
   readonly gasY: number;
 }
 

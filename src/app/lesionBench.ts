@@ -9,11 +9,11 @@ import { validateLesions, type LungLesions } from '../physiology/lungLesions';
 import { pointOnLine, type ProbePose } from '../probe/probe';
 import { readSurfaceHit, shardLight } from '../ultrasound/lungSurface';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
-import { segmentDb, transmissionHitsLine, type HitsLineQuery } from '../ultrasound/transmission';
+import { transmissionHitsLine, type HitsLineQuery } from '../ultrasound/transmission';
 import type { Simulator } from './simulator';
 
 /**
- * Las lesiones del pulmón en la GPU (obra «motor de imagen»), solo para la e2e y las fotos:
+ * Las lesiones del pulmón en la GPU (decisión 62), solo para la e2e y las fotos:
  *  - `setLungLesions`: consolidaciones, derrame y fibrosis del paciente (`physiology/lungLesions.ts`);
  *  - `pleuraPose`: la pose de la sonda sobre un punto (u, z) del mapa pleural, el de las lesiones y la aireación;
  *  - `surfaceEquivalence`: la superficie del aire que A0 publica por línea (tipo, profundidad y lo que la pasada B lee de ella)
@@ -97,14 +97,13 @@ export function surfaceEquivalence(sim: Simulator): SurfaceEquivalence {
     lossMaxErr: 0,
     worst: '',
   };
-  const db = (t: Tissue, step: number): number => segmentDb(t, step, sim.profile.bEffectiveMHz);
   for (let l = 0; l < tr.lines; l++) {
     // el ángulo de la línea l en la GPU (`lineTheta(vUv.x)`, centro del téxel)
     const theta = -tr.halfSector + (2 * tr.halfSector * (l + 0.5)) / tr.lines;
     const origin = pointOnLine(sim.frame, tr, theta, 0);
     const end = pointOnLine(sim.frame, tr, theta, 1);
     const dir: Vec3 = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
-    const cpu = transmissionHitsLine(q, origin, dir, depth, COARSE_DEPTH, db).pleura;
+    const cpu = transmissionHitsLine(q, origin, dir, depth, COARSE_DEPTH).pleura;
     const gpu = readSurfaceHit(h2, l);
     if (cpu) out[cpu.kind === 1 ? 'airless' : cpu.kind === 2 ? 'fluid' : 'pleura']++;
     if ((cpu?.kind ?? 0) !== (gpu?.kind ?? 0)) {

@@ -4,7 +4,7 @@ import type { Vec3 } from '../../core/vec3';
 import { torsoDepth, type LungBorderLookup, type Torso } from '../primitives';
 import { thoraxLinePhi } from '../thoraxLines';
 import { CHEST_WALL_BASE, CHEST_WALL_COLS, CHEST_WALL_DU_MM, CHEST_WALL_TEXELS, pchip, type ChestWall } from './chestWall';
-import { RIBCAGE, ribLineArc, ribTableZ, type RibCage } from './ribcage';
+import { RIBCAGE, clavicleMedialTopZ, ribLineArc, ribTableZ, type RibCage } from './ribcage';
 import { wallArc, wallPerimeter } from './wall';
 
 /**
@@ -293,6 +293,9 @@ export function buildLungBorder(t: Torso, cage: RibCage, cw: ChestWall): LungBor
   const mcl = st.midclavicular;
   const apexZ = 0.5 * (ribZ(cage, 2, mcl) + ribZ(cage, 3, mcl));
   const span = (apexZ - (zL(mcl) + S.baseAboveBorderMm.value)) / (1 - S.apexRatio.value);
+  // y ninguna columna desliza por encima de la clavícula (Lichtenstein 2017: «usually null at the apex»): junto al esternón, donde
+  // el borde está más alto, la recta pasaría de ella
+  const zStill = clavicleMedialTopZ(cage);
   const table = new Float32Array(LUNG_BORDER_TEXELS * 4);
   let rimMax = 0;
   let zLMax = -Infinity;
@@ -303,7 +306,7 @@ export function buildLungBorder(t: Torso, cage: RibCage, cw: ChestWall): LungBor
     const W = cw.total(u, l);
     rimMax = Math.max(rimMax, W);
     zLMax = Math.max(zLMax, Math.fround(l));
-    table.set([l, r, W, l + S.baseAboveBorderMm.value + span], j * LUNG_BORDER_TEXELS_PER_COL * 4);
+    table.set([l, r, W, Math.min(l + S.baseAboveBorderMm.value + span, zStill)], j * LUNG_BORDER_TEXELS_PER_COL * 4);
   }
   const lb: LungBorder = {
     table,

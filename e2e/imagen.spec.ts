@@ -90,10 +90,10 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
   // 1968, grasa 1556, piel 864, hueso 424 (costillas y esternón) y cartílago 62 de 43 352 interiores; con la pared heredada,
   // grasa 8548 y músculo 3881; con las costillas 5.ª–10.ª derechas de VExUS, 106 de hueso)
   // (decisión 37) y el hígado y el bazo bajo las cúpulas; (decisión 43) y los riñones con su grasa, el retroperitoneo y la luz
-  // del estómago
+  // del estómago (decisión 68: su gas; la luz con líquido, 144 mL que eran un falso derrame, ya no existe)
   for (const t of ['Lung', 'Fat', 'Muscle', 'Bowel', 'Vertebra', 'Skin', 'Bone', 'Liver', 'Spleen', 'RetroperitonealFat'])
     expect(vol.byTissue[t] ?? 0, `${t}: ${vtag}`).toBeGreaterThan(200);
-  for (const t of ['RenalCortex', 'PerirenalFat', 'Fluid', 'Psoas', 'QuadratusLumborum'])
+  for (const t of ['RenalCortex', 'PerirenalFat', 'BowelGas', 'Psoas', 'QuadratusLumborum'])
     expect(vol.byTissue[t] ?? 0, `${t}: ${vtag}`).toBeGreaterThan(20);
   expect(vol.byTissue.Cartilage ?? 0, vtag).toBeGreaterThan(20);
   // (decisión 49) el corazón de EchoTwin: sangre de sus cavidades y vasos y miocardio lejos de su frontera (957 y 290 en la fase 1; con
@@ -111,8 +111,12 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
   // lo añadió la revisión), donde es continua (`boundaryStable`: sin el salto del pulmón de la cortina al del tórax, el
   // mismo tejido, a 3 mm de la pleura): GPU real 1·10⁻⁴ mm, SwiftShader 0,014 mm
   expect(vol.boundaryDistanceMaxErr, vtag).toBeLessThan(0.02);
-  // (decisión 49) en el volumen del corazón, una décima de mm (su cuanto) más lo de siempre
-  expect(vol.boundaryDistanceMaxErrHeart, vtag).toBeLessThan(0.12);
+  // (decisión 49) en el volumen del corazón, lo mismo. Su distancia se guarda por vóxel en medios milímetros (decisión 53; hasta ella
+  // en décimas, y el límite era 0,12): en un vóxel cuyo centro cae entre dos escalones, el horneado en float32 toma el otro que la
+  // CPU (24-12-2026: 5,4979 medios mm, 1 punto de 50 000). Esos se cuentan aparte, y son pocos: no pasan del 1 ‰
+  expect(vol.boundaryDistanceMaxErrHeart, vtag).toBeLessThan(0.02);
+  expect(vol.heartVolumePoints, vtag).toBeGreaterThan(1000);
+  expect(vol.boundaryHeartSteps, vtag).toBeLessThanOrEqual(0.001 * vol.heartVolumePoints);
   // y lo que no se compara es poco: los puntos junto a la cara interna de la lámina de la cortina
   expect(vol.boundaryUnstable, vtag).toBeLessThan(0.005 * vol.interiorPoints);
   // El vértice (cobertura torácica, decisión 27): 10 000 puntos de z 150 a 230, con la cúpula pleural (la pared que engruesa
@@ -265,7 +269,8 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
   expect(insp.vol.interfaceDistanceMaxErr, itag).toBeLessThan(0.02);
   expect(insp.vol.interfaceDistanceMaxErrCupola, itag).toBeLessThan(0.05);
   expect(insp.vol.boundaryDistanceMaxErr, itag).toBeLessThan(0.02);
-  expect(insp.vol.boundaryDistanceMaxErrHeart, itag).toBeLessThan(0.12);
+  expect(insp.vol.boundaryDistanceMaxErrHeart, itag).toBeLessThan(0.02);
+  expect(insp.vol.boundaryHeartSteps, itag).toBeLessThanOrEqual(0.001 * insp.vol.heartVolumePoints);
   expect(insp.sweep.map((r) => r.id)).toEqual([
     ...START_POINTS.map((p) => p.id),
     'cardiacWindow',
@@ -352,8 +357,8 @@ test('el gas del estómago bajo la cúpula izquierda: su sombra y sus reverberac
 }) => {
   // lus-sim (decisión 43): la LMC izquierda en el EIC7 (el espacio de Traube), 10 cm, apnea espiratoria. La pasada A encuentra el
   // gas del estómago y la B forma detrás las reverberaciones (a 2, 3 y 4 veces su profundidad) y la cola sucia del gas que no es
-  // pulmón; nada se pinta. Se mide en el nivel mostrado (`gasBench.ts`) y frente a la mutación del estómago lleno de líquido
-  // (`noGas`, las mismas ventanas): con SwiftShader (03-10-2026), la sombra a 10–40 mm del gas, −59,2 dB frente a −53,8 sin gas, y
+  // pulmón; nada se pinta. Se mide en el nivel mostrado (`gasBench.ts`) y frente a la mutación del estómago sin gas (`noGas`,
+  // las mismas ventanas; hasta la decisión 68, lleno de líquido; desde ella, pared plegada): con SwiftShader (03-10-2026), la sombra a 10–40 mm del gas, −59,2 dB frente a −53,8 sin gas, y
   // la primera reverberación 1,9 dB sobre el valle (sin gas, 2,6 bajo él). Los umbrales, cerca de la mitad de lo medido
   // [SUPUESTO]: la base no da cuánto (Sommer y Taylor; Rubin y cols.)
   test.setTimeout(600_000);
@@ -373,19 +378,17 @@ test('el gas del estómago bajo la cúpula izquierda: su sombra y sus reverberac
   expect(errors).toEqual([]);
 });
 
-test.fail(
-  'el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobre la pared de delante) [aún no se cumple]',
-  async ({ page }) => {
-    // la pasada B del gas que no es pulmón (de VExUS) dibuja las reverberaciones k ≥ 2 y la cola sucia, pero no el eco de la propia
-    // cara del gas (k = 1): la pleura lo tiene (`pleuraEcho`), el gas del estómago no. El umbral, [SUPUESTO]: un reflector casi
-    // total frente a la pared gástrica. Medido con SwiftShader (03-10-2026): la cara, −53,5 dB, 10,6 bajo la pared de delante
-    test.setTimeout(600_000);
-    await openBench(page);
-    const gas = await page.evaluate(() => window.__lusTest!.stomachGas({ depthMm: 100 }));
-    console.log('GASFACE', JSON.stringify(gas));
-    expect(gas.faceDb - gas.beforeDb, JSON.stringify(gas)).toBeGreaterThanOrEqual(6);
-  },
-);
+test('el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobre la pared de delante)', async ({ page }) => {
+  // Hasta la decisión 68 era un `test.fail`: la pasada B del gas que no es pulmón (de VExUS) dibujaba las reverberaciones k ≥ 2 y la
+  // cola sucia, pero no el eco de la propia cara del gas (k = 1), 10,6 dB bajo la pared de delante. Ahora es una cara de la tabla
+  // (`Interface.GasLumen`), en la pared parietal del estómago y en la del colon. El umbral, [SUPUESTO]: un reflector casi total
+  // frente a la pared gástrica
+  test.setTimeout(600_000);
+  await openBench(page);
+  const gas = await page.evaluate(() => window.__lusTest!.stomachGas({ depthMm: 100 }));
+  console.log('GASFACE', JSON.stringify(gas));
+  expect(gas.faceDb - gas.beforeDb, JSON.stringify(gas)).toBeGreaterThanOrEqual(6);
+});
 
 /** Las tres vistas del espejo de F-T34 (decisión 37). */
 async function measureMirror(page: Page) {
@@ -407,22 +410,22 @@ test('el moteado del músculo de la pared tiene estadística de Rayleigh', async
   // Guarda de fidelidad de imagen (la de VExUS en el hígado): la envolvente de un speckle plenamente desarrollado tiene
   // SNR = 1,91; detectar intensidad (1,0), sumar magnitudes antes del haz (≈ 9) o suavizar la envolvente (≈ 3,7) salen
   // de la banda (`src/validation/speckle.test.ts`). El tórax no tiene un tejido sin estructura tan grande como el
-  // hígado: el músculo de la pared entre sus estrías y sus caras, en la zona paraesternal, donde es una sola capa (en la
-  // lateral, dos planos intermusculares cada ~2,5 mm no dejan sitio a un parche de 16 × 8). Con la parrilla del paso C1
-  // (decisión 16) el esternón ocupa la línea media y las costillas la parte honda del músculo: las vistas van a 20–45 mm
-  // de la línea media, a los dos lados, sobre los cartílagos. Se juntan los parches de siete vistas (con GPU real y con
-  // SwiftShader: 59 parches, SNR 1,95–2,30 por vista, 2,13 de media; antes de la parrilla, 51 y 2,07).
+  // hígado: el músculo de la pared entre sus estrías y sus caras. Con las costillas a su altura real (decisión 71) y las estrías
+  // onduladas (decisión 69), entre dos costillas de la pared baja apenas cabe un parche de 16 × 8; el músculo grueso y sin hueso
+  // delante es el pectoral, en los dos primeros espacios (z 150–170): las vistas están ahí, a los dos lados y a 10–45 mm de la línea
+  // media. El mínimo de parches y la banda del SNR no cambian. Con GPU real: 92 parches, SNR 1,84–2,10 por vista, 1,94 de media (con la
+  // pared de antes, a z 70–160, 71 y 2,07).
   test.setTimeout(300_000);
   const errors = await openBench(page);
   const stats = await page.evaluate(() => {
     const views = [
-      [0.56, 140, 0],
-      [0.55, 70, 0],
-      [0.45, 70, 0],
-      [0.57, 160, 0],
+      [0.41, 160, 0],
       [0.43, 160, 0],
-      [0.55, 100, 0],
-      [0.45, 100, 0],
+      [0.45, 160, 0],
+      [0.45, 170, 0],
+      [0.55, 160, 0],
+      [0.55, 170, 0],
+      [0.57, 150, 0],
     ] as const;
     return views.map(([phi, z, yaw]) =>
       window.__lusTest!.speckle({ compound: false, pose: { phi: phi * Math.PI, z, lift: 0, yaw, rock: 0, tilt: 0 } }),
@@ -518,33 +521,42 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
   //  - con la composición espacial (la envolvente de K con el anillo lleno; el preajuste pulmonar la apaga, pero la consola
   //    la enciende): a −0,15…+0,11 mm de k·D y F-T01 a −0,41…+0,02 mm. El peso de las miradas dirigidas en K cambia en D
   //    (`curtainSteerWeight`: 1 encima, 1 − fAir debajo), sobre el pico de la línea pleural.
-  test.setTimeout(300_000);
+  //  - la geometría se mide con la pleura lisa (σz ≈ 0): 25-12-2026, con GPU real, los cuatro órdenes a ≤ 0,11 mm de k·D en todos los
+  //    grupos, también el 4.º (antes se le perdonaba el 10 %). La del simulador es rugosa y su rugosidad cambia a lo largo de la línea
+  //    (decisión 69): el eco difuso, de fase propia, corre el pico de un grupo hasta 0,21 mm, y medir desde esa línea lo multiplica por
+  //    k (0,68 mm en el 3.º y 0,86 en el 4.º, en 1–2 grupos). Eso le pasa también a una pleura real y no es un error de la serie.
+  test.setTimeout(600_000);
   const errors = await openBench(page);
-  /** Cuántos errores caben en la tolerancia, y cuántos se exigen: todos, o el 90 % en el orden 4. */
+  /** Cuántos errores caben en la tolerancia, y cuántos se exigen: todos, o con la pleura rugosa el 90 %. */
   const within = (errs: number[], tol: number): number => errs.filter((e) => Math.abs(e) <= tol).length;
-  const needed = (o: { k: number; errMm: number[] }, n = o.errMm.length): number => (o.k <= 3 ? n : Math.floor(0.9 * n));
+  const needed = (n: number, smooth: boolean): number => (smooth ? n : Math.floor(0.9 * n));
   /** Grupos en que se exige ver el orden: casi todos; el 4.º, a 9–11 dB de prominencia con la pleura a 14–17 mm, en la mitad. */
   const seenIn = (o: { k: number; groups: number }): number => Math.floor((o.k <= 3 ? 0.9 : 0.5) * o.groups);
-  for (const compound of [false, true])
+  for (const [smooth, compound] of [
+    [true, false],
+    [true, true],
+    [false, false],
+    [false, true],
+  ] as const)
     for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const) {
       // F-T01 es la geometría de la serie y no depende de R_t: se mide con R_t en el borde de arriba de su rango (0,5,
       // decisión 35), con el que se ven los órdenes 1–4. Con el del simulador (0,05) cada orden cae ≈ 35 dB y el 3.º queda bajo
       // el ruido; el orden 2 con el preajuste lo comprueba `fidelidad.spec.ts`
       const a = await page.evaluate(
-        ([id, c, rt]) => {
+        ([id, c, rt, flat]) => {
           const hooks = window.__lusTest!;
-          hooks.calibrationOverride({ pleuraRt: rt });
+          hooks.calibrationOverride({ pleuraRt: rt, ...(flat ? { pleuraSigmaZMm: 0.001 } : {}) });
           try {
             return hooks.aLines({ startPoint: id, respiration: 'apnea-expiratory', compound: c });
           } finally {
             hooks.calibrationOverride(null);
           }
         },
-        [startPoint, compound, PLEURA_RT_RANGE[1]] as const,
+        [startPoint, compound, PLEURA_RT_RANGE[1], smooth] as const,
       );
-      const tag = `${startPoint}${compound ? ' (compuesto)' : ''}: ${JSON.stringify(a)}`;
+      const tag = `${startPoint}, pleura ${smooth ? 'lisa' : 'rugosa'}${compound ? ' (compuesto)' : ''}: ${JSON.stringify(a)}`;
       // Conservar detectabilidad y geometría también en ejecuciones verdes de calibración.
-      console.log(`ALINES_JSON ${JSON.stringify({ startPoint, compound, stats: a })}`);
+      console.log(`ALINES_JSON ${JSON.stringify({ startPoint, smooth, compound, stats: a })}`);
       expect(a.groups, tag).toBeGreaterThanOrEqual(6);
       // la pleura a 14–17 mm (la pared torácica por región, decisión 17; antes, la del abdomen de VExUS, a 25–29 mm, con 4
       // órdenes): caben 6–8 órdenes en los 12 cm del preajuste. Se exigen los 1–4; los de más allá, a 6–8 dB de
@@ -559,21 +571,23 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
         // siguen perdiendo ≈ 24
         expect(o.peaks, tag).toBeGreaterThanOrEqual(seenIn(o));
         // la serie, la línea pleural incluida, en k·D: un tercio de la FWHM axial del pulso (el perfil de la cara de un
-        // lado la dejaba 0,35 mm por encima y fallaba aquí). En todos los grupos, salvo en el orden 4, la línea A más débil
-        // (16–22 dB), donde el detector puede tomar otro máximo de su ventana en un grupo (una vez, −1,08 mm en 1 de 6
-        // grupos del orden 4 compuesto del PLAPS con SwiftShader; no se repitió en 16 pasadas): ahí, en el 90 %
-        expect(within(o.errMm, 0.2), tag).toBeGreaterThanOrEqual(needed(o));
+        // lado la dejaba 0,35 mm por encima y fallaba aquí). Con la pleura lisa, en todos los grupos; con la rugosa, en el 90 % de los de
+        // los órdenes 1–3 (el 4.º, a 9–11 dB del fondo, queda para la lisa)
+        if (smooth || o.k <= 3) expect(within(o.errMm, 0.2), tag).toBeGreaterThanOrEqual(needed(o.errMm.length, smooth));
         // la separación entre líneas A es la profundidad de la pleura (guía §18): un tercio de la FWHM axial del pulso
-        if (o.k >= 2) expect(within(o.spacingErrMm, 0.2), tag).toBeGreaterThanOrEqual(needed(o, o.spacingErrMm.length));
+        if (o.k >= 2 && (smooth || o.k <= 3))
+          expect(within(o.spacingErrMm, 0.2), tag).toBeGreaterThanOrEqual(needed(o.spacingErrMm.length, smooth));
       }
       // F-T01 frente a la línea pleural mostrada, en los órdenes 1–4 (el 1 es la línea pleural: r_1 − 1·r_1 = 0)
-      const tol = Math.max(0.5, a.pixelMm);
+      const goal = Math.max(0.5, a.pixelMm);
       for (const o of a.orders.filter((x) => x.k >= 2 && x.k <= 4)) {
+        // con la rugosa, el corrimiento de su propia línea (0,2 mm y la mitad del píxel), k veces
+        const tol = smooth ? goal : Math.max(goal, o.k * (0.2 + a.pixelMm / 2));
         const worst = Math.max(Math.abs(o.minShownErrMm), Math.abs(o.maxShownErrMm));
         expect(
           within(o.shownErrMm, tol),
           `F-T01, orden ${o.k}: el peor ${worst.toFixed(2)} mm frente a ${tol} mm (${tag})`,
-        ).toBeGreaterThanOrEqual(needed(o, o.shownErrMm.length));
+        ).toBeGreaterThanOrEqual(o.shownErrMm.length);
       }
     }
   expect(errors).toEqual([]);
@@ -581,11 +595,10 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
 
 /**
  * F-T08 en el BLUE inferior clínico de la regla de las manos (decisión 42; limitación `rib-core-leak-center`) [aún no se cumple].
- * Ahí la 5.ª costilla queda casi bajo el centro de la cara (el punto, sobre su borde craneal) y, en el núcleo de su sombra, la
- * línea pleural sale en la pantalla sobre el negro: hasta 1,03 dB con la GPU real y 1,01 con SwiftShader (la línea 84;
- * 03-10-2026, sobre main 4f2473e). Un gris de 0–1, pero no el negro que pide la meta. La prueba exige que la meta aún falle por
- * eso (que se vea en el núcleo de la sombra central); cuando se cumpla, falla y hay que pasar la pose a la prueba de F-T08 de
- * abajo. El núcleo, con el borde de la sombra medido más allá del sector (`shadowEdgeLines`): la costilla de la izquierda sigue
+ * En el núcleo de la sombra de las dos costillas que lo rodean, la línea pleural sale en la pantalla sobre el negro: hasta 7,0 dB con
+ * la GPU real (la línea 60, junto al borde del núcleo; 24-12-2026, con el punto en el centro del EIC4; antes, sobre la 5.ª costilla,
+ * 10,9 en la 84). Un gris muy oscuro, pero no el negro que pide la meta. La prueba exige que la meta aún falle por eso (que se vea
+ * en el núcleo de las sombras del tercio central); cuando se cumpla, falla y hay que pasar la pose a la prueba de F-T08 de abajo. El núcleo, con el borde de la sombra medido más allá del sector (`shadowEdgeLines`): la costilla de la izquierda sigue
  * tres líneas fuera, así que la línea del borde no es núcleo (con la suposición de antes, que la costilla seguía, lo era y salía
  * 8,1 dB sobre el negro).
  */
@@ -669,7 +682,10 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
     expect(Math.min(s.cpuBoneAgreementEdges.before, s.cpuBoneAgreementEdges.after), tag).toBeGreaterThanOrEqual(0.95);
     // cada punto de partida corta costillas enteras (el signo del murciélago; desde el paso C1, también el BLUE superior)
     expect(bone.length, tag).toBeGreaterThan(50);
-    expect(core.length, tag).toBeGreaterThan(20);
+    // y hay núcleo que mirar en las dos sombras: 26, 20 y 34 líneas (24-12-2026). El BLUE inferior tenía 24 y el límite era > 20: el
+    // EIC4 de la axilar anterior mide 16,5 mm en vez de 15,2 y las dos costillas quedan más hacia los bordes del sector, donde su
+    // penumbra se come unas líneas más
+    expect(core.length, tag).toBeGreaterThanOrEqual(16);
     // la línea pleural intercostal no satura con el preajuste (consenso, decisión 20): el mapa ya no tiene un blanco duro, así que
     // se juzga en gris. El techo, 190: con la pleura en 192–195 un médico rechazó la imagen por exceso de ganancia. El suelo es el
     // de antes (3 dB bajo el blanco nominal, 149 de gris): sigue siendo lo más brillante

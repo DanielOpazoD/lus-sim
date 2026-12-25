@@ -1,7 +1,7 @@
 import { TISSUES, Tissue } from '../anatomy/tissues';
 import { C_RECONSTRUCTION_M_S } from '../core/units';
 import { AXIAL_SIGMA_MM, type BeamParams } from './beamModel';
-import { alongLineMm } from './steering';
+import { alongLineMm, steerBeta } from './steering';
 
 /**
  * Penumbra de la apertura (decisión 54). El eco de un punto a la profundidad r no viaja por un solo
@@ -25,10 +25,22 @@ import { alongLineMm } from './steering';
  * nada; una costilla de sección redonda es más gruesa en el centro que en los bordes, así que el frente llega deformado
  * (una lente divergente) y las tomas se suman con fases distintas. La media es la de la potencia de la suma coherente
  * promediada en la banda gaussiana del pulso (`BoneCoherence`): con todas las tomas sin hueso, la media de siempre.
+ *
+ * Los bordes del arreglo (decisión 68): las tomas del cono fuera del arreglo, o donde la cara no toca la piel, no existen y
+ * no cuentan (antes repetían la última línea); y en los bordes del sector la apertura se queda sin parte de sus elementos, así
+ * que la emisión y la recepción pierden esa fracción de amplitud (`apertureFraction`): la mitad cada una en la última línea,
+ * 12 dB en total, que se recuperan en media apertura. Es geometría, sin números nuevos. Lo que no se modela: con media apertura
+ * el haz es más ancho y en el moteado devuelve hasta 3 de esos 12 dB. Una cara sin contacto no se cobra aquí otra vez: el
+ * acoplamiento de la propia línea ya multiplica su eco en la pasada B.
  */
 
-/** Tomas por cono (la media se toma en líneas enteras, como la GPU con `texelFetch`). */
-export const APERTURE_TAPS = 9;
+/**
+ * Tomas por cono (la media se toma en líneas enteras, como la GPU con `texelFetch`). Decisión 73: 13 en vez de 9. Es una integral
+ * numérica, no física: con hueso, la suma lleva fase, y con nueve tomas separadas 4–5 líneas las que caían en el borde de la
+ * costilla cambiaban a la vez de una línea a la siguiente; la penumbra honda sobre el hígado salía rayada como un peine. Con 13 y con 17
+ * no se ve, y el cuadro no cuesta más en la GPU de medida.
+ */
+export const APERTURE_TAPS = 13;
 /** Líneas a cada lado donde se busca el obstáculo (cubre el cono máximo, D/2 en la cara). */
 export const APERTURE_SEARCH_LINES = 40;
 
@@ -112,12 +124,39 @@ export interface ApertureGeometry {
 }
 
 /**
+ * El arreglo que ve una línea (decisión 68): el contacto de cada elemento con la piel (0–1, `contactCoupling`) y, en una
+ * mirada dirigida, cuántas líneas hay de la línea de la rejilla a su elemento, (β(ρ) − θ)/dφ.
+ */
+export interface ApertureArray {
+  contact: (element: number) => number;
+  elementOffset: number;
+}
+
+const FULL_CONTACT: ApertureArray = { contact: () => 1, elementOffset: 0 };
+
+/** Fracción de una apertura de `apertureMm` centrada en el elemento `element` (con decimales) que cae dentro del arreglo. */
+export function apertureFraction(
+  geom: Pick<ApertureGeometry, 'lines' | 'halfSector'>,
+  faceRadiusMm: number,
+  element: number,
+  apertureMm: number,
+): number {
+  const half = (0.5 * apertureMm) / (faceRadiusMm * ((2 * geom.halfSector) / geom.lines));
+  if (element - half >= -0.5 && element + half <= geom.lines - 0.5) return 1;
+  const lo = Math.max(element - half, -0.5);
+  const hi = Math.min(element + half, geom.lines - 0.5);
+  return Math.min(1, Math.max(0, (hi - lo) / Math.max(2 * half, 1e-3)));
+}
+
+/**
  * Transmisión de amplitud ida y vuelta con apertura en (línea, profundidad r).
  * `oneWay(l)`: transmisión de ida de un rayo por la línea l hasta r (0–1).
  * `firstObstacleMm(l)`: profundidad del primer gas o hueso de la línea l (Infinity si no hay).
  * `roundBias` (líneas; 0 en el gemelo) desplaza el redondeo de las tomas del cono: la paridad con la GPU
  * (`steeredParity.ts`) lo usa para reconocer las muestras en empate de redondeo. `bone` (lus-sim, decisión 20): el hueso
- * de cada línea hasta r y su fase; sin él, ninguna toma cruza hueso (la media de amplitudes de siempre).
+ * de cada línea hasta r y su fase; sin él, ninguna toma cruza hueso (la media de amplitudes de siempre). `array`: el contacto de
+ * cada elemento y el desplazamiento de la mirada dirigida; sin él, toda la cara toca la piel. `faceRadiusMm`: el radio de la
+ * cara, que en una mirada dirigida no es el radio efectivo de `geom`.
  */
 /**
  * Media de un cono con la fase de su hueso (`coherentConeMean`) o, con `squared` (el cono de emisión en armónica: la fuente
@@ -149,8 +188,14 @@ export function apertureTransmission(
   firstObstacleMm: (l: number) => number,
   roundBias = 0,
   bone?: ApertureBone,
+  array: ApertureArray = FULL_CONTACT,
+  faceRadiusMm = geom.curvatureRadius,
 ): number {
-  const single = oneWay(line) ** 2;
+  const element = line + array.elementOffset;
+  const edge =
+    apertureFraction(geom, faceRadiusMm, element, geom.apertureTxMm) *
+    apertureFraction(geom, faceRadiusMm, element, Math.min(geom.apertureRxMaxMm, r / geom.fNumberRxMin));
+  const single = edge * oneWay(line) ** 2;
   const dTheta = (2 * geom.halfSector) / geom.lines;
   const maxHalf = (0.5 * geom.apertureTxMm) / (geom.curvatureRadius * dTheta);
   let ro = Infinity;
@@ -169,16 +214,21 @@ export function apertureTransmission(
   const coneMean = (halfLines: number, k: number, squared: boolean): number => {
     const amps: number[] = [];
     const bones: number[] = [];
+    let weights = 0;
     for (let j = 0; j < APERTURE_TAPS; j++) {
       const off = halfLines * ((2 * j) / (APERTURE_TAPS - 1) - 1);
-      const l = Math.min(geom.lines - 1, Math.max(0, line + Math.floor(off + 0.5 + roundBias)));
-      amps.push(oneWay(l));
+      const tap = line + Math.floor(off + 0.5 + roundBias);
+      const l = Math.min(geom.lines - 1, Math.max(0, tap));
+      const e = Math.floor(tap + array.elementOffset + 0.5 + roundBias);
+      const w = e < 0 || e >= geom.lines ? 0 : array.contact(e);
+      weights += w;
+      amps.push(w * oneWay(l));
       bones.push(bone ? bone.mm(l) : 0);
     }
-    return coneMeanOf(amps, bones, k, bone ? bone.coherence.sigmaPerMm : 0, squared);
+    return (coneMeanOf(amps, bones, k, bone ? bone.coherence.sigmaPerMm : 0, squared) * APERTURE_TAPS) / Math.max(weights, 1e-3);
   };
   const c = bone?.coherence;
-  return coneMean(halfTx, c ? c.kTxPerMm : 0, c ? c.txSquared : false) * coneMean(halfRx, c ? c.kRxPerMm : 0, false);
+  return edge * coneMean(halfTx, c ? c.kTxPerMm : 0, c ? c.txSquared : false) * coneMean(halfRx, c ? c.kRxPerMm : 0, false);
 }
 
 /**
@@ -190,7 +240,8 @@ export function apertureTransmission(
  * Es `apertureTransmission` con radio efectivo R·cos θ (la búsqueda del obstáculo, D/2 en la cara, se
  * ensancha con él) y r → s(ρ). `oneWay(l)` y `firstObstacleMm(l)` son los del camino dirigido que llega
  * a la línea l (el prefijo dirigido de A2: `steeredPrefixDb`), con el obstáculo a lo largo del camino.
- * Con θ = 0 es exactamente `apertureTransmission`.
+ * Con θ = 0 es exactamente `apertureTransmission`. El elemento de cada línea es φ_l − θ + β(ρ): con él se sabe qué tomas
+ * existen, su contacto (`contact`) y cuánta apertura queda dentro del arreglo.
  */
 export function steeredApertureTransmission(
   geom: ApertureGeometry,
@@ -201,11 +252,23 @@ export function steeredApertureTransmission(
   firstObstacleMm: (l: number) => number,
   roundBias = 0,
   bone?: ApertureBone,
+  contact: (element: number) => number = FULL_CONTACT.contact,
 ): number {
-  if (theta === 0) return apertureTransmission(geom, line, r, oneWay, firstObstacleMm, roundBias, bone);
+  if (theta === 0) return apertureTransmission(geom, line, r, oneWay, firstObstacleMm, roundBias, bone, { contact, elementOffset: 0 });
   const R = geom.curvatureRadius;
   const steered: ApertureGeometry = { ...geom, curvatureRadius: R * Math.cos(theta) };
-  return apertureTransmission(steered, line, alongLineMm(R + r, theta, R), oneWay, firstObstacleMm, roundBias, bone);
+  const elementOffset = (steerBeta(R + r, theta, R) - theta) / ((2 * geom.halfSector) / geom.lines);
+  return apertureTransmission(
+    steered,
+    line,
+    alongLineMm(R + r, theta, R),
+    oneWay,
+    firstObstacleMm,
+    roundBias,
+    bone,
+    { contact, elementOffset },
+    R,
+  );
 }
 
 /**
@@ -214,12 +277,21 @@ export function steeredApertureTransmission(
  * segmentos gruesos). Necesita uLinesF, uHalfSector, uCurvR, uCoarseN y uAperture. lus-sim (decisión 20): el hueso de
  * cada toma, la cuerda de la costilla de su línea hasta la fila con la entrada y la salida exactas de A0 (`boneChordMm`,
  * que va delante, con uHits3), y su fase (uBoneCoh: k de emisión, k de recepción y σ de la banda, por mm de hueso, y en .w
- * 1 si la emisión construye el armónico, ∝ p₁²).
+ * 1 si la emisión construye el armónico, ∝ p₁²). El contacto de cada elemento, uCoupling (`BEAM_GLSL`).
  */
 export const APERTURE_GLSL = /* glsl */ `
 const int AP_TAPS = ${APERTURE_TAPS};
 const int AP_SEARCH = ${APERTURE_SEARCH_LINES};
 uniform vec4 uBoneCoh;
+// peso de una toma: 0 fuera del arreglo; si no, el contacto de su elemento con la piel
+float apContact(int e) { return e < 0 || e >= int(uLinesF) ? 0.0 : texelFetch(uCoupling, ivec2(e, 0), 0).r; }
+// fracción de una apertura de D mm centrada en el elemento e que cae dentro del arreglo (apertureFraction)
+float apFraction(float e, float D) {
+  float h = 0.5 * D / (uCurvR * (2.0 * uHalfSector / uLinesF));
+  return clamp((min(e + h, uLinesF - 0.5) - max(e - h, -0.5)) / max(2.0 * h, 1e-3), 0.0, 1.0);
+}
+// la apertura de emisión y la de recepción a la distancia r, en los bordes del arreglo
+float apEdge(float e, float r) { return apFraction(e, uAperture.x) * apFraction(e, min(uAperture.y, r / uAperture.z)); }
 float apOneWay(int l, int k) {
   l = clamp(l, 0, int(uLinesF) - 1);
   return pow(10.0, -texelFetch(uPre0, ivec2(l, k), 0).x / 40.0);
@@ -266,13 +338,16 @@ float apConeMeanOf(float a[AP_TAPS], float b[AP_TAPS], float kPh, bool squared) 
 float apConeMean(int line, int k, float halfLines, float kPh, float step, bool squared) {
   float a[AP_TAPS];
   float b[AP_TAPS];
+  float sw = 0.0;
   for (int j = 0; j < AP_TAPS; j++) {
     float off = halfLines * (2.0 * float(j) / float(AP_TAPS - 1) - 1.0);
     int l = line + int(floor(off + 0.5));
-    a[j] = apOneWay(l, k);
+    float w = apContact(l);
+    sw += w;
+    a[j] = w * apOneWay(l, k);
     b[j] = apBoneMm(l, k, step);
   }
-  return apConeMeanOf(a, b, kPh, squared);
+  return apConeMeanOf(a, b, kPh, squared) * float(AP_TAPS) / max(sw, 1e-3);
 }
 float apertureTransmission(int line, int k, float r, float step, float single) {
   float dTheta = 2.0 * uHalfSector / uLinesF;
@@ -290,12 +365,13 @@ float apertureTransmission(int line, int k, float r, float step, float single) {
       if (rr < r) ro = min(ro, rr);
     }
   }
-  if (ro > 1e8) return single;
+  float edge = apEdge(float(line), r);
+  if (ro > 1e8) return edge * single;
   float spacing = (uCurvR + ro) * dTheta;
   float shrink = 1.0 - ro / r;
   float halfTx = 0.5 * uAperture.x * shrink / spacing;
   float halfRx = 0.5 * min(uAperture.y, r / uAperture.z) * shrink / spacing;
-  return apConeMean(line, k, halfTx, uBoneCoh.x, step, uBoneCoh.w > 0.5) * apConeMean(line, k, halfRx, uBoneCoh.y, step, false);
+  return edge * apConeMean(line, k, halfTx, uBoneCoh.x, step, uBoneCoh.w > 0.5) * apConeMean(line, k, halfRx, uBoneCoh.y, step, false);
 }
 `;
 
@@ -305,7 +381,8 @@ float apertureTransmission(int line, int k, float r, float step, float single) {
  * vuelta, y primer gas y primer hueso a lo largo del camino, −1 sin ellos) en la fila k de cada línea vecina y
  * necesita uLinesF, uHalfSector, uAperture y uSteer (θ, R·sin θ, R·cos θ, k2). `s` es la distancia a lo
  * largo del camino hasta el punto y `single`, la transmisión de su propio rayo dirigido. lus-sim (decisión 20): el
- * hueso de cada toma a lo largo de su camino dirigido (A2, `uPreSteerX.z`, mm).
+ * hueso de cada toma a lo largo de su camino dirigido (A2, `uPreSteerX.z`, mm). `shift`: líneas de la línea de la rejilla a
+ * su elemento, (β(ρ) − θ)/dφ.
  */
 export const STEERED_APERTURE_GLSL = /* glsl */ `
 float apOneWaySteer(int l, int k) {
@@ -316,18 +393,21 @@ float apBoneMmSteer(int l, int k) {
   l = clamp(l, 0, int(uLinesF) - 1);
   return texelFetch(uPreSteerX, ivec2(l, k), 0).z;
 }
-float apConeMeanSteer(int line, int k, float halfLines, float kPh, bool squared) {
+float apConeMeanSteer(int line, int k, float halfLines, float kPh, float shift, bool squared) {
   float a[AP_TAPS];
   float b[AP_TAPS];
+  float sw = 0.0;
   for (int j = 0; j < AP_TAPS; j++) {
     float off = halfLines * (2.0 * float(j) / float(AP_TAPS - 1) - 1.0);
     int l = line + int(floor(off + 0.5));
-    a[j] = apOneWaySteer(l, k);
+    float w = apContact(int(floor(float(l) + shift + 0.5)));
+    sw += w;
+    a[j] = w * apOneWaySteer(l, k);
     b[j] = apBoneMmSteer(l, k);
   }
-  return apConeMeanOf(a, b, kPh, squared);
+  return apConeMeanOf(a, b, kPh, squared) * float(AP_TAPS) / max(sw, 1e-3);
 }
-float steeredApertureTransmission(int line, int k, float s, float single) {
+float steeredApertureTransmission(int line, int k, float s, float shift, float single) {
   float dTheta = 2.0 * uHalfSector / uLinesF;
   float rc = uSteer.z;
   float maxHalf = (0.5 * uAperture.x) / (rc * dTheta);
@@ -341,11 +421,12 @@ float steeredApertureTransmission(int line, int k, float s, float single) {
     float o = h.y >= 0.0 ? (h.z >= 0.0 ? min(h.y, h.z) : h.y) : h.z;
     if (o >= 0.0 && o < s) so = min(so, o);
   }
-  if (so > 1e8) return single;
+  float edge = apEdge(float(line) + shift, s);
+  if (so > 1e8) return edge * single;
   float spacing = (rc + so) * dTheta;
   float shrink = 1.0 - so / s;
   float halfTx = 0.5 * uAperture.x * shrink / spacing;
   float halfRx = 0.5 * min(uAperture.y, s / uAperture.z) * shrink / spacing;
-  return apConeMeanSteer(line, k, halfTx, uBoneCoh.x, uBoneCoh.w > 0.5) * apConeMeanSteer(line, k, halfRx, uBoneCoh.y, false);
+  return edge * apConeMeanSteer(line, k, halfTx, uBoneCoh.x, shift, uBoneCoh.w > 0.5) * apConeMeanSteer(line, k, halfRx, uBoneCoh.y, shift, false);
 }
 `;
