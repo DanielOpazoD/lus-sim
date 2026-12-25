@@ -47,5 +47,6 @@ export function sceneQuery(scene: AnatomyScene, cal: SceneInstant): HitsLineQuer
     insideWall: (p) => scene.insideWallMm(p),
     curtainEdge: (p) => scene.lungEdgeMm(p, cal),
     edgeFilled: (p, dz) => scene.lungEdgeFilled(p, dz, cal),
+    pleuralAir: (p) => scene.pleuralAirMm(p, cal),
   };
 }

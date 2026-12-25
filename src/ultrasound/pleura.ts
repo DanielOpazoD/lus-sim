@@ -519,8 +519,9 @@ float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM
 // réplica) eP, con la rugosidad local de la pleura: Ament reparte su energía entre la parte especular (χ_l/χ) y una difusa con el grano de
 // la arena. El grano sale además del plano (uElev) una celda cada SLIDING_BOIL_MM de deslizamiento: hierve al deslizarse, quieto no
 // (pleuraRoughness, pleuraEchoSplit, slidingLattice)
-vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt) {
-  float slide = lungSlideMm(m);
+// touch: 1 con el pulmón pegado; 0 con el aire de un neumotórax delante, que deja la arena anclada a la pared (lungTouch)
+vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt, float touch) {
+  float slide = lungSlideMm(m) * touch;
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
