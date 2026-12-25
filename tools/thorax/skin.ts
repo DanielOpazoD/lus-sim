@@ -143,6 +143,48 @@ function bodyTable(profile: { rows: number; data: Float32Array }) {
   };
 }
 
+/**
+ * La pared anterior, de la clavícula al borde inferior del pectoral: hasta dónde llega en `y` (mm) a cada altura y, de 20 en 20 mm, a cada
+ * distancia lateral. Con los brazos en alto es una sola pendiente, sin surco bajo la clavícula: las pendientes siguen a las del contorno del
+ * caso s0028 (TC, brazos en alto), donde al perfil le faltan menos de 0,5 mm para ser convexo; la profundidad, a la elipse del modelo.
+ */
+const CHEST: readonly (readonly [z: number, ...y: number[]])[] = [
+  [0, 107, 109, 110, 108, 102, 92, 78, 56, 28],
+  [20, 107, 109, 110, 109, 103, 93, 79, 58, 30],
+  [40, 106, 108, 110, 109, 104, 95, 81, 61, 34],
+  [60, 104, 107, 109, 109, 105, 97, 84, 65, 40],
+  [80, 101, 104, 107, 108, 105, 98, 86, 69, 46],
+  [100, 97, 100, 104, 105, 103, 97, 87, 72, 51],
+  [120, 91, 95, 99, 101, 100, 95, 86, 73, 54],
+  [140, 84, 88, 93, 95, 94, 90, 83, 72, 57],
+  [160, 77, 81, 86, 88, 87, 83, 77, 68, 57],
+  [180, 68, 72, 77, 79, 78, 75, 69, 61, 53],
+  [200, 58, 62, 66, 67, 66, 63, 58, 52, 46],
+];
+/** El vientre del pectoral mayor (mm sobre esa pendiente): en abanico, con el borde de abajo subiendo hacia la axila. */
+function pectoral(x: number, z: number): number {
+  const border = 34 + 0.0052 * Math.max(0, x - 48) ** 2;
+  return 7.5 * smoothstep(-20, 30, z - border) * (1 - smoothstep(78, 172, z)) * smoothstep(0, 62, x) * (1 - smoothstep(122, 196, x));
+}
+/** La clavícula se insinúa: poco más de un milímetro sobre la pendiente. */
+const clavicleHint = (x: number, z: number): number =>
+  1.6 * bell(z - clavicleAt(x)[2], 10) * smoothstep(12, 40, x) * (1 - smoothstep(100, 135, x));
+const chestAt = (x: number, z: number): number => {
+  const v = clamp((z - CHEST[0][0]) / 20, 0, CHEST.length - 1);
+  const row = spline(CHEST, v).slice(1);
+  return (
+    spline(
+      row.map((y) => [y]),
+      clamp(x / 20, 0, row.length - 1),
+    )[0] +
+    pectoral(x, z) +
+    clavicleHint(x, z)
+  );
+};
+/** Cuánto manda esa pared frente al resto del cuerpo: nada sobre la clavícula, en el abdomen, en el hombro ni en el costado. */
+const chestShare = (x: number, y: number, z: number): number =>
+  smoothstep(5, 45, y) * smoothstep(-5, 45, z) * (1 - smoothstep(160 + 0.1 * x, 208 + 0.1 * x, z)) * (1 - smoothstep(116, 178, x));
+
 /** Altura del reborde costal a la distancia `x` de la línea media. */
 const costalMargin = (x: number): number => -8 - 0.9 * Math.max(0, x - 8);
 
@@ -161,28 +203,28 @@ function relief(x: number, y: number, z: number): number {
     h += front * 4 * bell(x - 72, 32) * bell(z - 2, 28); // pared sobre los cartílagos 5.º–7.º
     h += front * 2.2 * bell(x - 38, 21) * smoothstep(-215, -165, z) * (1 - smoothstep(-75, -20, z)); // rectos
     for (const cut of [-62, -102, -140])
-      h -= front * 0.9 * bell(z - cut - 0.06 * x, 6) * smoothstep(6, 18, x) * (1 - smoothstep(48, 66, x)); // intersecciones tendinosas
+      h -= front * 0.6 * bell(z - cut - 0.06 * x, 7) * smoothstep(6, 18, x) * (1 - smoothstep(48, 66, x)); // intersecciones tendinosas
     h -= front * 1.7 * bell(x - 76 - 0.05 * (z + 130), 10) * smoothstep(-210, -165, z) * (1 - smoothstep(-95, -50, z)); // línea semilunar
     const navel = Math.hypot(x, (z + 163) * 0.72);
     h -= front * 11 * bell(navel, 5.2);
     h += front * 1.6 * bell(navel - 12, 4.5) * (0.6 + 0.4 * smoothstep(-6, 6, z + 163)); // ombligo, con su pliegue de arriba
   }
   if (back > 0) {
-    h -= back * 7 * bell(x, 12) * smoothstep(-40, 10, z) * (1 - smoothstep(150, 200, z)); // surco de la espalda
-    h -= back * 5 * bell(x, 13) * smoothstep(-215, -170, z) * (1 - smoothstep(-60, -10, z));
-    h += back * 5 * bell(x - 36, 16) * smoothstep(-215, -150, z) * (1 - smoothstep(60, 130, z)); // erectores
+    h -= back * 5 * bell(x, 15) * smoothstep(-40, 10, z) * (1 - smoothstep(150, 200, z)); // surco de la espalda
+    h -= back * 3 * bell(x, 17) * smoothstep(-215, -170, z) * (1 - smoothstep(-60, -10, z));
+    h += back * 3.5 * bell(x - 38, 19) * smoothstep(-215, -150, z) * (1 - smoothstep(60, 130, z)); // erectores
     h += back * 7.5 * bell(x - 96, 30) * smoothstep(-80, 0, z) * (1 - smoothstep(60, 110, z)); // dorsal ancho
-    h -= back * 3.6 * bell(x - 60 - 0.1 * (z - 90), 10) * smoothstep(15, 45, z) * (1 - smoothstep(135, 165, z)); // borde medial de la escápula
+    h -= back * 1.8 * bell(x - 60 - 0.1 * (z - 90), 13) * smoothstep(15, 45, z) * (1 - smoothstep(135, 165, z)); // borde medial de la escápula
     h -= back * 2.6 * bell(z - 140 - 0.18 * (x - 100), 10) * smoothstep(62, 85, x) * (1 - smoothstep(125, 145, x)); // bajo la espina de la escápula
     const knobs = 0.5 + 0.5 * Math.cos(((z + 8) * 2 * Math.PI) / 23.3);
-    h += back * (0.5 * knobs * knobs) * bell(x, 6) * smoothstep(-190, -150, z) * (1 - smoothstep(150, 185, z)); // apófisis espinosas
+    h += back * (0.3 * knobs * knobs) * bell(x, 6) * smoothstep(-190, -150, z) * (1 - smoothstep(150, 185, z)); // apófisis espinosas
     h += back * 3.2 * bell(Math.hypot(x, z - 208), 9); // vértebra prominente
   }
   const flank = 1 - smoothstep(0, 50, Math.abs(y - 30));
   if (flank > 0)
     for (let i = 0; i < 5; i++) {
       const digit = z - (48 - 27 * i) - 0.62 * (y - 30);
-      h += flank * smoothstep(116, 148, x) * (1.9 - 0.22 * i) * bell(digit, 7.5); // digitaciones del serrato anterior
+      h += flank * smoothstep(116, 148, x) * (1.2 - 0.14 * i) * bell(digit, 8); // digitaciones del serrato anterior
     }
   return h;
 }
@@ -208,14 +250,13 @@ export function createSkin(profile: { rows: number; data: Float32Array }): Skin 
     const join = (e: number, k: number) => {
       d = smin(d, e, k);
     };
-    // pectoral mayor: el vientre y el tendón hacia el húmero en alto
-    join(ellipsoid(x, y, z, [74, 69, 77], [74, 41, 57], -0.5, -0.35), 15);
-    join(capsule(p, [100, 62, 102], [168, 18, 192], 31, 26), 26);
+    // pectoral mayor: el tendón hacia el húmero en alto; el vientre es la pared anterior (`CHEST`)
+    join(capsule(p, [100, 56, 102], [168, 18, 192], 31, 26), 34);
     // dorsal ancho y redondo mayor: el pliegue axilar posterior
     join(capsule(p, [120, -48, 24], [147, -42, 116], 25, 26), 30);
     join(capsule(p, [143, -44, 108], [168, -24, 196], 26, 24), 24);
     // la escápula y sus músculos, girada por el brazo en alto
-    join(ellipsoid(x, y, z, [96, -80, 102], [50, 32, 78], 0.3, 0.42), 18);
+    join(ellipsoid(x, y, z, [96, -80, 102], [50, 30, 78], 0.3, 0.42), 18);
     join(capsule(p, [62, -88, 142], [156, -42, 188], 15, 27), 26);
     // cuello: la columna de atrás, el trapecio y el esternocleidomastoideo con sus dos cabezas
     join(capsule(p, [20, -34, 330], [26, -44, 238], 34, 32), 20);
@@ -227,18 +268,21 @@ export function createSkin(profile: { rows: number; data: Float32Array }): Skin 
     // deltoides, bíceps y tríceps del brazo en alto
     join(ellipsoid(x, y, z, [166, -14, 186], [48, 49, 56], 0, -0.4), 24);
     join(capsule(p, ARM.shoulder, ARM.elbow, 45, 38), 22);
-    join(capsule(p, [138, 22, 186], [176, 14, 214], 20, 27), 26); // haz anterior del deltoides, que nace en la clavícula
+    join(capsule(p, [132, 32, 176], [184, 16, 222], 24, 28), 26); // haz anterior del deltoides, que nace en la clavícula
     join(capsule(p, [190, 14, 236], [222, 26, 312], 27, 27), 14);
     join(capsule(p, [190, -34, 232], [224, -14, 316], 28, 27), 14);
-    // la clavícula se insinúa: con los brazos en alto, la porción clavicular del pectoral la enrasa por debajo, y el omohioideo, los escalenos
-    // y la grasa llenan el hueco de arriba hasta el trapecio
-    join(capsule(p, [30, 63, 150], [126, 28, 160], 15, 10), 30);
+    // el omohioideo, los escalenos y la grasa llenan el hueco de encima de la clavícula hasta el trapecio
     join(capsule(p, [40, 47, 184], [120, 10, 195], 19, 21), 30);
     join(capsule(p, [40, 24, 206], [112, -12, 207], 21, 22), 28);
     const axis = clavicleAt(x);
     const slope = smoothstep(30, 110, x);
     const run = 1 / Math.hypot(1, 0.32 - 1.05 * slope);
     join(Math.hypot(x - axis[0], (y - axis[1] - 1) * run, (z - axis[2]) * run) - 10 * smoothstep(8, 40, x), 22);
+    const share = chestShare(x, y, z);
+    if (share > 0) {
+      const slope = Math.hypot(1, (chestAt(x + 2, z) - chestAt(Math.max(0, x - 2), z)) / 4, (chestAt(x, z + 2) - chestAt(x, z - 2)) / 4);
+      d = lerp(d, (y - chestAt(x, z)) / slope, share);
+    }
     d = smax(d, -ellipsoid(x, y, z, [0, 81, 177], [12, 14, 12]), 13); // escotadura
     join(ellipsoid(x, y, z, [NIPPLE[0], NIPPLE[1] - 1.5, NIPPLE[2]], [12.5, 4.6, 12.5]), 7); // areola
     return smin(d, ellipsoid(x, y, z, [NIPPLE[0] + 0.5, NIPPLE[1] + 1.5, NIPPLE[2]], [3.3, 4.2, 3.3]), 3.4);

@@ -6425,3 +6425,31 @@ Lo que salió al mirar:
 cambio de tamaño y la pérdida del contexto. `src/validation/e2eShards.test.ts`: cada prueba en un fragmento y solo en uno, y ninguno de más de 18 min.
 `lungSolid.test.ts`: la sonda inclinada. Tres tandas enteras del CI en verde, y la e2e con la GPU real: 98 aprobadas y 20 saltadas, las herramientas que se
 lanzan a mano.
+
+## 76. El pecho del tórax 3D baja seguido desde la clavícula
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Quien usa el simulador vio poco real la caja torácica, sobre todo la depresión bajo las clavículas. La piel era un tronco con piezas unidas
+encima: el pectoral, un elipsoide, y la clavícula, un cilindro. Entre los dos quedaba un surco de 11 a 15 mm de hondo. En el contorno del caso s0028 (TC con
+los brazos en alto, la postura del cuerpo dibujado), al perfil de esa pared le faltan de 0,2 a 0,4 mm para ser convexo: el surco no existe.
+
+**Opciones.** (a) Rellenar el surco con otra pieza: ya se había hecho, y las uniones seguían a la vista. (b) Usar la piel de s0028 tal cual: es otra
+complexión, con más grasa, y la sonda dejaría de caer donde explora el modelo. (c) Esculpir la pared anterior como una sola superficie, con las pendientes de
+s0028 y la profundidad de la elipse del modelo.
+
+**Decisión.** (c).
+
+- **`CHEST` en `tools/thorax/skin.ts`** da la profundidad de la pared cada 20 mm, de la unión xifoesternal a z 200 y hasta 160 mm de la línea media. Encima
+  van el vientre del pectoral, 7,5 mm en abanico hacia la axila, y la clavícula, que se insinúa 1,6 mm.
+- **El hombro entra en ese plano**: el haz anterior del deltoides y el tendón del pectoral se funden con la pared.
+- **Menos relieve** en el serrato, el surco de la espalda, los erectores, las apófisis espinosas y el borde de la escápula.
+- **La axila queda en penumbra**, no negra: la oclusión de la piel no baja de 0,45 (antes, 0,15).
+
+**Consecuencias.** El surco pasa de 11–15 mm a menos de 2. Es solo presentación: ni la imagen, ni el contacto, ni las zonas cambian. En la axilar anterior la
+sonda llega tocando el cuerpo a z 183 mm en vez de 194; en la media y la posterior, igual (130 y 93). El cuerpo pesa 760 626 bytes y tiene 188 431 triángulos,
+dentro de sus límites. La forma no la ha revisado un clínico con un paciente delante, y s0028 es una sola persona.
+
+**Verificación.** `src/validation/thoraxBody.test.ts` mide el surco a 40, 60, 80 y 100 mm de la línea media sobre la piel que se dibuja, y exige menos de 2 mm; con el
+cuerpo anterior falla, con 10,2 mm ya a 40. Las demás pruebas del cuerpo no cambian: ningún hueso asoma, la tabla de alturas es la piel dibujada y las zonas se
+alcanzan. El binario se regenera idéntico.

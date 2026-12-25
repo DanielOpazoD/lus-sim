@@ -436,12 +436,13 @@ Es solo presentación: ni la superficie funcional, ni la pared, ni los órganos,
   que nombra el rótulo (por debajo del 5.º en la paraesternal, del 6.º en la medioclavicular y del 8.º en la axilar anterior). Las puntas de
   la 11.ª y la 12.ª costilla acaban antes que las del modelo.
 - **Las vértebras lumbares** son las del mismo caso, enderezadas: la mitad izquierda y su reflejo.
-- **La piel, las clavículas, las escápulas, los húmeros, los cartílagos 8.º a 10.º y los discos** están esculpidos. Las clavículas y las
-  escápulas siguen al modelo donde este las tiene. C5 a C7 son la T1 repetida a menor tamaño. No hay cabeza, manos ni pelvis: el cuerpo se
+- **La piel, las clavículas, las escápulas, los húmeros, los cartílagos 8.º a 10.º y los discos** están esculpidos. De la clavícula al
+  pectoral, la piel sigue las pendientes del contorno de una sola persona (s0028, con los brazos en alto), que tiene más grasa subcutánea que
+  el cuerpo dibujado (decisión 76). Las clavículas y las escápulas siguen al modelo donde este las tiene. C5 a C7 son la T1 repetida a menor tamaño. No hay cabeza, manos ni pelvis: el cuerpo se
   desvanece por arriba y por abajo.
 - **La piel se dibuja a la altura de una tabla** sobre la elipse del modelo: la sonda se apoya en ella, desplazada por la normal lo que esa
   piel sobresale. El plano de corte se dibuja, por eso, unos milímetros más afuera de donde está el del modelo.
-- **Hasta dónde llega la sonda**: con los brazos levantados, el hombro y el brazo que se ven cierran la axila a z 194 mm en la línea
+- **Hasta dónde llega la sonda**: con los brazos levantados, el hombro y el brazo que se ven cierran la axila a z 183 mm en la línea
   axilar anterior, 130 en la media y 93 en la posterior; por delante y por detrás de ellos se llega a 225, el tope del modelo. Es una medida
   de la piel esculpida. Tocando el cuerpo quedan fuera, a cada lado, el 1.er espacio de la axilar media y los tres primeros de la
   posterior; se llega arrastrando sobre la imagen o con el teclado (decisión 60).

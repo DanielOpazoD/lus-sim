@@ -79,3 +79,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [73](DECISIONS.md#L6246) | Usarlo como un residente: el diafragma se ve, la arena tiene grano y el gas de canto no brilla | vigente |
 | [74](DECISIONS.md#L6305) | La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica | vigente |
 | [75](DECISIONS.md#L6360) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
+| [76](DECISIONS.md#L6429) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
