@@ -3,7 +3,18 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../co
 import { CONVEX_C35 } from '../probe/probe';
 import { CONVEX_BEAM, lateralSigmaMm } from '../ultrasound/beamModel';
 import { COMPOUND } from '../ultrasound/compound';
-import { FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED, FRAG_TRANSMISSION_STEERED, STEERED_FIELD_GLSL } from '../ultrasound/shaders/passes.glsl';
+import {
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
+  FRAG_RAWFIELD,
+  FRAG_RAWFIELD_STEERED,
+  FRAG_TRANSMISSION_STEERED,
+  STEERED_CORE_GLSL,
+  STEERED_FIELD_GLSL,
+  STEERED_SIDES_GLSL,
+} from '../ultrasound/shaders/passes.glsl';
 import { lookCoverage, steeredSample, type SteeredSampleCell, type SteeredSampleImage } from '../ultrasound/steering';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
 import { PLEURA_STEER_GUESS_MM, aLineOrder, pleuraCapMm, pleuraSeriesDepths } from '../ultrasound/pleura';
@@ -243,35 +254,54 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
   });
 
   it('el GLSL lleva las mismas expresiones que el gemelo', () => {
+    // la geometría de la muestra la leen igual los tres programas del campo crudo (B0, B1 y B)
+    const reach = 'if ((abs(phiK) - uHalfSector) / (2.0 * uHalfSector / uLinesF) > 0.5 + reach) return';
+    for (const [src, none] of [
+      [STEERED_CORE_GLSL, 'MEDIUM_NONE'],
+      [STEERED_SIDES_GLSL, 'vec2(0.0)'],
+      [STEERED_FIELD_GLSL, 'vec2(0.0)'],
+    ])
+      for (const line of [
+        'float phiK = steeredElement(alpha, rho, uSteer.x, a);',
+        'float lineSpacing = rho * (2.0 * uHalfSector / (uLinesF - 1.0));',
+        'float reach = ceil(2.5 * max(0.35, lateralSigmaMm(r) / lineSpacing));',
+        `${reach} ${none};`,
+        'float s = alongLineMm(rho, a, uSteer.z);',
+        'vec3 dirK = lineDir(alpha + steerBeta(rho, a));',
+        'float code = floor(t3.z / 4.0);',
+        'int ml = clamp(int(code) - 1, 0, ts.x - 1);',
+        'dRefl = normalize(texelFetch(uTrans1, ivec2(ml, ts.y - 1), 0).xyz);',
+        'dMirror = lineDir(lineTheta((float(ml) + 0.5) / uLinesF));',
+      ])
+        expect(src, line).toContain(line);
+    // el punto de la imagen y la fase de la mirada en él, en los dos del medio (medium.ts)
+    for (const src of [STEERED_CORE_GLSL, STEERED_SIDES_GLSL])
+      for (const line of [
+        'if (sMirror >= 0.0 && s > sMirror) {',
+        'p = uCurvC + uCurvR * lineDir(phiK) + dirK * sMirror + dir * (s - sMirror);',
+        'p = pointOnLine(lineDir(alpha), r);',
+        'vec2 gr = lookPhaseGrad(rho, alpha, a, uSteer.w);',
+        'float ph0 = lookPhase(rho, alpha, a, uSteer.w);',
+        'vec3 g = gr.x * uLateral + gr.y * uAxial;',
+      ])
+        expect(src, line).toContain(line);
+    expect(STEERED_CORE_GLSL).toContain('return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g);');
+    expect(STEERED_SIDES_GLSL).toContain('return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g);');
     for (const line of [
-      'float phiK = steeredElement(alpha, rho, uSteer.x, a);',
-      'float lineSpacing = rho * (2.0 * uHalfSector / (uLinesF - 1.0));',
-      'float reach = ceil(2.5 * max(0.35, lateralSigmaMm(r) / lineSpacing));',
-      'if ((abs(phiK) - uHalfSector) / (2.0 * uHalfSector / uLinesF) > 0.5 + reach) return vec2(0.0);',
-      'float s = alongLineMm(rho, a, uSteer.z);',
       'float uK = (phiK + uHalfSector) / (2.0 * uHalfSector);',
-      'vec3 dirK = lineDir(alpha + steerBeta(rho, a));',
-      'float code = floor(t3.z / 4.0);',
       'float gasKind = t3.z - 4.0 * code;',
-      'int ml = clamp(int(code) - 1, 0, ts.x - 1);',
-      'dRefl = normalize(texelFetch(uTrans1, ivec2(ml, ts.y - 1), 0).xyz);',
-      'dMirror = lineDir(lineTheta((float(ml) + 0.5) / uLinesF));',
-      'if (sMirror >= 0.0 && s > sMirror) {',
-      'p = uCurvC + uCurvR * lineDir(phiK) + dirK * sMirror + dir * (s - sMirror);',
-      'p = pointOnLine(lineDir(alpha), r);',
-      'tissue = mediumFieldPh(p, dir, s, elevSigma(r), !under, lookPhase(rho, alpha, a, uSteer.w), gr.x * uLateral + gr.y * uAxial);',
+      'vec2 tissue = wTissue >= CURTAIN_MIN_AIR ? texelFetch(uMedium, ivec2(gl_FragCoord.xy), 0).xy : vec2(0.0);',
       'float rhoJ = sqrt(uCurvR * uCurvR + d * d + 2.0 * d * uSteer.z);',
       'vec2 f = wallFieldPh(elem + dirK * d, dirK, elevSigma(rhoJ - uCurvR), lookPhase(rhoJ, alJ, a, uSteer.w), gr.x * uLateral + gr.y * uAxial, wD);',
-      'return field + vec2(interfaceEcho(c, m, dir, r, se, w), 0.0);',
       'vec3 dn = dRefl - dMirror;',
-      'tissue += vec2(pleuraEcho(s - sMirror, dirK, ln > 1e-6 ? reflect(dirK, dn / ln) : dirK), 0.0);',
+      'tissue += vec2(pleuraEcho(s - sMirror, dirK, ln > 1e-6 ? reflect(dirK, dn / ln) : dirK, elevSigma(r)), 0.0);',
       'if (sGas > 0.0 && s > sGas) {',
       'float sg = max(sGas - dr, 0.0);',
       'float rhoG = sqrt(uCurvR * uCurvR + sg * sg + 2.0 * sg * uSteer.z);',
       'float alphaG = phiK + uSteer.x - steerBeta(rhoG, a);',
       'float Tg = texture(uTrans3, vec2((alphaG + uHalfSector) / (2.0 * uHalfSector), (rhoG - uCurvR) / uDepth)).x * coupling;',
       'float z = (s - float(k) * sGas) / 1.2;',
-      'scattererField(vec3(uK * 190.0, s * 0.9, 0.0), 0.6, uSeed + 3.0 + uLookSalt) * 0.3 * Tg * exp(-(s - sGas) / 40.0)',
+      'scattererField(vec3(uK * 190.0, s * 0.9, 0.0), 0.6, uSeed + 3.0 + uLookSalt) * 0.3 * Tg * exp(-(s - sGas) / 15.0)',
       'if (s < TRANSIENT_SKIP_MM)',
       'scattererField(vec3(uK * 190.0, s * 3.0, 1.0), 0.8, uSeed + 7.0 + uLookSalt) * TRANSIENT_AMPLITUDE * uTransientGain * exp(-s / TRANSIENT_DECAY_MM) * coupling',
       'float coupling = texture(uCoupling, vec2(uK, 0.5)).r;',
@@ -281,14 +311,14 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
     expect(FRAG_RAWFIELD_STEERED).toContain(STEERED_FIELD_GLSL);
     expect(FRAG_RAWFIELD_STEERED).toContain('void main() {\n  oField = steeredField();\n}');
     expect(FRAG_RAWFIELD).not.toContain('steeredField');
+    expect(FRAG_MEDIUM_CORE_STEERED).toContain(`${STEERED_CORE_GLSL}\nvoid main() {\n  oCore = steeredCore();\n}`);
+    expect(FRAG_MEDIUM_SIDES_STEERED).toContain(`${STEERED_SIDES_GLSL}\nvoid main() {`);
+    expect(FRAG_MEDIUM_SIDES_STEERED).toContain('oField = core.w < 0.0 ? vec2(0.0) : steeredSides(core);');
     // A empaqueta (en su programa dirigido) lo que B separa, y la mirada 0 conserva sus fórmulas
     expect(FRAG_TRANSMISSION_STEERED).toContain('o3 = vec4(Tk, ps.y, px.x + 4.0 * (px.y + 1.0), ps.w);');
-    expect(FRAG_RAWFIELD).toContain('p = hp + dir * (r - mirrorHit);');
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_SIDES]) expect(src).toContain('p = hp + dir * (r - mirrorHit);');
     expect(FRAG_RAWFIELD).toContain('vec2 uvG = vec2(vUv.x, max(gasHit - dr, 0.0) / uDepth);');
-    expect(FRAG_RAWFIELD).toContain('float tg = texture(uTrans0, uvG).x;');
-    expect(FRAG_RAWFIELD).toContain(
-      'float Tg = (curtain && gasHit > D ? min(min(tg, texture(uTrans2, uvG).x) * gain, tD) : tg) * coupling;',
-    );
+    expect(FRAG_RAWFIELD).toContain('float Tg = texture(uTrans0, uvG).x * coupling;');
     expect(FRAG_RAWFIELD).toContain('scattererField(vec3(vUv.x * 190.0, r * 0.9, 0.0), 0.6, uSeed + 3.0)');
     expect(FRAG_RAWFIELD).toContain('scattererField(vec3(vUv.x * 190.0, r * 3.0, 1.0), 0.8, uSeed + 7.0)');
   });
@@ -305,7 +335,7 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
   /** Pleura plana a Zp mm bajo la cara, paralela a su tangente: el cruce de la línea l, como lo da A0. */
   const flatPleura = (Zp: number) => (l: number) => {
     const al = lineTheta((l + 0.5) / L);
-    return { D: (R + Zp) / Math.cos(al) - R, dz: l - 100, dL: 7.5 };
+    return { D: (R + Zp) / Math.cos(al) - R, dz: l - 100 };
   };
   /** Ángulo polar y radio de un punto respecto al centro de curvatura, en el plano de imagen. */
   const polar = (p: Vec3): { alpha: number; rho: number } => {
@@ -325,7 +355,7 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
       const v = rnd();
       const r = v * DEPTH;
       const Dj = 15 + 30 * rnd();
-      const pleuraAt = (l: number) => (l === j ? { D: Dj, dz: 2, dL: 9 } : { D: 80, dz: -3, dL: 0 });
+      const pleuraAt = (l: number) => (l === j ? { D: Dj, dz: 2 } : { D: 80, dz: -3 });
       const got = steeredSample(FRAME, IMG, 0, u, v, { ...cell(-1, 0, -1, -1, () => [0, 0, 1]), pleuraAt }).curtain!;
       const d0 = lineDir(lineTheta(u));
       expect(got.line).toBe(j);
@@ -397,7 +427,7 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
 
   it('sin pleura en la línea de la muestra, el punto fijo empieza en PLEURA_STEER_GUESS_MM', () => {
     // solo las líneas 90–100 tienen pleura, a 30 mm: la muestra de la línea 60, con el camino que llega allí
-    const pleuraAt = (l: number) => (l >= 90 && l <= 100 ? { D: PLEURA_STEER_GUESS_MM, dz: 1, dL: 0 } : null);
+    const pleuraAt = (l: number) => (l >= 90 && l <= 100 ? { D: PLEURA_STEER_GUESS_MM, dz: 1 } : null);
     let found = 0;
     for (let i = 0; i < 1024; i += 3) {
       const got = steeredSample(FRAME, IMG, TH, (60.5 + (i % 40)) / L, (i + 0.5) / 1024, {
@@ -433,8 +463,8 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
       'float td = steeredT(phiK, a, min(d, sCap));',
       // con los pesos de la descomposición de la neblina (decisión 38: 1 salvo en la medida)
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
-      'float tFree = min(texture(uTrans3, vUv).x, texture(uTrans2, vUv).y) * gain;',
-      'air += uSeriesParts.z * slidingField(pD, s - sD, uLookSalt) * tD;',
+      'float T = (curtain && !under ? steeredT(phiK, a, min(s, sCap)) : texture(uTrans3, vUv).x) * coupling;',
+      'air += pleuraAndSliding(lungPulseInverse(toMaterial(pD)), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt);',
     ])
       expect(STEERED_FIELD_GLSL, line).toContain(line);
   });

@@ -70,8 +70,9 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
     doc:
       'lus-sim (cobertura torácica): la cúpula pleural (organs/lungApex.ts; zApex y zTop por columna en la tabla de la pared): ' +
       'la menor zApex (desde ella la pared puede pasar de su grosor máximo); decisión 50: el borde superior de la clavícula ' +
-      'más bajo de la tabla (desde él, la fosa supraclavicular), 0, 0',
-    value: (s) => [s.chestWall.apexMinZ, s.chestWall.fossaMinZ, 0, 0],
+      'más bajo de la tabla (desde él, la fosa supraclavicular); y, de las lesiones del paciente (organs/lungFill.ts), el mayor ' +
+      'espesor de pulmón sin aire y el de líquido pleural (mm; 0 sin ellas)',
+    value: (s) => [s.chestWall.apexMinZ, s.chestWall.fossaMinZ, s.lungFill.fill.maxAirless, s.lungFill.fill.maxFluid],
   },
   {
     name: 'uDomeR',
@@ -146,7 +147,7 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
     name: 'uRibParams',
     type: 'vec4',
     doc: 'semigrosor radial de la costilla, complejo pleural, cáscara calcificada del cartílago, 0',
-    value: (s) => [s.ribCage.halfThickness, s.ribCage.pleuraComplex, s.ribCage.calcifiedRim, 0],
+    value: (s) => [s.ribCage.halfThickness, s.ribCage.pleuraComplex, s.ribCage.calcifiedRim, s.ribCage.cartilageHalfThickness],
   },
   {
     name: 'uSternum',
@@ -165,12 +166,12 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
     type: 'vec4',
     doc:
       'descenso diafragmático (mm); lus-sim (decisión 22): el campo baja en −z, y en yz su ley de altura (la altura a la que ' +
-      'se apaga y la inversa de su tramo), 0',
+      'se apaga y la inversa de su tramo); y la mayor pérdida de la línea pleural fibrótica (organs/lungFill.ts; 0 sin ella)',
     value: (s, c) => [
       c.sample.resp.diaphragmCaudalMm,
       s.respiratoryHeight.topZ,
       1 / (s.respiratoryHeight.topZ - s.respiratoryHeight.baseZ),
-      0,
+      s.lungFill.fill.maxRough,
     ],
   },
   {

@@ -50,7 +50,7 @@ export function lateralTwin(inp: LateralParityInputs, u: number, v: number, shad
   const sigmaMm = lateralSigmaMm(r, inp.focusMm, inp.beam);
   const lineSpacing = (inp.curvatureRadius + r) * ((2 * inp.halfSector) / (lines - 1));
   const sigmaTex = Math.max(0.35, sigmaMm / lineSpacing);
-  const parts = lateralKernelParts(sigmaTex, inp.clutter, inp.coupling[u]);
+  const parts = lateralKernelParts(sigmaTex, inp.clutter, inp.coupling[u], (k) => u + k >= 0 && u + k < lines);
   // la transmisión dibujada con el filtro lineal de la GPU en profundidad (la línea, en el centro de su téxel)
   const y = ((v + 0.5) / samples) * inp.coarseRows - 0.5;
   const y0 = Math.max(0, Math.min(inp.coarseRows - 1, Math.floor(y)));

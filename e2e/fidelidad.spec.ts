@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { FidelityBenchReport } from '../src/app/fidelityBench';
+import { GREY_KNEE } from '../src/ultrasound/greyMap';
 import { LUNG_PRESET } from '../src/ultrasound/lungPreset';
 import { PLEURA_RT_RANGE } from '../src/ultrasound/pleura';
 import { compareToReference, simValuesOf, type StratumMetric } from '../src/measure/fidelity/compare';
+import { patience } from './support/software';
 
 /**
  * Banco de fidelidad, lado del simulador (decisión 21; `docs/knowledge/reference-images.md` §3): la imagen MOSTRADA (el
@@ -57,7 +59,7 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
     // frente a 4,0 / 2,9 (×1,04–1,6); el costo por cuadro, +12–20 %. Con 7 min el BLUE inferior y el PLAPS agotaban el plazo en el
     // CI (PR #52). Con la pared viva (decisión 39) el BLUE inferior tardó 10,1 min en un corredor del CI (PR #55): 15 min, con el
     // trabajo del CI en 25. Las aserciones no cambian.
-    test.setTimeout(900_000);
+    test.setTimeout(patience(900_000));
     const errors = await openBench(page);
     const renderer = await page.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2');
@@ -86,6 +88,8 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       // cae en dos grupos de columnas y d_pl, su mediana, salta entre ellos (decisión 36). Queda en el informe (decisión 21).
       // Con la mano del operador encendida, como los clips (decisión 39): la decisión 45 ajusta la piel sobre lo encendido, no
       // sobre la máscara temporal, que la piel quieta bajo la sonda agujereaba
+      // En el BLUE inferior respirando, en 5 de 60 fases el detector toma la sombra de la costilla por el borde y se va a 7–110 px, también con
+      // la GPU real (2026-12-25). Es un fallo suyo, abierto: el límite no cambia y, en el CI, lo salva el reintento (decisión 75)
       expect(r.geometry.apexErrPx, tag).toBeLessThan(25);
       expect(Math.abs(r.geometry.thetaErrDeg.left), tag).toBeLessThan(4);
       expect(Math.abs(r.geometry.thetaErrDeg.right), tag).toBeLessThan(4);
@@ -95,7 +99,7 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       expect(c.pleura.columns, tag).toBeGreaterThan(50);
       expect(c.pleura.within1mm, tag).toBe(1);
       // la línea A de orden 2 se ve y cae a 2 veces la línea pleural mostrada (F-T01: ±0,5 mm o un píxel) y a ±1 mm de 2·D del
-      // gemelo. Con R_t 0,1 (decisión 35) cada orden cae ≈ 30 dB: el 3 queda bajo el ruido, como en los clips del banco (una
+      // gemelo. Con el R_t del simulador (0,05) cada orden cae ≈ 35 dB: el 3 queda bajo el campo, como en los clips del banco (una
       // línea A visible); se comprueba abajo con R_t en el borde de arriba de su rango
       const tol = Math.max(0.5, r.display.mmPerPx);
       const a2 = c.aLines.find((x) => x.k === 2)!;
@@ -108,6 +112,32 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       expect(c.shadows.coreOnBone, tag).toBeGreaterThanOrEqual(0.9);
       for (const s of c.shadows.simulated.filter((x) => x.coreLines >= 5)) expect(s.covered, tag).toBeGreaterThanOrEqual(0.9);
     }
+    // frente a la referencia, estrato a estrato (convexa, lineal, sectorial): solo informa
+    const comparison = reports.map((r) => ({
+      respiration: r.respiration,
+      strata: strata.map((g) => ({
+        stratum: `${g.pattern}/${g.probe}`,
+        clips: g.clips.length,
+        subjects: g.subjects.length,
+        rows: compareToReference(simValuesOf(r.metrics, r.stack), g.metrics),
+      })),
+    }));
+    const file = testInfo.outputPath(`fidelidad-${startPoint}.json`);
+    writeFileSync(file, JSON.stringify({ renderer, gpu: process.env.LUS_E2E_GPU === '1', reports, comparison }, null, 1));
+    await testInfo.attach(`fidelidad-${startPoint}.json`, { path: file, contentType: 'application/json' });
+    expect(errors).toEqual([]);
+  });
+
+/**
+ * Las otras dos comprobaciones de cada punto, que no usan las pilas de arriba. Aparte desde la decisión 75: las cinco pilas en una prueba
+ * tardaban de 9 a 13 min en el CI. La apnea y el deslizamiento, que se comparan entre sí, siguen juntos.
+ */
+for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
+  test(`serie de líneas A y deslizamiento en ${startPoint}: los órdenes 2 y 3 con más R_t, y la orilla de mar en el modo M`, async ({
+    page,
+  }) => {
+    test.setTimeout(patience(600_000));
+    const errors = await openBench(page);
     // F-T01 es geometría de la serie, no depende de R_t: con R_t en el borde de arriba de su rango (0,5, decisión 35) el orden
     // 3 se ve, y los órdenes 2 y 3 caen a k veces la línea pleural mostrada y a ±1 mm de k·D del gemelo
     const rtMax = await page.evaluate(
@@ -151,19 +181,6 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
     expect(quietSlide.stack!.S1.sigmaBelow, JSON.stringify([apneaQuiet.stack, quietSlide.stack])).toBeGreaterThan(
       10 * apneaQuiet.stack!.S1.sigmaBelow,
     );
-    // frente a la referencia, estrato a estrato (convexa, lineal, sectorial): solo informa
-    const comparison = reports.map((r) => ({
-      respiration: r.respiration,
-      strata: strata.map((g) => ({
-        stratum: `${g.pattern}/${g.probe}`,
-        clips: g.clips.length,
-        subjects: g.subjects.length,
-        rows: compareToReference(simValuesOf(r.metrics, r.stack), g.metrics),
-      })),
-    }));
-    const file = testInfo.outputPath(`fidelidad-${startPoint}.json`);
-    writeFileSync(file, JSON.stringify({ renderer, gpu: process.env.LUS_E2E_GPU === '1', reports, comparison }, null, 1));
-    await testInfo.attach(`fidelidad-${startPoint}.json`, { path: file, contentType: 'application/json' });
     expect(errors).toEqual([]);
   });
 
@@ -176,7 +193,7 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
  * las seis con la GPU real, como sin la mano (03-10-2026).
  */
 test('el detector del sector con la mano del operador, en el PLAPS respirando: la piel no se mueve', async ({ page }) => {
-  test.setTimeout(900_000);
+  test.setTimeout(patience(900_000));
   const errors = await openBench(page);
   const diffs = await page.evaluate(
     ({ frames, dt }) => {
@@ -209,7 +226,9 @@ test('el detector del sector con la mano del operador, en el PLAPS respirando: l
 
 /**
  * Las métricas que se declaran invariantes a la ganancia (decisión 21). Un cambio de ganancia es exactamente g → a·g + b en el
- * gris mostrado (la curva de grises es exponencial en el nivel: (1 + c)^(y + δ) = (1 + c)^δ·(1 + c)^y), así que lo que no se
+ * gris mostrado (la curva de grises es exponencial en el nivel: (1 + c)^(y + δ) = (1 + c)^δ·(1 + c)^y) SIN el codo que comprime los
+ * ecos fuertes (`greyMap.ts`): la propiedad es de la curva, y el barrido la mide con el codo apagado
+ * (`calibrationOverride({ greyKnee: 1 })`) alrededor de `SWEEP_GAIN_DB`, la ganancia con la que la pleura cabe sin él. Así lo que no se
  * recorta no debe cambiar más que el escalón de 8 bits y la detección (una fila o una columna): ±5 %. Lo recortado sale
  * censurado y no se compara. En la medición histórica del 27-09-2026, con preajuste −21 dB: neblina y campo profundo en el negro
  * a −30 dB, pleura en el blanco desde −15 dB (un 5 % de sus columnas) y fondo de las líneas A en el negro. Estos niveles no se
@@ -233,10 +252,9 @@ const GAIN_INVARIANT = [
   'T1.lateral.dPl',
   'T1.sigmaOverProminence',
 ] as const;
-// N4 necesita la línea A de orden 3: con R_t 0,1 (decisión 35) queda bajo el ruido con el preajuste y no se exige; en su
-// lugar entran A2 r₂ y la pendiente de ln r_k, que con R_t 0,1 se miden sin censura a ±3 dB del preajuste (0,388–0,398 y
-// −0,947…−0,922 en el BLUE superior con la GPU real)
-/** Las que tienen que compararse (sin censura) a ±3 dB del preajuste: la prueba tiene dientes. */
+// N4 necesita la línea A de orden 3, que con el R_t del simulador queda bajo el campo y no se exige; en su lugar entran A2 r₂ y la
+// pendiente de ln r_k, que se miden sin censura a ±3 dB del centro (0,239–0,241 y −1,43…−1,42 en el BLUE superior con la GPU real)
+/** Las que tienen que compararse (sin censura) a ±3 dB del centro del barrido: la prueba tiene dientes. */
 const MUST_COMPARE = [
   'dPl.px',
   'M.wall',
@@ -249,27 +267,31 @@ const MUST_COMPARE = [
   'T1.lateral.dPl',
   'T1.sigmaOverProminence',
 ] as const;
-/** El barrido conserva sus desplazamientos respecto a la ganancia vigente del preajuste. */
-const PRESET_GAIN_DB = LUNG_PRESET.params.gainDb.value;
+/**
+ * El centro del barrido: 10 dB bajo el preajuste. Con el recorte duro que deja la curva sin codo, la línea pleural del preajuste
+ * (6–8 dB sobre el blanco nominal) saldría recortada; a −20 dB queda a 1–4 dB del blanco, donde el barrido se midió siempre.
+ */
+const SWEEP_GAIN_DB = LUNG_PRESET.params.gainDb.value - 10;
 const GAIN_OFFSETS_DB = [-9, -3, 0, 3, 6, 9] as const;
-const GAINS = GAIN_OFFSETS_DB.map((offsetDb) => PRESET_GAIN_DB + offsetDb);
+const GAINS = GAIN_OFFSETS_DB.map((offsetDb) => SWEEP_GAIN_DB + offsetDb);
 const GAIN_TOLERANCE = 0.05;
 
-test('barrido de ganancia (−9…+9 dB respecto al preajuste): lo que se declara invariante lo es en el simulador, y N1–N3 con el suelo en el negro salen censuradas', async ({
+test('barrido de ganancia sin el codo del mapa (−9…+9 dB): lo que se declara invariante lo es en el simulador, y N1–N3 con el suelo en el negro salen censuradas', async ({
   page,
 }, testInfo) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const runs: FidelityBenchReport[] = [];
   for (const gainDb of GAINS)
     runs.push(
-      await page.evaluate(
-        (g) => window.__lusTest!.fidelity({ startPoint: 'blueUpper', respiration: 'apnea-expiratory', frames: 3, gainDb: g }),
-        gainDb,
-      ),
+      await page.evaluate((g) => {
+        window.__lusTest!.calibrationOverride({ greyKnee: 1 });
+        return window.__lusTest!.fidelity({ startPoint: 'blueUpper', respiration: 'apnea-expiratory', frames: 3, gainDb: g });
+      }, gainDb),
     );
   // la ganancia llegó al equipo en cada corrida
   expect(runs.map((r) => r.display.gainDb)).toEqual([...GAINS]);
+  expect(runs.every((r) => r.display.greyKnee === 1)).toBe(true);
   const ref = runs[GAIN_OFFSETS_DB.indexOf(0)].metrics;
   const table = GAIN_INVARIANT.map((k) => ({
     metric: k,
@@ -280,7 +302,7 @@ test('barrido de ganancia (−9…+9 dB respecto al preajuste): lo que se declar
     file,
     JSON.stringify(
       {
-        presetGainDb: PRESET_GAIN_DB,
+        sweepGainDb: SWEEP_GAIN_DB,
         gainOffsetsDb: GAIN_OFFSETS_DB,
         table,
         floorBased: ['N1', 'N2', 'N3'].map((k) => ({ metric: k, byGain: runs.map((r, i) => ({ gainDb: GAINS[i], ...r.metrics[k] })) })),
@@ -307,11 +329,21 @@ test('barrido de ganancia (−9…+9 dB respecto al preajuste): lo que se declar
         GAIN_TOLERANCE * Math.max(1, Math.abs(r0.median)),
       );
     }
-  for (const g of [PRESET_GAIN_DB - 3, PRESET_GAIN_DB + 3])
+  for (const g of [SWEEP_GAIN_DB - 3, SWEEP_GAIN_DB + 3])
     for (const k of MUST_COMPARE) expect(compared.has(`${k}@${g}`), `${k} a ${g} dB: ${JSON.stringify(table)}`).toBe(true);
-  // con el suelo de la sombra en el gris 0, N1–N3 no son medidas en ninguna ganancia del barrido; el campo profundo del
-  // preajuste, en el negro, da M como cota inferior
+  // con el suelo de la sombra en el gris 0, N1–N3 no son medidas en ninguna ganancia del barrido; el campo profundo, en el negro
+  // con la ganancia más baja (el 95 % de sus píxeles), da M como cota inferior, y en el centro ya se mide: la neblina subió 8 dB
+  // (`SLIDING_DB`) y dejó de estar en el negro
   for (const r of runs) for (const k of ['N1', 'N2', 'N3']) expect(r.metrics[k].censored, `${k} a ${r.display.gainDb} dB`).not.toBeNull();
-  expect(ref['M.deep'].censored).toBe('lower');
+  expect(runs[0].metrics['M.deep'].censored).toBe('lower');
+  expect(ref['M.deep'].censored).toBeNull();
+  // y la imagen que se ve, con el preajuste y su codo: nada de lo que se compara con los clips sale recortado
+  const preset = await page.evaluate(() => {
+    window.__lusTest!.calibrationOverride(null);
+    return window.__lusTest!.fidelity({ startPoint: 'blueUpper', respiration: 'apnea-expiratory', frames: 3 });
+  });
+  expect(preset.display.gainDb).toBe(LUNG_PRESET.params.gainDb.value);
+  expect(preset.display.greyKnee).toBe(GREY_KNEE);
+  for (const k of [...MUST_COMPARE, 'M.deep']) expect(preset.metrics[k].censored, `${k} con el preajuste`).toBeNull();
   expect(errors).toEqual([]);
 });

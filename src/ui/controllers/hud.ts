@@ -3,9 +3,10 @@
  * sin DOM y `main.ts` solo los pinta.
  *
  * lus-sim (decisión 13): solo el modo B; sin las líneas del color, del PW ni del modo M, ni el chip de contexto de
- * VExUS (que solo decía el modo Doppler).
+ * VExUS (que solo decía el modo Doppler). (Decisión 59) Lo mínimo: la frecuencia y la profundidad, y debajo cómo se formó la
+ * imagen. El ritmo, la armónica y la composición, solo cuando no son lo habitual; el rango dinámico se lee en Ajustes.
  */
-import { formatDepthMm } from '../format';
+import { formatDb, formatDepthMm, formatNumber } from '../format';
 
 export interface HudInput {
   patientLabel: string;
@@ -15,7 +16,6 @@ export interface HudInput {
   transducerMHz: number;
   depthMm: number;
   gainDb: number;
-  dynamicRangeDb: number;
   /** Composición espacial formándose (decisión 58 de VExUS: `compoundActive`): «CX». */
   compound: boolean;
   /** Armónica tisular (decisión 77 de VExUS): «THI» delante de la frecuencia de la imagen. */
@@ -25,28 +25,25 @@ export interface HudInput {
 export interface HudText {
   topLeft: string[];
   topRight: string[];
-  bottomRight: string[];
 }
-
-const mhz = (v: number) => v.toFixed(1).replace('.', ',');
 
 /**
  * La esquina superior izquierda: la usan el bucle y, en el acto, el cambio de «congelar» (con SwiftShader un cuadro puede
  * tardar más que la espera de una prueba, y el HUD no debe esperar al cuadro siguiente para decir que la imagen se congeló).
  */
 export function hudTopLeft(patientLabel: string, frozen: boolean): string[] {
-  return [patientLabel + (frozen ? ' · congelada' : '')];
+  return [patientLabel, ...(frozen ? ['Congelada'] : [])];
 }
 
 export function hudText(v: HudInput): HudText {
   return {
     topLeft: hudTopLeft(v.patientLabel, v.frozen),
     topRight: [
-      `FC ${Math.round(v.heartRateBpm)} lpm · ${v.atrialFibrillation ? 'FA' : 'Sinusal'}`,
-      `${formatDepthMm(v.depthMm)} · ${v.harmonic ? 'THI ' : ''}${mhz(v.transducerMHz)} MHz · G ${v.gainDb} dB · RD ${v.dynamicRangeDb}` +
-        (v.compound ? ' · CX' : ''),
+      `FC ${Math.round(v.heartRateBpm)} lpm${v.atrialFibrillation ? ' (FA)' : ''}`,
+      `${v.harmonic ? 'THI ' : ''}${formatNumber(v.transducerMHz, 1)} MHz${v.compound ? ' · CX' : ''}`,
+      // la última: en el teléfono no se muestra, que ya la dice la barra
+      `${formatDepthMm(v.depthMm)} · G ${formatDb(v.gainDb)}`,
     ],
-    bottomRight: [],
   };
 }
 

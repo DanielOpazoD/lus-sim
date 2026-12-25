@@ -171,12 +171,14 @@ float pedestalShadow(float tDest, float tSource) { return tSource > tDest ? tDes
 /**
  * El núcleo de `lateralKernel` en sus dos partes, con la normalización de energía de la suma (lus-sim, decisión 20): el
  * principal (real) y el pedestal (complejo, con su amplitud y su fase), para atenuar cada vecina del pedestal por
- * separado. `main[i] + ped[i]` es `lateralKernel`.
+ * separado. `main[i] + ped[i]` es `lateralKernel`. `exists(k)` (decisión 68): las vecinas fuera del arreglo no son líneas y
+ * no entran ni en la suma ni en su normalización; repetir la última dejaba una franja hasta 6 dB más clara en el borde.
  */
 export function lateralKernelParts(
   sigmaLines: number,
   p: Pick<ClutterParams, 'sidelobeIslr' | 'sidelobeWidth'>,
   coupling = 1,
+  exists: (k: number) => boolean = () => true,
 ): { main: number[]; ped: Array<[number, number]> } {
   const pedestal = p.sidelobeIslr > 0 && coupling > 0;
   const sp = sigmaLines * p.sidelobeWidth;
@@ -187,8 +189,8 @@ export function lateralKernelParts(
   const gm: number[] = [];
   const gp: number[] = [];
   for (let k = -R; k <= R; k++) {
-    const m = Math.exp(-0.5 * (k / sigmaLines) ** 2);
-    const q = pedestal ? Math.exp(-0.5 * (k / sp) ** 2) : 0;
+    const m = exists(k) ? Math.exp(-0.5 * (k / sigmaLines) ** 2) : 0;
+    const q = pedestal && exists(k) ? Math.exp(-0.5 * (k / sp) ** 2) : 0;
     gm.push(m);
     gp.push(q);
     sm += m * m;

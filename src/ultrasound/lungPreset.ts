@@ -40,22 +40,20 @@ export const LUNG_PRESET = defineParameters('ultrasound.lungPreset', {
       '`lungPreset.test.ts` la vuelve a medir: si la anatomía cambia, la prueba falla y el foco se recalcula',
   },
   gainDb: {
-    value: -20,
+    value: -10,
     unit: 'dB',
-    range: [-24, -18],
+    range: [-15, -8],
     evidence: 'estimado',
     sources: ['demi-guias-2023', 'volpicelli-actualizacion-2026'],
     note:
-      'Evitar la saturación de la línea pleural (Demi 2023, enunciado 15; `docs/knowledge/physics.md` §2.2). Referencia ' +
-      'histórica con K = 55 dB: en la envolvente de la GPU con ganancia 0 dB (ciclo 2, decisión 20: `ribShadow`, líneas ' +
-      'libres en apnea espiratoria), la pleura llegó a +19,4, +20,1 y +19,5 dB sobre el blanco en BLUE superior, BLUE ' +
-      'inferior y PLAPS; con −21 dB quedó a −0,9…−1,6 dB. Ajuste preliminar C3b-A (decisión 24): con K = 54 dB, la ' +
-      'ganancia −20 dB compensa nominalmente 1 dB de reducción del componente de interfaz. Medido en CI con rango ' +
-      'dinámico 70 dB y apnea a t = 60 s: el gris de pared sube 1,64–2,02 niveles y el de neblina 1,53–1,71 en los ' +
-      'tres puntos; el recorte pleural mediano es 0. Las pruebas de sombras y líneas A pasan sin cambiar sus guardas. ' +
-      'Son medidas del simulador (CI 81, 5d1b4cd), sin cierre de la fidelidad de textura o campo profundo. La ganancia ' +
-      'no sustituye el ajuste del contraste relativo (guía §13). Es una ' +
-      'estimación propia del simulador, no una ganancia clínica documentada; se conserva el dominio heredado [−24, −18] dB',
+      'La pleura es lo más brillante sin saturar (Demi 2023, enunciado 15; `docs/knowledge/physics.md` §2.2) y el campo no queda ' +
+      'lechoso. Se fijó junto con el mapa de grises (`greyMap.ts`: c 4, codo 0,4), que comprime los ecos fuertes en vez de ' +
+      'recortarlos: por eso la pleura cabe con 10 dB más que antes (−20, decisiones 20 y 24, donde el campo quedaba en negro). El ' +
+      'nivel lo eligió un médico mirando la imagen: rechazó 0 dB por exceso de ganancia y −10 es el elegido; −15 seguía siendo ' +
+      'legible y con −8 la pared se acerca al límite de un gris medio-oscuro. Medido con GPU real en las tres vistas de medida, en ' +
+      'apnea espiratoria: pared 53–64 de gris, neblina 47–48, fondo a 3,5 veces la pleura 20–23, línea pleural 168–171. Es una ' +
+      'estimación propia del simulador, no una ganancia clínica documentada: la de los clips de referencia no se conoce, así que ' +
+      'sus grises no fijan el nivel, solo las relaciones entre estructuras',
   },
   persistence: {
     value: 0,

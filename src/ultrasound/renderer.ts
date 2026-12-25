@@ -9,7 +9,7 @@ import type { Vec3 } from '../core/vec3';
 import { lineAngle, type PatientPosition, type ProbeFrame, type ProbePose, type Transducer } from '../probe/probe';
 import type { TransducerProfile } from './transducerProfile';
 import { beamToPixel, pixelToBeam, sectorLayout, type SectorLayout } from './sectorGeometry';
-import { GREY_CURVE } from './greyMap';
+import { GREY_CURVE, GREY_KNEE } from './greyMap';
 import { AXIAL_SIGMA_MM } from './beamModel';
 import { ANCHOR_SALT_STEP, ElevationAnchor } from './speckleField';
 import { IFACE_K_DB, interfaceUniforms } from './interfaceEcho';
@@ -49,12 +49,17 @@ import { LUNG_BORDER_BASE } from '../anatomy/organs/lungBorder';
 import { HILUM_VESSEL_BASE, hilumVesselTable } from '../anatomy/organs/vessels';
 import { SCENE_SAMPLERS, evaluateSceneUniforms, uploadSceneUniforms, type SceneUniformValues } from '../anatomy/gpu/sceneUniforms';
 import { HEART_VOL_BASE, cardiacFailed, failCardiac, heartVolumeTable, type CardiacRuntime } from '../anatomy/organs/heart';
+import { LUNG_FILL_BASE } from '../anatomy/organs/lungFill';
 import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from '../anatomy/organs/subpleural';
 import {
   FRAG_AXIAL,
   FRAG_BLIT,
   FRAG_COMPOUND,
   FRAG_LATERAL,
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
   FRAG_MLINE,
   FRAG_MSTRIP,
   FRAG_PERSIST,
@@ -116,11 +121,9 @@ export const DEFAULT_BMODE: BModeSettings = {
 };
 
 /**
- * Nivel de referencia de la presentación (dB): el de VExUS (su decisión 53), que con 0 dB de ganancia y 70 dB de
- * rango deja un dispersor de retrodispersión 1 a media escala (su hígado, mediana ≈ 100 de gris). lus-sim (decisión
- * 12): el mismo nivel; el tejido de referencia del tórax es el músculo de la pared (retrodispersión 0,35 de la tabla
- * de tejidos, −9 dB), que con el preajuste pulmonar queda algo por debajo de media escala (GPU real: mediana 90–97
- * de gris en los tres puntos de partida, la grasa 65–68 y la línea pleural saturada; decisión 12).
+ * Nivel de referencia de la presentación (dB): el de VExUS (su decisión 53), que con 0 dB de ganancia, 70 dB de rango y su curva
+ * (c 3,5, sin codo) deja un dispersor de retrodispersión 1 a media escala (su hígado, mediana ≈ 100 de gris). lus-sim conserva el
+ * nivel; el gris lo ponen el mapa (`greyMap.ts`) y la ganancia del preajuste pulmonar (`lungPreset.ts`).
  */
 export const DISPLAY_REF_DB = -33;
 
@@ -145,8 +148,9 @@ export const DISPLAY_MARGIN_PX = 8;
 const TGC_CAP_DB = 50;
 
 /**
- * Nivel en la pantalla (dB sobre el blanco: ≥ 0 satura, ≤ −rango dinámico es negro) de una envolvente de `envDb` (dB re
- * 1) a la profundidad r (mm): la cuenta de `displayGrey` de la pasada de escaneo antes de la curva de grises (la TGC del
+ * Nivel en la pantalla (dB sobre el blanco nominal; ≤ −rango dinámico es negro) de una envolvente de `envDb` (dB re 1) a la
+ * profundidad r (mm): la cuenta de `displayGrey` de la pasada de escaneo antes del mapa de grises, que comprime los niveles altos
+ * en vez de recortarlos (`greyMap.ts`): 0 dB no satura (la TGC del
  * usuario interpolada en sus 8 bandas, la compensación nominal a la frecuencia B `fMHz` con su techo, la ganancia y
  * `DISPLAY_REF_DB`). lus-sim (ciclo 1): la e2e de la sombra costal juzga con él lo que se ve.
  */
@@ -294,7 +298,7 @@ export interface CompoundState {
 }
 
 /**
- * Los dos programas de una pasada con miradas (A2, A y B; decisión 58), de una sola fuente: el de la mirada 0
+ * Los dos programas de una pasada con miradas (A2, A, B0, B1 y B; decisión 58), de una sola fuente: el de la mirada 0
  * (θ = 0; el de antes de la composición, sin nada de la dirigida) y el de las miradas ±θ. Se elige uno por
  * cuadro (`lookProgram`). Con uno solo y la rama dirigida detrás de `uSteer.x != 0`, B costaba ~2 ms más
  * por cuadro en el M4 aun con el compuesto apagado.
@@ -313,6 +317,8 @@ export interface CalibrationOverride {
   pleuraSigmaZMm?: number;
   pleuraRt?: number;
   seriesParts?: readonly [number, number, number, number];
+  /** Codo del mapa de grises: 1, el recorte duro (la ganancia es entonces afín en el gris, como piden las autopruebas del banco). */
+  greyKnee?: number;
 }
 
 export class UltrasoundRenderer {
@@ -321,6 +327,9 @@ export class UltrasoundRenderer {
   private pTransSeg: GLProgram;
   private pTransPre: LookPrograms;
   private pTrans: LookPrograms;
+  /** El medio de la imagen (`medium.ts`): el plano central (B0) y los de elevación (B1), que completan lo que lee B. */
+  private pMediumCore: LookPrograms;
+  private pMediumSides: LookPrograms;
   private pRaw: LookPrograms;
   private pAxial: GLProgram;
   private pLateral: GLProgram;
@@ -347,6 +356,8 @@ export class UltrasoundRenderer {
   private tSeg: RenderTarget;
   private tPre: RenderTarget;
   private tTrans: RenderTarget;
+  private tMediumCore: RenderTarget;
+  private tMedium: RenderTarget;
   private tRaw: RenderTarget;
   private tAxial: RenderTarget;
   /**
@@ -408,6 +419,8 @@ export class UltrasoundRenderer {
   private sceneData = new Float32Array(SCENE_TEX_W * SCENE_TEX_H * 4);
   /** Versión de la aireación subpleural de la escena que está en la textura (decisión 51). */
   private subpleuralVersion = -1;
+  /** Lo mismo del líquido pleural y el pulmón sin aire (`organs/lungFill.ts`), en las filas que siguen a las de la aireación. */
+  private lungFillVersion = -1;
   /** Tablas por tejido de 4 en 4 (`TISSUE_VEC4` vec4; el relleno tras el último tejido queda a 0). */
   private alpha = new Float32Array(TISSUE_VEC4 * 4);
   private back = new Float32Array(TISSUE_VEC4 * 4);
@@ -421,7 +434,12 @@ export class UltrasoundRenderer {
   /** Pesos de las partes del pulmón bajo la pleura (espejo, directa, deslizamiento, línea pleural y réplicas): 1 salvo en la descomposición de la neblina (`calibrationOverride`). */
   private seriesParts: [number, number, number, number] = [1, 1, 1, 1];
   /** K, σz de la pleura y R_t vigentes (los del registro, o los del barrido de calibración): los lee el banco de fidelidad. */
-  private calib = { kDb: IFACE_K_DB, pleuraSigmaZMm: INTERFACES[Interface.PleuraWall].roughnessMm, pleuraRt: PLEURA_RT };
+  private calib = {
+    kDb: IFACE_K_DB,
+    pleuraSigmaZMm: INTERFACES[Interface.PleuraWall].roughnessMm,
+    pleuraRt: PLEURA_RT,
+    greyKnee: GREY_KNEE,
+  };
   /** Geometría de presentación del último cuadro (px). */
   display: SectorLayout = { apexX: 0, apexY: 0, scale: 1, width: 1, height: 1 };
   /**
@@ -470,11 +488,12 @@ export class UltrasoundRenderer {
       kDb: o?.kDb ?? IFACE_K_DB,
       pleuraSigmaZMm: o?.pleuraSigmaZMm ?? INTERFACES[Interface.PleuraWall].roughnessMm,
       pleuraRt: this.pleuraRt,
+      greyKnee: o?.greyKnee ?? GREY_KNEE,
     };
   }
 
-  /** K, σz de la pleura y R_t con que dibuja la pasada B (los del registro salvo en el barrido de calibración). */
-  get calibration(): { kDb: number; pleuraSigmaZMm: number; pleuraRt: number } {
+  /** K, σz de la pleura, R_t y el codo de grises con que se dibuja (los del registro salvo en el barrido de calibración). */
+  get calibration(): { kDb: number; pleuraSigmaZMm: number; pleuraRt: number; greyKnee: number } {
     return { ...this.calib };
   }
 
@@ -508,6 +527,10 @@ export class UltrasoundRenderer {
       transmissionPrefixSteered: FRAG_TRANS_PREFIX_STEERED,
       transmission: FRAG_TRANSMISSION,
       transmissionSteered: FRAG_TRANSMISSION_STEERED,
+      mediumCore: FRAG_MEDIUM_CORE,
+      mediumCoreSteered: FRAG_MEDIUM_CORE_STEERED,
+      mediumSides: FRAG_MEDIUM_SIDES,
+      mediumSidesSteered: FRAG_MEDIUM_SIDES_STEERED,
       rawfield: FRAG_RAWFIELD,
       rawfieldSteered: FRAG_RAWFIELD_STEERED,
       axial: FRAG_AXIAL,
@@ -524,6 +547,8 @@ export class UltrasoundRenderer {
     this.pTransSeg = p.transmissionSegments;
     this.pTransPre = { look0: p.transmissionPrefix, steered: p.transmissionPrefixSteered };
     this.pTrans = { look0: p.transmission, steered: p.transmissionSteered };
+    this.pMediumCore = { look0: p.mediumCore, steered: p.mediumCoreSteered };
+    this.pMediumSides = { look0: p.mediumSides, steered: p.mediumSidesSteered };
     this.pRaw = { look0: p.rawfield, steered: p.rawfieldSteered };
     this.pAxial = p.axial;
     this.pLateral = p.lateral;
@@ -548,6 +573,9 @@ export class UltrasoundRenderer {
     this.tSeg = createTarget(gl, LINES, COARSE_DEPTH, [fn]);
     this.tPre = createTarget(gl, LINES, COARSE_DEPTH, [fn, fn, fn, fn]);
     this.tTrans = createTarget(gl, LINES, COARSE_DEPTH, [f, fn, f, f]);
+    // el medio, muestra a muestra: B1 y B lo leen con texelFetch en su propia celda (float32: nada se redondea por el camino)
+    this.tMediumCore = createTarget(gl, LINES, FINE_DEPTH, [fn]);
+    this.tMedium = createTarget(gl, LINES, FINE_DEPTH, [{ ...f2, filter: gl.NEAREST }]);
     this.tRaw = createTarget(gl, LINES, FINE_DEPTH, [f2]);
     this.tAxial = createTarget(gl, LINES, FINE_DEPTH, [f2]);
     // anillo de miradas: K las lee con texelFetch, en la misma celda
@@ -605,7 +633,7 @@ export class UltrasoundRenderer {
     for (const p of [
       this.pTransHits,
       this.pTransSeg,
-      ...[this.pTransPre, this.pTrans, this.pRaw].flatMap((l) => [l.look0, l.steered]),
+      ...[this.pTransPre, this.pTrans, this.pMediumCore, this.pMediumSides, this.pRaw].flatMap((l) => [l.look0, l.steered]),
       this.pAxial,
       this.pLateral,
       this.pCompound,
@@ -619,8 +647,8 @@ export class UltrasoundRenderer {
       p.dispose();
     this.pQuery?.dispose();
     this.timer.dispose();
-    for (const t of [this.tHits, this.tSeg, this.tPre, this.tTrans, this.tRaw, this.tAxial, ...this.tEnvLooks, this.tEnv, this.tMap])
-      deleteTarget(gl, t);
+    const fixed = [this.tHits, this.tSeg, this.tPre, this.tTrans, this.tMediumCore, this.tMedium, this.tRaw, this.tAxial];
+    for (const t of [...fixed, ...this.tEnvLooks, this.tEnv, this.tMap]) deleteTarget(gl, t);
     if (this.tScan) deleteTarget(gl, this.tScan);
     if (this.tPersist) for (const t of this.tPersist) deleteTarget(gl, t);
     gl.deleteTexture(this.couplingTex);
@@ -660,6 +688,8 @@ export class UltrasoundRenderer {
     this.sceneData.set(heartVolumeTable(heart.cardiac === this.heartBaked ? heart : { ...heart, cardiac: null }), HEART_VOL_BASE * 4);
     this.sceneData.set(this.currentScene.subpleural.table, SUBPLEURAL_TABLE_BASE * 4);
     this.subpleuralVersion = this.currentScene.subpleural.version;
+    this.sceneData.set(this.currentScene.lungFill.fill.data, LUNG_FILL_BASE * 4);
+    this.lungFillVersion = this.currentScene.lungFill.version;
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SCENE_TEX_W, SCENE_TEX_H, gl.RGBA, gl.FLOAT, this.sceneData);
     for (let i = 0; i < TISSUE_COUNT; i++) {
@@ -835,7 +865,8 @@ export class UltrasoundRenderer {
 
   /**
    * lus-sim (decisión 51): la aireación subpleural del paciente en la textura de escena, si cambió desde la última subida
-   * (`AnatomyScene.setLungAeration`). Se suben solo las filas que la contienen.
+   * (`AnatomyScene.setLungAeration`). Se suben solo las filas que la contienen; si cambiaron las lesiones, también las suyas
+   * (`setLungLesions`), que van detrás hasta el final de la textura.
    */
   private uploadSubpleuralIfChanged(): void {
     const sp = this.currentScene.subpleural;
@@ -843,7 +874,11 @@ export class UltrasoundRenderer {
     this.subpleuralVersion = sp.version;
     this.sceneData.set(sp.table, SUBPLEURAL_TABLE_BASE * 4);
     const row0 = Math.floor(SUBPLEURAL_TABLE_BASE / SCENE_TEX_W);
-    const row1 = Math.floor((SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS - 1) / SCENE_TEX_W);
+    const lf = this.currentScene.lungFill;
+    const filled = lf.version !== this.lungFillVersion;
+    if (filled) this.sceneData.set(lf.fill.data, LUNG_FILL_BASE * 4);
+    this.lungFillVersion = lf.version;
+    const row1 = filled ? SCENE_TEX_H - 1 : Math.floor((SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS - 1) / SCENE_TEX_W);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.texSubImage2D(
@@ -936,7 +971,7 @@ export class UltrasoundRenderer {
    * Un cuadro de imagen. Pasadas, en orden (la nomenclatura A–H es la de
    * ARCHITECTURE.md y de `shaders/passes.glsl.ts`):
    *   A transmisión (marcha por rayos, atenuación, gas, hueso, espejo) →
-   *   B campo complejo crudo (dispersores + eco de interfaz + ruido) →
+   *   B campo complejo crudo (dispersores + eco de interfaz + ruido; el medio, en B0 y B1) →
    *   C convolución axial → D convolución lateral + envolvente →
    *   K composición espacial (media de las miradas del anillo; paso directo exacto con una) →
    *   G conversión de barrido + mapa de grises → persistencia → presentación. (E está reservada; F es el
@@ -970,7 +1005,7 @@ export class UltrasoundRenderer {
     for (const pass of FRAME_PASSES) {
       // decisión 54: con la transmisión del cuadro ya dibujada, las columnas M de los instantes intermedios, antes de que
       // las pasadas del cuadro dejen las texturas con su instante
-      if (pass.id === 'rawField') this.mSubsteps(inputs);
+      if (pass.id === 'mediumCore') this.mSubsteps(inputs);
       this.timer.begin(pass.id);
       this.passes[pass.id](inputs);
       if (rep !== null && rep.pass === pass.id) this.drawRepeats(pass.id, rep.targets, rep.times);
@@ -1003,6 +1038,8 @@ export class UltrasoundRenderer {
         this.substepSalt = (k + 1) / (samples.length + 1);
         const at: FrameInputs = { ...inputs, sample };
         gl.scissor(x0, 0, x1 - x0 + 1, FINE_DEPTH);
+        this.passMediumCore(at);
+        this.passMediumSides(at);
         this.passRawField(at);
         this.passAxial(at);
         gl.scissor(center, 0, 1, FINE_DEPTH);
@@ -1241,6 +1278,8 @@ export class UltrasoundRenderer {
     transmissionSegments: () => this.tSeg,
     transmissionPrefix: () => this.tPre,
     transmission: () => this.tTrans,
+    mediumCore: () => this.tMediumCore,
+    mediumSides: () => this.tMedium,
     rawField: () => this.tRaw,
     axial: () => this.tAxial,
     lateral: () => this.tEnvLooks[this.look?.index ?? 0],
@@ -1291,11 +1330,11 @@ export class UltrasoundRenderer {
 
   /**
    * Tiempo medio de GPU del cuadro y, si el navegador los separa, por pasada (ms); null si no
-   * expone temporizadores o aún no hay medidas. El campo crudo (B) frente a la presentación (S)
+   * expone temporizadores o aún no hay medidas. La pasada A0 (la más cara) frente a la presentación (S)
    * delata los backends que devuelven el cuadro entero en cada consulta.
    */
   gpuTimings(): GpuFrameTimings<PassId> | null {
-    return summarizeGpuTimings(this.timer.timings(), 'rawField', 'present');
+    return summarizeGpuTimings(this.timer.timings(), 'transmissionHits', 'present');
   }
 
   /** Implementación de cada pasada de `FRAME_PASSES` (el tipo exige una por identificador). */
@@ -1304,6 +1343,8 @@ export class UltrasoundRenderer {
     transmissionSegments: (inputs) => this.passTransmissionSegments(inputs),
     transmissionPrefix: (inputs) => this.passTransmissionPrefix(inputs),
     transmission: (inputs) => this.passTransmission(inputs),
+    mediumCore: (inputs) => this.passMediumCore(inputs),
+    mediumSides: (inputs) => this.passMediumSides(inputs),
     rawField: (inputs) => this.passRawField(inputs),
     axial: (inputs) => this.passAxial(inputs),
     lateral: (inputs) => this.passLateral(inputs),
@@ -1361,7 +1402,7 @@ export class UltrasoundRenderer {
     drawFullscreen(gl);
   }
 
-  /** El cuadro es de una mirada dirigida (θ ≠ 0, decisión 58): A2, A y B usan su programa dirigido. */
+  /** El cuadro es de una mirada dirigida (θ ≠ 0, decisión 58): A2, A, B0, B1 y B usan su programa dirigido. */
   private steeredLook(): boolean {
     return (this.look?.theta ?? 0) !== 0;
   }
@@ -1372,7 +1413,7 @@ export class UltrasoundRenderer {
   }
 
   /**
-   * Mirada del cuadro (decisión 58) para los programas dirigidos de A2, A y B: uSteer = (θ, R·sin θ, R·cos θ,
+   * Mirada del cuadro (decisión 58) para los programas dirigidos de A2, A, B0, B1 y B: uSteer = (θ, R·sin θ, R·cos θ,
    * k2). Los de la mirada 0 no la declaran.
    */
   private setSteerUniforms(p: GLProgram, inputs: FrameInputs): void {
@@ -1412,17 +1453,33 @@ export class UltrasoundRenderer {
     drawFullscreen(gl);
   }
 
-  // B — campo crudo: la mirada 0 o, en su programa, la dirigida del cuadro (decisión 58)
-  private passRawField(inputs: FrameInputs): void {
-    const gl = this.gl;
+  // B0 — el medio en el plano central: moteado, eco de interfaz y lo que los lados leen del centro (medium.ts)
+  private passMediumCore(inputs: FrameInputs): void {
+    const p = this.lookProgram(this.pMediumCore);
+    bindTarget(this.gl, this.tMediumCore);
+    this.setScattererUniforms(p, inputs);
+    drawFullscreen(this.gl);
+  }
+
+  // B1 — los dos planos de elevación y, con ellos, el campo del medio de cada muestra, sin transmisión
+  private passMediumSides(inputs: FrameInputs): void {
+    const p = this.lookProgram(this.pMediumSides);
+    bindTarget(this.gl, this.tMedium);
+    this.setScattererUniforms(p, inputs);
+    p.tex('uMediumCore', 4, this.tMediumCore.textures[0]);
+    drawFullscreen(this.gl);
+  }
+
+  /**
+   * Lo que piden los tres programas del campo crudo (B0, B1 y B), de la mirada 0 o de la dirigida del cuadro (decisión 58): la escena,
+   * el haz, el camino (A), la pleura (A0) y el medio de dispersores. Deja puesto el programa.
+   */
+  private setScattererUniforms(p: GLProgram, inputs: FrameInputs): void {
     const tr = inputs.transducer;
-    const steered = this.steeredLook();
-    const p = this.lookProgram(this.pRaw);
-    bindTarget(gl, this.tRaw);
     p.use();
     this.setSceneUniforms(p, inputs);
     this.setBeamUniforms(p, inputs);
-    if (steered) {
+    if (this.steeredLook()) {
       // la dirigida lee A o1 (la dirección reflejada de la línea del espejo) y o3 (su camino), no o0
       p.tex('uTrans1', 1, this.tTrans.textures[1]);
       p.tex('uTrans3', 2, this.tTrans.textures[3]);
@@ -1432,22 +1489,13 @@ export class UltrasoundRenderer {
       p.tex('uTrans0', 0, this.tTrans.textures[0]);
       p.tex('uTrans1', 1, this.tTrans.textures[1]);
     }
-    // la pleura parietal de A0 (decisión 61): su cruce, el borde de la cortina y la pérdida de la lámina; y el
-    // rayo único de A (tope de la transmisión sin la lámina)
+    // la pleura parietal de A0 (decisión 61): su cruce y el borde de la cortina
     p.tex('uHits2', 3, this.tHits.textures[2]);
-    p.tex('uTrans2', 4, this.tTrans.textures[2]);
     p.f('uSeed', (inputs.seed % 1000) / 7.0);
     p.f('uLattice', 0.42);
     p.f('uElevSigma0', ELEV_SIGMA0_MM);
     p.f('uElevFocus', tr.elevationFocusMm);
     p.f('uElevHarmonic', inputs.bmode.harmonic ? 1 : 0);
-    // Ruido del receptor (receiver.ts): la misma escala con la que el shader omite el transitorio; en armónica
-    // (decisión 77) sube respecto al eco y el transitorio, de banda fundamental, se rechaza
-    p.f('uNoise', RECEIVER_NOISE * noiseGain(inputs.bmode.harmonic));
-    p.f('uTransientGain', transientGain(inputs.bmode.harmonic));
-    p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
-    // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
-    p.f('uFrame', this.frameCount + this.substepSalt);
     const an = this.frameAnchor ?? this.speckleAnchor.update(inputs.frame.face, inputs.frame.elevation);
     p.v3('uAnchorE0', an.a.e);
     p.v3('uAnchorP0', an.a.p);
@@ -1459,10 +1507,25 @@ export class UltrasoundRenderer {
     // eco de interfaz (decisión 57): tabla de caras y PSF lateral para la coherencia de curvatura
     p.v4v('uIface', this.ifaceUniforms);
     p.f('uIfaceK0', this.ifaceK0);
+    this.setLateralPsfUniforms(p, inputs);
+  }
+
+  // B — campo crudo: el medio con su transmisión, el gas, la pleura y el pulmón, el transitorio y el ruido
+  private passRawField(inputs: FrameInputs): void {
+    const p = this.lookProgram(this.pRaw);
+    bindTarget(this.gl, this.tRaw);
+    this.setScattererUniforms(p, inputs);
+    p.tex('uMedium', 4, this.tMedium.textures[0]);
+    // Ruido del receptor (receiver.ts): la misma escala con la que el shader omite el transitorio; en armónica
+    // (decisión 77) sube respecto al eco y el transitorio, de banda fundamental, se rechaza
+    p.f('uNoise', RECEIVER_NOISE * noiseGain(inputs.bmode.harmonic));
+    p.f('uTransientGain', transientGain(inputs.bmode.harmonic));
+    p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
+    // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
+    p.f('uFrame', this.frameCount + this.substepSalt);
     p.f('uPleuraRt', this.pleuraRt);
     p.v4('uSeriesParts', ...this.seriesParts);
-    this.setLateralPsfUniforms(p, inputs);
-    drawFullscreen(gl);
+    drawFullscreen(this.gl);
   }
 
   /**
@@ -1598,6 +1661,7 @@ export class UltrasoundRenderer {
     p.f('uTgcCapDb', TGC_CAP_DB);
     p.f('uDynRange', b.dynamicRangeDb);
     p.f('uGreyCurve', GREY_CURVE);
+    p.f('uGreyKnee', this.calib.greyKnee);
     p.fv('uTgc', b.tgcDb);
   }
 
@@ -1804,7 +1868,7 @@ export class UltrasoundRenderer {
   }
 
   /**
-   * La pleura parietal de A0 (decisión 61) por línea, del último cuadro: (D, dz, ΔL, tipo + 4·(último segmento de la
+   * La pleura parietal de A0 (decisión 61) por línea, del último cuadro: (D, dz, 0, tipo + 4·(último segmento de la
    * cortina + 1)), D < 0 sin pleura registrada. Solo pruebas (lus-sim, decisión 12): la equivalencia de la pleura con
    * su gemelo de TS (`pleuraCrossingLine`) y la posición de las líneas A frente a ella; lectura bloqueante.
    */
@@ -1979,6 +2043,7 @@ export class UltrasoundRenderer {
       pleuraD: new Float64Array(W),
       boneEntryMm: new Float64Array(W),
       boneExitMm: new Float64Array(W),
+      contact: this.couplingData.slice(),
     };
     // la textura va por filas (fila s, línea l); la rejilla, por línea (l·rows + s)
     for (let s = 0; s < H; s++)

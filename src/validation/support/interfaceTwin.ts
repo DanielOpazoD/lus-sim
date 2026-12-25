@@ -8,7 +8,7 @@
  *  - C: gaussiana axial de σ = max(0,6; AXIAL_SIGMA_MM/dr) muestras, truncada a ±12 y de energía unidad;
  *  - D: gaussiana lateral de σ = max(0,35; σ_PSF/paso de línea) líneas (`lateralFwhmMm`), ±14, energía
  *    unidad, y envolvente ×2/√π;
- *  - G: gris de `greyMap.ts` con el hígado a 100 y 70 dB de rango.
+ *  - G: gris de `greyMap.ts` con el mapa histórico (`HISTORIC_MAP`), el hígado a 100 y 70 dB de rango.
  * El modelo `today` es la regla de antes (spec·cos⁴ en la muestra con bd < max(cosθ; 0,15)·dr, con el
  * espejo en el centro de la primera celda gruesa de pulmón): la prueba de regresión la usa.
  * La curvatura de cada cara entra con sus κ lateral y elevacional analíticos (la escena los da).
@@ -40,7 +40,13 @@ const EFOCUS = 80;
 export const DR_DB = 70;
 /** Número de onda (1/mm) a 3,5 MHz, el de `beamModel` (λ = 0,44 mm). */
 export const K0 = (2 * Math.PI) / (1540 / 3.5e3);
-const Y_LIVER = levelOfGrey(100 / 255);
+/**
+ * El mapa de grises del banco histórico de VExUS: curva 3,5 y recorte duro, con el hígado a 100. Las metas M1–M8 y las de la cortina
+ * (decisiones 57 y 61) son cocientes de gris fijados con él y juzgan la física de las caras, no la presentación de lus-sim, que tiene
+ * otra curva, un codo y otra ganancia (`greyMap.ts`; la comprueban `greyMap.test.ts` y `e2e/imagen.spec.ts`).
+ */
+export const HISTORIC_MAP = [3.5, 1] as const;
+const Y_LIVER = levelOfGrey(100 / 255, ...HISTORIC_MAP);
 
 export const elevSigma = (r: number): number => 1.6 * Math.sqrt(1 + ((r - EFOCUS) / 45) ** 2);
 export const thetaOf = (u: number, lines = LINES): number => -HALF + (2 * HALF * (u + 0.5)) / lines;
@@ -281,8 +287,7 @@ export function envBilinear(o: SimOut, uc: number, r: number): number {
 
 /** Gris mostrado con el hígado a 100 (mediana de su envolvente `liverMed`) y 70 dB de rango. */
 export const grayOf = (env: number, liverMed: number): number => {
-  const y = Math.min(1, Math.max(0, Y_LIVER + (20 * Math.log10(Math.max(env, 1e-9) / liverMed)) / DR_DB));
-  return 255 * greyOfLevel(y);
+  return 255 * greyOfLevel(Y_LIVER + (20 * Math.log10(Math.max(env, 1e-9) / liverMed)) / DR_DB, ...HISTORIC_MAP);
 };
 
 /** Hígado puro: mediana, media y RMS de la envolvente y su SNR (retrodispersión 1, sin heterogeneidad). */
@@ -574,7 +579,7 @@ export function bench(scene: Scene, o: SimOut, liverMed: number, depth: number, 
   const maxCells = opt.maxCells ?? 4;
   const before = opt.before ?? ((c: Cls) => c.kind === 'liver');
   const between = opt.between ?? ((c: Cls) => c.kind === 'wall');
-  const lv = (g: number) => levelOfGrey(g / 255) * DR_DB;
+  const lv = (g: number) => levelOfGrey(g / 255, ...HISTORIC_MAP) * DR_DB;
   for (let u = 8; u < o.lines - 8; u++) {
     const th = thetaOf(u, o.lines);
     const cells: Cls[] = [];
@@ -733,7 +738,7 @@ export function faceTrace(
 ): { gap: number; cv: number; meanDb: number; n: number } {
   const dbs: number[] = [];
   const amps: number[] = [];
-  const lv = (g: number) => levelOfGrey(g / 255) * DR_DB;
+  const lv = (g: number) => levelOfGrey(g / 255, ...HISTORIC_MAP) * DR_DB;
   const step = (0.1 * Math.PI) / 180;
   for (let th = thRange[0]; th <= thRange[1]; th += step) {
     const uc = ((th + HALF) * o.lines) / (2 * HALF) - 0.5;

@@ -21,7 +21,8 @@ jobs:
   verificar:
     name: formato · lint · tipos · pruebas · build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 hasta la decisión 75: con el examen y las lesiones, solo las pruebas tardan ≈ 17 min y el trabajo llegó a 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,36 +48,23 @@ jobs:
         run: npx tsx tools/docs/decisions-index.ts --check
 
   # En paralelo con `verificar`, con un trabajador por trabajo para no competir con SwiftShader.
-  # Historia: de cinco a nueve fragmentos (decisiones 20, 30 y 33) porque Playwright reparte por cuenta y en orden, y cada
-  # prueba nueva movía las ventanas del banco de fidelidad (4–6 min cada una) hasta juntar tres en un fragmento de 15 min
-  # (CI87, CI99, #45, #49). Desde el 03-10-2026 cada ventana del banco tiene su propio trabajo, elegido por nombre
-  # (`grep`), y el resto se reparte en fragmentos sin ellas (`grep-invert`): añadir una prueba ya no junta las ventanas.
-  # Nueve fragmentos desde el hígado y el bazo (decisión 37): cada prueba se hizo ≈ 20 % más lenta en SwiftShader y el 4.º de
-  # siete sumaba 15 min (2,9 + 3,8 + 3,1 + 3,1 y el modo M). `check` sigue exigiendo toda la matriz.
+  # Diecinueve fragmentos que duran lo mismo (decisión 75): `tools/ci/e2e-shards.ts` reparte las pruebas por lo que tarda cada una en el CI
+  # (`tools/ci/e2e-seconds.json`), así que una prueba nueva no junta las largas ni necesita su entrada aquí. Si un fragmento se acerca a
+  # 20 min, se vuelven a medir (docs/TESTING.md) o se añade otro: basta con alargar la lista, que `strategy.job-total` da el total. Con
+  # `verificar` son 20 trabajos, los que corren a la vez: el que venga después espera a que acabe uno, así que antes conviene partir o aligerar.
+  # Historia: de cinco a nueve fragmentos (decisiones 20, 30, 33 y 37) porque `--shard` reparte por cuenta y en orden, y cada prueba nueva
+  # movía las ventanas del banco de fidelidad hasta juntar tres en un trabajo (CI87, CI99, #45, #49); desde el 03-10-2026, esas ventanas y
+  # el detector con la mano, elegidos por nombre en cuatro trabajos. Con la imagen de las decisiones 67–74 un cuadro pasó a costar 2–4 s y
+  # seis de los nueve fragmentos llegaron a los 30 min sin acabar.
   e2e:
-    name: extremo a extremo (Chromium + SwiftShader) ${{ matrix.label }}
+    name: extremo a extremo (Chromium + SwiftShader) ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    # 15 hasta el 03-10-2026: con el hígado y el bazo (37) y la pared viva (39) las ventanas del banco tardan 3,6–10,1 min; 25 hasta el
-    # 14-10-2026: con el fragmento de la orilla de mar (54) los fragmentos de 9 llegan a 20,9 min y un reintento de 5 min los cancela
+    # el reparto deja cada fragmento por debajo de 20 min en el corredor lento; el resto es para el reintento de una prueba larga
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { label: 'banco blueUpper', grep: 'banco de fidelidad en blueUpper' }
-          - { label: 'banco blueLower', grep: 'banco de fidelidad en blueLower' }
-          - { label: 'banco plaps', grep: 'banco de fidelidad en plaps' }
-          # decisión 39: la meta aún no cumplida del detector con la mano (4,6 min en SwiftShader), también sola
-          - { label: 'detector con la mano', grep: 'el detector del sector con la mano' }
-          - { label: '1/9', shard: '1/9' }
-          - { label: '2/9', shard: '2/9' }
-          - { label: '3/9', shard: '3/9' }
-          - { label: '4/9', shard: '4/9' }
-          - { label: '5/9', shard: '5/9' }
-          - { label: '6/9', shard: '6/9' }
-          - { label: '7/9', shard: '7/9' }
-          - { label: '8/9', shard: '8/9' }
-          - { label: '9/9', shard: '9/9' }
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,10 +86,11 @@ jobs:
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npx vite build
-      - if: matrix.grep
-        run: npm run e2e -- --grep "${{ matrix.grep }}"
-      - if: matrix.shard
-        run: npm run e2e -- --grep-invert "banco de fidelidad en |el detector del sector con la mano" --shard=${{ matrix.shard }}
+      - name: Las pruebas de este fragmento
+        run: |
+          npx tsx tools/ci/e2e-shards.ts ${{ matrix.shard }}/${{ strategy.job-total }} > lista.txt
+          cat lista.txt
+      - run: npm run e2e -- --test-list lista.txt
       - name: Capturas de B más M (solo paciente sintético)
         if: always()
         uses: actions/upload-artifact@v7

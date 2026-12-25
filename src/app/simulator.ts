@@ -281,9 +281,11 @@ export class Simulator {
   /**
    * Reconstruye el renderizador tras una pérdida de contexto GPU; el estado del paciente se conserva. lus-sim (decisión
    * 13): sin `dispose()` del viejo: sus objetos murieron con el contexto perdido, y borrarlos en el restaurado daba ~90
-   * avisos «delete: object does not belong to this context» (lo halló la revisión).
+   * avisos «delete: object does not belong to this context» (lo halló la revisión). El latido se perdió con el volumen del viejo: la
+   * escena lo olvida para que `beatSceneHeart` lo vuelva a hornear (si no, el corazón quedaba quieto en la imagen y latiendo en la CPU).
    */
   rebuildRenderer(canvas: HTMLCanvasElement): void {
+    this.scene.heart.beat = null;
     this.renderer = new UltrasoundRenderer(canvas, this.scene, this.profile);
     this.bakeSceneHeart();
   }
@@ -299,6 +301,8 @@ export class Simulator {
   /** Avanza la simulación el tiempo real transcurrido. */
   advance(elapsedSeconds: number): void {
     if (this.frozen) return;
+    // las lesiones y la postura del paciente (consolidación, derrame, fibrosis): la escena las hornea solo si cambiaron
+    this.scene.syncLungLesions(this.patient);
     const clock = this.physiology.clock;
     const steps = clock.requestSteps(elapsedSeconds);
     // la compresión sigue a la sonda (decisión 63): todo el cuadro (CPU y GPU) ve el mismo tejido y el mismo marco,
@@ -316,6 +320,7 @@ export class Simulator {
   /** Dibuja B y, si se pide, registra su línea M; solo `repeat` es exclusivo del banco de medida. */
   render(measure?: RenderMeasureOptions): void {
     if (this.frozen) return;
+    this.scene.syncLungLesions(this.patient);
     const now = this.sample.t;
     const mSamples =
       measure?.mline !== undefined && measure.mSubsteps !== false && Number.isFinite(this.lastRenderT)

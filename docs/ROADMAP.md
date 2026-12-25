@@ -51,7 +51,8 @@ equivalencia TS ↔ GLSL en e2e.
 Objetivos: O1, O3.
 
 - Campo de aireación subpleural: líneas B que emergen de la física (y no de una textura), líneas Z,
-  consolidación con patrón tisular y broncograma estático o dinámico, derrame con sus signos.
+  consolidación con patrón tisular y broncograma estático o dinámico, derrame con sus signos. **Hecho** (decisiones 51 y 61 a 63), salvo
+  las líneas Z (`no-lung-comet-tails`) y lo que declaran `consolidation-simple` y `effusion-simple`.
 - Modo M desde las mismas líneas del modo B y el mismo reloj: orilla de mar, código de barras,
   sinusoide. Cada columna se forma en su instante (tiempo por columna en la GPU), no desde una caché
   por fase cardíaca como en EchoTwin; partir del modo M de VExUS (su decisión 80, ya en el origen fijado:
@@ -76,13 +77,10 @@ Objetivos: O2, O1, O5.
 - Neumotórax con su geometría y el punto pulmonar; pulso pulmonar desde el reloj cardíaco.
 - Variantes de hábito corporal (delgado, obeso).
 - Pendientes de anatomía de las decisiones 42 y 44: la cúpula como superficie propia (un casquete con su distancia y su
-  normal) en lugar del techo horizontal de cada columna, que A0 dibuja como pleura rasante (`wall-cupola-transition`); las
-  capas del cuello sobre ella con fuente (escalenos, esternocleidomastoideo, vasos subclavios); y la forma anterior de las
-  costillas 2.ª–5.ª (`anterior-rib-shape`): en el modelo su punto más bajo está en la medioclavicular (u ≈ 96), por fuera de su
-  unión condrocostal (u 64–84), y en la anatomía el tramo óseo sube hacia fuera desde ella y el cartílago va al esternón
-  horizontal (2.º) o subiendo; la 2.ª baja 10,5 mm del esternón a la unión y 19,8 hasta la medioclavicular (por eso el BLUE
-  superior cae en el EIC1). Corregirlo mueve las costillas 2.ª–4.ª en la medioclavicular hasta ≈ 19 mm y, con ellas, las vistas
-  de medida y los puntos BLUE: decisión aparte con la recalibración (decisión 44).
+  normal) en lugar del techo horizontal de cada columna, que A0 dibuja como pleura rasante (`wall-cupola-transition`). Las capas del cuello
+  ya están (decisión 50), y
+  la 2.ª, la 3.ª y la 4.ª costilla subieron con la 71. Falta el último tramo, 8–15 mm (`anterior-rib-shape`), que exige subir también la clavícula
+  y la cúpula.
 - El corazón de EchoTwin (decisión 49). Fase 1, hecha: el corazón del caso normal, estático en telediástole, en la ventana
   cardiaca y la región paraesternal izquierda. Fase 2, hecha (decisión 53): el latido con el reloj único y el pulso pulmonar de
   la misma curva de volumen. Siguiente paso: el diafragma ajustado bajo el corazón (la decisión 229 de
@@ -104,6 +102,9 @@ Objetivos: O4, O5.
   (con umbral y cinética) → reparto por gravedad → trampas subpleurales → señal → regla del protocolo. Propuesta, con sus
   anclas y lo no encontrado: `docs/HEART_FAILURE.md` (metas P-T30–T31 y C-T32). Necesita la física de las líneas B de la
   fase 2.
+- Hecho hasta el 25-12-2026: los protocolos y el mando (decisiones 52 y 65), el selector de pacientes con el examen de 12 zonas (58 y 59),
+  la consolidación, el derrame y la fibrosis (62 y 63), su lectura sobre la señal (64) y cuatro casos: normal, insuficiencia cardiaca,
+  neumonía y fibrosis (66). Faltan los demás casos de la lista, los perfiles BLUE, el modo examen ciego y la revisión clínica.
 - Revisión clínica experta en ciego.
 
 ## Fase 5 — Puentes (v1.0.0)

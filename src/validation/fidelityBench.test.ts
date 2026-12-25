@@ -82,6 +82,22 @@ describe('sector: detección automática desde la imagen (§3.1, pasos 2–3)', 
     expect(d).toEqual(detectSectorFromStats({ mean: data, std: new Float64Array(width * height), frames: 30, width, height }, CONT));
   });
 
+  it('una pila casi quieta: si la máscara temporal deja un borde en unas pocas filas, se mide sobre lo encendido', () => {
+    // como en el PLAPS respirando con la mano del operador: junto al borde izquierdo lo encendido solo cambia a trozos, y lo primero
+    // que cambia en cada fila queda a una distancia distinta del borde. Los bordes no se cruzan, pero el izquierdo no lo ve nadie
+    const { width, height, data } = FRAME;
+    const std = new Float64Array(width * height);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const edge = O.apexX - Math.tan(O.halfSector) * (y - O.apexY);
+        // la distancia al borde, distinta de una fila a la siguiente (paso irracional): sin una recta que las siga
+        if (data[i] > 0.02 && x > edge + 8 + 60 * ((y * 0.618034) % 1)) std[i] = 0.2;
+      }
+    const lit = detectSectorFromStats({ mean: data, std: new Float64Array(width * height), frames: 30, width, height }, CONT);
+    expect(detectSectorFromStats({ mean: data, std, frames: 30, width, height }, CONT)).toEqual(lit);
+  });
+
   it('un abanico cortado por el cuadro: los extremos de fila en el borde del cuadro no entran en la recta del borde (LUS-01)', () => {
     // el borde derecho sale del cuadro a media profundidad: debajo, el extremo de cada fila es la columna 479
     const cut: SyntheticLusOptions = { ...O, apexX: 330 };

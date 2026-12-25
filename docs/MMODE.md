@@ -5,18 +5,16 @@ interacción de la decisión 23; no cambia la calibración física de la decisi�
 
 ## Uso
 
-Activa **B + M** junto a Congelar. **Colocar línea** permite tocar el interior del sector sin
-mover el transductor; Escape cancela la selección. El ajuste fino contiene un rango nativo
-accesible por teclado. El barrido muestra los últimos 4 u 8 segundos del reloj de simulación.
+Activa **M** en la barra (decisión 59). La línea se arrastra sobre la imagen, o se lleva a un punto con un
+toque; cualquier otro arrastre sigue moviendo la sonda. El deslizador **Línea** hace lo mismo con el
+teclado. El barrido muestra los últimos 4 u 8 segundos del reloj de simulación.
 
 Mantén la sonda quieta para adquirir una franja. Congelar detiene B, M y el reloj; el cine
-mueve el instante derecho de M al del cuadro B mostrado. **Nueva franja** borra el registro M,
-no el paciente ni el cine. Apagar y reactivar M inicia otro registro.
+mueve el instante derecho de M al del cuadro B mostrado. Mover la línea o la sonda, o volver a **2D**, inicia
+otro registro.
 
-La ayuda distingue selección, adquisición viva, imagen congelada, ausencia de historia y
-pérdida de GPU. El ajuste fino y la explicación técnica permanecen plegados al inicio;
-la ayuda viva indica que M va a la cadencia del reloj (decisión 54). La imagen B conserva
-un mínimo de 240 píxeles CSS al mostrar M: es jerarquía visual, no resolución acústica.
+El renglón de estado distingue adquisición viva, falta de registro, imagen congelada, cuadro anterior a la
+franja y pérdida de GPU. La regla de profundidad de M es la misma de B.
 
 ## Decisiones de implementación
 
@@ -29,10 +27,10 @@ un mínimo de 240 píxeles CSS al mostrar M: es jerarquía visual, no resolució
 - Otro paciente o renderizador inicia un registro nuevo. La congelación no modifica la
   historia. Una maniobra respiratoria continúa la misma adquisición para observar la transición.
 - El tiempo mostrado procede de `displayedAcquisition`, también en cine. Cuando ese instante
-  está fuera del registro M vigente se informa **Sin datos M para este cuadro del cine**.
+  está fuera del registro M vigente se informa **Este cuadro es anterior a la franja**.
   No se reconstruye M de cuadros B que no tenían esa línea adquirida.
-- La selección con puntero usa las transformaciones del propio renderizador. Solo el gesto
-  explícitamente armado se consume; los demás conservan la navegación de sonda existente.
+- La selección con puntero usa las transformaciones del propio renderizador. Solo se consume el gesto que
+  empieza sobre la línea (10 píxeles CSS con el ratón, 24 con el dedo); los demás conservan la navegación de la sonda.
 - M se presenta en un canvas separado. La copia usa `drawImage` y restaura B con `represent`
   en un `finally`, dentro del mismo cuadro. No se añade `readPixels` al camino de producción;
   el coste interno de la copia depende del navegador y necesita medición en hardware real.
@@ -65,8 +63,8 @@ ni un diagnóstico**. La fidelidad de textura y dinámica conserva las limitacio
 No se añaden neumotórax, adherencias, pulso pulmonar ni signos diagnósticos prefabricados;
 no se certifica orilla de mar o código de barras por mostrar una tira M.
 
-La ampliación modifica únicamente la ausencia de M descrita en el alcance histórico
-`normal-acquisition-only`: siguen pendientes casos patológicos, medición y modo docente/examen.
+Este bloque solo añadió M al alcance de `normal-acquisition-only`; los casos con enfermedad, la medida y los mandos del docente llegaron
+después (decisiones 51 a 66), y el modo examen ciego sigue pendiente.
 La validación en iPhone físico, VoiceOver, otras GPU y revisores clínicos sigue pendiente.
 
 ## Procedencia incremental de este bloque
@@ -81,7 +79,7 @@ Esta nota registra el delta respecto de `aed9401`; no declara una nueva sincroni
   formateador cuando falla, archiva capturas M del paciente sintético y redistribuye las pruebas
   en seis fragmentos. No modifica los requisitos del agregador.
 - `src/ultrasound/renderer.ts`, `src/ultrasound/mmode.ts` y sus shaders **no se modifican**.
-- `src/app/mModeAcquisition.ts`, `src/ui/mMode.ts`, `src/ui/mMode.css` y sus pruebas son
+- `src/app/mModeAcquisition.ts`, `src/ui/mMode.ts` y sus pruebas son
   integración nueva de lus-sim. No se copian nuevos módulos de otros repositorios.
 
 ## Verificación reproducible
@@ -92,7 +90,7 @@ Las pruebas históricas del anillo siguen cubriendo capacidad, orden, cadencia y
 
 `e2e/mmode.spec.ts` recorre controles reales y lee el estado resultante: señal interior de M,
 B congelado idéntico tras cambiar el barrido, reloj común, cine anterior sin datos M,
-selección táctil emulada sin mover sonda, teclado, estados de ayuda, reflow y recuperación de GPU.
+línea arrastrada y colocada con un toque emulado sin mover la sonda, teclado, estados, reflow y recuperación de GPU.
 Las lecturas de píxeles se limitan a la prueba; el umbral de contraste detecta una franja negra,
 no es un criterio clínico. Las capturas se archivan como evidencia, no como auditoría humana.
 

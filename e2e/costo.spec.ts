@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * El costo por cuadro espera a la GPU (decisión 40; O6: modo B a ≥ 30 FPS). `frameCostMs` mide el tiempo de pared de n cuadros
@@ -11,7 +12,7 @@ import { expect, test } from '@playwright/test';
  *    guardar un cuadro en el cine es la envolvente (R32F), y dejaba un `GL_INVALID_OPERATION` por medida.
  */
 test('el costo por cuadro espera a la GPU y no deja errores de WebGL (decisión 40)', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
@@ -31,7 +32,9 @@ test('el costo por cuadro espera a la GPU y no deja errores de WebGL (decisión 
     const gl = sim.renderer.gl;
     // (decisión 42) todo en la vista de medida del BLUE superior, la misma pose que mide `frameCostMs` con `startPoint`
     hooks.goToMeasurementView('blueUpper');
-    const heavy = { repeat: { pass: 'rawField' as const, times: 2 } };
+    // seis veces: B es, desde que el medio va aparte (B0 y B1, `medium.ts`), un tercio de lo que era (0,47 ms frente a 1,44 en un M4)
+    const times = 6;
+    const heavy = { repeat: { pass: 'rawField' as const, times } };
     const n = 2;
     sim.render(heavy);
     sim.renderer.finishForTiming();
@@ -41,7 +44,7 @@ test('el costo por cuadro espera a la GPU y no deja errores de WebGL (decisión 
     sim.renderer.finishForTiming();
     const t2 = performance.now();
     const light = hooks.frameCostMs(n, { startPoint: 'blueUpper' });
-    const loaded = hooks.frameCostMs(n, { startPoint: 'blueUpper', repeatPass: 'rawField', repeatCount: 2 });
+    const loaded = hooks.frameCostMs(n, { startPoint: 'blueUpper', repeatPass: 'rawField', repeatCount: times });
     return { enqueueMs: (t1 - t0) / n, syncedMs: (t2 - t0) / n, light, loaded, error: gl.getError(), noError: gl.NO_ERROR };
   });
   const tag = JSON.stringify(r);
@@ -49,7 +52,7 @@ test('el costo por cuadro espera a la GPU y no deja errores de WebGL (decisión 
   // la lectura esperó a la GPU: al menos 3 veces lo que cuesta encolar los cuadros, y 1 ms más por cuadro
   expect(r.syncedMs, tag).toBeGreaterThan(3 * r.enqueueMs);
   expect(r.syncedMs - r.enqueueMs, tag).toBeGreaterThan(1);
-  // la medida del gancho sigue a la carga de la GPU: el campo crudo dos veces más cuesta más
+  // la medida del gancho sigue a la carga de la GPU: el campo crudo seis veces más cuesta más
   expect(r.loaded, tag).toBeGreaterThan(r.light);
   expect(r.error, tag).toBe(r.noError);
   expect(problems).toEqual([]);

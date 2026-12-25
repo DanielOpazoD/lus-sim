@@ -121,21 +121,26 @@ export const COLUMN_HALF_MM = 3;
 /**
  * La columna sobre el diafragma (F-T34): con el pulmón aireado no se ve. `vertebra[u]`: la distancia (mm) a la que la línea u,
  * siguiendo recta tras su espejo, encontraría la columna (−1 si no la encuentra). Devuelve el nivel mostrado ahí, que la prueba
- * compara con el del virtual: una columna visible sería un eco de hueso muy por encima del tejido.
+ * compara con el del virtual: una columna visible sería un eco de hueso muy por encima del tejido. `mirror`: el espejo de cada línea; las
+ * que encontrarían la columna a menos de `MIRROR_WINDOW.gapMm` de él no cuentan, como en las ventanas del espejo: ahí el eco es el del propio
+ * diafragma, que se apoya en la columna (decisión 73: con la lámina ecogénica, esas líneas medían el diafragma).
  */
 export function columnLevel(
   env: EnvelopeFrame,
+  mirror: readonly number[],
   vertebra: readonly number[],
   depthMm: number,
   level: (envDb: number, r: number) => number,
 ): ColumnStats {
+  if (mirror.length !== env.lines || vertebra.length !== env.lines)
+    throw new RangeError(`columnLevel: ${mirror.length} espejos y ${vertebra.length} columnas para ${env.lines} líneas`);
   const dz = depthMm / env.samples;
   let sum = 0;
   let n = 0;
   let lines = 0;
   for (let u = 0; u < env.lines; u++) {
     const v = vertebra[u];
-    if (v < 0 || v + COLUMN_HALF_MM > depthMm) continue;
+    if (v < 0 || v + COLUMN_HALF_MM > depthMm || v - COLUMN_HALF_MM < mirror[u] + MIRROR_WINDOW.gapMm) continue;
     lines++;
     for (let k = 0; k < env.samples; k++) {
       const r = (k + 0.5) * dz;

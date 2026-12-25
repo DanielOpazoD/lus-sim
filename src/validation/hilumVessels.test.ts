@@ -6,11 +6,13 @@ import { Interface } from '../anatomy/interfaces';
 import { ANATOMY_GLSL } from '../anatomy/gpu/anatomy.glsl';
 import { kidneyLocal, kidneySinusSdf } from '../anatomy/organs/kidney';
 import {
+  ABDOMEN_TUBE_COUNT,
   BLIND_END_TAPER,
   HILUM_VESSELS,
   HILUM_VESSEL_COUNT,
   HILUM_VESSEL_MAX_NODES,
   HILUM_VESSEL_STRIDE,
+  LUMEN_TISSUE_SHIFT,
   VESSEL_TABLE_COUNT,
   hilumVesselTable,
   type HilumVessel,
@@ -172,12 +174,15 @@ describe('Los vasos del hilio (decisión 46)', () => {
       }
   });
 
+  const TREES = ['hepaticVein', 'portal'];
   it('no se cruzan entre sí: entre las paredes de dos vasos queda al menos 1 mm, en los seis hábitos', () => {
     for (const { tag, scene: s } of HABITS)
       for (let i = 0; i < s.vessels.length; i++)
         for (let j = i + 1; j < s.vessels.length; j++) {
           const a = s.vessels[i];
           const b = s.vessels[j];
+          // las ramas de un mismo árbol se unen: las suprahepáticas, en la cava; las de la porta, en el hilio (decisión 68)
+          if (TREES.some((t) => a.id.startsWith(t) && b.id.startsWith(t))) continue;
           let gap = Infinity;
           for (const { p, r } of axisSamples(a, 1)) gap = Math.min(gap, tubeQuery(p, b.tube).d - r - a.wallMm - b.wallMm);
           expect(gap, `${tag} ${a.id} – ${b.id}`).toBeGreaterThan(1);
@@ -189,7 +194,8 @@ describe('Los vasos del hilio (decisión 46)', () => {
     expect(t.length).toBe(VESSEL_TABLE_COUNT * HILUM_VESSEL_STRIDE * 4);
     scene.vessels.forEach((v, i) => {
       const o = i * HILUM_VESSEL_STRIDE * 4;
-      expect(t[o]).toBe(v.tube.nodes.length);
+      expect(t[o] % LUMEN_TISSUE_SHIFT).toBe(v.tube.nodes.length);
+      expect(Math.floor(t[o] / LUMEN_TISSUE_SHIFT)).toBe(v.lumenTissue ?? Tissue.Blood);
       expect(t[o + 2]).toBe(v.wallTissue);
       expect(t[o + 3]).toBe(v.lumenInterface);
       expect(t[o + 7]).toBeCloseTo(scene.vesselBounds[i].r, 3);
@@ -222,7 +228,7 @@ describe('Los vasos del hilio (decisión 46)', () => {
           const c = scene.classify(q, BASELINE_INSTANT);
           // junto a los subclavios (decisión 50), ni el aire (la GPU no lo muestrea) ni el pulmón (su distancia no cuenta la pleura, que
           // dibuja la pasada A, y la arteria va sobre ella, más lejos): solo ahí
-          if (vi >= HILUM_VESSEL_COUNT && (c.tissue === Tissue.Air || c.tissue === Tissue.Lung)) continue;
+          if (vi >= ABDOMEN_TUBE_COUNT && (c.tissue === Tissue.Air || c.tissue === Tissue.Lung)) continue;
           let near = Infinity;
           let own: { v: HilumVessel; d: number } | null = null;
           for (const w of scene.vessels) {

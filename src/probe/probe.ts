@@ -194,6 +194,9 @@ export const SCAN_REACH = defineParameters('probe.scanReach', {
   },
 });
 
+/** Lo que la sonda se hunde (negativo) o se separa (positivo) de la piel, mm: el tope de la pose y de los dos mandos de «Presión». */
+export const LIFT_LIMITS_MM = { min: -6, max: 25 } as const;
+
 export function clampPose(p: ProbePose, position: PatientPosition = 'supine'): ProbePose {
   return {
     // De la línea axilar posterior izquierda a la derecha en decúbito supino (lus-sim, decisión 10): VExUS
@@ -202,7 +205,7 @@ export function clampPose(p: ProbePose, position: PatientPosition = 'supine'): P
     phi: position === 'sitting' ? wrapPhi(p.phi) : clamp(p.phi, -Math.PI * 0.2, Math.PI * 1.2),
     // hacia los pies, la de VExUS; hacia la cabeza, la fosa supraclavicular (decisión 48)
     z: clamp(p.z, -200, SCAN_REACH.params.cranialMm.value),
-    lift: clamp(p.lift, -6, 25),
+    lift: clamp(p.lift, LIFT_LIMITS_MM.min, LIFT_LIMITS_MM.max),
     yaw: ((((p.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI,
     rock: clamp(p.rock, -0.7, 0.7),
     tilt: clamp(p.tilt, -0.7, 0.7),
@@ -237,15 +240,26 @@ export const BLUE_UPPER_POSE = defineParameters('probe.blueUpperPose', {
     sources: HANDS_SOURCES,
     note:
       'A medio ancho de la mano (86,3 mm, ANSUR II con IMC 18,5–25) bajo su borde de arriba, la recta del borde inferior de la ' +
-      'clavícula (que sube 15 mm en sus 156, `anatomy.clavicle`): en el EIC1 de la parrilla del modelo (la 1.ª costilla a 147,8 mm y ' +
-      'la 2.ª a 99,3 en esa línea). [DISCREPANCIA] con los reparos sin medida de Yuriditsky y cols. y otros (2.º–3.er EIC en la ' +
-      'medioclavicular): en el modelo la 2.ª costilla baja 19 mm del esternón a la medioclavicular sin fuente propia (decisión 42). ' +
-      'Antes, el centro del EIC2 de la medioclavicular, 83,7 [SUPUESTO]',
+      'clavícula (que sube 15 mm en sus 156, `anatomy.clavicle`): en la mitad de abajo del EIC1 de la parrilla (la 1.ª costilla a ' +
+      '147,0 mm y la 2.ª a 112,0 en esa línea), a 3 mm del borde de la 2.ª. [DISCREPANCIA] con los reparos sin medida de Yuriditsky ' +
+      'y cols. y otros (2.º–3.er EIC en la medioclavicular). La sonda se apoya en `spaceZ`',
+  },
+  spaceZ: {
+    value: 125,
+    unit: 'mm',
+    range: [119, 140],
+    evidence: 'derivado',
+    sources: ['lichtenstein-luci-2014'],
+    note:
+      'Donde se apoya la sonda: el punto de las manos (`z`) llevado hacia el centro de su espacio, el EIC1 (129,5), como hace quien ' +
+      'explora para tener el signo del murciélago, con una costilla a cada lado y la línea pleural entre ellas; se queda 4,5 mm por ' +
+      'debajo de él, lo más alto que se apoya sin que el borde craneal del sector dé en la clavícula ni en la cúpula pleural, que ' +
+      'se curva. El rango, el espacio entre los bordes de la 1.ª y la 2.ª costilla en esa línea',
   },
 });
 
-/** Pose inicial: el punto BLUE superior derecho de la regla de las manos (`BLUE_UPPER_POSE`), marcador craneal (corte longitudinal). */
+/** Pose inicial: el punto BLUE superior derecho de la regla de las manos, centrado en su espacio (`BLUE_UPPER_POSE`), marcador craneal (corte longitudinal). */
 export function defaultPose(): ProbePose {
   // φ ≈ 0,67π → entre la paraesternal y la medioclavicular derechas (−x, +y); yaw 0: el marcador hacia la cabeza.
-  return { phi: BLUE_UPPER_POSE.params.phi.value, z: BLUE_UPPER_POSE.params.z.value, lift: 0, yaw: 0, rock: 0, tilt: 0 };
+  return { phi: BLUE_UPPER_POSE.params.phi.value, z: BLUE_UPPER_POSE.params.spaceZ.value, lift: 0, yaw: 0, rock: 0, tilt: 0 };
 }

@@ -37,7 +37,13 @@ export interface Sphere {
 
 /**
  * Hemicúpula diafragmática: elipse (x0, y0, rx, ry) con altura `apex` en su centro que
- * desciende con perfil superelíptico (1 − ρ⁴) hasta la altura del reborde costal.
+ * desciende como un elipsoide, √(1 − ρ²), hasta la altura del reborde costal.
+ *
+ * lus-sim (decisión 73): en VExUS el perfil era √(1 − ρ⁴), con una meseta de 80 mm que solo se ve plana desde el tórax: por las
+ * ventanas del hígado, y más con derrame, su borde craneal salía como una recta con una esquina. En la radiografía de Lee 2017
+ * (fig. 1A, en inspiración; escala propia) la altura crece sin meseta: 28/56/78/91 % a 20/40/60/80 % del camino de la pared al vértice; el
+ * superelipsoide da 77/93/99/100 y el elipsoide, 60/80/92/98. No se baja más: aquí la cúpula es la de fin de espiración, con el
+ * borde casi vertical en la zona de aposición, y aquella, la de una inspiración, más abierta.
  */
 export interface Dome {
   kind: 'dome';
@@ -70,7 +76,7 @@ function domeLift(x: number, y: number, dome: Dome): number {
   const u = (x - dome.x0) / dome.rx;
   const v = (y - dome.y0) / dome.ry;
   const rho2 = u * u + v * v;
-  return Math.sqrt(Math.max(0, 1 - rho2 * rho2));
+  return Math.sqrt(Math.max(0, 1 - rho2));
 }
 
 /** Altura del diafragma (z, mm) en (x, y): inserción costal + la hemicúpula más alta. */
@@ -107,9 +113,16 @@ export interface CylinderZ {
  * detrás de la columna (`sdRib` las excluye en |x| < archHalfWidth + margen).
  */
 export interface Spine extends CylinderZ {
+  /** De la línea media a la punta de las transversas. */
   archHalfWidth: number;
   archY0: number;
   archY1: number;
+  /** De la línea media al borde de las láminas (continuas de un nivel a otro: se solapan como tejas). */
+  laminaHalfWidth: number;
+  /** Las transversas, una por nivel: la separación, media altura y la z del centro de una de ellas. */
+  levelMm: number;
+  transverseHalfHeight: number;
+  levelZ: number;
 }
 
 /** Elipse del tronco (sección transversal) y sus capas parietales. */
@@ -221,16 +234,27 @@ export function sdCylinderZ(p: Vec3, c: CylinderZ): number {
   return Math.hypot(p[0] - c.x0, p[1] - c.y0) - c.r;
 }
 
-/** Distancia con signo a la columna (cuerpo ∪ arco posterior); negativa en hueso. */
+/** Distancia (mm) en z al centro de la transversa del nivel más cercano (gemelo GLSL `transverseDz`). */
+export function transverseDz(z: number, sp: Pick<Spine, 'levelMm' | 'levelZ'>): number {
+  const q = (z - sp.levelZ) / sp.levelMm + 0.5;
+  return Math.abs(q - Math.floor(q) - 0.5) * sp.levelMm;
+}
+
+/**
+ * Distancia con signo a la columna (cuerpo ∪ arco posterior); negativa en hueso. El arco: las láminas, una caja continua en z hasta
+ * `laminaHalfWidth`, y las apófisis transversas, una caja por nivel hasta `archHalfWidth` (lus-sim: en VExUS, continuas).
+ */
 export function sdSpine(p: Vec3, sp: Spine): number {
   const body = sdCylinderZ(p, sp);
-  const dx = Math.abs(p[0] - sp.x0) - sp.archHalfWidth;
+  const ax = Math.abs(p[0] - sp.x0);
   const cy = 0.5 * (sp.archY0 + sp.archY1);
   const dy = Math.abs(p[1] - cy) - 0.5 * (sp.archY1 - sp.archY0);
-  const ox = Math.max(dx, 0);
-  const oy = Math.max(dy, 0);
-  const arch = Math.hypot(ox, oy) + Math.min(Math.max(dx, dy), 0);
-  return Math.min(body, arch);
+  const dl = ax - sp.laminaHalfWidth;
+  const lamina = Math.hypot(Math.max(dl, 0), Math.max(dy, 0)) + Math.min(Math.max(dl, dy), 0);
+  const dx = ax - sp.archHalfWidth;
+  const dz = transverseDz(p[2], sp) - sp.transverseHalfHeight;
+  const transverse = Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dy, dz), 0);
+  return Math.min(body, lamina, transverse);
 }
 
 export interface TubeHit {

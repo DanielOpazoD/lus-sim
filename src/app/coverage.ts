@@ -233,6 +233,8 @@ export function probeCenterContent(
     const t = at(r);
     if (PASS_TISSUES.has(t)) continue;
     if (t === Tissue.Lung) return { ...none, content: crossing ? 'lung' : 'none', pleuraMm: crossing ? crossing.D : null };
+    // la ventana sigue siendo la del pulmón donde lo que hay bajo la pleura es líquido o pulmón sin aire (`organs/lungFill.ts`)
+    if (t === Tissue.PleuralFluid || t === Tissue.AirlessLung) return { ...none, content: 'lung', pleuraMm: crossing?.D ?? r };
     if (t === Tissue.Bone || t === Tissue.Vertebra) return { ...none, content: 'bone' };
     // el corazón (decisión 49: el de EchoTwin; su tapón de grasa en la ventana es como la de la pared)
     if (CARDIAC_TISSUES.has(t)) return { ...none, content: 'heart' };
@@ -344,7 +346,7 @@ export function explorationCoverage(
           cell.organ = m.organ;
           cell.stomach = m.stomach;
           cell.pleuraMm = m.pleuraMm;
-          cell.reason = judge(expected, side, m, line, z, ics);
+          cell.reason = judge(expected, side, m, line, z);
           cell.met = cell.reason === null;
         }
         cells.push(cell);
@@ -436,12 +438,10 @@ function expectationOf(
  * (la escapular y la paravertebral), por debajo de la punta de la apófisis de T11 (el riñón derecho, 1 cm más abajo), el riñón
  * (el paralelogramo de Morris, Gray); detrás y más arriba a la izquierda, el polo posterior del bazo de Gray, y en la axilar
  * posterior sobre la 10.ª costilla, el bazo de una parte de los adultos (los dos, más de lo que alcanza el bazo normal de la
- * decisión 43); a la izquierda en las
- * axilares, por debajo del borde inferior de la 11.ª costilla (el límite inferior del bazo de Gray), el ángulo esplénico del colon,
- * que sostiene el bazo (Gray: el ligamento frenocólico); delante y al lado a la izquierda, el estómago (el espacio de Traube); a la
- * derecha, el hígado. `below11`: si la celda está por debajo de la 11.ª costilla (el EIC11).
+ * decisión 43); delante y al lado a la izquierda, el estómago (el espacio de Traube); a la derecha, el hígado. El ángulo esplénico
+ * del colon, bajo la 11.ª costilla en las axilares, ya no tiene celda: la 12.ª acaba detrás de ellas (24-12-2026).
  */
-function baseOrganBelow(side: CoverageSide, line: ThoraxLine, z: number, below11: boolean): string {
+function baseOrganBelow(side: CoverageSide, line: ThoraxLine, z: number): string {
   const K = KIDNEY.params;
   const back = line === 'scapular' || line === 'paravertebral';
   const kidneyTop = spinousTipZ(K.topSpinous.value) - (side < 0 ? K.rightLowerMm.value : 0);
@@ -451,7 +451,6 @@ function baseOrganBelow(side: CoverageSide, line: ThoraxLine, z: number, below11
       'la base (Gray) pone ahí el polo posterior del bazo, a 4 cm de la línea media en T9; el bazo normal, del tamaño y en el sitio ' +
       'de la TC (decisión 43), no llega'
     );
-  if (side > 0 && below11) return 'la base pone ahí, bajo el bazo, el ángulo esplénico del colon, que el modelo no tiene';
   if (side > 0 && line === 'posteriorAxillary')
     return (
       'la base pone ahí el bazo en 4 de cada 10 adultos (Shen y cols.: desde la 9.ª costilla); el bazo normal del modelo, entre ' +
@@ -462,12 +461,12 @@ function baseOrganBelow(side: CoverageSide, line: ThoraxLine, z: number, below11
 }
 
 /** null si lo medido es lo esperado; si no, el motivo. */
-function judge(expected: CellExpectation, side: CoverageSide, m: CenterContent, line: ThoraxLine, z: number, ics: number): string | null {
+function judge(expected: CellExpectation, side: CoverageSide, m: CenterContent, line: ThoraxLine, z: number): string | null {
   const below = (): string | null => {
     if (m.content !== 'below') return `se espera el diafragma y el órgano de debajo, hay ${m.content}`;
     if (organOk(side, m.organ, m.stomach)) return null;
     const what = m.organ === null ? 'nada' : Tissue[m.organ];
-    return `bajo el diafragma, ${what}: ninguno de los órganos del modelo; ${baseOrganBelow(side, line, z, ics >= 11)} (abdomen-generic-tissue)`;
+    return `bajo el diafragma, ${what}: ninguno de los órganos del modelo; ${baseOrganBelow(side, line, z)} (abdomen-generic-tissue)`;
   };
   switch (expected) {
     case 'lung':

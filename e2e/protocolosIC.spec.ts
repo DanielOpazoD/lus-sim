@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * Los protocolos de insuficiencia cardiaca (lus-sim, decisión 52): el mando hemodinámico lleva el agua a la aireación del paciente
- * y los protocolos se miden con el detector de líneas B sobre la imagen formada en la pose ideal de cada sitio; y el panel de IC,
+ * y los protocolos se miden con el detector de líneas B sobre la imagen formada en la pose ideal de cada sitio; y el cajón «Docente»,
  * un chunk diferido, se abre desde los ajustes y dibuja el mapa del protocolo.
  */
 async function boot(page: Page): Promise<string[]> {
@@ -21,7 +22,7 @@ async function boot(page: Page): Promise<string[]> {
 
 test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la señal; el panel dibuja el mapa', async ({ page }) => {
   // 15 min: 6,2–6,6 min en los corredores habituales del CI y 9,9–10 en uno 1,6 veces más lento, que agotaba los 10 de antes
-  test.setTimeout(900_000);
+  test.setTimeout(patience(900_000));
   const errors = await boot(page);
   const r = await page.evaluate(() => {
     const t = window.__lusTest!;
@@ -43,23 +44,166 @@ test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la 
   expect(r['sobre la bisagra'].total, tag).toBeGreaterThanOrEqual(6);
   expect(r['sobre la bisagra'].evlwi, tag).toBeGreaterThan(r['bajo la bisagra'].evlwi);
 
-  // el panel: se carga al abrirlo, aplica el mando y mide la verdad del modelo del protocolo de 4 sitios de estrés
+  // el cajón: se carga al abrirlo, aplica el mando y mide la verdad del modelo del protocolo de 4 sitios de estrés
   await page.locator('#settings-toggle').click();
-  // el puntero quedó sobre la ⓘ de alguna sección y su ayuda (que se abre al pasar) tapa el botón de la de abajo
-  await page.mouse.move(2, 2);
-  await page.getByRole('button', { name: 'Docencia', exact: true }).click();
-  await page.getByRole('button', { name: 'Abrir los mandos del docente' }).click();
-  // los mandos, abiertos en la ficha del examen; la respuesta sigue plegada (decisión 58)
-  const dialog = page.getByRole('complementary', { name: 'Examen del paciente' });
-  await expect(dialog.getByRole('button', { name: 'Verdad del modelo' })).toBeVisible({ timeout: 60_000 });
-  await expect(dialog.locator('.exam-answer')).toBeHidden();
-  await dialog.getByRole('combobox', { name: 'Protocolo' }).selectOption('stress4');
-  await dialog.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
-  await dialog.getByRole('button', { name: 'Verdad del modelo' }).click();
-  await expect(dialog.locator('.hf-totals')).toContainText(/Modelo/, { timeout: 120_000 });
-  await expect(dialog.locator('svg.hf-map rect')).toHaveCount(2 * 4);
+  await page.getByRole('button', { name: /^Docente/ }).click();
+  const teacher = page.getByRole('dialog', { name: 'Docente' });
+  await expect(teacher.getByRole('heading', { name: 'Docente' })).toBeFocused({ timeout: 60_000 });
+  await teacher.getByRole('combobox', { name: 'Zonas que se miden' }).selectOption('stress4');
+  await teacher.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
+  // el equilibrio se dice con su postura (enmienda de la decisión 59)
+  await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · \d+ min desde el cambio\s*En equilibrio, acostado: \d+,\d mL\/kg/);
+  await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
+  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: 120_000 });
+  await expect(teacher.locator('.totals')).toContainText(/Modelo.*Total/);
+  await expect(teacher.locator('svg.hf-map rect')).toHaveCount(2 * 4);
   // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
-  await expect(dialog.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
-  await expect(dialog).toContainText('predicción del modelo');
+  await expect(teacher.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
+  await expect(teacher).toContainText('No hay una conversión validada');
+  // las bandas gradúan la congestión: con el mando puesto se leen; sin él no se aplican, y se dice
+  await expect(teacher.locator('.totals')).toContainText('sin congestión (0–1)');
+  await expect(teacher.locator('.flags')).not.toContainText('aquí no se aplican');
+  await teacher.getByRole('button', { name: 'Agua normal' }).click();
+  await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
+  // la columna del modelo, ya medida y sin banda
+  await expect(teacher.locator('.totals tr').nth(1).locator('td').last()).toHaveText(/^\d+$/, { timeout: 120_000 });
+  await expect(teacher.locator('.flags')).toContainText('son de pacientes con insuficiencia cardiaca: aquí no se aplican');
+  // el protocolo elegido son las zonas del examen
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 4 zonas');
+  // y se vuelve por donde se vino
+  await teacher.getByRole('button', { name: 'Volver a Ajustes' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible();
+  await expect(teacher).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+/**
+ * La ley postural (decisión 65) y el derrame que sigue a la congestión, medidos con el detector sobre la imagen formada en
+ * cuatro sitios del paciente 2 (no en todo el protocolo: en SwiftShader cada sitio cuesta lo suyo). Las comprobaciones son
+ * relaciones entre medidas, no cifras absolutas: el conteo depende del renderizador, el orden entre regiones y posturas no.
+ */
+const SITIOS = [
+  ['vértice derecho', -98, 54],
+  ['base anterior derecha', -98, 26],
+  ['base posterior derecha', -371, -6],
+  ['vértice izquierdo', 98, 54],
+] as const;
+/**
+ * Los dos lados, de delante atrás y de arriba abajo (los cuatro primeros de cada lado, por delante de la axilar media): el cambio al
+ * acostarse es un 16 % del total, menos que lo que oscila un clip de un sitio, así que se promedian tres.
+ */
+const PANEL = [-1, 1].flatMap((side) =>
+  [
+    [98, 54],
+    [98, 26],
+    [180, 50],
+    [216, 20],
+    [300, 40],
+    [300, 10],
+    [371, 40],
+    [371, -6],
+  ].map(([u, z]) => [side * u, z] as const),
+);
+
+type Sites = readonly (readonly [u: number, z: number])[];
+type Mando = { pcwpMmHg: number; waitMin?: number; position: 'sitting' | 'supine' };
+/**
+ * Pone la postura y el mando (en equilibrio, o los minutos que se esperan) y mide cada sitio: la media de tres clips en fases distintas de la
+ * respiración.
+ */
+const measurePanel = (page: Page, sites: Sites, { pcwpMmHg, waitMin, position }: Mando): Promise<number[]> =>
+  page.evaluate(
+    ([sites, mmHg, waitMin, position]) => {
+      const t = window.__lusTest!;
+      t.sim().patient.position = position;
+      t.setHeartFailure(
+        { control: { kind: 'pcwp', mmHg }, phenotype: 'hfref', rapMmHg: 10 },
+        waitMin === null ? { equilibrate: true } : { equilibrate: false, waitMin },
+      );
+      return sites.map(([u, z]) => {
+        t.goToPleura(u, z);
+        let sum = 0;
+        for (let i = 0; i < 3; i++) {
+          t.advance(1.1);
+          sum += t.bLineClip({ frames: 2 }).clip.count / 3;
+        }
+        return sum;
+      });
+    },
+    [sites, pcwpMmHg, waitMin ?? null, position] as const,
+  );
+const total = (panel: number[]): number => panel.reduce((a, b) => a + b, 0);
+
+test('IC: sentado, más líneas B abajo y atrás; al acostarlo hay más en un cuarto de hora', async ({ page }) => {
+  // dieciséis sitios en dos estados: 192 cuadros. Era una sola prueba con las dos de abajo, de 12 min en un corredor rápido (decisión 75)
+  test.setTimeout(patience(900_000));
+  const errors = await boot(page);
+  const seated = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'sitting' });
+  const supine = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
+  const tag = JSON.stringify({ seated, supine });
+  console.log(`POSTURA IC: ${tag}`);
+  const sitting = (u: number, z: number): number => seated[PANEL.findIndex((q) => q[0] === u && q[1] === z)];
+  // sentado: de arriba abajo hay más líneas, y atrás más que delante (Mazzola 2021)
+  for (const side of [-1, 1]) {
+    expect(sitting(98 * side, 26), tag).toBeGreaterThan(sitting(98 * side, 54));
+    expect(sitting(371 * side, -6), tag).toBeGreaterThan(sitting(98 * side, 54));
+  }
+  // simetría razonable entre los dos vértices: el modelo no tiene lado preferido
+  expect(Math.abs(sitting(-98, 54) - sitting(98, 54)), tag).toBeLessThanOrEqual(3);
+  // 66,7 → 73,1 de media de ocho corridas con GPU real, y la menor diferencia, 4,3
+  expect(total(supine), tag).toBeGreaterThan(total(seated));
+  expect(errors).toEqual([]);
+});
+
+test('IC: a las seis horas de acostarlo, las zonas de delante no se han secado', async ({ page }) => {
+  test.setTimeout(patience(600_000));
+  const errors = await boot(page);
+  const front = PANEL.filter((_, i) => i % 8 < 4);
+  const seated = await measurePanel(page, front, { pcwpMmHg: 26, position: 'sitting' });
+  await measurePanel(page, [], { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
+  const sixHours = await measurePanel(page, front, { pcwpMmHg: 26, position: 'supine', waitMin: 345 });
+  const tag = JSON.stringify({ seated, sixHours });
+  console.log(`POSTURA IC, 6 h: ${tag}`);
+  // 23,3 → 26,6 con GPU real
+  expect(total(sixHours), tag).toBeGreaterThanOrEqual(total(seated));
+  expect(errors).toEqual([]);
+});
+
+test('IC: el derrame va muy por detrás del agua', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await boot(page);
+  const r = await page.evaluate((sites) => {
+    const t = window.__lusTest!;
+    const sim = t.sim();
+    const mando = { control: { kind: 'pcwp' as const, mmHg: 26 }, phenotype: 'hfref' as const, rapMmHg: 10 };
+    const medir = (): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const [k, u, z] of sites) {
+        t.goToPleura(u, z);
+        out[k] = t.bLineClip({ frames: 2 }).clip.count;
+      }
+      return out;
+    };
+    // el derrame del paciente 2, sentado: el líquido se ve en la base posterior y las líneas B siguen ahí
+    sim.patient.position = 'sitting';
+    t.setLungLesions({ effusion: { rightMl: 350, leftMl: 170 } }, 'sitting');
+    t.setHeartFailure(mando, { equilibrate: true });
+    const before = medir();
+    const fluidMm = sim.scene.lungFill.fill.maxFluid;
+    const effusion0 = { ...sim.patient.lesions!.effusion! };
+    // y con el mando descongestionado, el agua se va en horas y el derrame no
+    t.setHeartFailure({ ...mando, control: { kind: 'pcwp', mmHg: 18 } }, { equilibrate: false, waitMin: 360 });
+    const after = medir();
+    return { before, after, fluidMm, effusion0, effusion6h: { ...sim.patient.lesions!.effusion! } };
+  }, SITIOS);
+  const tag = JSON.stringify(r);
+  console.log(`DERRAME IC: ${tag}`);
+  // el derrame ocupa la base posterior sin borrar las líneas B de las zonas de encima
+  expect(r.fluidMm, tag).toBeGreaterThan(10);
+  expect(r.before['base anterior derecha'], tag).toBeGreaterThan(0);
+  // seis horas de diurético: las líneas B caen mucho y el derrame apenas (τ 3,6 veces mayor)
+  expect(total(Object.values(r.after)), tag).toBeLessThan(total(Object.values(r.before)) / 2);
+  expect(r.effusion6h.rightMl, tag).toBeGreaterThan(r.effusion0.rightMl * 0.7);
+  expect(r.effusion6h.rightMl, tag).toBeLessThan(r.effusion0.rightMl);
   expect(errors).toEqual([]);
 });

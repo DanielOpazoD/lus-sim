@@ -2,23 +2,119 @@ import type { ClinicalCase } from '../cases';
 import {
   evaluateProtocol,
   protocolById,
-  protocolSites,
   SITE_CAP,
   siteKey,
+  sitePositive,
   siteReadable,
+  siteScore,
   type Protocol,
   type ProtocolId,
   type ProtocolResult,
   type SiteObservation,
   type Zone,
+  type ZoneResult,
 } from '../lus/protocols';
-import { HeartFailureModel, measureHere, measureProtocol } from './heartFailure';
-import { locateProbe, nearestZone, offsetText, spaceLabel } from './probeLocation';
+import { HeartFailureModel, measureHere, measureProtocol, nearestSite } from './heartFailure';
+import { nearestZone, offsetText } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
 
-const FROZEN = 'La imagen está congelada: reanúdala para medir.';
-const plural = (n: number): string => `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
+/** Lo que devuelve «Medir zona»: qué se vio, en dos renglones, y qué zona sigue. */
+export interface ExamReading {
+  readonly status: 'measured' | 'outside' | 'unreadable' | 'frozen';
+  readonly zone: Zone | null;
+  /** El valor de la zona tras este clip: el de su peor espacio. */
+  readonly value: ZoneResult['value'];
+  readonly observation: SiteObservation | null;
+  readonly finding: string;
+  readonly detail: string;
+  readonly next: Zone | null;
+}
+
+/** Las 12 zonas del puntaje LUS: con ellas se concluye, mida lo que mida el docente. */
+const LUS12 = protocolById('lus12');
+
+const NaNsafe = (n: number | undefined): number => (n !== undefined && Number.isFinite(n) ? n : 0);
+/**
+ * Lo peor de dos clips del mismo sitio: el mayor conteo, que es lo que suman los protocolos que cuentan, y un grado que es siempre el del
+ * peor de los dos. Por eso la proporción de pleura es la de ese clip: con la mayor de cada lado, uno de 2 líneas en el 72 % de una
+ * ventana estrecha (grado 0) y otro de 6 en el 44 % (grado 1) daban un 2 que ninguno tuvo.
+ */
+export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteObservation {
+  if (!a) return b;
+  const read = Number.isFinite(a.count) || Number.isFinite(b.count);
+  const [ga, gb] = [siteScore(a), siteScore(b)];
+  return {
+    count: read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN,
+    ...(read ? {} : { unread: b.unread }),
+    confluent: a.confluent || b.confluent,
+    coverage: ga === gb ? Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)) : NaNsafe((ga > gb ? a : b).coverage),
+    consolidation: !!a.consolidation || !!b.consolidation,
+    irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
+    effusion: !!a.effusion || !!b.effusion,
+  };
+}
+
+/** Lo medido en un espacio, en palabras: el hallazgo y lo que lo sostiene. */
+export function describeSite(o: SiteObservation): { finding: string; detail: string } {
+  const score = siteScore(o);
+  // el detector puede contar más de 10 (un pulmón blanco en el sector completo): se dice topado, como en los protocolos
+  const n = Math.min(SITE_CAP, NaNsafe(o.count));
+  const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
+  const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la pleura`;
+  const signs = [...(o.effusion ? ['derrame'] : []), ...(o.irregularPleura ? ['pleura irregular'] : [])];
+  // sin líneas B ni consolidación, lo que manda es lo que sí se ve: el líquido o la pleura
+  const [main, ...rest] = score === 0 ? signs : [];
+  const finding = main
+    ? main[0].toUpperCase() + main.slice(1)
+    : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B juntas', 'Consolidación'][score];
+  const none = n === 0 ? 'ninguna línea B' : lines;
+  const detail = [none, `${lines}, ${share}`, `${lines}, ${share}`, 'pulmón sin aire bajo la pleura'][score];
+  return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
+}
+
+/**
+ * ¿Puede haber hígado o bazo contra la pared en esta zona? En las de arriba (por delante hasta el 3.er espacio, de lado hasta el 4.º y por
+ * detrás hasta el 6.º) no llegan: la cúpula queda más abajo, y los primeros milímetros tras la pared son de pulmón.
+ */
+const organBehind = (z: Pick<Zone, 'id' | 'sites'>): boolean => !z.id.endsWith('-sup') && z.sites.some((s) => s.ics > 3);
+
+/** Por qué no se pudo leer un clip y qué hacer: no es un 0. */
+export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side' | 'sites'>): { finding: string; detail: string } {
+  const organ = zone.side === 'right' ? 'hígado' : 'bazo';
+  // delante y a la izquierda, bajo el pulmón están el lóbulo izquierdo del hígado, el corazón y el estómago: el bazo queda atrás
+  const leftFront = zone.side === 'left' && zone.id.includes('-ant');
+  switch (o.unread) {
+    case 'dark':
+      return { finding: 'Imagen casi negra', detail: 'No se distingue la pleura: sube la ganancia y mide de nuevo.' };
+    case 'noPleura':
+      return { finding: 'No se ve la pleura', detail: 'Hay hueso delante: lleva la sonda a un espacio entre costillas.' };
+    case 'oblique':
+      return { finding: 'Sonda muy inclinada', detail: 'De lado, el pulmón imita un tejido: enderézala y mide de nuevo.' };
+    case 'depth':
+      return { finding: 'Falta profundidad', detail: 'No cabe lo que hay bajo la pleura: sube la profundidad y mide de nuevo.' };
+    case 'effusion':
+      return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
+    case 'tissue':
+      // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
+      if (organBehind(zone) && leftFront)
+        return {
+          finding: 'Tejido: ¿pulmón u órgano?',
+          detail: 'Aquí asoman hígado, corazón y estómago. Lleva la sonda hacia la cabeza y mide de nuevo.',
+        };
+      return organBehind(zone)
+        ? {
+            finding: `Tejido: ¿pulmón o ${organ}?`,
+            detail: 'Sin aire dentro se ven igual. Busca el diafragma: el pulmón queda de él hacia la cabeza.',
+          }
+        : {
+            finding: 'Tejido: ¿pulmón sin aire?',
+            detail: `Tan arriba no llega el ${organ}. Mueve un poco la sonda hasta ver aire dentro y mide de nuevo.`,
+          };
+    default:
+      return { finding: 'Imagen demasiado clara', detail: 'Así no se cuentan las líneas B: baja la ganancia y mide de nuevo.' };
+  }
+}
 
 /**
  * El examen de un paciente (decisión 58), sin DOM: el caso, el agua de su pulmón, lo que el alumno midió y la zona que sigue. Lo
@@ -26,9 +122,14 @@ const plural = (n: number): string => `${n} ${n === 1 ? 'línea' : 'líneas'} B`
  */
 export class Exam {
   readonly water: HeartFailureModel;
-  protocol: Protocol = protocolById('zones8count');
-  /** Lo que el alumno midió en cada sitio: el peor de sus clips que se pudieron contar. */
+  protocol: Protocol = protocolById('lus12');
+  /** Lo que el alumno midió en cada sitio del protocolo: el peor de sus clips que se pudieron contar. */
   readonly student = new Map<string, SiteObservation>();
+  /**
+   * Los mismos clips en el sitio de las 12 zonas donde estaba la sonda. Las zonas de los demás protocolos abarcan otra piel (la axilar anterior
+   * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
+   */
+  private readonly onTwelve = new Map<string, SiteObservation>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
 
@@ -49,7 +150,7 @@ export class Exam {
 
   /** Empieza (o vuelve a empezar) el examen sobre el simulador vivo, que ya es el del caso. */
   start(c: ClinicalCase = this.current): void {
-    if (c !== this.current) this.protocol = protocolById('zones8count');
+    if (c !== this.current) this.protocol = protocolById('lus12');
     this.current = c;
     if (c.filling) {
       // el agua se acumuló en la postura del caso: si ahora está en otra (decisión 33: restablecer la conserva), se reparte desde ahí
@@ -65,6 +166,7 @@ export class Exam {
 
   clear(): void {
     this.student.clear();
+    this.onTwelve.clear();
     this.truth = null;
     this.publish(null);
   }
@@ -83,42 +185,53 @@ export class Exam {
     return evaluateProtocol(this.protocol, this.student);
   }
 
+  /** Lo medido en las 12 zonas, sea cual sea el protocolo que puso el docente: es lo que lee la conclusión. */
+  lusResult(): ProtocolResult {
+    return evaluateProtocol(LUS12, this.onTwelve);
+  }
+
   truthResult(): ProtocolResult | null {
     return this.truth ? evaluateProtocol(this.protocol, this.truth) : null;
   }
 
-  /** «Medir aquí»: un clip en la pose actual. Devuelve lo que se le dice al alumno. */
-  measure(frozen: boolean): string {
-    if (frozen) return FROZEN;
+  /** «Medir zona»: un clip en la pose actual. */
+  measure(frozen: boolean): ExamReading {
+    const none = { zone: null, value: null, observation: null, next: null };
+    if (frozen) return { ...none, status: 'frozen', finding: 'Imagen congelada', detail: 'Reanúdala para medir.' };
     const m = this.clip(this.sim(), this.protocol);
     if (!m) {
       const near = nearestZone(this.sim().scene, this.protocol, this.sim().pose);
-      return near
-        ? `La sonda está fuera de las zonas. La más próxima, ${near.zone.label}: ${offsetText(near)}.`
-        : 'La sonda está fuera de las zonas de este protocolo.';
+      const detail = near ? `La más próxima, ${near.zone.label}: ${offsetText(near)}.` : 'No hay ninguna de este protocolo en este lado.';
+      return { ...none, status: 'outside', finding: 'Fuera de las zonas', detail };
     }
     const key = siteKey(m.site);
     const zone = this.protocol.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
-    const where = `${zone.label}, ${spaceLabel(locateProbe(this.sim().scene, this.sim().pose))}`;
-    if (!siteReadable(m.observation)) {
+    const observation = m.observation;
+    const reading = { zone, observation, value: null, next: null };
+    const unread = !observation.consolidation && !siteReadable(observation);
+    const counts = this.protocol.value !== 'score';
+    // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
+    if (unread && !(counts && observation.effusion)) {
       this.publish(zone.id);
-      return `${where}: la ganancia satura la imagen y no se puede contar. Bájala y mide de nuevo.`;
+      return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
-    // la zona vale su peor cuadro: otro clip con menos líneas no borra el anterior
-    const before = this.student.get(key);
-    this.student.set(key, {
-      count: Math.max(m.observation.count, before?.count ?? 0),
-      confluent: m.observation.confluent || !!before?.confluent,
-    });
+    // la zona vale su peor cuadro: otro clip con menos no borra el anterior
+    this.student.set(key, worse(this.student.get(key), observation));
+    const twelve = unread ? null : nearestSite(this.sim(), LUS12);
+    if (twelve) this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
-    // el conteo del detector puede pasar de 10 (un pulmón blanco en el sector completo): se muestra topado como en el mapa
-    const n = Math.min(SITE_CAP, m.observation.count);
-    const found = `${where}: ${plural(n)}${m.observation.confluent ? ', algunas juntas' : ''}.`;
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
-    const kept =
-      this.protocol.value === 'count' && typeof value === 'number' && value > n ? ` La zona sigue en ${value}, su peor clip.` : '';
-    return `${found}${kept} ${next ? `Sigue ${next.label}.` : 'Zonas completas.'}`;
+    const { finding, detail } = unread ? describeUnread(observation, zone) : describeSite(observation);
+    const uncounted = counts && observation.consolidation && !sitePositive(observation);
+    return {
+      ...reading,
+      status: 'measured',
+      value,
+      next,
+      finding,
+      detail: uncounted ? `${detail} · este protocolo no cuenta la consolidación` : detail,
+    };
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */
@@ -146,11 +259,9 @@ export class Exam {
   }
 
   private publish(target: string | null): void {
-    const known = new Set(protocolSites(this.protocol).map(siteKey));
-    const measured = new Set([...this.student.keys()].filter((k) => known.has(k)));
     this.guide.set({
       protocol: this.protocol.id,
-      done: new Set(this.protocol.zones.filter((z) => z.sites.some((s) => measured.has(siteKey(s)))).map((z) => z.id)),
+      values: new Map(this.result().zones.flatMap((z) => (z.value === null ? [] : [[z.zone.id, z.value] as const]))),
       target,
     });
   }

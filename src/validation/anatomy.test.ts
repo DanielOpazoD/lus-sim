@@ -58,11 +58,14 @@ describe('Anatomía implícita (base B)', () => {
     // la columna, con la piel de la espalda (en VExUS, el cuerpo en −46 y la apófisis en −70)
     const back = -b;
     expect(cls([0, back + 59, 0]).tissue).toBe(Tissue.Vertebra);
-    // apófisis transversa (lus-sim, decisión 29: hasta 29,3 mm de la línea media; en VExUS, 40)
-    expect(cls([25, back + 35, 0]).tissue).toBe(Tissue.Vertebra);
+    // apófisis transversa de T9 (lus-sim, decisión 29: hasta 29,3 mm de la línea media; en VExUS, 40); desde el 24-12-2026, una por
+    // nivel: en z = 0, el disco T9–T10, el pulmón entre dos
+    const t9 = 0.5 * RIBCAGE.params.thoracicSegmentMm.value;
+    expect(cls([25, back + 35, t9]).tissue).toBe(Tissue.Vertebra);
+    expect(cls([25, back + 35, 0]).tissue).toBe(Tissue.Lung);
     // no hay arco costal por detrás de la columna: lo que hay ahí es vértebra, no costilla
-    expect(cls([-25, back + 35, 5]).tissue).toBe(Tissue.Vertebra);
-    expect(cls([-25, back + 35, 5]).tissue).not.toBe(Tissue.Bone);
+    expect(cls([-25, back + 35, t9]).tissue).toBe(Tissue.Vertebra);
+    expect(cls([-10, back + 35, 0]).tissue).toBe(Tissue.Vertebra);
     // las apófisis espinosas (decisión 29): la punta de la de T7, bajo la piel a la altura del cuerpo de T8; a 2,8 mm por fuera de su barra, hacia arriba, músculo
     const seg = RIBCAGE.params.thoracicSegmentMm.value;
     expect(cls([0, back + 12, 1.5 * seg]).tissue).toBe(Tissue.Vertebra);
@@ -217,8 +220,10 @@ describe('Anatomía implícita (base B)', () => {
     expect(scene.respiratoryWeight([-60, 20, 20])).toBeLessThan(1);
     // lus-sim (decisión 22): la ley de altura, en recta de la cota de la cúpula a la altura en que se apaga el deslizamiento
     const { baseZ, topZ } = scene.respiratoryHeight;
-    expect(topZ - baseZ).toBeCloseTo(scene.lungBorder.slideSpanMm, 9);
-    const at = (z: number) => scene.respiratoryWeight([-90, -10, z]);
+    // (la del deslizamiento o, si es más baja, donde la pared se cierra sobre la cúpula pleural: el vértice no baja)
+    expect(topZ).toBeCloseTo(Math.min(baseZ + scene.lungBorder.slideSpanMm, scene.chestWall.apexMinZ), 9);
+    // en una vertical a más de 50 mm de la base del corazón a esa altura (en x = −90, 49,8: dentro de su rampa)
+    const at = (z: number) => scene.respiratoryWeight([-95, -10, z]);
     expect(at(baseZ)).toBe(1);
     expect(at(0.5 * (baseZ + topZ))).toBeCloseTo(0.5, 9);
     expect(at(topZ)).toBe(0);

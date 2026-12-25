@@ -24,7 +24,7 @@ import type { MetricSummary, StackMetrics } from '../../src/measure/fidelity/met
 export interface SimReport {
   startPoint: string;
   respiration: string;
-  display?: { gainDb: number; dynamicRangeDb: number; greyCurve: number };
+  display?: { gainDb: number; dynamicRangeDb: number; greyCurve: number; greyKnee?: number };
   acquisition?: { interfaceKDb: number; pleuraRt: number };
   metrics: Record<string, Pick<MetricSummary, 'median' | 'censored'>>;
   stack: StackMetrics | null;
@@ -58,7 +58,7 @@ export function comparisonTable(strata: Stratum[], sims: SimReport[], sameProbe 
     ...strata.map((g) => `Ref. ${g.probe}: p10–p90 entre ${basis === 'subjects' ? 'sujetos' : 'clips'} [mediana] (clips/sujetos)`),
     ...sims.map(
       (s) =>
-        `Sim. ${s.startPoint} (${s.respiration}${s.display ? `; G=${s.display.gainDb}, DR=${s.display.dynamicRangeDb} dB, c=${s.display.greyCurve}` : ''}${s.acquisition ? `; K=${s.acquisition.interfaceKDb} dB, Rt=${s.acquisition.pleuraRt}` : ''})`,
+        `Sim. ${s.startPoint} (${s.respiration}${s.display ? `; G=${s.display.gainDb}, DR=${s.display.dynamicRangeDb} dB, c=${s.display.greyCurve}${s.display.greyKnee === undefined ? '' : `, codo=${s.display.greyKnee}`}` : ''}${s.acquisition ? `; K=${s.acquisition.interfaceKDb} dB, Rt=${s.acquisition.pleuraRt}` : ''})`,
     ),
   ];
   const lines = [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`];

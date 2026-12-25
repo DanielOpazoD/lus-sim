@@ -32,14 +32,15 @@ export const MEASUREMENT_VIEW_POSES = defineParameters('app.measurementViews', {
       'acos(95/160) = 0,702π; la pose por omisión de la sonda de las decisiones 10–41, y el sitio de la meta A-T1',
   },
   blueUpperZ: {
-    value: 83.7,
+    value: 96.3,
     unit: 'mm',
-    range: [53.7, 124.7],
+    range: [64, 130.8],
     evidence: 'estimado',
     sources: ['lichtenstein-bluepoints-2011', 'seong-espaciosic-2020'],
     note:
-      'El centro del EIC2 de la medioclavicular con la parrilla del adulto promedio (decisión 16): la 2.ª costilla a 99,7 mm y la ' +
-      '3.ª a 67,7 (el EIC2 de 18 mm de la base). El rango va del centro del EIC3 (53,7) al del EIC1 (124,7)',
+      'El centro del EIC2 de la medioclavicular con la parrilla del adulto promedio (decisión 16): la 2.ª costilla a 113,1 mm y la ' +
+      '3.ª a 79,5. El rango va del centro del EIC3 (64,0) al del EIC1 (130,8). Hasta el 24-12-2026, 83,7: el mismo espacio, con la ' +
+      'parrilla anterior',
   },
   blueLowerPhi: {
     value: 0.875 * Math.PI,
@@ -52,14 +53,15 @@ export const MEASUREMENT_VIEW_POSES = defineParameters('app.measurementViews', {
       'Yuriditsky y cols. («en la axilar anterior, justo por encima del pezón»), el de antes de la regla de las manos (decisión 42)',
   },
   blueLowerZ: {
-    value: 49.5,
+    value: 54.3,
     unit: 'mm',
-    range: [20.1, 78.3],
+    range: [24.2, 84.5],
     evidence: 'estimado',
     sources: ['lichtenstein-bluepoints-2011', 'yuriditsky-ecocardiografistas-2021', 'gray-anatomia-1918'],
     note:
       'El centro del EIC4 de la axilar anterior (el pezón en el 4.º EIC, Gray) en la parrilla del adulto promedio: la 4.ª costilla a ' +
-      '63,9 mm y la 5.ª a 35,0 (centro 49,46; decisión 36). El rango, del centro del EIC5 (20,1) al del EIC3 (78,3) en esa línea',
+      '69,4 mm y la 5.ª a 39,2 (decisión 36). El rango, del centro del EIC5 (24,2) al del EIC3 (84,5) en esa línea. Hasta el ' +
+      '24-12-2026, 49,5: el mismo espacio, con la parrilla anterior',
   },
   plapsPhi: {
     value: 1.15 * Math.PI,
@@ -69,7 +71,19 @@ export const MEASUREMENT_VIEW_POSES = defineParameters('app.measurementViews', {
     sources: ['lichtenstein-bluepoints-2011', 'yuriditsky-ecocardiografistas-2021'],
     note:
       'Por detrás de la axilar posterior, «tan posterior como se pueda» en supino: la axilar posterior simétrica de la anterior ' +
-      'respecto de la media (1,125π) y el tope de `clampPose` (1,2π); su altura, la del BLUE inferior de la vista',
+      'respecto de la media (1,125π) y el tope de `clampPose` (1,2π)',
+  },
+  plapsZ: {
+    value: 50.4,
+    unit: 'mm',
+    range: [38.4, 50.4],
+    evidence: 'estimado',
+    sources: ['lichtenstein-bluepoints-2011'],
+    note:
+      'La vista de siempre respecto a la parrilla: 0,3 mm dentro del borde de abajo de la 6.ª costilla, con el EIC6 debajo. Era 49,5 con esa ' +
+      'costilla en 56,2; en 57,1 (25-12-2026) sube con ella. No es el centro del espacio, y no es indiferente: con la misma parrilla y la ' +
+      'sonda entre 42 y 49,5 mm fallan de una a tres de las seis medidas que la usan (el detector del sector, los parches del mapa de ' +
+      'grises, la orilla de mar F-T10, la sombra F-T08), todas calibradas en esta relación con el hueso',
   },
 });
 
@@ -79,7 +93,7 @@ const V = MEASUREMENT_VIEW_POSES.params;
 export const MEASUREMENT_VIEWS: readonly MeasurementView[] = [
   { id: 'blueUpper', phi: V.blueUpperPhi.value, z: V.blueUpperZ.value, yaw: 0 },
   { id: 'blueLower', phi: V.blueLowerPhi.value, z: V.blueLowerZ.value, yaw: 0 },
-  { id: 'plaps', phi: V.plapsPhi.value, z: V.blueLowerZ.value, yaw: 0 },
+  { id: 'plaps', phi: V.plapsPhi.value, z: V.plapsZ.value, yaw: 0 },
 ];
 
 /** La pose de la vista de medida `id` (sin despegar ni bascular). */

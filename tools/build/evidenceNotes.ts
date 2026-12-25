@@ -9,12 +9,17 @@ import type { Plugin } from 'vite';
  * `defineParameters` pasa a `'·'`: la validación de `core/evidence.ts` (un valor derivado lleva nota) se sigue cumpliendo al
  * cargar y el resto del objeto no cambia. Solo se tocan las notas que son literales de cadena o sumas de ellos; los saltos de
  * línea se conservan (el mapa de fuentes sigue siendo línea a línea). En desarrollo y en las pruebas, las notas enteras.
+ *
+ * Lo mismo con las fuentes (decisión 72, 25-12-2026): las claves de `docs/REFERENCES.md` de cada parámetro (≈ 13 kB) quedan en
+ * una sola, `STRIPPED_SOURCE`, con la forma de una clave; una lista vacía sigue vacía, así que la validación al cargar no cambia.
  */
 let ts: typeof TS | null = null;
 const typescript = (): typeof TS => (ts ??= createRequire(import.meta.url)('typescript') as typeof TS);
 
 /** El texto que queda de una nota: la marca y, de cada literal que se quita, solo sus saltos de línea. */
 export const STRIPPED_NOTE = '·';
+/** Lo que queda de una lista de fuentes: una clave bien formada que no es de la bibliografía. */
+export const STRIPPED_SOURCE = 'x';
 
 /** Los literales de cadena de una suma de literales, o null si la expresión tiene algo más. */
 function literalParts(t: typeof TS, e: TS.Expression): TS.StringLiteralLike[] | null {
@@ -28,7 +33,7 @@ function literalParts(t: typeof TS, e: TS.Expression): TS.StringLiteralLike[] | 
   return null;
 }
 
-/** El código con las notas de los `defineParameters` vaciadas (ver el módulo); el mismo número de líneas. */
+/** El código con las notas y las fuentes de los `defineParameters` vaciadas (ver el módulo); el mismo número de líneas. */
 export function stripEvidenceNotes(code: string, fileName = 'module.ts'): string {
   const t = typescript();
   const sf = t.createSourceFile(fileName, code, t.ScriptTarget.Latest, true, t.ScriptKind.TS);
@@ -40,7 +45,16 @@ export function stripEvidenceNotes(code: string, fileName = 'module.ts'): string
         for (const p of params.properties) {
           if (!t.isPropertyAssignment(p) || !t.isObjectLiteralExpression(p.initializer)) continue;
           for (const q of p.initializer.properties) {
-            if (!t.isPropertyAssignment(q) || !t.isIdentifier(q.name) || q.name.text !== 'note') continue;
+            if (!t.isPropertyAssignment(q) || !t.isIdentifier(q.name)) continue;
+            if (q.name.text === 'sources' && t.isArrayLiteralExpression(q.initializer)) {
+              const keys = q.initializer.elements;
+              if (!keys.length || !keys.every((k) => t.isStringLiteralLike(k))) continue;
+              const start = q.initializer.getStart(sf);
+              const breaks = (code.slice(start, q.initializer.end).match(/\n/g) ?? []).length;
+              edits.push([start, q.initializer.end, `['${STRIPPED_SOURCE}']` + '\n'.repeat(breaks)]);
+              continue;
+            }
+            if (q.name.text !== 'note') continue;
             const parts = literalParts(t, q.initializer);
             if (!parts) continue;
             parts.forEach((lit, i) => {

@@ -21,6 +21,87 @@ export const COSTAL_CARTILAGE = defineParameters('physics.costalCartilage', {
 });
 
 /**
+ * El pulmón sin aire y el líquido pleural (lus-sim, `organs/lungFill.ts`): lo que ocupa el sitio del aire en una consolidación o en
+ * un derrame.
+ */
+export const AIRLESS_LUNG = defineParameters('physics.airlessLung', {
+  soundSpeed: {
+    value: 1560,
+    unit: 'm/s',
+    range: [1530, 1600],
+    evidence: 'derivado',
+    sources: ['itis-base-2024', 'yang-consolidacion-1992'],
+    note:
+      'La base no da la velocidad del pulmón lleno de exudado (NO ENCONTRADO): la de los parénquimas blandos sin aire (hígado, ' +
+      'bazo, riñón 1560–1590 en la hoja de IT’IS); la consolidación se ve con la ecoestructura de un tejido (hepatización)',
+  },
+  density: {
+    value: 1050,
+    unit: 'kg/m³',
+    range: [1030, 1070],
+    evidence: 'derivado',
+    sources: ['itis-base-2024'],
+    note: 'Pulmón sin gas: tejido y exudado, la densidad con la que la TAC pasa de densidad a fracción de gas (1,05 g/mL)',
+  },
+  attenuationDbPerCmMHz: {
+    value: 0.4,
+    unit: 'dB/cm/MHz',
+    range: [0.3, 0.6],
+    evidence: 'estimado',
+    sources: ['itis-base-2024', 'yang-consolidacion-1992'],
+    note:
+      'Como un parénquima (el hígado, ≈ 0,45; el bazo, 0,38): detrás de una consolidación se ven el diafragma, la columna o el ' +
+      'borde del pulmón aireado sin sombra [ESTIMACIÓN PROPIA]',
+  },
+  backscatter: {
+    value: 0.8,
+    unit: 'relativa al hígado',
+    range: [0.5, 1.3],
+    evidence: 'estimado',
+    sources: ['yang-consolidacion-1992', 'targhetta-consolidacion-1992'],
+    note:
+      'Isoecoica o algo hipoecoica frente al hígado y al bazo, homogénea: gris medio de la consolidación frente al del hígado de ' +
+      '0,65 a 1,5 en las imágenes publicadas [ESTIMACIÓN PROPIA sobre ellas]',
+  },
+});
+
+/** Derrame pleural de aspecto simple (anecoico). */
+export const PLEURAL_FLUID = defineParameters('physics.pleuralFluid', {
+  soundSpeed: {
+    value: 1510,
+    unit: 'm/s',
+    range: [1490, 1540],
+    evidence: 'estimado',
+    sources: ['itis-base-2024'],
+    note: 'Agua con proteínas y sales a 37 °C, entre el agua (1482 en la tabla del simulador) y el plasma (≈ 1540) [ESTIMACIÓN PROPIA]',
+  },
+  density: {
+    value: 1010,
+    unit: 'kg/m³',
+    range: [1000, 1025],
+    evidence: 'estimado',
+    sources: ['chen-trasudado-2008'],
+    note: 'La de un trasudado (el del exudado llega a 1025) [ESTIMACIÓN PROPIA]',
+  },
+  attenuationDbPerCmMHz: {
+    value: 0.0022,
+    unit: 'dB/cm/MHz',
+    range: [0.002, 0.02],
+    evidence: 'estimado',
+    sources: ['itis-base-2024'],
+    note: 'La de los demás líquidos de la tabla: detrás de él el eco llega reforzado (la ventana a la columna)',
+  },
+  backscatter: {
+    value: 0.002,
+    unit: 'relativa al hígado',
+    range: [0, 0.05],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992', 'chen-trasudado-2008'],
+    note: 'Anecoico: el derrame simple, el de la insuficiencia cardiaca. Los tabicados o ecogénicos (exudado, pus, sangre) no están',
+  },
+});
+
+/**
  * Propiedades acústicas por tejido (base E.2, tabla IT'IS V5.0 redondeada;
  * atenuación α(1 MHz) en dB/cm y exponente b; c en m/s; ρ en kg/m³). Las
  * amplitudes de retrodispersión relativas son [EXTRAPOLACIÓN PROPIA] /
@@ -52,10 +133,14 @@ export enum Tissue {
   RenalMedulla = 18,
   RenalSinus = 19,
   PerirenalFat = 20,
-  BileDuctWall = 21,
+  /**
+   * Líquido pleural (lus-sim, `organs/lungFill.ts`); en VExUS, la pared de la vía biliar, que lus-sim no porta: los índices se
+   * reutilizan porque un tejido más costaría una ranura de uniforms por tabla.
+   */
+  PleuralFluid = 21,
   Vertebra = 22,
-  /** Ligamento redondo / falciforme: grasa y fibra en la fisura umbilical (foco ecogénico). */
-  LigamentumTeres = 23,
+  /** Pulmón sin aire (lus-sim, `organs/lungFill.ts`): consolidación o atelectasia; en VExUS, el ligamento redondo. */
+  AirlessLung = 23,
   /** Ligamento venoso: lámina fibrosa entre el caudado y el segmento II (línea ecogénica). */
   LigamentumVenosum = 24,
   /** Cápsula renal: línea ecogénica fina entre la grasa perirrenal y la corteza. */
@@ -107,9 +192,9 @@ export const TISSUE_GLSL_NAME: Record<Tissue, string> = {
   [Tissue.RenalMedulla]: 'T_RENAL_MEDULLA',
   [Tissue.RenalSinus]: 'T_RENAL_SINUS',
   [Tissue.PerirenalFat]: 'T_PERIRENAL',
-  [Tissue.BileDuctWall]: 'T_BILEWALL',
+  [Tissue.PleuralFluid]: 'T_PLEURAL_FLUID',
   [Tissue.Vertebra]: 'T_VERTEBRA',
-  [Tissue.LigamentumTeres]: 'T_LIG_TERES',
+  [Tissue.AirlessLung]: 'T_AIRLESS',
   [Tissue.LigamentumVenosum]: 'T_LIG_VENOSUM',
   [Tissue.RenalCapsule]: 'T_RENAL_CAPSULE',
   [Tissue.RenalPelvis]: 'T_RENAL_PELVIS',
@@ -168,7 +253,12 @@ export const TISSUES: TissueProps[] = [
   { name: 'sangre', c: 1578, rho: 1050, alpha1: 0.206, b: 1.05, backscatter: 0.008, gas: false, bone: false },
   { name: 'pared portal (periportal)', c: 1586, rho: 1079, alpha1: 0.7, b: 1, backscatter: 2.6, gas: false, bone: false },
   { name: 'pared venosa fina', c: 1586, rho: 1079, alpha1: 0.6, b: 1, backscatter: 0.7, gas: false, bone: false },
-  { name: 'diafragma', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 1.2, gas: false, bone: false },
+  // Diafragma: c, ρ y atenuación, las del músculo (IT'IS). Su retrodispersión no es la del músculo solo: la lámina de 2,5 mm reúne la
+  // pleura diafragmática, el músculo fino o el tendón central y el peritoneo, que a 3,5 MHz no se separan, y se ve ecogénica con
+  // cualquier incidencia; la cara lisa (`DiaphragmLiver`) solo brilla de frente. lus-sim (decisión 73): 4, 12 dB sobre el hígado
+  // [ESTIMADO, sin medida en la base]; con 1,2 el diafragma no se veía entre el hígado y la consolidación ni entre el hígado y el líquido.
+  // En pantalla queda por debajo de la línea pleural
+  { name: 'diafragma', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 4, gas: false, bone: false },
   { name: 'pulmón (gas)', c: 343, rho: 1.16, alpha1: 0.0034, b: 2, backscatter: 0, gas: true, bone: false },
   // Hueso: c y ρ de IT'IS; la atenuación efectiva de una costilla (cortical + esponjosa, con su
   // dispersión) es la de las tablas clínicas, 13–26 dB/cm a 1 MHz (Bushberg, Essential Physics of
@@ -176,14 +266,16 @@ export const TISSUES: TissueProps[] = [
   // tras una costilla y el tejido seguía visible dentro de la sombra (decisión 54).
   { name: 'hueso cortical', c: 3515, rho: 1908, alpha1: 20, b: 1, backscatter: 0.9, gas: false, bone: true },
   // el «resto» del abdomen (asas, mesenterio; la grasa retroperitoneal es un tejido propio desde la decisión 81): el
-  // nivel lo da su textura (decisión 74, `ultrasound/restTexture.ts`), granulosa por los grumos
+  // nivel lo da su textura, granulosa por los grumos. Decisión 68: 0,5 y no 1 (la del hígado y el bazo) [ESTIMADO, sin medida en la
+  // base]: con la misma ecogenicidad, el hígado, el bazo y lo que los rodea eran un solo gris y sus bordes no se leían. Las asas vacías
+  // son pared muscular (hipoecoica) y mesenterio; se baja lo que rodea, no se sube el órgano (la imagen no gana nivel)
   {
     name: 'intestino (pared/contenido)',
     c: 1570,
     rho: 1050,
     alpha1: 0.7,
     b: 1,
-    backscatter: 1.0,
+    backscatter: 0.5,
     gas: false,
     bone: false,
     speckleClump: 0.5,
@@ -210,12 +302,31 @@ export const TISSUES: TissueProps[] = [
   { name: 'médula renal', c: 1560, rho: 1066, alpha1: 0.6, b: 1, backscatter: 0.42, gas: false, bone: false },
   { name: 'seno renal', c: 1480, rho: 950, alpha1: 0.5, b: 1.1, backscatter: 2.3, gas: false, bone: false, speckleClump: 1.0 },
   { name: 'grasa perirrenal', c: 1450, rho: 920, alpha1: 0.45, b: 1.1, backscatter: 1.5, gas: false, bone: false, speckleClump: 0.8 },
-  { name: 'pared de vía biliar', c: 1586, rho: 1079, alpha1: 0.7, b: 1, backscatter: 2.4, gas: false, bone: false },
+  {
+    name: 'líquido pleural',
+    c: PLEURAL_FLUID.params.soundSpeed.value,
+    rho: PLEURAL_FLUID.params.density.value,
+    alpha1: PLEURAL_FLUID.params.attenuationDbPerCmMHz.value,
+    b: 1,
+    backscatter: PLEURAL_FLUID.params.backscatter.value,
+    gas: false,
+    bone: false,
+  },
   // Vértebra: mismas propiedades que el hueso cortical; tejido aparte solo para rotular «columna»
   { name: 'vértebra', c: 3515, rho: 1908, alpha1: 20, b: 1, backscatter: 0.9, gas: false, bone: true },
-  // Ligamento redondo: grasa + tejido fibroso, marcadamente ecogénico (foco brillante en el
-  // corte transversal del lóbulo izquierdo, a veces con sombra) [E.3].
-  { name: 'ligamento redondo (grasa)', c: 1470, rho: 950, alpha1: 0.6, b: 1.1, backscatter: 2.2, gas: false, bone: false },
+  // Pulmón sin aire (lus-sim): gris homogéneo casi isoecoico con el hígado, con grumos finos; los bronquios con aire los pone la
+  // pasada B (`organs/bronchogram.ts`)
+  {
+    name: 'pulmón sin aire',
+    c: AIRLESS_LUNG.params.soundSpeed.value,
+    rho: AIRLESS_LUNG.params.density.value,
+    alpha1: AIRLESS_LUNG.params.attenuationDbPerCmMHz.value,
+    b: 1,
+    backscatter: AIRLESS_LUNG.params.backscatter.value,
+    gas: false,
+    bone: false,
+    speckleClump: 0.4,
+  },
   // Ligamento venoso: lámina fibrosa fina, muy ecogénica (línea brillante delante del caudado)
   { name: 'ligamento venoso', c: 1600, rho: 1100, alpha1: 0.8, b: 1, backscatter: 2.6, gas: false, bone: false },
   // Cápsula renal fibrosa (línea brillante que delimita el riñón) y pelvis con orina (anecoica)
@@ -226,9 +337,12 @@ export const TISSUES: TissueProps[] = [
   // Retroperitoneo (decisión 81): el psoas y el cuadrado lumbar son músculo estriado (IT'IS, como el de la pared), hipoecoico
   // entre los septos de sus fascículos, que añade `ultrasound/retroTexture.ts`; la grasa retroperitoneal, ecogénica y
   // granulosa como la perirrenal [ESTIMADO]
+  // la retroperitoneal, la del «resto» (decisión 73; antes 0,8 y 1,4): a los dos lados del peritoneo parietal hay la misma grasa, la
+  // del mesenterio y la pararrenal, y la base no da nada que las distinga. Con más, el compartimento se veía por sus bordes rectos, que
+  // son del modelo y no de la anatomía
   { name: 'psoas', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 0.35, gas: false, bone: false },
   { name: 'cuadrado lumbar', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 0.35, gas: false, bone: false },
-  { name: 'grasa retroperitoneal', c: 1450, rho: 920, alpha1: 0.45, b: 1.1, backscatter: 1.4, gas: false, bone: false, speckleClump: 0.8 },
+  { name: 'grasa retroperitoneal', c: 1450, rho: 920, alpha1: 0.45, b: 1.1, backscatter: 0.5, gas: false, bone: false, speckleClump: 0.8 },
   // Miocardio (lus-sim, decisión 18): la base no da sus propiedades acústicas (NO ENCONTRADO); c, ρ y atenuación, las del
   // músculo de IT'IS [ESTIMADO]; retrodispersión de gris medio, menor que la del hígado [ESTIMADO], sin la textura de la
   // pared (las estrías del músculo esquelético)

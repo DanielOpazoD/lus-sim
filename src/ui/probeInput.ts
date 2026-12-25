@@ -1,4 +1,5 @@
 import type { ProbePose } from '../probe/probe';
+import { keyTaken } from './keyboardShortcuts';
 
 /**
  * Entrada de la sonda (guía §8; base F.5): ratón, trackpad, teclado y táctil
@@ -8,7 +9,7 @@ import type { ProbePose } from '../probe/probe';
  *  Arrastre izq.        deslizar (φ alrededor del tronco, z craneocaudal)
  *  Arrastre der./⌥      basculación (horizontal) e inclinación (vertical)
  *  Rueda                rotación (yaw); ⇧+rueda: presión/separación
- *  Teclas: A/D W/S deslizar · Q/E rotar · ←/→ bascular · ↑/↓ inclinar · R/F presión
+ *  Teclas: A/D W/S deslizar · Q/E rotar · ←/→ bascular · ↑/↓ inclinar · R/F presión · ⇧ con cualquiera, fino
  * Con la imagen congelada (`live` falso) no mueve la sonda: la rueda y ← → recorren el cine (decisión 80).
  */
 export class ProbeInput {
@@ -16,6 +17,8 @@ export class ProbeInput {
   private lastX = 0;
   private lastY = 0;
   private keys = new Set<string>();
+  /** ⇧ está pulsada, tenga el foco quien lo tenga. */
+  private fine = false;
   private touches = new Map<number, { x: number; y: number }>();
 
   constructor(
@@ -31,26 +34,30 @@ export class ProbeInput {
     el.addEventListener('wheel', this.onWheel, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
-      const target = e.target as HTMLElement | null;
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target?.tagName ?? '') || target?.isContentEditable || target?.closest?.('dialog[open]'))
-        return;
-      // lus-sim (decisión 13): ⌘A, Ctrl+D… son del navegador, no de la sonda (mantener ⌘A la deslizaba)
-      if (e.metaKey || e.ctrlKey || e.altKey || !this.live()) return;
+      this.fine = !!e.shiftKey;
+      if (keyTaken(e) || !this.live()) return;
       const key = e.key.toLowerCase();
       // Espacio pertenece a la congelación o a la activación nativa del botón, nunca a la sonda.
-      if (!['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) return;
+      if (!['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) return;
       // lus-sim: un botón, un plegable o un enlace no usan las letras; si se las quedaran, la sonda dejaría de responder tras
-      // pulsar cualquiera (el foco sigue ahí). Las flechas y ⇧ sí son de la navegación con teclado.
-      if (['BUTTON', 'SUMMARY', 'A'].includes(target?.tagName ?? '') && key.length > 1) return;
+      // pulsar cualquiera (el foco sigue ahí). Las flechas sí son de la navegación con teclado.
+      if (['BUTTON', 'SUMMARY', 'A'].includes((e.target as HTMLElement | null)?.tagName ?? '') && key.length > 1) return;
       this.keys.add(key);
       if (key.startsWith('arrow')) e.preventDefault();
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('keyup', (e) => {
+      this.fine = !!e.shiftKey;
+      this.keys.delete(e.key.toLowerCase());
+    });
+    window.addEventListener('blur', () => {
+      this.fine = false;
+      this.keys.clear();
+    });
   }
 
   private onDown = (e: PointerEvent): void => {
-    if (!this.live()) return;
+    // las tarjetas flotan sobre la imagen: capturar ahí el puntero se quedaría con el clic de sus botones (decisión 59)
+    if (!this.live() || (e.target as Element | null)?.closest?.('.card')) return;
     if (e.pointerType === 'touch') {
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.el.setPointerCapture(e.pointerId);
@@ -98,7 +105,8 @@ export class ProbeInput {
   };
 
   private onWheel = (e: WheelEvent): void => {
-    if (!this.live()) return;
+    // con Ctrl o ⌘ (o al pellizcar en el trackpad) amplía la página
+    if (!this.live() || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const p = this.getPose();
     if (e.shiftKey) this.setPose({ ...p, lift: p.lift + e.deltaY * 0.01 });
@@ -115,7 +123,7 @@ export class ProbeInput {
     }
     if (this.keys.size === 0) return;
     const p = { ...this.getPose() };
-    const fine = this.keys.has('shift') ? 0.3 : 1;
+    const fine = this.fine ? 0.3 : 1;
     const slide = 40 * dt * fine; // mm/s
     const rot = 0.9 * dt * fine; // rad/s
     if (this.keys.has('a')) p.phi += slide * 0.008;

@@ -1,59 +1,41 @@
-# lus-sim — simulador de ecografía pulmonar
+# LUS LAB — simulador de ecografía pulmonar
 
-Simulador educativo de ecografía pulmonar (LUS) que corre entero en el navegador. La imagen no será un
-vídeo ni un atlas de fotogramas: cada cuadro saldrá de una cadena causal —paciente virtual → anatomía y
-fisiología → interacción acústica → señal → procesamiento del ecógrafo → imagen en modo B y M →
-observables → puntaje— de modo que las líneas A y B, el deslizamiento, el punto pulmonar, la
-consolidación o el derrame **emerjan** de la física y no se pinten.
+LUS LAB (el repositorio y el paquete se llaman lus-sim) es un simulador educativo de ecografía pulmonar que corre entero en el navegador. La
+imagen no es un vídeo ni un atlas: cada cuadro se calcula a partir de un paciente virtual, su tórax y la física del ultrasonido. Las líneas A y B, el
+deslizamiento, la consolidación y el derrame **salen** de ese cálculo; nadie los pinta.
 
 > ### Aviso
 >
 > **No es un dispositivo médico y no debe usarse para decidir nada sobre un paciente real.** Todos los
 > pacientes son sintéticos y paramétricos. El repositorio es público: no contiene, ni contendrá, datos
-> ni imágenes de personas reales (decisión 5). Las limitaciones conocidas están en
-> `docs/LIMITATIONS.md` y el alcance de la ampliación B + M en `docs/MMODE.md`.
+> ni imágenes de personas reales (decisión 5). Lo que se sabe que no es fiel está en
+> `docs/LIMITATIONS.md`.
 
-Es el tercer simulador de una familia, junto a EchoTwin (ecocardiografía) y VExUS (Doppler venoso), y
-nace preparado para unirse a ellos (decisión 1, `docs/UNIFICATION.md`): comparte la pila, las
-convenciones y el motor de VExUS, portado con registro de procedencia.
+Es el tercer simulador de una familia, junto a EchoTwin (ecocardiografía) y VExUS (Doppler venoso), y nace preparado para unirse a ellos
+(`docs/UNIFICATION.md`): comparte la pila, las convenciones y el motor de VExUS, y lleva el corazón de EchoTwin.
 
-## Estado (v0.1.0, fase 0 cerrada)
+## Estado (v0.1.0; lo demás, sin publicar)
 
-La rama principal forma la ecografía del pulmón normal con el motor TypeScript/WebGL2 y añade un navegador
-3D del tórax para mover y orientar la sonda (decisión 23). La imagen, el contacto efectivo y el cine comparten
-la misma adquisición. Profundidad, ganancia y foco se editan desde una barra compacta; orientación fina,
-respiración y procesamiento están en ajustes contextuales. En móvil el navegador se puede plegar. La decisión 25 incorpora un maniquí humano procedural y una
-sonda convexa con lente, mango, marcador y cable, sin modificar la anatomía acústica; Centrar modelo
-restablece solamente la cámara.
+La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el código, todavía sin versión: «Sin publicar» en `CHANGELOG.md`.
 
-El alcance es modo B con una línea M opcional, un adulto sintético y un transductor convexo. La navegación
-representa la anatomía paramétrica del motor; no constituye un atlas anatómico segmentado ni valida por sí
-sola la fidelidad clínica. M registra una línea del mismo cuadro, a la cadencia de B, no como un modo M
-dedicado de alta frecuencia. Uso, límites y procedencia incremental de esta ampliación: `docs/MMODE.md`.
+**Qué hay**
 
-Ya existe:
+- **Cuatro pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar y uno de 74
+  con falta de aire al caminar. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
+  líneas B.
+- **La imagen** en modo B con una sonda convexa, y una línea M (`src/ultrasound/renderer.ts`). Enseña la pared, las costillas y su sombra, la línea pleural
+  que se desliza, las líneas A y B, la consolidación, el derrame, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.
+- **Un tórax 3D** en el que se toca o se arrastra para llevar la sonda (`src/ui/thorax/index.ts`). Es solo presentación: no cambia la imagen.
+- **El examen de 12 zonas** (`src/app/exam.ts`): un detector lee la imagen y da un grado de 0 a 3 (`src/measure/bLines.ts`, `src/measure/lungSolid.ts`), y la
+  conclusión lo compara con lo esperado.
+- **Los mandos del docente**: la presión de llenado y el agua del pulmón, con los protocolos de insuficiencia cardiaca (`docs/HEART_FAILURE.md`).
 
-- el núcleo portado de VExUS: reloj único (`src/core/clock.ts`), azar reproducible por semilla
-  (`src/core/random.ts`), unidades y vectores;
-- el registro de evidencia de los parámetros (`src/core/evidence.ts`): cada número del modelo declara
-  su valor, rango, tipo de evidencia y fuentes;
-- (fase 1, paso A) el motor de VExUS en TypeScript con cortes para el tórax: el núcleo del paciente y el
-  motor fisiológico (`src/physiology/engine.ts`), la escena del tórax (`src/anatomy/scene.ts`), la sonda con
-  su contacto (`src/probe/contact.ts`) y la física de la imagen, con la pleura y sus líneas A
-  (`src/ultrasound/pleura.ts`), probados con invariantes físicas (`src/validation/physicsInvariants.test.ts`)
-  y con las metas de anatomía medidas (`src/validation/anatomyTargets.test.ts`);
-- (fase 1, paso B2a) la formación de imagen en la GPU (`src/ultrasound/renderer.ts`) con la anatomía GLSL del tórax
-  (`src/anatomy/gpu/anatomy.glsl.ts`) y el preajuste pulmonar (`src/ultrasound/lungPreset.ts`), probada en la e2e
-  (`e2e/imagen.spec.ts`): equivalencia TS ↔ GLSL, moteado de Rayleigh y líneas A a múltiplos de la pleura;
-- (fase 1, paso B2b) la aplicación (`src/main.ts`): la imagen a la vista con la sonda libre, los puntos de partida
-  BLUE, la consola del equipo, el HUD y la recuperación de la pérdida del contexto WebGL (`e2e/smoke.spec.ts`);
-- (decisión 23) navegador torácico 3D con transductor, marcador y plano de corte coherentes; controles
-  contextuales y cine con estado espacial y respiratorio histórico;
-- vista B + M con selección de línea, teclado, barrido 4/8 s y revisión por el cine; sin mezclar
-  posiciones o ajustes diferentes ni reconstruir un registro que no se adquirió (`docs/MMODE.md`);
-- las guardas: capas (`src/validation/layers.test.ts`), documentación y bibliografía
-  (`src/validation/docs.test.ts`), evidencia (`src/validation/evidence.test.ts`) y procedencia del código
-  portado (`src/validation/provenance.test.ts`, `tools/provenance/drift.ts`).
+**Qué falta**
+
+- El neumotórax y su punto pulmonar.
+- La validación: nada de esto se ha probado con pacientes ni lo ha revisado un clínico externo. El brillo y la textura se ajustaron con unos pocos
+  clips y el juicio de un médico.
+- Velocidad sin tarjeta gráfica: la imagen sale, pero va lenta y el corazón queda quieto.
 
 ## Principios
 
@@ -70,14 +52,16 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 
 ## Uso
 
-En la aplicación, activa **B + M**, coloca la línea en el sector y mantén la sonda quieta para registrar
-su movimiento. Congelar permite revisar la franja con el mismo cine de B. El ajuste fino de línea está
-plegado de inicio y puede manejarse con teclado; el modo B permanece como vista inicial.
+1. **Elige un paciente** y lee su historia.
+2. **Lleva la sonda** a cada una de las 12 zonas: arrástrala sobre el tórax o toca la zona.
+3. **Medir zona** da el grado de lo que se ve, de 0 a 3. Si no puede leerlo, dice qué hacer.
+4. **Concluir** hace la pregunta del caso y compara tu examen con lo esperado.
 
-Al congelar, **Medir distancia** permite colocar dos extremos con toques o teclado. **Guardar PNG**
-y **Datos JSON** exportan el cuadro B mostrado y sus metadatos históricos. Cambiar de cuadro o
-reanudar borra el calibre; redimensionar conserva su geometría. Uso, contratos y límites en
-`docs/REVIEW.md`. Es una distancia manual en la imagen, no una medida clínica validada.
+**M** muestra una línea de la imagen a lo largo del tiempo: arrástrala o toca donde la quieras, y mantén la sonda quieta (`docs/MMODE.md`).
+**Congelar** permite recorrer el cine, medir una distancia y guardar la imagen (`docs/REVIEW.md`). En **Ajustes** están la postura, la respiración, la
+orientación de la sonda y los mandos del equipo; dentro, **Docente** cambia la presión de llenado y enseña lo que mide el modelo.
+
+## Instalar y probar
 
 Requiere Node 22 o superior (`.nvmrc`: 24).
 
@@ -98,26 +82,36 @@ npm run fidelity:geometry -- --out <carpeta fuera del repo>  # propuestas de geo
 
 ## Documentos
 
-| Documento                | Qué contiene                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `docs/MISSION.md`        | Misión, objetivos medibles y cómo se prioriza: cada PR declara qué objetivo mueve.               |
-| `docs/GUIDE.md`          | Guía de desarrollo: misión, principios, reglas de física y de proceso. Documento rector.         |
-| `docs/KNOWLEDGE.md`      | Base de conocimiento: física, anatomía, fisiopatología y clínica con fuentes verificadas.        |
-| `docs/REFERENCES.md`     | Bibliografía con claves (`[@clave]` en los documentos, `sources` en el código).                  |
-| `docs/DECISIONS.md`      | Decisiones de diseño numeradas (índice en `docs/DECISIONS_INDEX.md`).                            |
-| `docs/ARCHITECTURE.md`   | Tres estados, capas y reglas de dependencia.                                                     |
-| `docs/PROVENANCE.md`     | Código portado de VExUS y EchoTwin: origen, commit y estado.                                     |
-| `docs/UNIFICATION.md`    | Cómo se unirá con VExUS y EchoTwin y qué reglas lo hacen barato.                                 |
-| `docs/HEART_FAILURE.md`  | Propuesta sin implementar: protocolos de insuficiencia cardiaca y presión de llenado → líneas B. |
-| `docs/ROADMAP.md`        | Fases, entregables y criterios de cierre.                                                        |
-| `docs/TESTING.md`        | Estrategia de pruebas.                                                                           |
-| `docs/LIMITATIONS.md`    | Limitaciones conocidas, con identificador.                                                       |
-| `docs/APPROXIMATIONS.md` | Parámetros estimados pendientes de calibración.                                                  |
-| `docs/GLOSSARY.md`       | Términos clínicos, físicos y del código.                                                         |
-| `CONTRIBUTING.md`        | Flujo de trabajo, commits, plantilla de decisión, publicación.                                   |
-| `CLAUDE.md`              | Guía para agentes.                                                                               |
+| Documento                | Qué contiene                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `docs/MISSION.md`        | Misión, objetivos medibles y cómo se prioriza: cada PR declara qué objetivo mueve.            |
+| `docs/GUIDE.md`          | Guía de desarrollo: misión, principios, reglas de física y de proceso. Documento rector.      |
+| `docs/KNOWLEDGE.md`      | Base de conocimiento: física, anatomía, fisiopatología y clínica con fuentes verificadas.     |
+| `docs/REFERENCES.md`     | Bibliografía con claves (`[@clave]` en los documentos, `sources` en el código).               |
+| `docs/DECISIONS.md`      | Decisiones de diseño numeradas (índice en `docs/DECISIONS_INDEX.md`).                         |
+| `docs/ARCHITECTURE.md`   | Tres estados, capas y reglas de dependencia.                                                  |
+| `docs/PROVENANCE.md`     | Código portado de VExUS y EchoTwin: origen, commit y estado.                                  |
+| `docs/UNIFICATION.md`    | Cómo se unirá con VExUS y EchoTwin y qué reglas lo hacen barato.                              |
+| `docs/HEART_FAILURE.md`  | Insuficiencia cardiaca: de la presión de llenado a las líneas B, y sus protocolos; qué falta. |
+| `docs/MMODE.md`          | La línea M: uso, contratos y límites.                                                         |
+| `docs/REVIEW.md`         | Calibre manual, guardar la imagen y sus datos.                                                |
+| `docs/ROADMAP.md`        | Fases, entregables y criterios de cierre.                                                     |
+| `docs/TESTING.md`        | Estrategia de pruebas.                                                                        |
+| `docs/LIMITATIONS.md`    | Limitaciones conocidas, con identificador.                                                    |
+| `docs/APPROXIMATIONS.md` | Parámetros estimados pendientes de calibración.                                               |
+| `docs/GLOSSARY.md`       | Términos clínicos, físicos y del código.                                                      |
+| `CONTRIBUTING.md`        | Flujo de trabajo, commits, plantilla de decisión, publicación.                                |
+| `CLAUDE.md`              | Guía para agentes.                                                                            |
 
-## Licencia
+## Licencia y atribuciones
 
-MIT (`LICENSE`). Las imágenes o datos de terceros que alguna vez se incorporen llevarán su licencia y
-atribución en un archivo propio.
+El código es MIT (`LICENSE`). El cuerpo del tórax 3D (`src/ui/thorax/assets/`) deriva de datos abiertos con licencia
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modificados:
+
+- **Costillas, cartílagos, esternón y vértebras torácicas**: [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), © The Database Center
+  for Life Science.
+- **Pulmones, corazón, hígado, bazo y vértebras lumbares**: caso s0028 del conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University
+  Hospital Basel, DOI [10.5281/zenodo.22688904](https://doi.org/10.5281/zenodo.22688904).
+
+La piel, las clavículas, las escápulas y los húmeros son propios. Los cambios están en `docs/PROVENANCE.md`, en el manifiesto que acompaña al
+cuerpo (`src/ui/thorax/assets/torax.json`) y, en la aplicación, en el menú «Capas». Cualquier otro dato de terceros que se incorpore llevará lo mismo.

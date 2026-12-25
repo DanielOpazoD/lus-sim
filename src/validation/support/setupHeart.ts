@@ -1,4 +1,6 @@
 import { registerCardiac } from '../../anatomy/organs/heart';
+import { LUNG_LESION_RUNTIME } from '../../anatomy/organs/lungFillBake';
+import { registerLungLesions } from '../../anatomy/organs/lungLesionRuntime';
 import { attachEchoTwinHeart } from '../../anatomy/heart/cardiacRuntime';
 import { registerHeartBaker } from '../../ultrasound/renderer';
 import { startHeartBake } from '../../ultrasound/heartBake';
@@ -12,3 +14,5 @@ import { echoTwinBeatModel } from '../../physiology/echoTwinBeat';
 registerCardiac(attachEchoTwinHeart);
 registerHeartBaker(startHeartBake);
 registerBeatModel(echoTwinBeatModel());
+// y el código de las lesiones del pulmón, que la aplicación descarga con el primer paciente que trae una
+registerLungLesions(LUNG_LESION_RUNTIME);

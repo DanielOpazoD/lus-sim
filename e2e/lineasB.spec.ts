@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { EQUIPMENT_LIMITS } from '../src/app/equipment';
+import { patience } from './support/software';
 
 /**
  * Las líneas B en la GPU (lus-sim, decisión 51):
@@ -22,7 +24,7 @@ async function boot(page: Page): Promise<string[]> {
 }
 
 test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder aire (F-T27)', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await boot(page);
   // el gemelo, en el BLUE inferior: con un pulmón a medio camino (trampas que se abren o no según su susceptibilidad: φ 0,62),
   // con todos los tabiques abiertos y el campo difuso (φ 0,5) y con un mapa no uniforme (de 0,45 en la base a 0,75 en el vértice:
@@ -44,7 +46,7 @@ test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder
     expect(eq.fieldMedianRelErr, tag).toBeLessThan(0.02);
   }
   // la imagen: el pulmón normal, uno que pierde aire y uno casi sin aire, en la misma vista
-  const clips = await page.evaluate(() => {
+  const clips = await page.evaluate((maxGainDb) => {
     const t = window.__lusTest!;
     const out: Record<string, ReturnType<typeof t.bLineClip>> = {};
     for (const [k, gas] of [
@@ -55,12 +57,20 @@ test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder
       t.setLungGas(gas);
       t.goToMeasurementView('blueLower');
       out[k] = t.bLineClip({ frames: 2, intervalS: 0.5 });
+      // la pleura, sumada en cuatro clips a distinta fase de la respiración: en el pulmón casi sin aire un cuadro suelto baja a veces a 0,82
+      // (60 cuadros, mediana 0,91), y el límite es de la detección, no de la fase en que cae
+      for (let i = 0; i < 3; i++) {
+        t.advance(0.9);
+        const { pleura } = t.bLineClip({ frames: 2, intervalS: 0.5 });
+        for (const n of ['both', 'within', 'extra'] as const) out[k].pleura[n] += pleura[n];
+      }
     }
-    // fuera del rango de operación del contador (+30 dB sobre el preajuste de −20): el pulmón blanco no se lee (NaN), no da 0
-    out.graveGanancia = t.bLineClip({ frames: 2, intervalS: 0.5, gainDb: 10 });
+    // fuera del rango de operación del contador (la ganancia máxima del equipo, +30 dB sobre el preajuste de −10): el pulmón
+    // blanco no se lee (NaN), no da 0
+    out.graveGanancia = t.bLineClip({ frames: 2, intervalS: 0.5, gainDb: maxGainDb });
     t.setLungGas(null);
     return out;
-  });
+  }, EQUIPMENT_LIMITS.gainDb.max);
   const all = JSON.stringify({ normal: clips.normal.counts, leve: clips.leve.clip, grave: clips.grave.clip });
   console.log(`LÍNEAS B clips: ${all}`);
   // el detector halla la pleura en la imagen: la misma que la anatomía (A0) a ≤ 1,5 mm, y ninguna donde la anatomía no tiene

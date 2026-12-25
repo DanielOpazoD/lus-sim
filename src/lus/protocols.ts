@@ -9,7 +9,8 @@
 
 export type Side = 'right' | 'left';
 /** Las líneas del tórax (las de `anatomy/thoraxLines.ts`, que `lus` no importa). */
-export type SiteLine = 'parasternal' | 'midclavicular' | 'anteriorAxillary' | 'midaxillary' | 'posteriorAxillary';
+export type SiteLine =
+  'parasternal' | 'midclavicular' | 'anteriorAxillary' | 'midaxillary' | 'posteriorAxillary' | 'scapular' | 'paravertebral';
 
 export interface Site {
   side: Side;
@@ -28,26 +29,38 @@ export interface Zone {
   extent?: ZoneExtent;
 }
 
-/** El área de una zona sobre la piel: la cara (anterior, del esternón a la axilar anterior; lateral, a la posterior) y sus espacios. */
+/** El área de una zona sobre la piel: la cara (anterior, del esternón a la axilar anterior; lateral, a la posterior; posterior, a la columna) y sus espacios. */
 export interface ZoneExtent {
-  face: 'anterior' | 'lateral';
+  face: 'anterior' | 'lateral' | 'posterior';
   /** El primer y el último espacio intercostal, incluidos. */
   ics: [number, number];
 }
 
-/** Lo medido en un sitio (un clip, su peor cuadro): `measure/bLines.ts`. */
+/** Lo medido en un sitio (un clip): las líneas B de su peor cuadro (`measure/bLines.ts`) y lo demás, por mayoría (`measure/lungSolid.ts`). */
 export interface SiteObservation {
   /**
-   * N_B del clip (discretas o %/10 si confluyen). NaN si el clip no se pudo leer (todos sus cuadros con la ganancia saturada,
-   * `measure/bLines.ts`): no es 0, es «no evaluable».
+   * N_B del clip (discretas o %/10 si confluyen). NaN si el clip no se pudo leer (`unread` dice por qué): no es 0, es «no
+   * evaluable».
    */
   count: number;
+  /**
+   * Por qué no se leyó: la ganancia satura (`bright`) o no llega (`dark`), no se ve la pleura (`noPleura`: hueso o mal apoyo) o se ve
+   * pero no cabe lo que hay debajo (`depth`), solo hay tejido sin aire dentro (`tissue`), que puede ser pulmón, hígado o bazo, la sonda
+   * está muy inclinada (`oblique`) o el derrame no deja pulmón donde contar (`effusion`).
+   */
+  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion';
   confluent: boolean;
-  /** Derrame en el sitio: la zona no es evaluable (EACVI). */
+  /** Fracción de la pleura visible ocupada por líneas B, separadas o juntas (0–1): separa el grado 1 del 2 (consenso de 2026). */
+  coverage?: number;
+  /** Pulmón sin aire bajo la pleura: el patrón de tejido. */
+  consolidation?: boolean;
+  /** Línea pleural irregular o fragmentada. */
+  irregularPleura?: boolean;
+  /** Derrame en el sitio. En los protocolos de líneas B la zona no es evaluable (EACVI); el puntaje LUS mira el pulmón visible y lo informa aparte. */
   effusion?: boolean;
 }
 
-export type ProtocolId = 'blue28' | 'zones8score' | 'zones8count' | 'zones6' | 'zones4platz' | 'stress4';
+export type ProtocolId = 'lus12' | 'blue28' | 'zones8score' | 'zones8count' | 'zones6' | 'zones4platz' | 'stress4';
 
 export interface Band {
   /** Límite superior incluido (Infinity el último). */
@@ -67,8 +80,8 @@ export interface Protocol {
   /** Orientación de la sonda en cada sitio: longitudinal (cruza las costillas) o intercostal (paralela a ellas). */
   orientation: 'longitudinal' | 'intercostal';
   zones: Zone[];
-  /** `count`: el valor de la zona es N_B con tope de 10; `positive`: 1 si ≥ 3 líneas en un cuadro o confluentes. */
-  value: 'count' | 'positive';
+  /** `count`: el valor de la zona es N_B con tope de 10; `positive`: 1 si ≥ 3 líneas en un cuadro o confluentes; `score`: el grado LUS, 0–3. */
+  value: 'count' | 'positive' | 'score';
   /** Máximo del agregado (para la escala del mapa). */
   max: number;
   bands: Band[];
@@ -80,8 +93,9 @@ export interface Protocol {
 export interface ZoneResult {
   zone: Zone;
   /**
-   * null: sin medir; 'NE': no evaluable (derrame, o los sitios legibles no bastan: un sitio ilegible pudo ser el peor); un
-   * número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio ilegible pudo ser peor).
+   * null: sin medir; 'NE': no evaluable (derrame; en los protocolos que cuentan, consolidación sin tres líneas B; o los sitios legibles
+   * no bastan: un sitio ilegible pudo ser el peor); un número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio
+   * ilegible pudo ser peor).
    */
   value: number | null | 'NE';
   /** Sitios medidos de la zona. */
@@ -125,6 +139,8 @@ function blue28Zones(): Zone[] {
     anteriorAxillary: 'AA',
     midaxillary: 'AM',
     posteriorAxillary: 'AP',
+    scapular: 'ES',
+    paravertebral: 'PV',
   };
   for (const side of ['right', 'left'] as const)
     for (const l of L)
@@ -179,9 +195,50 @@ function zones8(): Zone[] {
 }
 
 const z8 = zones8();
+
+/**
+ * Las 12 zonas del puntaje LUS (Bouhemad; Mongodi 2024; `docs/knowledge/clinical.md` §1.8): las ocho de delante y del lado, y dos
+ * por detrás, de la axilar posterior a la columna. Arriba, entre la escápula y la columna; abajo, bajo la escápula, donde asientan
+ * casi todas las neumonías y empieza la fibrosis.
+ */
+function zones12(): Zone[] {
+  return (['right', 'left'] as const).flatMap((side) => {
+    const s = side === 'right' ? 'D' : 'I';
+    return [
+      ...z8.filter((z) => z.side === side),
+      zone(`${side}-post-sup`, `${s}5 posterior superior`, side, lines(side, ['paravertebral'], [3, 4, 5]), {
+        face: 'posterior',
+        ics: [2, 6],
+      }),
+      zone(`${side}-post-bas`, `${s}6 posterior basal`, side, lines(side, ['scapular', 'paravertebral'], [8, 9]), {
+        face: 'posterior',
+        ics: [7, 9],
+      }),
+    ];
+  });
+}
 const byId = (ids: string[]): Zone[] => ids.map((id) => z8.find((z) => z.id === id)!);
 
 export const PROTOCOLS: readonly Protocol[] = [
+  {
+    id: 'lus12',
+    label: '12 zonas, puntaje LUS (0–36)',
+    orientation: 'longitudinal',
+    zones: zones12(),
+    value: 'score',
+    max: 36,
+    bands: [],
+    flags: [
+      {
+        label: 'Síndrome intersticial difuso: ≥ 2 zonas positivas en cada hemitórax',
+        test: (r) => r.positive.right >= 2 && r.positive.left >= 2,
+        source: 'volpicelli-actualizacion-2026',
+      },
+    ],
+    sources: ['mongodi-qlus-2024', 'volpicelli-actualizacion-2026'],
+    description:
+      '0: menos de 3 líneas B. 1: líneas B en la mitad de la pleura o menos. 2: en más de la mitad. 3: consolidación. Vale el peor espacio de la zona.',
+  },
   {
     id: 'blue28',
     label: '28 sitios (suma de líneas B)',
@@ -323,15 +380,28 @@ export function protocolSites(p: Protocol): Site[] {
 
 /** ¿Se pudo leer el sitio? (un clip saturado da NaN). */
 export const siteReadable = (o: SiteObservation): boolean => Number.isFinite(o.count);
-const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
+export const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
+/** El grado LUS de un sitio, con la proporción de pleura del consenso de 2026 para separar el 1 del 2. */
+export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
+  if (o.consolidation) return 3;
+  if (!sitePositive(o)) return 0;
+  return (o.coverage ?? 0) > 0.5 ? 2 : 1;
+};
 
 /** Valor de una zona a partir de lo medido en sus sitios (el peor; con sitios ilegibles, ver `ZoneResult.partial`). */
 function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservation>): ZoneResult {
   const seen = z.sites.map((s) => obs.get(siteKey(s))).filter((o): o is SiteObservation => !!o);
   if (seen.length === 0) return { zone: z, value: null, measured: 0, partial: false };
+  if (p.value === 'score') {
+    const known = seen.filter((o) => o.consolidation || siteReadable(o));
+    if (known.length === 0) return { zone: z, value: 'NE', measured: seen.length, partial: true };
+    const value = Math.max(...known.map(siteScore));
+    return { zone: z, value, measured: seen.length, partial: value < 3 && known.length < seen.length };
+  }
   if (seen.some((o) => o.effusion)) return { zone: z, value: 'NE', measured: seen.length, partial: false };
-  // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona
-  const readable = seen.filter(siteReadable);
+  // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona. Ni un pulmón sin aire en el que no se cuentan tres
+  // líneas B: su 0 diría que está sano. Ninguna fuente dice qué vale una consolidación en estos conteos: es una regla del simulador
+  const readable = seen.filter((o) => siteReadable(o) && (!o.consolidation || sitePositive(o)));
   const unreadable = seen.length - readable.length;
   const done = (value: number | 'NE', partial: boolean): ZoneResult => ({ zone: z, value, measured: seen.length, partial });
   if (readable.length === 0) return done('NE', true);

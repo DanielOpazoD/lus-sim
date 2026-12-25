@@ -1,3 +1,4 @@
+import { errorLog, errorMessage } from '../app/errorLog';
 import type { Exam } from '../app/exam';
 import {
   PROTOCOLS,
@@ -5,53 +6,43 @@ import {
   siteKey,
   siteReadable,
   type Protocol,
-  type ProtocolId,
   type ProtocolResult,
   type Site,
   type SiteObservation,
 } from '../lus/protocols';
 import type { FillingControl, Phenotype } from '../physiology/hemodynamics';
-import { button, note, row, slider } from './controls';
+import { button, ControlSet, controlId, el, segmented, setText, slider } from './controls';
+import { formatNumber } from './format';
+import { NO_IMAGE } from './readingCard';
+import { Sheet } from './sheet';
 
 /**
- * La parte docente del examen (lus-sim, decisiones 52 y 58; `docs/HEART_FAILURE.md` §7): el mando hemodinámico, la cinética del agua
+ * El cajón «Docente» (decisiones 52, 58 y 59; `docs/HEART_FAILURE.md` §7): el mando hemodinámico, la cinética del agua
  * y el mapa del protocolo con lo medido sobre la señal. Nada de lo que muestra se elige por el caso: el mando cambia el agua y la
  * aireación del paciente; las cifras son las del detector de líneas B sobre la imagen formada, en el sitio que el alumno adquirió o
  * en la pose ideal de cada sitio («Verdad del modelo», que mueve la sonda y la devuelve).
  */
-type ControlKind = FillingControl['kind'];
+type Control = 'pressure' | 'water';
 
-const CONTROL_LABEL: Record<ControlKind, string> = {
-  pcwp: 'PCWP (enclavamiento)',
-  lap: 'PAI (aurícula izquierda)',
-  lvedp: 'PD2VI (diastólica final del VI)',
-  evlwi: 'EVLWI (agua extravascular)',
-};
 const PHENOTYPE_LABEL: Record<Phenotype, string> = { hfpef: 'FE preservada', hfref: 'FE reducida', healthy: 'Sin IC' };
-const LINE_ORDER = ['parasternal', 'midclavicular', 'anteriorAxillary', 'midaxillary', 'posteriorAxillary'] as const;
+const LINE_ORDER = [
+  'parasternal',
+  'midclavicular',
+  'anteriorAxillary',
+  'midaxillary',
+  'posteriorAxillary',
+  'scapular',
+  'paravertebral',
+] as const;
 const LINE_SHORT: Record<(typeof LINE_ORDER)[number], string> = {
   parasternal: 'PE',
   midclavicular: 'MC',
   anteriorAxillary: 'AA',
   midaxillary: 'AM',
   posteriorAxillary: 'AP',
+  scapular: 'ES',
+  paravertebral: 'PV',
 };
-
-const CSS = `
-.hf-body { display: grid; gap: 14px; }
-.hf-body h3 { margin: 12px 0 0; font-size: 14px; font-weight: 600; }
-.hf-body select { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-  border-radius: 6px; padding: 6px 8px; font: inherit; }
-.hf-status { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.hf-warn { color: var(--accent-2); font-size: 12px; line-height: 1.4; }
-.hf-body label.control { grid-template-columns: minmax(0, 1fr); }
-.hf-map { width: 100%; max-width: 400px; height: auto; display: block; stroke: none; }
-.hf-map text { font: 11px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
-.hf-map .hf-axis { fill: var(--muted); font-size: 10px; }
-.hf-totals { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 12px; font-size: 13px; }
-.hf-totals .hf-head { color: var(--muted); font-size: 12px; }
-.hf-flags { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
-`;
 
 /**
  * El total del protocolo como lo lee el alumno: la banda clínica solo con el protocolo completo; con zonas sin medir, «(incompleto)»;
@@ -64,265 +55,307 @@ export function formatTotal(p: Protocol, r: ProtocolResult | null): string {
   return `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}${r.band ? ` · ${r.band}` : ''}`;
 }
 
+/** Las banderas que salen de series de pacientes con insuficiencia cardiaca: en otro enfermo no dicen nada. */
+const HEART_FAILURE_ONLY = new Set(['platz-ambulatorio-2016', 'imanishi-pcwp-2023', 'gargani-pronostico-2015', 'platz-alta-2019']);
+
+/**
+ * ¿Valen aquí los cortes de congestión? Solo si el docente ha puesto el mando de un corazón que falla. Contar líneas B no da la presión
+ * de llenado de una neumonía ni de una fibrosis: Imanishi 2023 las excluyó.
+ */
+export const isHeartFailure = (input: { phenotype: Phenotype } | null): boolean => input !== null && input.phenotype !== 'healthy';
+
+/** Las reglas del protocolo que se cumplen, con su fuente, y las que no valen en este enfermo. */
+export function protocolNotes(
+  p: Protocol,
+  results: ReadonlyArray<readonly [who: string, r: ProtocolResult | null]>,
+  failing: boolean,
+): string[] {
+  const only = (source: string) => HEART_FAILURE_ONLY.has(source);
+  const met = results.flatMap(([who, r]) =>
+    p.flags
+      .filter((f) => r?.flags.includes(f.label) && (failing || !only(f.source)))
+      .map((f) => `${who}${only(f.source) ? ', en la insuficiencia cardiaca' : ''}: ${f.label} [${f.source}]`),
+  );
+  const none = !failing && (p.bands.length > 0 || p.flags.some((f) => only(f.source)));
+  return none
+    ? [...met, 'Los cortes de congestión, presión y reingreso son de pacientes con insuficiencia cardiaca: aquí no se aplican.']
+    : met;
+}
+
 /** Las zonas positivas por lado solo dicen algo en los esquemas de zonas, no en los 28 sitios ni en los 4 sitios de estrés. */
 export const showsSideCounts = (p: Protocol): boolean => p.id !== 'blue28' && p.id !== 'stress4';
 
-/** Color de una celda del mapa por su valor (0–10): del fondo al acento; sin medir, gris. */
+/** Color de una celda del mapa por su valor (0–10): del gris del fondo al acento, siempre con tinta oscura legible encima. */
 function cellColor(v: number | null): string {
-  if (v === null) return 'var(--panel-3)';
-  const t = Math.min(1, v / 10);
-  return `color-mix(in srgb, var(--accent) ${Math.round(15 + 85 * t)}%, var(--panel-2))`;
+  if (v === null) return 'var(--soft)';
+  return `color-mix(in srgb, var(--accent) ${Math.round(8 + 42 * Math.min(1, v / 10))}%, #fff)`;
 }
 
-/** Lo que muestran los mandos sin ninguno aplicado: una presión normal. */
-const START = { control: { kind: 'pcwp', mmHg: 12 }, phenotype: 'hfpef', rapMmHg: 6 } as const;
+/** Lo que muestran los mandos sin ninguno aplicado: una presión y un agua normales. */
+const START = { pressure: 12, water: 7.4, phenotype: 'hfpef', rap: 6 } as const;
+
+export interface TeacherOptions {
+  exam: Exam;
+  frozen: () => boolean;
+  /** La GPU no está: sin imagen no hay nada que medir. */
+  lost: () => boolean;
+  /** Tras cambiar el agua o el protocolo se vuelven a pintar el examen y este cajón; con texto, lo que dice la tarjeta. */
+  changed: (message: string) => void;
+  back: () => void;
+  exportData: () => void;
+}
 
 export class HeartFailureControls {
-  private kind: ControlKind = START.control.kind;
-  private value: number = START.control.mmHg;
+  readonly sheet: Sheet;
+  private kind: Control = 'pressure';
+  private readonly value: Record<Control, number> = { pressure: START.pressure, water: START.water };
   private phenotype: Phenotype = START.phenotype;
-  private rap: number = START.rapMmHg;
-  private readonly synced: Array<() => void> = [];
-  private readonly status: HTMLElement;
-  private readonly mapHost: HTMLElement;
-  private readonly totals: HTMLElement;
-  private readonly flags: HTMLUListElement;
-  private readonly hint: HTMLElement;
-  private readonly valueSlider: { sync(): void };
+  private rap: number = START.rap;
+  private readonly controls = new ControlSet();
+  private readonly exam: Exam;
+  private readonly status = el('p', 'callout figures');
+  private readonly hint = el('p', 'hint');
+  private readonly map = el('div', 'map');
+  private readonly totals = el('table', 'totals');
+  private readonly flags = el('ul', 'flags');
+  private readonly truth: HTMLButtonElement;
+  private readonly data: HTMLButtonElement;
 
-  constructor(
-    body: HTMLElement,
-    private readonly exam: Exam,
-    private readonly frozen: () => boolean,
-    /** Tras cambiar el agua, el protocolo o las medidas: el panel del alumno se vuelve a pintar. */
-    /** Algo cambió; con texto, lo que el examen dice en lugar del último resultado. */
-    private readonly changed: (message?: string) => void,
-  ) {
-    if (!document.getElementById('hf-style')) {
-      const st = document.createElement('style');
-      st.id = 'hf-style';
-      st.textContent = CSS;
-      document.head.appendChild(st);
-    }
-    body.classList.add('hf-body');
-
-    // — mando —
-    const h1 = document.createElement('h3');
-    h1.textContent = 'Mando hemodinámico';
-    body.appendChild(h1);
-    this.select(
-      body,
-      'Variable de mando',
-      (Object.keys(CONTROL_LABEL) as ControlKind[]).map((k) => [k, CONTROL_LABEL[k]]),
-      () => this.kind,
-      (k) => {
-        this.kind = k;
-        this.value = k === 'evlwi' ? 7.4 : 12;
-        this.valueSlider.sync();
-      },
+  constructor(private readonly options: TeacherOptions) {
+    this.exam = options.exam;
+    this.sheet = new Sheet({ id: 'teacher', title: 'Docente', place: 'side', back: { label: 'Volver a Ajustes', go: options.back } });
+    const { body } = this.sheet;
+    body.append(
+      el('p', 'hint', 'Para quien enseña: cambia al paciente y enseña lo que mide el modelo. Puede adelantar la respuesta de un caso.'),
     );
-    this.valueSlider = slider(
-      body,
-      {
-        label: 'Valor',
+    this.filling(this.group('Llenado y agua del pulmón'));
+    const protocol = this.group('Protocolo');
+    this.protocol(protocol);
+    this.truth = button(protocol, 'Medir la verdad del modelo', () => this.measureTruth());
+    this.hint.setAttribute('role', 'status');
+    protocol.append(this.hint, this.map, this.totals, this.flags);
+    const data = this.group('Datos');
+    this.data = button(data, 'Datos del cuadro congelado (JSON)', options.exportData);
+    this.data.id = 'review-json';
+    data.append(el('p', 'hint', 'Congela la imagen para guardar los de ese cuadro.'));
+  }
+
+  private group(title: string): HTMLElement {
+    const g = el('fieldset', 'group');
+    g.append(el('legend', '', title));
+    this.sheet.body.append(g);
+    return g;
+  }
+
+  private filling(g: HTMLElement): void {
+    const { controls } = this;
+    controls.track(
+      segmented<Control>(
+        g,
+        'Variable de mando',
+        [
+          ['pressure', 'Presión de llenado'],
+          ['water', 'Agua del pulmón'],
+        ],
+        () => this.kind,
+        (k) => {
+          this.kind = k;
+          this.syncKind();
+        },
+      ),
+    );
+    const pressure = el('div');
+    const water = el('div');
+    pressure.dataset.kind = 'pressure';
+    water.dataset.kind = 'water';
+    g.append(pressure, water);
+    controls.track(
+      slider(pressure, {
+        label: 'PCWP',
         min: 0,
-        max: () => (this.kind === 'evlwi' ? 30 : 40),
+        max: 40,
         step: 0.5,
-        get: () => this.value,
-        set: (v) => (this.value = v),
-        format: (v) => `${v.toFixed(1).replace('.', ',')} ${this.kind === 'evlwi' ? 'mL/kg' : 'mmHg'}`,
-      },
-      () => undefined,
+        get: () => this.value.pressure,
+        set: (v) => (this.value.pressure = v),
+        format: (v) => `${formatNumber(v, v % 1 ? 1 : 0)} mmHg`,
+      }),
     );
-    this.select(
-      body,
-      'Fenotipo',
-      (Object.keys(PHENOTYPE_LABEL) as Phenotype[]).map((k) => [k, PHENOTYPE_LABEL[k]]),
-      () => this.phenotype,
-      (p) => (this.phenotype = p),
+    controls.track(
+      slider(water, {
+        label: 'EVLWI',
+        min: 0,
+        max: 30,
+        step: 0.5,
+        get: () => this.value.water,
+        set: (v) => (this.value.water = v),
+        format: (v) => `${formatNumber(v, 1)} mL/kg`,
+      }),
     );
-    const rapSlider = slider(
-      body,
-      { label: 'PAD', min: 0, max: 25, step: 1, get: () => this.rap, set: (v) => (this.rap = v), format: (v) => `${v} mmHg` },
-      () => undefined,
+    controls.track(
+      slider(g, { label: 'PAD', min: 0, max: 25, step: 1, get: () => this.rap, set: (v) => (this.rap = v), format: (v) => `${v} mmHg` }),
     );
-    this.synced.push(
-      () => this.valueSlider.sync(),
-      () => rapSlider.sync(),
+    controls.track(
+      segmented<Phenotype>(
+        g,
+        'Fenotipo',
+        (Object.keys(PHENOTYPE_LABEL) as Phenotype[]).map((k) => [k, PHENOTYPE_LABEL[k]] as const),
+        () => this.phenotype,
+        (p) => (this.phenotype = p),
+      ),
     );
-    const warn = document.createElement('div');
-    warn.className = 'hf-warn';
-    warn.textContent =
-      'PAI, PD2VI y PCWP se tratan como una sola presión de llenado izquierda (supuesto del modelo). Las líneas B no cambian en ' +
-      'el instante en que se mueve la presión: el agua sigue su cinética.';
-    body.appendChild(warn);
-    const water = (act: () => void) => () => {
+    const changing = (act: () => void) => () => {
       const measured = this.exam.student.size > 0;
       act();
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();
-      this.hint.textContent = '';
-      this.changed(measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '');
+      setText(this.hint, '');
+      this.options.changed(measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '');
     };
-    const r1 = row(body);
     const apply = (equilibrate: boolean) =>
-      water(() => this.exam.water.setInput({ control: this.control(), phenotype: this.phenotype, rapMmHg: this.rap }, equilibrate));
-    button(r1, 'Aplicar', apply(false));
-    button(r1, 'Aplicar en equilibrio', apply(true));
-    const r2 = row(body);
+      changing(() => this.exam.water.setInput({ control: this.control(), phenotype: this.phenotype, rapMmHg: this.rap }, equilibrate));
+    const actions = el('div', 'pair');
+    g.append(actions);
+    button(actions, 'Aplicar', apply(false)).title = 'El agua cambia con su propia cinética';
+    button(actions, 'Aplicar en equilibrio', apply(true)).title = 'El agua salta a su valor final';
+    this.status.setAttribute('aria-live', 'off');
+    g.append(this.status);
+    const time = el('div', 'pair three-up');
+    g.append(time);
     button(
-      r2,
-      'Esperar 10 min',
-      water(() => this.exam.water.wait(10)),
-    );
+      time,
+      '+10 min',
+      changing(() => this.exam.water.wait(10)),
+    ).setAttribute('aria-label', 'Esperar 10 min');
     button(
-      r2,
-      'Esperar 1 h',
-      water(() => this.exam.water.wait(60)),
-    );
+      time,
+      '+1 h',
+      changing(() => this.exam.water.wait(60)),
+    ).setAttribute('aria-label', 'Esperar 1 h');
     button(
-      r2,
-      'Pulmón normal',
-      water(() => this.exam.water.reset()),
+      time,
+      'Agua normal',
+      changing(() => this.exam.water.reset()),
     );
-    this.status = note(body);
-    this.status.classList.add('hf-status');
-
-    // — protocolo —
-    const h2 = document.createElement('h3');
-    h2.textContent = 'Protocolo';
-    body.appendChild(h2);
-    this.select(
-      body,
-      'Protocolo',
-      PROTOCOLS.map((p) => [p.id, p.label]),
-      () => this.exam.protocol.id,
-      (id: ProtocolId) => {
-        this.exam.setProtocol(id);
-        this.changed('');
-      },
+    g.append(
+      el('p', 'hint', 'El modelo trata PCWP, PAI y PD2VI como una sola presión. Las líneas B siguen al agua, no a la presión del momento.'),
     );
-    this.hint = note(body);
-    button(row(body), 'Verdad del modelo', () => this.measureTruth());
-    this.mapHost = document.createElement('div');
-    body.appendChild(this.mapHost);
-    this.totals = document.createElement('div');
-    this.totals.className = 'hf-totals';
-    body.appendChild(this.totals);
-    this.flags = document.createElement('ul');
-    this.flags.className = 'hf-flags';
-    body.appendChild(this.flags);
-    const conv = document.createElement('div');
-    conv.className = 'hf-warn';
-    conv.textContent =
-      'Cada cifra sale del detector de líneas B sobre la imagen. La conversión entre protocolos es una predicción del modelo: no ' +
-      'hay una conversión validada entre 4, 8 y 28 zonas.';
-    body.appendChild(conv);
+    this.syncKind();
   }
 
-  private select<T extends string>(
-    parent: HTMLElement,
-    label: string,
-    options: Array<[T, string]>,
-    get: () => T,
-    set: (v: T) => void,
-  ): HTMLSelectElement {
-    const wrap = document.createElement('label');
-    wrap.className = 'control';
-    wrap.textContent = label;
-    const s = document.createElement('select');
-    for (const [v, t] of options) {
-      const o = document.createElement('option');
-      o.value = v;
-      o.textContent = t;
-      s.appendChild(o);
-    }
-    s.value = get();
-    this.synced.push(() => (s.value = get()));
-    s.addEventListener('change', () => set(s.value as T));
-    wrap.appendChild(s);
-    parent.appendChild(wrap);
-    return s;
+  private syncKind(): void {
+    for (const e of this.sheet.body.querySelectorAll<HTMLElement>('[data-kind]')) e.hidden = e.dataset.kind !== this.kind;
+  }
+
+  private protocol(g: HTMLElement): void {
+    const field = el('div', 'field');
+    const label = el('label', '', 'Zonas que se miden');
+    const select = el('select');
+    select.id = controlId('protocolo');
+    label.htmlFor = select.id;
+    for (const p of PROTOCOLS) select.add(new Option(p.label, p.id));
+    select.addEventListener('change', () => {
+      this.exam.setProtocol(PROTOCOLS.find((p) => p.id === select.value)!.id);
+      setText(this.hint, '');
+      this.options.changed('');
+    });
+    field.append(label, select);
+    g.append(field);
+    this.controls.track({ sync: () => (select.value = this.exam.protocol.id) });
   }
 
   private control(): FillingControl {
-    return this.kind === 'evlwi' ? { kind: 'evlwi', mlKg: this.value } : { kind: this.kind, mmHg: this.value };
+    return this.kind === 'water' ? { kind: 'evlwi', mlKg: this.value.water } : { kind: 'pcwp', mmHg: this.value.pressure };
   }
 
   private measureTruth(): void {
-    if (this.frozen()) {
-      this.hint.textContent = 'La imagen está congelada: reanúdala para medir.';
-      return;
-    }
-    this.hint.textContent = 'Midiendo cada sitio en su pose ideal…';
+    if (this.options.lost()) return setText(this.hint, NO_IMAGE);
+    if (this.options.frozen()) return setText(this.hint, 'La imagen está congelada: reanúdala para medir.');
+    this.truth.setAttribute('aria-busy', 'true');
+    setText(this.hint, 'Midiendo cada sitio en su pose ideal…');
     window.setTimeout(() => {
-      this.exam.measureTruth();
-      this.hint.textContent = 'Verdad del modelo: la misma física y el mismo detector en la pose ideal de cada sitio.';
-      this.changed();
-    }, 20);
+      try {
+        this.exam.measureTruth();
+        setText(this.hint, 'La misma física y el mismo detector, en la pose ideal de cada sitio.');
+      } catch (e) {
+        errorLog.report('ui', e);
+        setText(this.hint, `No se pudo medir: ${errorMessage(e)}`);
+      } finally {
+        this.truth.removeAttribute('aria-busy');
+      }
+      this.render();
+    }, 30);
   }
 
   /** El mando muestra lo que el caso trae puesto; sin él, los valores de partida. */
   showInput(): void {
-    const input = this.exam.water.input ?? START;
-    this.kind = input.control.kind;
-    this.value = input.control.kind === 'evlwi' ? input.control.mlKg : input.control.mmHg;
-    this.phenotype = input.phenotype;
-    this.rap = input.rapMmHg;
-    for (const s of this.synced) s();
+    const { input } = this.exam.water;
+    this.kind = input?.control.kind === 'evlwi' ? 'water' : 'pressure';
+    this.value.water = input?.control.kind === 'evlwi' ? input.control.mlKg : START.water;
+    this.value.pressure = input && input.control.kind !== 'evlwi' ? input.control.mmHg : START.pressure;
+    this.phenotype = input?.phenotype ?? START.phenotype;
+    this.rap = input?.rapMmHg ?? START.rap;
+    this.controls.sync();
+    this.syncKind();
   }
 
-  renderStatus(): void {
+  /** Cada segundo, con el agua en marcha. */
+  tick(): void {
+    if (!this.sheet.isOpen) return;
+    this.data.disabled = !this.options.frozen();
     const { water } = this.exam;
     const e = water.evlwi();
-    this.status.textContent = water.input
-      ? `EVLWI ${e.now.toFixed(1).replace('.', ',')} mL/kg (equilibrio ${e.steady.toFixed(1).replace('.', ',')}) · ` +
-        `${water.minutesSinceChange.toFixed(0)} min desde el cambio`
-      : 'Pulmón normal (sin mando aplicado)';
+    const ml = water.effusionMl();
+    const lines = water.input
+      ? [
+          `EVLWI ${formatNumber(e.now, 1)} mL/kg · ${formatNumber(water.minutesSinceChange, 0)} min desde el cambio`,
+          `En equilibrio, ${water.targetPosition === 'sitting' ? 'sentado' : 'acostado'}: ${formatNumber(e.steady, 1)} mL/kg`,
+        ]
+      : ['Agua del pulmón normal, sin mando aplicado'];
+    if (ml && ml.rightMl + ml.leftMl >= 1)
+      lines.push(`Derrame: derecho ${formatNumber(ml.rightMl, 0)} mL, izquierdo ${formatNumber(ml.leftMl, 0)} mL`);
+    setText(this.status, lines.join('\n'));
   }
 
   render(): void {
-    this.renderStatus();
+    this.tick();
+    if (!this.sheet.isOpen) return;
+    this.controls.sync();
     const p = this.exam.protocol;
-    const studentR = this.exam.result();
-    const truthR = this.exam.truthResult();
-    this.mapHost.replaceChildren(this.map(protocolSites(p)));
+    const student = this.exam.result();
+    const truth = this.exam.truthResult();
+    this.map.replaceChildren(this.drawMap(protocolSites(p)));
     this.totals.replaceChildren();
-    for (const [a, b, c] of [
-      ['', 'Medido (alumno)', 'Modelo (pose ideal)'],
-      ['Total', formatTotal(p, studentR), formatTotal(p, truthR)],
+    const failing = isHeartFailure(this.exam.water.input);
+    // las bandas gradúan la congestión: sin ella, solo la suma
+    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r);
+    const rows = [
+      ['', 'Medido', 'Modelo'],
+      ['Total', total(student), total(truth)],
       ...(showsSideCounts(p)
         ? [
             [
-              'Zonas + der./izq.',
-              `${studentR.positive.right} / ${studentR.positive.left}`,
-              truthR ? `${truthR.positive.right} / ${truthR.positive.left}` : '—',
+              'Zonas + (der./izq.)',
+              `${student.positive.right} / ${student.positive.left}`,
+              truth ? `${truth.positive.right} / ${truth.positive.left}` : '—',
             ],
           ]
         : []),
-    ]) {
-      for (const [i, t] of [a, b, c].entries()) {
-        const d = document.createElement('div');
-        d.textContent = t;
-        if (a === '' || i === 0) d.className = 'hf-head';
-        this.totals.appendChild(d);
-      }
+    ];
+    for (const [i, cells] of rows.entries()) {
+      const row = el('tr');
+      row.append(...cells.map((t, j) => el(i === 0 || j === 0 ? 'th' : 'td', '', t)));
+      this.totals.append(row);
     }
-    this.flags.replaceChildren();
-    const flagged = new Set([...studentR.flags.map((f) => `Alumno: ${f}`), ...(truthR?.flags ?? []).map((f) => `Modelo: ${f}`)]);
-    for (const f of flagged) {
-      const li = document.createElement('li');
-      const src = p.flags.find((x) => f.endsWith(x.label))?.source;
-      li.textContent = src ? `${f} [${src}]` : f;
-      this.flags.appendChild(li);
-    }
-    const li = document.createElement('li');
-    li.textContent = `${p.description} Fuentes: ${p.sources.join(', ')}.`;
-    this.flags.appendChild(li);
+    const results = [['Medido', student] as const, ['Modelo', truth] as const];
+    this.flags.replaceChildren(
+      ...protocolNotes(p, results, failing).map((t) => el('li', '', t)),
+      el('li', '', `${p.description} Fuentes: ${p.sources.join(', ')}.`),
+      el('li', '', 'No hay una conversión validada entre los protocolos de 4, 8 y 28 zonas.'),
+    );
   }
 
-  /** El mapa del protocolo: cada lado con sus líneas (columnas) y espacios intercostales (filas); en cada sitio, alumno | modelo. */
-  private map(sites: Site[]): SVGSVGElement {
+  /** El mapa del protocolo: cada lado con sus líneas (columnas) y espacios intercostales (filas); en cada sitio, medido | modelo. */
+  private drawMap(sites: Site[]): SVGSVGElement {
     const p = this.exam.protocol;
     const NS = 'http://www.w3.org/2000/svg';
     const icsList = [...new Set(sites.map((s) => s.ics))].sort((a, b) => a - b);
@@ -337,7 +370,7 @@ export class HeartFailureControls {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', 'hf-map');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', `Mapa del protocolo ${p.label}: líneas B por sitio, alumno y modelo`);
+    svg.setAttribute('aria-label', `Mapa del protocolo ${p.label}: líneas B por sitio, a la izquierda lo medido y a la derecha el modelo`);
     const text = (x: number, y: number, t: string, cls?: string) => {
       const e = document.createElementNS(NS, 'text');
       e.setAttribute('x', String(x));

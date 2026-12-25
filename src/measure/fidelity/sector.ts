@@ -450,11 +450,25 @@ export interface StackStats {
 /**
  * `detectSector` sobre la media y la σ temporal ya calculadas de la pila. Si con la máscara temporal los bordes salen cruzados (el
  * izquierdo a la derecha del ápice: ningún abanico que se abre hacia abajo es así), la imagen casi no se movió en la pila (el giro
- * de la respiración) y la máscara dejó solo unos trozos: se repite sobre lo encendido.
+ * de la respiración) y la máscara dejó solo unos trozos: se repite sobre lo encendido. Lo mismo si un borde se apoya en menos de
+ * `EDGE_MIN_ROWS` de las filas: no es un borde sino unos píxeles sueltos (en el PLAPS, 3 de 301 filas ponían el ápice a 59 px);
+ * ahí se queda la máscara que mejor apoya su peor borde (bajo una sombra costal lo encendido tampoco lo ve, y nada cambia).
  */
 export function detectSectorFromStats(stats: StackStats, scale: GreyScale = GREY_8BIT): SectorDetection {
   const first = detectWithMask(stats, scale, true);
-  return first.maskSource === 'temporal' && crossedEdges(first.geometry) ? detectWithMask(stats, scale, false) : first;
+  if (first.maskSource !== 'temporal') return first;
+  if (crossedEdges(first.geometry)) return detectWithMask(stats, scale, false);
+  const support = worstEdge(first);
+  if (support >= EDGE_MIN_ROWS) return first;
+  const lit = detectWithMask(stats, scale, false);
+  return worstEdge(lit) > support ? lit : first;
+}
+
+/** Fracción de las filas con imagen por debajo de la cual un borde del sector no se da por visto. */
+const EDGE_MIN_ROWS = 0.05;
+/** La fracción de filas que apoyan el peor borde; un lado que es el recorte del cuadro (sin filas) no cuenta. */
+function worstEdge({ edgeInliers: e }: SectorDetection): number {
+  return Math.min(...[e.left, e.right].filter((n) => n > 0)) / e.rows;
 }
 
 const crossedEdges = (g: SectorGeometry): boolean => g.kind !== 'linear' && g.thetaLeft >= g.thetaRight;
@@ -601,7 +615,13 @@ function detectWithMask(stats: StackStats, scale: GreyScale, allowTemporal: bool
   // a 0,3), y pierde cuando es corto y llano frente a unos bordes largos (σ 0,2–0,3 frente a 4–5). Con el arco, la piel es su
   // radio: el ápice y la piel salen del mismo ajuste
   if (both) {
-    const arc = skinArcCenterY(skinSupport, W, H, apexX, apexY, thetaL, thetaR);
+    let arc = skinArcCenterY(skinSupport, W, H, apexX, apexY, thetaL, thetaR);
+    if (arc !== null) {
+      // otra vez, alrededor de su propio centro (decisión 73): qué columnas entran en el arco lo decidía el ápice de los bordes, que con
+      // el pulmón quieto (la pausa espiratoria: menos filas que varían) se mueve 2–3 px y corría la piel 0,09 px en una pila de cada 24
+      const t = Math.atan(slopeThroughApex(apexX, arc.y, { ys: ysL, xs: xl, line: left }, { ys: ysR, xs: xr, line: right }));
+      arc = skinArcCenterY(skinSupport, W, H, apexX, arc.y, -t, t) ?? arc;
+    }
     const edgeSigma = edgeApexSigma(apexY, { ys: ysL, xs: xl, line: left }, { ys: ysR, xs: xr, line: right });
     if (arc !== null && (arc.sigma < edgeSigma || arc.sigma < ARC_PREFERRED_SIGMA_PX)) {
       apexY = arc.y;

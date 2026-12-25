@@ -8,6 +8,7 @@ import {
   interfaceShellEquivalence,
   capsuleEquivalence,
   pleuraEquivalence,
+  type LineError,
   ribEndsEquivalence,
   volumeEquivalence,
   type EquivalencePoseReport,
@@ -25,7 +26,15 @@ import { TISSUES, Tissue } from '../anatomy/tissues';
 import type { Vec3 } from '../core/vec3';
 import type { AnatomyScene } from '../anatomy/scene';
 import { FRAME_PASSES, type PassId } from '../ultrasound/passGraph';
-import { MIRROR_BISECTION_STEPS, boneRunAlongLine, lineHits, pleuraCrossingLine, rayAttenuationDb } from '../ultrasound/transmission';
+import {
+  MIRROR_BISECTION_STEPS,
+  boneRunAlongLine,
+  curtainSegment,
+  lineHits,
+  pleuraCrossingLine,
+  rayAttenuationDb,
+  transmissionHitsLine,
+} from '../ultrasound/transmission';
 import { pleuraCapMm } from '../ultrasound/pleura';
 import { APERTURE_TAPS, boneCoherence, type ApertureGeometry } from '../ultrasound/aperture';
 import { lateralSigmaMm } from '../ultrasound/beamModel';
@@ -53,9 +62,23 @@ import {
 } from './lungPulseBench';
 import type { RenderMeasureOptions, Simulator } from './simulator';
 import { bLineEquivalence, setLungGas, type BLineEquivalence } from './bLineBench';
+import {
+  frameRepeat,
+  hitsQuery,
+  pleuraPose,
+  setLungLesions,
+  surfaceEquivalence,
+  surfaceSeries,
+  tissueLevel,
+  type FrameRepeat,
+  type SurfaceEquivalence,
+  type TissueLevel,
+  type TissueLevelOptions,
+} from './lesionBench';
+import type { LungLesions } from '../physiology/lungLesions';
 import { bLineClip, type BLineClip } from './bLineClip';
 import { HeartFailureModel, measureProtocol } from './heartFailure';
-import { protocolById, type ProtocolId } from '../lus/protocols';
+import { protocolById, siteKey, type ProtocolId } from '../lus/protocols';
 import { DEFAULT_CALIBRATION, type HemodynamicCalibration, type HemodynamicInput } from '../physiology/hemodynamics';
 import { heartBeatEquivalence, type HeartBeatEquivalenceReport } from './heartBeatEquivalence';
 import { softwareGl } from './simulator';
@@ -89,7 +112,7 @@ export interface TestHooks {
   /** Las cápsulas del hígado y del bazo, TS ↔ GLSL: cara, distancia y normal en las bases (lus-sim, decisión 37). */
   capsules: () => CapsuleReport;
   /** La pleura parietal de A0 frente a su gemelo de TS, línea a línea, en los puntos de partida. */
-  pleuraEquivalence: () => PleuraEquivalenceReport;
+  pleuraEquivalence: (error?: LineError) => PleuraEquivalenceReport;
   /** Equivalencia TS ↔ GLSL en nubes alrededor de los extremos de las 24 costillas (tejido, cara y su normal). */
   ribEnds: () => RibEndsReport;
   /**
@@ -143,6 +166,18 @@ export interface TestHooks {
    * (`{ top, bottom }`) o la normal (null).
    */
   setLungGas: (gas: number | null | { top: number; bottom: number }) => void;
+  /** Consolidaciones, derrame y fibrosis del paciente (`physiology/lungLesions.ts`; null, ninguna) y su postura. */
+  setLungLesions: (lesions: LungLesions | null, position?: 'supine' | 'sitting') => void;
+  /** Lleva la sonda sobre el punto (u, z) del mapa pleural (mm): el de las lesiones y la aireación; `yaw` 0, longitudinal. */
+  goToPleura: (u: number, z: number, yaw?: number) => void;
+  /** El mismo cuadro dibujado varias veces: cuántas muestras cambian (tiene que ser 0). */
+  frameRepeat: (opts: { compound: boolean; times?: number }) => FrameRepeat;
+  /** Nivel mediano (dB) de la envolvente en un tejido entre dos profundidades (mirada 0). */
+  tissueLevel: (opts: TissueLevelOptions) => TissueLevel;
+  /** Lo que asoma la primera línea A bajo cada tipo de superficie del aire (mirada 0). */
+  surfaceSeries: () => ReturnType<typeof surfaceSeries>;
+  /** Gemelo TS ↔ GLSL de la superficie del aire de cada línea (A0) en la pose y con las lesiones actuales (`lesionBench.ts`). */
+  surfaceEquivalence: (error?: LineError) => SurfaceEquivalence;
   /** Gemelo TS ↔ GLSL de las trampas de las líneas B en la pleura de las líneas de la pose actual (`bLineBench.ts`). */
   bLineEquivalence: () => BLineEquivalence;
   /** Un clip en la pose (o la actual) medido con el detector de líneas B, en la mirada 0. */
@@ -165,7 +200,8 @@ export interface TestHooks {
     positive: { right: number; left: number };
     band: string | null;
     flags: string[];
-    sites: Array<[string, number, boolean]>;
+    /** Clave del sitio, líneas B, si confluyen y qué parte de la pleura ocupan (lo que separa el grado 1 del 2). */
+    sites: Array<[string, number, boolean, number]>;
   };
   /**
    * Caras de la pared y de las costillas (decisión 62): la cara, la normal y la norma del gradiente de la GPU
@@ -190,7 +226,7 @@ export interface TestHooks {
    * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea espiratoria y con la profundidad `depthMm`, el nivel
    * mostrado delante del gas, en su sombra, en su primera reverberación y en el valle (`gasBench.ts`), con el gas de cada línea
    * de la anatomía de TS (el primero que encuentra, antes de cualquier pulmón). `noGas`: la mutación, con la luz del estómago
-   * llena de líquido (el nivel del gas por encima de todo) y las mismas ventanas. Sin `pose`, la del espacio de Traube de la
+   * sin gas, pared plegada (el nivel del gas por encima de todo) y las mismas ventanas. Sin `pose`, la del espacio de Traube de la
    * equivalencia (`coveragePoses`, la LMC izquierda en el EIC7).
    */
   stomachGas: (opts: { pose?: ProbePose; depthMm: number; noGas?: boolean }) => GasStats;
@@ -253,6 +289,12 @@ export interface TestHooks {
    * mirada 0 lanza; devuelve si lanzó, el mensaje y la mirada del último cuadro.
    */
   envelopeGuard: (opts: { startPoint: MeasurementViewId }) => { threw: boolean; message: string; look: number };
+  /**
+   * Para la imagen en vivo (`true`) o la reanuda (decisión 75): el bucle sigue con la interfaz, el HUD y el tórax, pero no forma cuadros ni
+   * avanza el reloj, que solo mueven los demás ganchos; dibuja uno, eso sí, cuando cambia el tamaño del lienzo o el paciente. Para lo que se
+   * comprueba sin la imagen viva: con SwiftShader cada cuadro tarda de 2 a 4 s.
+   */
+  holdImage: (on: boolean) => void;
   /** El simulador vivo. */
   sim: () => Simulator;
   /**
@@ -353,7 +395,11 @@ export const A_LINE_BACKGROUND_MM = 4;
 /** Prominencia mínima (dB sobre la mediana del fondo) de un pico para contar como línea A. */
 export const A_LINE_MIN_PROMINENCE_DB = 6;
 
-export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: EquipmentCommand) => void): TestHooks {
+export function createTestHooks(
+  getSim: () => Simulator,
+  dispatch: (cmd: EquipmentCommand) => void,
+  holdImage: (on: boolean) => void = () => undefined,
+): TestHooks {
   let hf: HeartFailureModel | undefined;
   const hooks: TestHooks = {
     equivalenceSweep: (opts) => {
@@ -364,7 +410,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
     interfaceShell: () => interfaceShellEquivalence(getSim()),
     capsules: () => capsuleEquivalence(getSim()),
     ribEnds: () => ribEndsEquivalence(getSim()),
-    pleuraEquivalence: () => withCompound(getSim(), dispatch, false, () => pleuraEquivalence(getSim())),
+    pleuraEquivalence: (error) => withCompound(getSim(), dispatch, false, () => pleuraEquivalence(getSim(), error)),
     mirror: (opts) => {
       const sim = getSim();
       const pattern = sim.patient.respiratoryPattern;
@@ -391,7 +437,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
               if (sim.anatomy.classifyWorld(pointOnLine(sim.frame, t, theta, r), sim.sample).tissue === Tissue.Vertebra) return r;
             return -1;
           });
-          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, vertebra, depthMm, level) };
+          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level) };
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;
@@ -517,6 +563,15 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
     lungPulse: (opts) => withCompound(getSim(), dispatch, false, () => lungPulseMMode(getSim(), opts)),
     seashore: (opts) => withCompound(getSim(), dispatch, false, () => seashoreMMode(getSim(), opts)),
     setLungGas: (gas) => setLungGas(getSim(), gas),
+    setLungLesions: (lesions, position) => {
+      if (position) getSim().patient.position = position;
+      setLungLesions(getSim(), lesions);
+    },
+    goToPleura: (u, z, yaw) => getSim().setPose(pleuraPose(getSim(), u, z, yaw)),
+    frameRepeat: (opts) => withCompound(getSim(), dispatch, opts.compound, () => frameRepeat(getSim(), opts.compound, opts.times)),
+    tissueLevel: (opts) => withCompound(getSim(), dispatch, false, () => tissueLevel(getSim(), opts)),
+    surfaceSeries: () => withCompound(getSim(), dispatch, false, () => surfaceSeries(getSim())),
+    surfaceEquivalence: (error) => withCompound(getSim(), dispatch, false, () => surfaceEquivalence(getSim(), error)),
     bLineEquivalence: () => withCompound(getSim(), dispatch, false, () => bLineEquivalence(getSim())),
     bLineClip: (opts) => {
       const gain = getSim().bmode.gainDb;
@@ -549,7 +604,12 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
           flags: r.flags,
           sites: m.sites.map(
             (x) =>
-              [`${x.site.side}-${x.site.line}-${x.site.ics}`, x.observation.count, x.observation.confluent] as [string, number, boolean],
+              [siteKey(x.site), x.observation.count, x.observation.confluent, x.observation.coverage ?? 0] as [
+                string,
+                number,
+                boolean,
+                number,
+              ],
           ),
         };
       }),
@@ -617,8 +677,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         // otro en float64: la suma de A2 difiere entonces en un segmento de ahí en adelante. La clasificación
         // ya la comprueba la equivalencia; aquí se compara la suma hasta ese segmento.
         const eps = opts.ambiguityMm ?? 0.02;
-        const classifyAt = (theta: number, r: number): Tissue =>
-          sim.anatomy.classifyWorld(pointOnLine(sim.frame, tr, theta, r), sim.sample).tissue;
+        const q = hitsQuery(sim);
         let lines = 0;
         let samples = 0;
         let maxDiffDb = 0;
@@ -627,12 +686,18 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         for (let u = 0; u < gpu.lines; u += every) {
           if (gpu.mirrorHit[(gpu.samples - 1) * gpu.lines + u] >= 0) continue;
           const theta = -tr.halfSector + (2 * tr.halfSector * (u + 0.5)) / gpu.lines;
+          // hasta el último segmento de la cortina de la línea (el gemelo de A0), lo de detrás de su lámina: la regla de A1
+          const origin = pointOnLine(sim.frame, tr, theta, 0);
+          const end = pointOnLine(sim.frame, tr, theta, 1);
+          const dir: Vec3 = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
+          const curtainLast = transmissionHitsLine(q, origin, dir, depth, gpu.samples).pleura?.curtainLast ?? -1;
           const tissues: Tissue[] = [];
           lines++;
           for (let k = 0; k < gpu.samples; k++) {
             const r = (k + 0.5) * step;
-            const t = classifyAt(theta, r);
-            if (eps > 0 && (classifyAt(theta, r - eps) !== t || classifyAt(theta, r + eps) !== t)) {
+            const at = (x: number): Tissue => curtainSegment(q, pointOnLine(sim.frame, tr, theta, x), k, curtainLast);
+            const t = at(r);
+            if (eps > 0 && (at(r - eps) !== t || at(r + eps) !== t)) {
               truncatedLines++;
               break;
             }
@@ -720,6 +785,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         }
       });
     },
+    holdImage,
     sim: getSim,
     heartBeat: async (layers) => {
       const sim = getSim();

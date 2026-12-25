@@ -20,6 +20,7 @@ import {
   IFACE_SLOPE_REF,
   INTERFACE_ECHO_GLSL,
   curvatureCoherence,
+  elevationalSpread,
   faceProfile,
   facetLobe,
   interfaceAmplitude,
@@ -28,7 +29,14 @@ import {
   reflectionCosine,
   roughnessCoherence,
 } from '../ultrasound/interfaceEcho';
-import { FRAG_AXIAL, FRAG_LATERAL, FRAG_RAWFIELD, LATERAL_PSF_GLSL } from '../ultrasound/shaders/passes.glsl';
+import {
+  FRAG_AXIAL,
+  FRAG_LATERAL,
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_SIDES,
+  FRAG_RAWFIELD,
+  LATERAL_PSF_GLSL,
+} from '../ultrasound/shaders/passes.glsl';
 import { scattererField } from '../ultrasound/speckleField';
 
 /**
@@ -47,8 +55,9 @@ const elevSigma = (r: number) => 1.6 * Math.sqrt(1 + ((r - CONVEX_C35.elevationF
 
 describe('Tabla de caras de interfaz', () => {
   it('Fresnel donde la tabla resuelve la cara y el suelo de colágeno en el resto', () => {
-    expect(interfaceReflectivity(Interface.DuctLumen)).toBeCloseTo(0.0748, 4);
-    expect(interfaceReflectivity(Interface.GallbladderLumen)).toBeCloseTo(0.0748, 4);
+    // decisión 68: la cara del gas del estómago y del colon (en VExUS, este id era la luz biliar, que lus-sim no porta)
+    expect(interfaceReflectivity(Interface.GasLumen)).toBeCloseTo(0.9995, 3);
+    expect(interfaceReflectivity(Interface.PleuralFace)).toBeCloseTo(0.0635, 3);
     expect(interfaceReflectivity(Interface.RenalCapsule)).toBeCloseTo(0.1377, 4);
     expect(interfaceReflectivity(Interface.PerirenalFat)).toBeCloseTo(0.1239, 4);
     expect(interfaceReflectivity(Interface.Pleura)).toBeCloseTo(0.9995, 4);
@@ -67,7 +76,7 @@ describe('Tabla de caras de interfaz', () => {
     expect(ids).toHaveLength(INTERFACE_COUNT);
     expect(Object.keys(INTERFACES)).toHaveLength(INTERFACE_COUNT);
     expect(new Set(Object.values(INTERFACE_GLSL_NAME)).size).toBe(INTERFACE_COUNT);
-    const tubes = [Interface.VeinLumen, Interface.IvcLumen, Interface.PortalLumen, Interface.ArteryLumen, Interface.DuctLumen];
+    const tubes = [Interface.VeinLumen, Interface.IvcLumen, Interface.PortalLumen, Interface.ArteryLumen, Interface.GasLumen];
     for (const i of ids) if (i !== Interface.None) expect(i <= LAST_TUBE_INTERFACE, Interface[i]).toBe(tubes.includes(i));
     for (const i of ids) if (i !== Interface.None) expect(INTERFACES[i].slopeRms, Interface[i]).toBeLessThan(0.5);
   });
@@ -238,8 +247,39 @@ describe('Pleura desde el espejo', () => {
     // (los uniforms van en float32: acuerdo relativo 1e-6)
     const want = interfaceAmplitude(Interface.Pleura) * roughnessCoherence(1, p.roughnessMm, K0) * faceProfile(0, true);
     expect(at(0) / want).toBeCloseTo(1, 6);
-    expect(INTERFACE_ECHO_GLSL).toContain('float pleuraEcho(float delta, vec3 d0, vec3 dR)');
-    expect(INTERFACE_ECHO_GLSL).toContain('interfaceProfileEcho(IF_PLEURA, sqrt(max(0.0, 0.5 * (1.0 - dot(d0, dR)))), 1.0, delta)');
+    expect(INTERFACE_ECHO_GLSL).toContain('float pleuraEcho(float delta, vec3 d0, vec3 dR, float se)');
+    expect(INTERFACE_ECHO_GLSL).toContain(
+      'interfaceProfileEcho(IF_PLEURA, 0.5 * sqrt(nn), w * sqrt(sqrt(1.0 + t * IFACE_INV_AXIAL2)), delta * w)',
+    );
+  });
+
+  // Decisión 68: la cúpula inclinada fuera del plano reparte el eco en la profundidad y conserva su potencia
+  it('el diafragma inclinado fuera del plano es una línea más gruesa, no más brillante; de frente y en el plano no cambia', () => {
+    const se = elevSigma(110);
+    const mirror = (n: number[]) => {
+      const d0 = [0, 0, 1];
+      const c = d0[0] * n[0] + d0[1] * n[1] + d0[2] * n[2];
+      return { d0, dR: d0.map((x, i) => x - 2 * c * n[i]) };
+    };
+    const at = (deg: number, elev: number[]) => {
+      const a = (deg * Math.PI) / 180;
+      const { d0, dR } = mirror([Math.sin(a), 0, -Math.cos(a)]);
+      return elevationalSpread(se, d0, dR, elev);
+    };
+    // de frente, y con la inclinación dentro del plano (la elevación, en y)
+    expect(at(0, [1, 0, 0])).toEqual({ width: 1, gain: 1 });
+    expect(at(35, [0, 1, 0]).width).toBeCloseTo(1, 12);
+    for (const deg of [10, 20, 35]) {
+      const { width, gain } = at(deg, [1, 0, 0]);
+      const t = (se / Math.SQRT2) * Math.tan((deg * Math.PI) / 180);
+      const sigma = IFACE_SIGMA_H_MM / width;
+      expect(sigma).toBeCloseTo(Math.hypot(IFACE_SIGMA_H_MM, t), 9);
+      // tras el pulso: ancho √(σa² + t²) y pico ∝ (área)/ancho; la potencia, pico²·ancho, la de la cara de frente
+      const total = Math.hypot(AXIAL_SIGMA_MM, t);
+      const peak = ((gain / width) * AXIAL_SIGMA_MM) / total;
+      expect(peak ** 2 * total).toBeCloseTo(AXIAL_SIGMA_MM, 9);
+      expect(peak).toBeLessThan(1);
+    }
   });
 });
 
@@ -288,11 +328,12 @@ describe('Uniforms y GLSL del eco de interfaz', () => {
     expect(INTERFACE_ECHO_GLSL).toContain(`#define IFACE_REACH ${IFACE_REACH_MM.toFixed(4)}`);
     // ningún identificador TS suelto en la GLSL
     expect(INTERFACE_ECHO_GLSL.replace(/\/\/.*$/gm, '')).not.toMatch(/\bINTERFACE_COUNT\b|\bIFACE_[A-Z_]+_MM\b/);
-    expect(FRAG_RAWFIELD).toContain(INTERFACE_ECHO_GLSL);
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_RAWFIELD]) expect(src).toContain(INTERFACE_ECHO_GLSL);
     expect(FRAG_RAWFIELD).toContain(LATERAL_PSF_GLSL);
     expect(FRAG_LATERAL).toContain(LATERAL_PSF_GLSL);
-    // la muestra de la imagen (decisión 61: `mediumField`, una vez y fuera de bucles)
-    expect(FRAG_RAWFIELD).toContain('return field + vec2(interfaceEcho(c, m, dir, r, se, w), 0.0);');
+    // la muestra de la imagen (decisión 61), una vez y fuera de bucles: el eco sale de B0 y B1 lo suma al moteado (`medium.ts`)
+    expect(FRAG_MEDIUM_CORE).toContain('return vec4(f0, interfaceEcho(c, m, dir, r, se, w), mediumCode(c, se, withCurtain));');
+    expect(FRAG_MEDIUM_SIDES).toContain('return field + vec2(echo, 0.0);');
     expect(FRAG_RAWFIELD).not.toMatch(/uSpecGain|pow\(cosI, 4\.0\)/);
     // β se midió con estas pasadas C y D: si cambian, hay que re-derivarlo (interfaceTwin.test.ts). El pedestal de
     // lóbulos laterales de la decisión 76 lleva una fase antisimétrica: sobre un reflector continuo sus pares ±k se

@@ -1,8 +1,9 @@
 import { tableGas, seedBits } from '../anatomy/organs/subpleuralTraps';
+import { lungFillAt } from '../anatomy/organs/lungFill';
 import { lungSlideMm } from '../anatomy/organs/lungBorder';
 import { wallArc } from '../anatomy/organs/wall';
 import { cross, normalize, type Vec3 } from '../core/vec3';
-import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, subpleuralQuad, uniformAeration } from '../physiology/lungAeration';
+import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, sparedQuad, subpleuralQuad, uniformAeration } from '../physiology/lungAeration';
 import { pointOnLine } from '../probe/probe';
 import { trapGeometry, trapScan } from '../ultrasound/bLineTraps';
 import { lateralSigmaMm } from '../ultrasound/beamModel';
@@ -70,6 +71,8 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
   const t = scene.torso;
   const caudal = sim.sample.resp.diaphragmCaudalMm;
   const gas = tableGas(scene.subpleural.table);
+  const around = tableGas(scene.subpleural.table, 1);
+  const fill = scene.lungFill.fill;
   const minGas = scene.subpleural.table[SUBPLEURAL_NODES * 4];
   const seedU = seedBits(sim.patient.seed);
   const beam = bmodeBeam(sim.profile, sim.bmode);
@@ -88,7 +91,8 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
     const dir = normalize([p[0] - frame.curvatureCenter[0], p[1] - frame.curvatureCenter[1], p[2] - frame.curvatureCenter[2]]);
     const lat = normalize(cross(elev, dir));
     const u = wallArc(m, t);
-    const z = m[2] + lungSlideMm(scene.lungBorder, m, t, caudal);
+    const slide = lungSlideMm(scene.lungBorder, m, t, caudal);
+    const z = m[2] + slide;
     const uL = wallArc([m[0] + lat[0], m[1] + lat[1], m[2] + lat[2]], t) - u;
     const uE = wallArc([m[0] + elev[0], m[1] + elev[1], m[2] + elev[2]], t) - u;
     const pitch = (tr.curvatureRadius + D) * ((2 * tr.halfSector) / (tr.lines - 1));
@@ -103,7 +107,9 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
       pitch,
       elevSigmaMm(D, tr.elevationFocusMm, sim.bmode.harmonic) * Math.SQRT1_2,
     );
-    const ts = trapScan(g, subpleuralQuad(gas, u, z), minGas, seedU, tauArr[i]);
+    const spared = fill.maxRough > 0 ? lungFillAt(fill, u, z)[3] : 0;
+    const quad = sparedQuad(subpleuralQuad(gas, u, z), subpleuralQuad(around, u, z), spared);
+    const ts = trapScan(g, quad, minGas, seedU, tauArr[i], slide);
     const gTraps = gpu[i * 4 + 3];
     traps += ts.traps;
     if (gTraps !== ts.traps) continue;

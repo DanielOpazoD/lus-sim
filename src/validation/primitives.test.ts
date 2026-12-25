@@ -20,6 +20,7 @@ import {
   type Rib,
   type Tube,
 } from '../anatomy/primitives';
+import { vertebraZ } from '../anatomy/organs/ribcage';
 import { AnatomyScene } from '../anatomy/scene';
 import { defaultPatient } from '../physiology/patientState';
 
@@ -150,11 +151,28 @@ describe('primitivas del tórax', () => {
     expect(sdDiaphragm([d.right.x0, d.right.y0, d.right.apex - 10], d, t)).toBeCloseTo(10, 6);
   });
 
-  it('columna: cuerpo cilíndrico y arco posterior; nada por fuera', () => {
+  it('columna: cuerpo cilíndrico y arco posterior (las láminas y una transversa por nivel); nada por fuera', () => {
     const sp = scene.spine;
+    const y = 0.5 * (sp.archY0 + sp.archY1);
+    // las láminas, continuas en z
+    for (let z = -60; z <= 200; z += 1) expect(sdSpine([sp.laminaHalfWidth - 1, y, z], sp), `z ${z}`).toBeLessThan(0);
+    // la transversa, en su nivel; a media distancia de dos, el hueco: 14 mm en la TAC de Li y cols. (T8/9, 14,2 ± 2,5)
+    const x = 0.5 * (sp.laminaHalfWidth + sp.archHalfWidth);
+    for (let n = 1; n <= 12; n++) {
+      const z = vertebraZ(n);
+      expect(sdSpine([sp.archHalfWidth - 0.5, y, z], sp), `T${n}`).toBeLessThan(0);
+      let gap = 0;
+      for (let q = z - sp.levelMm; q < z; q += 0.05) if (sdSpine([x, y, q], sp) > 0) gap += 0.05;
+      expect(gap, `T${n}`).toBeGreaterThan(14.2 - 2.5);
+      expect(gap, `T${n}`).toBeLessThan(14.2 + 2.5);
+      // la distancia es la euclídea a la cara más cercana
+      expect(sdSpine([sp.archHalfWidth - 1, y, z + sp.transverseHalfHeight + 3], sp)).toBeCloseTo(3, 9);
+      expect(sdSpine([sp.archHalfWidth + 3, y, z + sp.transverseHalfHeight + 4], sp)).toBeCloseTo(5, 9);
+    }
     expect(sdSpine([sp.x0, sp.y0, 0], sp)).toBeCloseTo(-sp.r, 12);
     expect(sdSpine([sp.x0, 0.5 * (sp.archY0 + sp.archY1), 0], sp)).toBeLessThan(0);
-    expect(sdSpine([sp.archHalfWidth + 10, 0.5 * (sp.archY0 + sp.archY1), 0], sp)).toBeCloseTo(10, 12);
+    // en el nivel de una transversa (z = 0 es un disco)
+    expect(sdSpine([sp.archHalfWidth + 10, 0.5 * (sp.archY0 + sp.archY1), sp.levelZ], sp)).toBeCloseTo(10, 12);
   });
 
   it('costilla de VExUS (`sdRib`, sin uso en el tórax desde la decisión 16): negativa en su línea media, hueso en el flanco y cartílago a ±45°; derechas solas', () => {

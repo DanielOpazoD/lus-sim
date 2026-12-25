@@ -15,8 +15,8 @@ import { wallArc } from './wall';
  *
  * Sitio (decisión 43): el de la TC en supino (Mirjalili y cols.; Shen y cols., texto completo): entre las costillas 10.ª y 12.ª,
  * con el eje largo a lo largo de la 11.ª, y dentro de la parrilla, como el bazo normal de Gray (su cara diafragmática, tras las
- * costillas 9.ª–11.ª; su borde posterior, en el borde inferior de la 11.ª): tan adelante como lo deja el reborde costal. Su
- * extremo anterior queda entonces por delante de la línea axilar media, dentro de la distribución de Shen y cols. (26,6 ± 23,3
+ * costillas 9.ª–11.ª; su borde posterior, en el borde inferior de la 11.ª): tan adelante como lo deja el suelo del lecho, las líneas
+ * de la 11.ª y la 12.ª costilla prolongadas por delante de sus puntas libres (`spleenFloorZ`). Su extremo anterior queda entonces por delante de la línea axilar media, dentro de la distribución de Shen y cols. (26,6 ± 23,3
  * mm). Las marcas de superficie de Gray (el eje en la 10.ª costilla, el punto más alto a 4 cm de la línea media en T9, el más bajo
  * en la axilar media en L1) quedan a ≈ 16 cm en el avatar: no caben en un bazo normal, y manda la morfometría.
  *
@@ -94,6 +94,28 @@ export const SPLEEN = defineParameters('anatomy.spleen', {
       'inspiración tranquila; el modelo está en FRC. No construye el bazo: lo pone el reborde costal (`buildSpleen`) y las pruebas ' +
       'comprueban que su extremo anterior cae en el rango',
   },
+  rib11LineAheadOfMidaxillaryMm: {
+    value: 20,
+    unit: 'mm',
+    range: [0, 40],
+    evidence: 'estimado',
+    sources: ['shen-superficie-2016'],
+    note:
+      'Hasta dónde sigue el suelo del lecho del bazo la línea de la 11.ª costilla, prolongada por delante de su punta libre: 20 mm de ' +
+      'piel por delante de la axilar media [SUPUESTO]. Con él, el extremo anterior del bazo queda en el rango de Shen y cols. ' +
+      '(26,6 ± 23,3 mm). Hasta el 24-12-2026 era la punta misma de la costilla, que llegaba hasta ahí; medida, la punta queda por ' +
+      'detrás de la axilar media (`anatomy.ribcage.tip11TowardsMidaxillary`), y al sitio del bazo lo mide la TC, no el largo de la costilla',
+  },
+  rib12LineAheadOfPosteriorAxillaryMm: {
+    value: 14,
+    unit: 'mm',
+    range: [-20, 30],
+    evidence: 'estimado',
+    sources: ['shen-superficie-2016'],
+    note:
+      'Ídem, la línea de la 12.ª: hasta 14 mm de piel por delante de la axilar posterior [SUPUESTO] (la punta medida, a 101 mm de la ' +
+      'línea media, queda detrás). Con los dos, el bazo queda donde lo puso la decisión 43 (el centro, a menos de 0,1 mm)',
+  },
   borderRoundMm: {
     value: 20,
     unit: 'mm',
@@ -162,27 +184,36 @@ export function pointAtArc(u: number, z: number, d: number, t: Torso): Vec3 {
 }
 
 /**
- * El reborde costal izquierdo bajo el arco u (la z de su borde inferior): el de la 10.ª costilla por delante de la punta libre de la
- * 11.ª, entre las puntas de la 11.ª y la 12.ª la línea que las une (el flanco, sin costilla) y detrás, el de la 12.ª.
+ * El suelo del lecho del bazo bajo el arco u: el borde inferior de la 10.ª costilla, después el de la 11.ª y detrás el de la 12.ª, con
+ * estas dos prolongadas por delante de sus puntas libres, paralelas a la costilla de encima (a la distancia que las separa en la
+ * punta), hasta `rib11LineAheadOfMidaxillaryMm` y `rib12LineAheadOfPosteriorAxillaryMm`; entre los dos sitios, la línea que los une.
+ * La TC pone el eje del bazo a lo largo de la 11.ª y su extremo anterior por delante de la axilar media, donde la 11.ª ya ha acabado.
  */
-export function costalMarginZ(cage: RibCage, u: number): number {
-  const rib = (n: number) => cage.ribs.findIndex((r) => r.number === n && r.side === 1);
-  const low = (k: number, at: number) => ribTableZ(cage, k, at) - cage.ribs[k].halfWidth;
-  const [k10, k11, k12] = [rib(10), rib(11), rib(12)];
-  const t11 = cage.ribs[k11].uEnd;
-  const t12 = cage.ribs[k12].uEnd;
-  if (u < t11) return low(k10, u);
-  if (u >= t12) return low(k12, u);
-  const a = low(k11, t11);
-  return a + ((low(k12, t12) - a) * (u - t11)) / (t12 - t11);
+export function spleenFloorZ(cage: RibCage, u: number): number {
+  const P = SPLEEN.params;
+  const k = (n: number) => cage.ribs.findIndex((r) => r.number === n && r.side === 1);
+  const line = (n: number, at: number): number => {
+    const end = cage.ribs[k(n)].uEnd;
+    // la 10.ª acaba en el reborde, por delante del bazo: es la primera que se sigue sin prolongar
+    if (n <= 10 || at >= end) return ribTableZ(cage, k(n), at);
+    return line(n - 1, at) - (line(n - 1, end) - ribTableZ(cage, k(n), end));
+  };
+  const low = (n: number, at: number) => line(n, at) - cage.ribs[k(n)].halfWidth;
+  const f11 = cage.stations.midaxillary - P.rib11LineAheadOfMidaxillaryMm.value;
+  const f12 = cage.stations.posteriorAxillary - P.rib12LineAheadOfPosteriorAxillaryMm.value;
+  if (u < f11) return low(10, u);
+  if (u >= f12) return low(12, u);
+  const a = low(11, f11);
+  return a + ((low(12, f12) - a) * (u - f11)) / (f12 - f11);
 }
 
 /**
- * Lo que la huella del bazo (la elipse de su largo y su ancho en la pared) pasa bajo el reborde costal por delante de la punta de la
- * 12.ª costilla (mm; ≤ 0 si queda dentro de la parrilla). Detrás, su borde posterior baja hasta la 12.ª (la banda de la TC).
+ * Lo que la huella del bazo (la elipse de su largo y su ancho en la pared) pasa bajo el suelo de su lecho (`spleenFloorZ`) por
+ * delante de donde empieza la línea de la 12.ª costilla (mm; ≤ 0 si queda dentro). Detrás, su borde posterior baja hasta la 12.ª (la
+ * banda de la TC).
  */
 export function spleenBelowMarginMm(s: SpleenShape, cage: RibCage): number {
-  const t12 = cage.ribs[cage.ribs.findIndex((r) => r.number === 12 && r.side === 1)].uEnd;
+  const t12 = cage.stations.posteriorAxillary - SPLEEN.params.rib12LineAheadOfPosteriorAxillaryMm.value;
   const [A, B] = s.radii;
   let worst = -Infinity;
   for (let i = 0; i < SPLEEN_OUTLINE_SAMPLES; i++) {
@@ -191,7 +222,7 @@ export function spleenBelowMarginMm(s: SpleenShape, cage: RibCage): number {
     const across = B * Math.sin(th);
     const u = s.u0 + (along * s.cos - across * s.sin) / s.arcScale;
     if (u >= t12) continue;
-    worst = Math.max(worst, costalMarginZ(cage, u) - (s.z0 + along * s.sin + across * s.cos));
+    worst = Math.max(worst, spleenFloorZ(cage, u) - (s.z0 + along * s.sin + across * s.cos));
   }
   return worst;
 }
@@ -202,8 +233,8 @@ export const SPLEEN_SEARCH_BEHIND_MM = 200;
 
 /**
  * Construye el bazo normal (decisión 43): el eje largo con la pendiente de la 11.ª costilla izquierda en su centro y el centro en
- * ella, tan adelante como lo deja el reborde costal (`spleenBelowMarginMm` ≤ 0): el bazo normal no pasa de la parrilla (Gray; la
- * TC, entre la 10.ª y la 12.ª). `wallMm`: el grosor de la pared en el (u, z).
+ * ella, tan adelante como lo deja el suelo de su lecho (`spleenBelowMarginMm` ≤ 0): el bazo normal va entre la 10.ª y la 12.ª (la
+ * TC). `wallMm`: el grosor de la pared en el (u, z).
  */
 export function buildSpleen(
   t: Torso,
@@ -214,7 +245,10 @@ export function buildSpleen(
 ): SpleenShape {
   const P = SPLEEN.params;
   const k = cage.ribs.findIndex((r) => r.number === P.axisRib.value && r.side === 1);
-  const zRib = (u: number) => ribTableZ(cage, k, u);
+  // la línea de la 11.ª y, por delante de su punta libre, su prolongación paralela a la 10.ª (la de `spleenFloorZ`)
+  const end = cage.ribs[k].uEnd;
+  const gap = ribTableZ(cage, k - 1, end) - ribTableZ(cage, k, end);
+  const zRib = (u: number) => (u >= end ? ribTableZ(cage, k, u) : ribTableZ(cage, k - 1, u) - gap);
   const A = 0.5 * P.lengthMm.value;
   const B = 0.5 * P.breadthMm.value;
   const T = P.thicknessMm.value;
@@ -231,15 +265,15 @@ export function buildSpleen(
   // de delante atrás, el primer centro con la huella dentro de la parrilla (lo que pasa del reborde baja al correr el centro atrás)
   const inside = (u0: number) => spleenBelowMarginMm(at(u0), cage) <= 0;
   const start = midaxillaryU - SPLEEN_SEARCH_AHEAD_MM;
-  const end = midaxillaryU + SPLEEN_SEARCH_BEHIND_MM;
+  const last = midaxillaryU + SPLEEN_SEARCH_BEHIND_MM;
   // el punto de partida tiene que pasar del reborde: si no, el bazo podría ir aún más adelante y la búsqueda no lo vería
   if (inside(start))
     throw new Error(`buildSpleen: el bazo ya cabe en la parrilla en el arco ${start.toFixed(1)}; adelanta el punto de partida`);
   let hi = start;
   while (!inside(hi)) {
     hi += 2;
-    if (hi > end)
-      throw new Error(`buildSpleen: ningún centro entre los arcos ${start.toFixed(1)} y ${end.toFixed(1)} deja el bazo en la parrilla`);
+    if (hi > last)
+      throw new Error(`buildSpleen: ningún centro entre los arcos ${start.toFixed(1)} y ${last.toFixed(1)} deja el bazo en la parrilla`);
   }
   let lo = hi - 2;
   for (let i = 0; i < 30; i++) {

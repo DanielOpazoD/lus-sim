@@ -1,5 +1,6 @@
 import { BASELINE_INSTANT } from '../../anatomy/scene';
 import { probeCenterContent, type CenterContent } from '../../app/coverage';
+import type { ZoneOffset } from '../../app/probeLocation';
 import type { Simulator } from '../../app/simulator';
 import { RespiratoryModel, type RespiratorySample } from '../../physiology/respiratory';
 
@@ -23,20 +24,29 @@ export function windowCenter(sim: Pick<Simulator, 'scene' | 'transducer' | 'pati
 }
 
 /**
- * La ventana en palabras (decisión 56): el contacto, lo que hay en el centro del haz y la orientación. Dice cómo está puesta la sonda,
- * no qué se ve: un órgano en el centro queda en «sin pleura en el centro», y reconocerlo es tarea del alumno.
+ * La ventana en palabras (decisión 56): el contacto y lo que hay en el centro del haz; la orientación la da la esfera del giro. Dice cómo está
+ * puesta la sonda, no qué se ve: un órgano en el centro queda en «sin pleura en el centro», y reconocerlo es tarea del alumno.
  */
-export function windowLabel(contact: readonly number[], center: WindowCenter, yaw: number): string {
+export function windowLabel(contact: readonly number[], center: WindowCenter): string {
   const touching = contact.filter((c) => c >= 0.5).length / contact.length;
-  const contactText = touching >= 0.95 ? 'Contacto completo' : touching > 0 ? 'Contacto parcial' : 'Sin contacto';
+  if (touching === 0) return 'Sin contacto';
+  const contactText = touching >= 0.95 ? 'Contacto completo' : 'Contacto parcial';
   const centerText =
     center.content === 'bone'
       ? 'hueso en el centro'
       : center.pleuraMm !== null
         ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ' al inspirar' : ''}`
         : 'sin pleura en el centro';
-  // ángulo del marcador con el eje del cuerpo, de 0 a 90°
-  const deg = Math.abs((Math.atan2(Math.abs(Math.sin(yaw)), Math.abs(Math.cos(yaw))) * 180) / Math.PI);
-  const orientation = deg <= 20 ? 'longitudinal' : deg >= 70 ? 'transversal' : 'oblicua';
-  return `${contactText} · ${touching > 0 ? `${centerText} · ` : ''}${orientation}`;
+  return `${contactText} · ${centerText}`;
+}
+
+/** Cómo llegar a la zona propuesta, en pocas palabras: «5 cm atrás y 1 cm abajo». El camino mayor, primero. */
+export function wayText({ dorsalMm, cranialMm }: ZoneOffset): string {
+  const cm = (mm: number) => (Math.abs(mm) < 10 ? '1 cm' : `${Math.round(Math.abs(mm) / 10)} cm`);
+  const steps: [number, string][] = [
+    [dorsalMm, dorsalMm > 0 ? 'atrás' : 'adelante'],
+    [cranialMm, cranialMm > 0 ? 'arriba' : 'abajo'],
+  ];
+  const parts = steps.filter(([mm]) => Math.abs(mm) >= 3).sort(([a], [b]) => Math.abs(b) - Math.abs(a));
+  return parts.map(([mm, where]) => `${cm(mm)} ${where}`).join(' y ') || 'en el borde';
 }

@@ -1,7 +1,9 @@
 # Propuesta: protocolos de insuficiencia cardiaca guiados por la presión de llenado
 
-**Estado:** propuesta (03-10-2026), a pedido de Daniel; **implementada en parte** por las decisiones 51 (la física de las líneas B y el detector) y 52 (capas 0–3, el paso de la capa 4 al paciente, la regla de los protocolos y la interfaz; ver allí lo calibrado y lo pendiente). No es una decisión: cada paso, al implementarse,
-abre su entrada en `docs/DECISIONS.md`. **Respaldo:** un estudio bibliográfico del 03-10-2026 que vive fuera del repo; aquí
+**Estado:** propuesta (03-10-2026), a pedido de Daniel; **implementada en parte** por las
+decisiones 51 (la física de las líneas B y el detector), 52 (capas 0–3, el paso de la capa 4 al paciente, la regla de los protocolos y la
+interfaz), 63 y 64 (el derrame y su lectura) y 65 (la capa 3 nueva, con las cifras medidas). Falta la variabilidad entre pacientes (capa 6)
+y las metas de §5 que piden cohortes virtuales. No es una decisión: cada paso, al implementarse, abre su entrada en `docs/DECISIONS.md`. **Respaldo:** un estudio bibliográfico del 03-10-2026 que vive fuera del repo; aquí
 solo entran sus conclusiones con las claves de `docs/REFERENCES.md`. Lo que la base ya tenía, más lo que esta propuesta
 le añade (filas 1.2.16–1.2.17 y 1.11.12, metas P-T30–T31 y C-T32), está en `docs/knowledge/clinical.md` (§1.1, §1.8.5,
 §3.3, §3.6, §3.6 bis y §6.8) y en `docs/knowledge/pathophysiology.md` (§1.1, §1.2, §1.11, §1.12, §2 y §3).
@@ -67,7 +69,9 @@ modelo cubre después las variantes de 4 zonas al alta [@platz-alta-2019], 6, 11
 
 **Por qué estos tres.** Los 28 sitios tienen la ecuación frente al agua mejor ajustada y más usada (§4, capa 4; Mayr da otra para 4 sectores, P-T4) y el corte pronóstico más repetido. Las 8 zonas son el esquema de la IC por omisión [@gargani-eacvi-2023], y en ellas se midió la única curva por intervalos de PCWP invasiva [@imanishi-pcwp-2023]; las demás relaciones con la presión son correlaciones o cortes sueltos (`docs/knowledge/pathophysiology.md` 1.2). Los 4 sitios son el protocolo del ecocardiograma de esfuerzo [@scali-se2020-2020], el escenario dinámico donde la presión sube en minutos. Los cortes hemodinámicos del ejercicio [@reddy-hfpef-2019] se midieron en otros 2 puntos y se prueban allí (P-T10, C-T29).
 
-**Reglas comunes.** Una zona con derrame es «no evaluable» (C-T18). La conversión entre protocolos no está publicada: el
+**Reglas comunes.** Una zona con derrame es «no evaluable» (C-T18). Un sitio con consolidación y menos de tres líneas B tampoco se cuenta
+como 0 en los conteos ni como negativo en las zonas positivas: es una regla del simulador, no de una fuente; ninguna de las de la tabla dice
+qué vale una consolidación, y un 0 diría que ese pulmón está seco. Con tres líneas B o más, el sitio vale lo que se contó. La conversión entre protocolos no está publicada: el
 simulador la obtiene por construcción, al aplicar dos reglas al mismo estado por espacio intercostal, y debe rotularla en
 pantalla como **predicción del modelo**, no como dato. Los «4 sitios de estrés» no son las 4 zonas al alta de Platz 2019,
 con otros sitios y otros cortes (`docs/knowledge/clinical.md` §3.6 bis).
@@ -146,14 +150,38 @@ propuesta. Si hiciera falta, la forma completa es la de filtración menos linfa 
 
 ### Capa 3: reparto regional
 
-- **Presión hidrostática local**: `Pc(z) = Pfill + 0,77 mmHg/cm · (z − z_AI)`, con z la profundidad bajo la aurícula
-  izquierda en la dirección de la gravedad **[DERIVADO]** (cálculo físico: densidad de la sangre ≈1,05). En supino, z va de
-  delante atrás; sentado, del vértice a la base. Cada región aplica su propia bisagra (capa 1) y su cinética (capa 2).
-  Como la bisagra publicada es global, el umbral regional se calibra para que la suma reproduzca P-T30: las regiones
-  declives se encienden antes y las no declives después.
-- **Amortiguación** del gradiente **[SUPUESTO]**: aplicado tal cual, exagera el efecto de la postura. Se calibra con dos
-  anclas: un 25 % más de líneas B en supino que sentado [@picano-aguapulmonar-2016] (C-T31), y los ápices que se aclaran
-  antes que las bases, 75 % frente a 38 % a las 24 h [@cortellaro-cinetica-2017] (P-T21).
+La postura entra en **tres términos**, cada uno con su evidencia (decisión 65; antes era solo el gradiente, y con él
+las zonas anteriores se secaban al cabo de unas horas en supino, al revés que en el paciente real):
+
+- **(a) La presión de llenado sube al acostarse** `supinePfillRiseMmHg`: en 118 pacientes con disnea no explicada la PCWP
+  invasiva baja 5 ± 4 mmHg al incorporarse [@santos-ee-2015], y no es universal [@faggiano-postura-1998]. El valor que usa
+  el modelo (0,25 mmHg) es **una calibración muy por debajo** de esa cifra: la cadena convierte 1 mmHg en ≈ 12 líneas de la
+  suma de 8 zonas, unas diez veces lo que miden las series junto a la cama [@frasure-postura-2015], y con los de
+  Santos casi enteros (4 mmHg) todas las zonas saturan (medido con la GPU: 32 sentado → 78 acostado).
+- **(b) Presión hidrostática local** `Pc = Pfill(postura) + 0,77 mmHg/cm · d` **[DERIVADO]** (cálculo físico: densidad de la
+  sangre ≈ 1,05), con d la profundidad bajo la aurícula izquierda **medida en la pleura, no en la piel** (la pared son 2–4 cm
+  que no cuentan) y repartida entre el eje vértice-base y el antero-posterior según la inclinación del tronco: 45° sentado,
+  que es como exploran las cohortes de referencia [@palazzuoli-congestion-2022], y 75° acostado (los 15° de cabecero de
+  [@balik-derrame-2006]). Es la misma vertical que reparte el líquido pleural (`src/physiology/posture.ts`). Del gradiente llega a la presión capilar efectiva la fracción `gravityTransmission` **[SUPUESTO]**,
+  y en el eje antero-posterior bastante menos (`dorsalTransmission`): en la IC acostada el agua de las bases está muy
+  aumentada y la de los vértices casi normal [@schober-supino-1985]. En sanos, el desnivel ventral-dorsal de aireación en supino
+  es grande, 3,5 frente a 1,1 mL de gas por gramo [@appelberg-aireacion-2007]; el modelo lo amortigua por calibración, con el
+  reparto de [@mazzola-zonas-2021]. Así **el eje vértice-base no desaparece al acostarse**. Cada región aplica su propia bisagra
+  (capa 1) y su cinética (capa 2).
+- **(c) Al acostarse se pierde capacidad residual funcional** `supineGasLoss` **[SUPUESTO en la fracción, documentado en el
+  hecho]**: la CRF siempre baja de sentado a supino [@ibanez-crf-1982], en los cardiópatas con crépitos posturales la
+  ventilación basal cae [@yasuda-crepitos-1997] y en la IC aguda bajan todos los volúmenes [@spyratos-volumenes-2011]. Es el
+  término **inmediato**: da el salto de líneas de los primeros minutos, antes de que el agua se reparta.
+
+Se calibró con la GPU y el detector en el paciente 2 (PCWP 26,5, FE reducida, PAD 10), con un clip en el centro de cada zona, como
+lo hacen el alumno y las cohortes: sentado, la suma de 8 zonas cae en el rango de [@palazzuoli-congestion-2022] (32, RIC 27–38); al
+acostarlo sube en minutos y las zonas anteriores no se secan (C-T31, P-T21); al descongestionarlo baja a la mitad en unas 3 h, y el
+derrame, mucho más despacio. **Las cifras medidas están en las tablas de la decisión 65**, y solo allí.
+
+- **El derrame pleural sigue a la congestión** (decisión 65): el volumen de la ficha del caso se escala con el agua de
+  más que pide el mando y se reabsorbe con una τ 3,6 veces la del agua (`effusionTauDownMin`, 1800 min frente a 500, de
+  [@lindner-derrame-2020]). Las líneas B caen aún más deprisa que el agua: bajo el umbral de las trampas ya no hay línea, aunque
+  quede agua. El modelo no crea derrames donde el caso no los puso.
 - **Orden de aparición** **[PUBLICADO, cualitativo]**: el edema cardiogénico avanza de las zonas laterales inferiores a las
   anteriores superiores [@gargani-howido-2014]. Debe salir solo del gradiente, sin regla aparte.
 - **Simetría** derecha–izquierda por omisión **[SUPUESTO]**: no se encontraron datos de asimetría de las líneas B.
@@ -233,6 +261,11 @@ Las metas viven en la base de conocimiento; aquí se listan las que esta propues
   no se usa (`docs/knowledge/pathophysiology.md` §1.13).
 
 ## 7. Cómo se vería en la interfaz
+
+Hecho en el cajón «Docente» de Ajustes (decisiones 52, 58 y 59), con tres diferencias con lo que sigue: el mando es la PCWP o el EVLWI,
+sin una opción aparte para PAI y PD2VI, que el modelo trata como la misma presión; el tiempo avanza a saltos de 10 min o 1 h; y una zona
+con derrame es «no evaluable» en los protocolos de conteo o de zonas positivas, pero en el de 12 zonas puntúa por lo que se lee en ella
+(`hf-effusion-not-scored`). La curva docente y el modo ensayo no están hechos.
 
 - **Panel «Hemodinamia»**: selector de la variable de mando (PAI, PD2VI, PCWP o EVLWI) con su deslizador en mmHg o mL/kg; el
   aviso de que las tres presiones se tratan como una; fenotipo, PAD y postura; y un control del tiempo («esperar 30 min»,

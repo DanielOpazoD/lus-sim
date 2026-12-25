@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { scapulaSd } from '../anatomy/organs/ribcage';
 import { AnatomyScene } from '../anatomy/scene';
-import { thoraxLinePhi } from '../anatomy/thoraxLines';
+import { MAX_RIBS } from '../anatomy/organs/ribcage';
+import { THORAX_LINE_NAMES, thoraxLinePhi } from '../anatomy/thoraxLines';
 import { locateProbe, locationParts, nearestZone, offsetText, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import { START_POINTS } from '../app/startPoints';
 import { PROTOCOLS, protocolById, siteKey } from '../lus/protocols';
 import { SCAN_LIMITS } from '../ui/thorax/geometry';
 import { defaultPatient } from '../physiology/patientState';
+import { ribsAlongLine } from './support/chestView';
 
 /** La ubicación de la sonda (decisión 56): lado, línea, espacio intercostal y zona, leídos de la parrilla del modelo. */
 const scene = new AnatomyScene(defaultPatient());
@@ -24,6 +27,8 @@ describe('Ubicación de la sonda', () => {
       const labels = p.zones.map((z) => {
         const c = zoneCenter(scene, zoneSpan(scene, z));
         expect(zoneAt(scene, p, c)?.id, `${p.id} ${z.label}`).toBe(z.id);
+        // al ir a una zona se ve pulmón, no hueso
+        expect(locateProbe(scene, c), `${p.id} ${z.label}`).toMatchObject({ area: 'thorax', rib: null });
         return `${z.label} · ${locationLabel(locateProbe(scene, c))}`;
       });
       expect(new Set(labels).size, p.id).toBe(p.zones.length);
@@ -109,6 +114,45 @@ describe('Ubicación de la sonda', () => {
       }
   });
 
+  it('bajando por las siete líneas, los dos lados: cada costilla y cada espacio, por su nombre y en orden, y ningún espacio que no exista', () => {
+    const ordinal = (n: number, kind: string) => `${n}.${n === 1 || n === 3 ? 'er' : 'º'} ${kind}`;
+    for (const side of [-1, 1] as const)
+      for (const l of THORAX_LINE_NAMES) {
+        const phi = thoraxLinePhi(l, scene.torso, side);
+        // lo que hay bajo la línea, en la parrilla de la imagen (de arriba abajo), con sus centros
+        const under = ribsAlongLine(scene, phi).filter((c) => c.index < MAX_RIBS);
+        expect(under.length, `${side} ${l}`).toBeGreaterThanOrEqual(6);
+        const label = (z: number) => locationParts(locateProbe(scene, { phi, z })).place;
+        under.forEach((r, i) => {
+          const tag = `${side} ${l}, ${r.number}.ª`;
+          // sobre la costilla, en toda su altura salvo el milímetro de cada borde: «sobre la 5.ª costilla»
+          for (const z of [r.zTop - 1, 0.5 * (r.zTop + r.zBottom), r.zBottom + 1])
+            expect(label(z), `${tag} z ${z.toFixed(1)}`).toMatch(
+              r.cartilage
+                ? new RegExp(`^sobre el ${ordinal(r.number, 'cartílago').replace('.', '\\.')} · `)
+                : new RegExp(`^sobre la ${r.number}\\.ª costilla · `),
+            );
+          const next = under[i + 1];
+          if (next) {
+            expect(next.number, tag).toBe(r.number + 1);
+            expect(label(0.5 * (r.zBottom + next.zTop)), `${tag}, debajo`).toMatch(
+              new RegExp(`^${ordinal(r.number, 'espacio').replace('.', '\\.')} · `),
+            );
+          } else {
+            // bajo la última, ningún espacio: ni el rótulo ni el número
+            expect(locateProbe(scene, { phi, z: r.zBottom + 1 }).ics, tag).toBeNull();
+            expect(label(r.zBottom - 2), `${tag}, debajo`).toMatch(/^bajo las costillas · /);
+          }
+        });
+        // y en el barrido fino, once espacios como mucho
+        for (let z = SCAN_LIMITS.zMax; z >= SCAN_LIMITS.zMin; z -= 1) {
+          const at = locateProbe(scene, { phi, z });
+          expect(at.ics ?? 1, `${side} ${l} z ${z}`).toBeLessThanOrEqual(11);
+          if (at.area === 'thorax') expect(at.rib !== null || at.ics !== null, `${side} ${l} z ${z}`).toBe(true);
+        }
+      }
+  });
+
   it('fuera de las zonas dice cuál es la más próxima del mismo lado y hacia dónde queda', () => {
     const abdomen = nearestZone(scene, eight, { phi: thoraxLinePhi('midclavicular', scene.torso, 1), z: -60 })!;
     expect(abdomen.zone.id).toBe('left-ant-inf');
@@ -144,5 +188,25 @@ describe('Ubicación de la sonda', () => {
       [54, 40],
     ])
       expect(zoneAt(scene, eight, at(x, z))?.id, `${x} mm`).toBe('left-ant-inf');
+  });
+  it('al ir a la zona posterior superior la escápula no tapa la imagen; a media anchura de la zona, sí', () => {
+    /** Lo más cerca que pasa la escápula (mm; negativo, dentro) bajo la huella de la sonda, vertical, de 5 a 45 mm de hondo. */
+    const nearest = (phi: number, z: number): number => {
+      let sd = Infinity;
+      const { a, b } = scene.torso;
+      for (let dz = -20; dz <= 20; dz += 5)
+        for (let d = 5; d <= 45; d += 2)
+          sd = Math.min(sd, scapulaSd([(a - d) * Math.cos(phi), (b - d) * Math.sin(phi), z + dz], scene.torso, scene.ribCage));
+      return sd;
+    };
+    for (const id of ['right-post-sup', 'left-post-sup']) {
+      const zone = protocolById('lus12').zones.find((x) => x.id === id)!;
+      const span = zoneSpan(scene, zone);
+      const c = zoneCenter(scene, span);
+      expect(locateProbe(scene, c), id).toMatchObject({ line: 'paravertebral', rib: null });
+      expect(nearest(c.phi, c.z), id).toBeGreaterThan(5);
+      const middle = zoneCenter(scene, { ...span, restTheta: undefined });
+      expect(nearest(middle.phi, middle.z), id).toBeLessThan(0);
+    }
   });
 });

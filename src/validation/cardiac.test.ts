@@ -42,7 +42,7 @@ import { ELEV_SIGMA0_MM, elevSigmaMm } from '../ultrasound/pleura';
 import { VOXEL_MM, voxelWords } from '../anatomy/heart/cardiacRuntime';
 import { ribTableZ, ribLineArc } from '../anatomy/organs/ribcage';
 import { wallArc } from '../anatomy/organs/wall';
-import { sdDiaphragm } from '../anatomy/primitives';
+import { diaphragmHeight, sdDiaphragm } from '../anatomy/primitives';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { Tissue } from '../anatomy/tissues';
 
@@ -256,6 +256,28 @@ describe('la caja, la esfera de la base y el sitio del corazón en el tórax de 
     expect(lung).toBe(checked);
   });
 
+  it('el corazón descansa en el diafragma: el pulmón no se mete bajo más de un tercio largo de su base (medido, declarado)', () => {
+    let columns = 0;
+    let lung = 0;
+    for (let x = -60; x <= 120; x += 6)
+      for (let y = -80; y <= 100; y += 6) {
+        const dome = diaphragmHeight(x, y, scene.diaphragm, scene.torso);
+        let under = 0;
+        for (let d = 0.5; d < 40; d += 0.5) {
+          const { tissue } = scene.classify([x, y, dome + d], BASELINE_INSTANT);
+          if (tissue === Tissue.Lung) under += 0.5;
+          if (!CARDIAC_TISSUES.has(tissue)) continue;
+          columns++;
+          if (under > 1) lung++;
+          break;
+        }
+      }
+    // ≈ 31 %; con el ápex en el centro del 5.º espacio, 45 % (25-12-2026): el espacio sube con las costillas y el diafragma, no. En el
+    // cuerpo el centro tendinoso lo toca casi entero: lo que falta es de la cúpula del modelo, que no se ajusta al corazón
+    expect(columns).toBeGreaterThan(250);
+    expect(lung / columns).toBeLessThan(0.36);
+  });
+
   it('el corazón no baja de la cúpula: lo que quedaría bajo el diafragma de lus-sim es del abdomen (medido, declarado)', () => {
     let below = 0;
     const h = 0.25;
@@ -264,9 +286,9 @@ describe('la caja, la esfera de la base y el sitio del corazón en el tórax de 
       const m = cardiacPoint(cardiac, g.q);
       if (sdDiaphragm(m, scene.diaphragm, scene.torso) >= 0) {
         below += h * h * h;
-        expect(CARDIAC_TISSUES.has(scene.classify(m, BASELINE_INSTANT).tissue) && sdDiaphragm(m, scene.diaphragm, scene.torso) > 0.5).toBe(
-          false,
-        );
+        // la sangre de las suprahepáticas (decisión 68) es del hígado, no del corazón: la suya viene de un tubo (`vesselHit`)
+        const c = scene.classify(m, BASELINE_INSTANT);
+        expect(CARDIAC_TISSUES.has(c.tissue) && !c.vesselHit && sdDiaphragm(m, scene.diaphragm, scene.torso) > 0.5).toBe(false);
       }
     }
     // la vena cava inferior y la hepática (≈ 17 mL) y la cara inferior de los ventrículos (decisión 49: ≈ 70 mL en total)

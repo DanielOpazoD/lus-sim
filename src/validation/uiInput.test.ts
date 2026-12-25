@@ -92,6 +92,49 @@ describe('Atajos de teclado', () => {
   });
 });
 
+describe('De quién es cada tecla', () => {
+  /** El foco dentro de un cajón, o en un mando suyo. */
+  const inside = (place: 'rail' | 'side', extra: object = {}) => ({
+    tagName: 'H2',
+    closest: (selector: string) => (['.sheet', `.sheet[data-place="${place}"]`].includes(selector) ? {} : null),
+    ...extra,
+  });
+  function press(k: string, target: object, extra: object = {}) {
+    const store = new Store({ frozen: false });
+    const start = defaultPose();
+    let pose = start;
+    const input = new ProbeInput(
+      new FakeTarget() as unknown as HTMLElement,
+      () => pose,
+      (p) => (pose = p),
+      () => !store.get().frozen,
+    );
+    const off = bindKeyboardShortcuts(store, () => undefined);
+    win.fire('keydown', { ...key(k, target), ...extra });
+    input.tick(0.1);
+    off();
+    return { frozen: store.get().frozen, moved: pose !== start, dz: pose.z - start.z };
+  }
+  const range = { tagName: 'INPUT', type: 'range' };
+
+  it('un deslizador enfocado se queda las flechas, Inicio y Fin; las letras siguen moviendo la sonda', () => {
+    expect(press('ArrowRight', range).moved).toBe(false);
+    expect(press('w', range).moved).toBe(true);
+  });
+
+  it('en un cajón las flechas se leen, no inclinan; Espacio congela solo desde los ajustes', () => {
+    for (const place of ['rail', 'side'] as const) expect(press('ArrowDown', inside(place)).moved).toBe(false);
+    expect(press(' ', inside('rail')).frozen).toBe(false);
+    expect(press(' ', inside('side', range)).frozen).toBe(true);
+    expect(press('w', inside('side')).moved).toBe(true);
+  });
+
+  it('⇧ afina también con el foco en un botón', () => {
+    const button = { tagName: 'BUTTON' };
+    expect(press('W', button, { shiftKey: true }).dz).toBeCloseTo(0.3 * press('w', button).dz, 12);
+  });
+});
+
 describe('Entrada compuesta: sonda y atajos instalados como en main', () => {
   it('Espacio sobre un botón conserva su acción nativa y no mueve ni congela', () => {
     const store = new Store({ frozen: false });
@@ -223,6 +266,10 @@ describe('Entrada de la sonda: ratón, trackpad, teclado y táctil dan la misma 
     el.fire('wheel', { deltaY: -200, shiftKey: true, preventDefault: () => undefined });
     expect(pose().lift).toBeCloseTo(p0.lift - 2, 12);
     const p1 = pose();
+    // con Ctrl o ⌘ la rueda amplía la página: ni gira la sonda ni se cancela
+    let cancelled = 0;
+    for (const mod of ['ctrlKey', 'metaKey']) el.fire('wheel', { deltaY: 100, [mod]: true, preventDefault: () => cancelled++ });
+    expect([cancelled, pose()]).toEqual([0, p1]);
     el.fire('pointerdown', ptr(0, 0, { pointerType: 'touch', pointerId: 7 }));
     win.fire('pointermove', ptr(10, -20, { pointerType: 'touch', pointerId: 7 }));
     expect(pose().phi).toBeCloseTo(p1.phi - 10 * 0.004, 12);
@@ -274,5 +321,23 @@ describe('Entrada de la sonda: ratón, trackpad, teclado y táctil dan la misma 
     win.fire('pointermove', ptr(30, 30));
     el.fire('wheel', { deltaY: 100, shiftKey: false, preventDefault: () => undefined });
     expect(pose()).toBe(p1);
+  });
+
+  it('un gesto que empieza en una tarjeta sobre la imagen no captura el puntero ni mueve la sonda (decisión 59)', () => {
+    const { el, pose } = setup();
+    let captured = 0;
+    el.setPointerCapture = () => void captured++;
+    const card = { closest: (selector: string) => (selector === '.card' ? {} : null) };
+    const p0 = pose();
+    for (const pointerType of ['mouse', 'touch']) {
+      el.fire('pointerdown', ptr(100, 100, { pointerType, target: card }));
+      win.fire('pointermove', ptr(140, 160, { pointerType }));
+      win.fire('pointerup', ptr(140, 160, { pointerType }));
+    }
+    expect(captured).toBe(0); // la mutación: sin la guarda, el clic de «Ir a D5» acababa en la imagen
+    expect(pose()).toBe(p0);
+    // y fuera de ella, sí
+    el.fire('pointerdown', ptr(100, 100, { target: { closest: () => null } }));
+    expect(captured).toBe(1);
   });
 });

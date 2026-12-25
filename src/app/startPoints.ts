@@ -49,6 +49,11 @@ export interface StartPoint {
  * el largo de la mano, r = 0,58 en el subgrupo de ANSUR II, `tools/anatomy/ansurSubgroup.ts`), así que los rangos son más anchos
  * que los de manos reales a ± 1 DE. Los del izquierdo son sus
  * simétricos (φ → π − φ).
+ *
+ * La regla no mira las costillas: con la parrilla del adulto promedio, el BLUE inferior y el PLAPS caen sobre hueso (la 5.ª y la
+ * 7.ª costilla) y allí solo se ve sombra. La sonda se apoya, como la de quien explora buscando el signo del murciélago, en
+ * un espacio vecino (`blueLowerSpaceZ`, `plapsSpaceZ`, `BLUE_UPPER_POSE.spaceZ`), a menos de media separación entre costillas del
+ * punto de las manos; el frénico ya cae a 1 mm del centro del suyo. `startPoints.test.ts` lo comprueba.
  */
 const HANDS_SOURCES = ['lichtenstein-bluepoints-2011', 'lichtenstein-libro-2016', 'greiner-mano-1991', 'gordon-ansur-2014'];
 export const START_POINT_POSES = defineParameters('app.startPointPoses', {
@@ -71,10 +76,20 @@ export const START_POINT_POSES = defineParameters('app.startPointPoses', {
     sources: HANDS_SOURCES,
     note:
       'A uno y medio anchos de mano bajo el borde de arriba de la mano superior en la línea media (la mano de abajo, horizontal, ' +
-      'toca la de arriba en las puntas de los dedos [SUPUESTO]): sobre el borde craneal de la 5.ª costilla de la parrilla, no en ' +
-      'el EIC4 (la 5.ª, de 14 mm de alto, con su línea media a 22,8 mm y su borde de arriba a 29,8; la 4.ª a 51,4 en esa línea). ' +
-      'La sonda convexa abarca dos espacios: bajo ella quedan la 5.ª costilla y el EIC4 y el EIC5 a cada lado. Antes (decisión ' +
-      '36), el centro del EIC4 de la axilar anterior, 49,5, por los reparos de Yuriditsky y cols. («justo por encima del pezón»)',
+      'toca la de arriba en las puntas de los dedos [SUPUESTO]): sobre la 5.ª costilla de la parrilla (su línea ' +
+      'media a 27,8 mm). La sonda se apoya en `blueLowerSpaceZ`. Antes (decisión 36), el centro del EIC4 de la axilar anterior, por ' +
+      'los reparos de Yuriditsky y cols. («justo por encima del pezón»)',
+  },
+  blueLowerSpaceZ: {
+    value: 43.2,
+    unit: 'mm',
+    range: [34.8, 51.5],
+    evidence: 'derivado',
+    sources: ['lichtenstein-luci-2014', 'yuriditsky-ecocardiografistas-2021', 'gray-anatomia-1918'],
+    note:
+      'Donde se apoya la sonda en el BLUE inferior: la 5.ª costilla queda bajo el punto de las manos y sus dos espacios, a la misma ' +
+      'distancia (15 mm); el de arriba, el EIC4, es el de los reparos («justo por encima del pezón», Yuriditsky y cols.; el pezón, en ' +
+      'el 4.º espacio, Gray): su centro. El rango, el espacio entre los bordes de la 4.ª y la 5.ª costilla en esa línea',
   },
   phrenicZ: {
     value: -15.2,
@@ -85,7 +100,7 @@ export const START_POINT_POSES = defineParameters('app.startPointPoses', {
     note:
       'La línea frénica, el borde inferior de la mano de abajo (dos anchos de mano bajo el borde de arriba de la superior), en la ' +
       'axilar media (el punto frénico, Lichtenstein 2011 y 2016): en el EIC7 de la parrilla (la línea media de la 7.ª costilla a ' +
-      '−3,2 mm y la de la 8.ª a −34,2; sus bordes, a 7 mm), 19 mm sobre el borde del pulmón en espiración (A-T13, −34): la sonda ve el pulmón y, en su lado caudal, el borde. ' +
+      '−0,5 mm y la de la 8.ª a −31,5; sus bordes, a 7 mm), a 1 mm de su centro y 16 mm sobre el borde del pulmón en espiración (A-T13, −34): la sonda ve el pulmón y, en su lado caudal, el borde. ' +
       'Que la línea frénica marque el fin del pulmón no siempre se cumple (Ding y cols. 2015, solo el resumen: el punto frénico ' +
       'de las manos difirió del localizado por ecografía, M-BLUE, en el 47,5 % de los casos)',
   },
@@ -99,6 +114,16 @@ export const START_POINT_POSES = defineParameters('app.startPointPoses', {
       'Por detrás de la axilar posterior, «tan posterior como se pueda» en supino (2011, 2017); su altura, la del BLUE inferior: la axilar posterior se toma simétrica ' +
       'de la anterior respecto de la media (1,125π) y el límite es el de `clampPose` (1,2π, el apoyo en la cama)',
   },
+  plapsSpaceZ: {
+    value: 16.6,
+    unit: 'mm',
+    range: [8.7, 24.4],
+    evidence: 'derivado',
+    sources: ['lichtenstein-luci-2014', 'lichtenstein-bluepoints-2011'],
+    note:
+      'Donde se apoya la sonda en el PLAPS: la altura del BLUE inferior de las manos cae ahí sobre la 7.ª costilla; el espacio más ' +
+      'próximo es el EIC7 (su centro, 11 mm más abajo). El rango, el espacio entre los bordes de la 7.ª y la 8.ª costilla en esa línea',
+  },
 });
 
 /**
@@ -109,38 +134,38 @@ export const START_POINT_POSES = defineParameters('app.startPointPoses', {
  */
 export const POSTERIOR_START_POSES = defineParameters('app.posteriorStartPoses', {
   upperZ: {
-    value: 138.5,
+    value: 138.1,
     unit: 'mm',
-    range: [126.6, 150.3],
+    range: [126.15, 150],
     evidence: 'derivado',
     sources: ['soldati-covid-2020', 'gray-anatomia-1918'],
     note:
       'Área superior de Soldati, a la altura de la espina de la escápula: su raíz, a la de la punta de la apófisis de T3 (Gray; ' +
       '`anatomy.scapula.spineRootSpinous`, z 151,7), que en la paravertebral cae sobre la 3.ª costilla; el espacio de debajo, el ' +
-      'EIC3 (su centro, 138,5 en la parrilla; el de arriba, el EIC2, se acerca al vértice). El rango, entre los centros de la 3.ª y ' +
+      'EIC3 (su centro, 138,1 en la parrilla; el de arriba, el EIC2, se acerca al vértice). El rango, entre los centros de la 3.ª y ' +
       'la 4.ª costilla',
   },
   middleZ: {
-    value: 18.4,
+    value: 17,
     unit: 'mm',
-    range: [6.1, 30.7],
+    range: [4.4, 29.5],
     evidence: 'derivado',
     sources: ['soldati-covid-2020', 'cooperstein-escapula-2015'],
     note:
       'Área media de Soldati, a la altura del ángulo inferior de la escápula: la punta de la apófisis de T8 (Cooperstein; ' +
       '`anatomy.scapula.inferiorAngleSpinous`, z 11,7), que en la paravertebral cae sobre el borde superior de la 9.ª costilla; ' +
-      'el espacio más próximo, el EIC8 (su centro, 18,4). El rango, entre los centros de la 8.ª y la 9.ª costilla',
+      'el espacio más próximo, el EIC8 (su centro, 17,0). El rango, entre los centros de la 8.ª y la 9.ª costilla',
   },
   basalZ: {
-    value: -30.8,
+    value: -33.1,
     unit: 'mm',
-    range: [-43.1, -18.5],
+    range: [-45.7, -20.6],
     evidence: 'derivado',
     sources: ['soldati-covid-2020', 'gray-anatomia-1918'],
     note:
       'Área basal de Soldati, «por encima del signo de la cortina»: el borde posterior del pulmón en espiración, la punta de la ' +
       'apófisis de T10 (Gray; `anatomy.lungBorder.borderPosteriorVertebra`, z −35), y el espacio que lo tiene debajo, el EIC10 (su ' +
-      'centro, −30,8): al inspirar, la cortina baja por el lado caudal del sector. El rango, entre los centros de la 10.ª y ' +
+      'centro, −33,1): al inspirar, la cortina baja por el lado caudal del sector. El rango, entre los centros de la 10.ª y ' +
       'la 11.ª costilla',
   },
 });
@@ -158,7 +183,7 @@ const RIGHT: readonly Omit<StartPoint, 'side'>[] = [
     label: 'BLUE superior',
     // la pose por omisión de la sonda (decisión 42): la app arranca en esta tarjeta
     phi: BLUE_UPPER_POSE.params.phi.value,
-    z: BLUE_UPPER_POSE.params.z.value,
+    z: BLUE_UPPER_POSE.params.spaceZ.value,
     yaw: 0,
     hint:
       'Punto BLUE superior: con las dos manos del paciente sin los pulgares, la de arriba con el meñique bajo la clavícula y las ' +
@@ -169,7 +194,7 @@ const RIGHT: readonly Omit<StartPoint, 'side'>[] = [
     id: 'blueLower',
     label: 'BLUE inferior',
     phi: P.blueLowerPhi.value,
-    z: P.blueLowerZ.value,
+    z: P.blueLowerSpaceZ.value,
     yaw: 0,
     hint:
       'Punto BLUE inferior: el centro de la palma de la mano de abajo, justo bajo la de arriba (cerca del pezón). Marcador ' +
@@ -189,7 +214,7 @@ const RIGHT: readonly Omit<StartPoint, 'side'>[] = [
     id: 'plaps',
     label: 'PLAPS',
     phi: P.plapsPhi.value,
-    z: P.blueLowerZ.value,
+    z: P.plapsSpaceZ.value,
     yaw: 0,
     hint:
       'Punto PLAPS: la horizontal del BLUE inferior, tan posterior como se pueda por detrás de la línea axilar posterior en ' +

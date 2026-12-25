@@ -39,14 +39,13 @@ describe('Puntos de partida del tórax (decisión 12)', () => {
   it('los cuatro de la regla de las manos y los tres paravertebrales en cada hemitórax, el izquierdo simétrico del derecho (decisión 42)', () => {
     expect(START_POINTS.map((s) => s.id)).toEqual([...RIGHT, ...RIGHT.map((id) => `${id}Left`)]);
     const P = START_POINT_POSES.params;
-    expect([byId('blueUpper').phi, byId('blueUpper').z]).toEqual([U.phi.value, U.z.value]);
+    expect([byId('blueUpper').phi, byId('blueUpper').z]).toEqual([U.phi.value, U.spaceZ.value]);
     // (decisión 42) la app arranca en la tarjeta del BLUE superior: es la pose por omisión de la sonda
     expect(defaultPose()).toEqual(poseOf(byId('blueUpper')));
-    expect([byId('blueLower').phi, byId('blueLower').z]).toEqual([P.blueLowerPhi.value, P.blueLowerZ.value]);
+    expect([byId('blueLower').phi, byId('blueLower').z]).toEqual([P.blueLowerPhi.value, P.blueLowerSpaceZ.value]);
     expect([byId('phrenic').phi, byId('phrenic').z]).toEqual([thoraxLinePhi('midaxillary', scene.torso), P.phrenicZ.value]);
-    // el PLAPS es la continuación horizontal del BLUE inferior, más atrás
-    expect(byId('plaps').z).toBe(byId('blueLower').z);
-    expect(byId('plaps').phi).toBe(P.plapsPhi.value);
+    // el PLAPS es la continuación horizontal del BLUE inferior de las manos, más atrás (cada uno, en el espacio que tiene al lado)
+    expect([byId('plaps').phi, byId('plaps').z]).toEqual([P.plapsPhi.value, P.plapsSpaceZ.value]);
     for (const id of RIGHT) {
       const r = byId(id);
       const l = byId(`${id}Left`);
@@ -120,15 +119,12 @@ describe('Puntos de partida del tórax (decisión 12)', () => {
     );
     // dónde caen en la parrilla del modelo (ninguna fuente lo mide: anatomy.md §4), con los bordes de las costillas (su alto,
     // `anatomy.ribcage.ribHeightMm`, alrededor de la línea media de cada una): el superior en el EIC1 y la línea frénica en el EIC7
-    // de la axilar media; el inferior, sobre el borde craneal de la 5.ª costilla (entre su línea media y su borde de arriba). La
-    // sonda convexa abarca dos espacios, así que bajo ella quedan igual la 5.ª costilla y los espacios de cada lado
+    // de la axilar media; el inferior, sobre la 5.ª costilla (la sonda se apoya en el espacio vecino, la prueba de abajo)
     const hw = 0.5 * RIBCAGE.params.ribHeightMm.value;
     const inSpace = (z: number, n: number, phi: number) => z < ribZ(scene, n, phi) - hw && z > ribZ(scene, n + 1, phi) + hw;
     expect(inSpace(q.upper.z, 1, q.upper.phi)).toBe(true);
     expect(inSpace(q.phrenicZ, 7, q.phrenic.phi)).toBe(true);
-    const rib5 = ribZ(scene, 5, q.lower.phi);
-    expect(q.lower.z).toBeGreaterThan(rib5);
-    expect(q.lower.z).toBeLessThan(rib5 + hw);
+    expect(Math.abs(q.lower.z - ribZ(scene, 5, q.lower.phi))).toBeLessThan(hw);
     // la línea frénica, por encima del borde del pulmón en espiración en la axilar media (A-T13: −34 mm)
     expect(q.phrenicZ).toBeGreaterThan(-34);
     // el izquierdo, el simétrico (los cuatro puntos)
@@ -138,6 +134,29 @@ describe('Puntos de partida del tórax (decisión 12)', () => {
     expect(l.phrenic.phi).toBeCloseTo(Math.PI - q.phrenic.phi, 9);
     expect(l.plaps.phi).toBeCloseTo(Math.PI - q.plaps.phi, 9);
     expect([l.upper.z, l.lower.z, l.phrenicZ, l.plaps.z]).toEqual([q.upper.z, q.lower.z, q.phrenicZ, q.plaps.z]);
+  });
+
+  it('cada punto BLUE se apoya en un espacio intercostal, el más próximo al punto de las manos, y centrado en él', () => {
+    // la regla de las manos no mira las costillas: dos de sus puntos caen sobre hueso, donde no se ve pleura
+    const P = START_POINT_POSES.params;
+    const hands = { blueUpper: U.z.value, blueLower: P.blueLowerZ.value, plaps: P.blueLowerZ.value, phrenic: P.phrenicZ.value };
+    const space = { blueUpper: 1, blueLower: 4, plaps: 7, phrenic: 7 };
+    for (const id of ['blueUpper', 'blueLower', 'plaps', 'phrenic'] as const)
+      for (const sp of [byId(id), byId(`${id}Left`)]) {
+        const n = space[id];
+        // el frénico se queda donde lo ponen las manos (define la línea frénica), a 1 mm del centro; el superior, 4,5 mm por debajo:
+        // más arriba, la clavícula entra en el sector (que no lo haga lo exigen la prueba de la pleura bajo todas las líneas y la de la
+        // compresión)
+        const off = { blueUpper: 5, blueLower: 0.1, plaps: 0.1, phrenic: 1 }[id];
+        expect(Math.abs(sp.z - intercostalZ(scene, n, sp.phi)), sp.id).toBeLessThan(off);
+        // ningún otro espacio está más cerca del punto de las manos (el BLUE inferior, a igual distancia de dos: a ≤ 1 mm)
+        const near = (k: number) => Math.abs(hands[id] - intercostalZ(scene, k, sp.phi));
+        for (const k of [n - 1, n + 1].filter((x) => x > 0)) expect(near(n), `${sp.id}, EIC${k}`).toBeLessThan(near(k) + 1);
+        // y bajo la línea central no hay costilla
+        const c = view(sp.id).scans.reduce((a, b) => (Math.abs(b.theta) < Math.abs(a.theta) ? b : a));
+        expect(c.ribMm, sp.id).toBeNull();
+        expect(c.pleuraMm, sp.id).not.toBeNull();
+      }
   });
 
   it('la regla de las manos contra la clavícula de la escena (decisión 42): el borde de la mano, los anchos de mano y la línea frénica', () => {

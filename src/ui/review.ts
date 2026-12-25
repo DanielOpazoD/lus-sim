@@ -1,43 +1,72 @@
 import type { Simulator } from '../app/simulator';
+import { button, el } from './controls';
 import type { FrozenReview } from './frozenReview';
-import './review.css';
+
+export interface Review {
+  /** Desde el bucle: el calibre pertenece al cuadro mostrado. */
+  sync(gpuLost: boolean): void;
+  /** «Distancia»: con la imagen ya congelada, empieza a medir (en cuanto haya llegado la revisión). */
+  measure(): void;
+  /** Los datos del cuadro congelado, en JSON. */
+  exportData: () => void;
+}
 
 /** La revisión se descarga al congelar por primera vez; no bloquea la primera imagen B. */
-export function createReview(host: HTMLElement, bar: HTMLElement, getSim: () => Simulator, onError: (error: unknown) => void) {
-  host.parentElement!.classList.add('review-layout');
-  host.after(bar); // El cine queda fuera del sector; sus eventos y su controlador no cambian.
-  const message = document.createElement('p');
-  message.className = 'note';
-  message.setAttribute('role', 'status');
-  message.hidden = true;
-  bar.append(message);
+export function createReview(
+  host: HTMLElement,
+  cards: HTMLElement,
+  measureButton: HTMLButtonElement,
+  png: HTMLButtonElement,
+  getSim: () => Simulator,
+  onError: (error: unknown) => void,
+): Review {
+  png.disabled = true;
   let view: FrozenReview | null = null;
   let requested = false;
   let lost = false;
+  /** Lo pedido antes de tener la revisión o el primer cuadro del cine. */
+  let pending = false;
   const request = () => {
     requested = true;
-    message.hidden = false;
-    message.textContent = 'Cargando herramientas de revisión…';
     void import('./frozenReview')
       .then(({ FrozenReview: View }) => {
-        view = new View(host, bar, getSim, onError);
-        message.hidden = true;
+        view = new View(host, cards, measureButton, png, getSim, onError);
         view.sync(lost);
       })
       .catch((error: unknown) => {
         onError(error);
-        message.textContent = 'No se pudo cargar la revisión. ';
-        const retry = document.createElement('button');
-        retry.textContent = 'Reintentar';
-        retry.addEventListener('click', request, { once: true });
-        message.append(retry);
+        const card = el('div', 'card glass');
+        const text = el('p', 'card-text', 'No se pudo cargar la revisión.');
+        text.setAttribute('role', 'alert');
+        card.append(text);
+        button(
+          card,
+          'Reintentar',
+          () => {
+            card.remove();
+            request();
+          },
+          'card-btn',
+        );
+        cards.append(card);
       });
   };
   return {
     sync(gpuLost: boolean): void {
       lost = gpuLost;
-      if (!requested && getSim().frozen && !lost) request();
+      const { frozen, renderer } = getSim();
+      if (!requested && frozen && !lost) request();
       view?.sync(lost);
+      if (!frozen) pending = false;
+      if (pending && view && !lost && renderer.cineShownFrame) {
+        pending = false;
+        view.start();
+      }
     },
+    measure(): void {
+      pending = true;
+      this.sync(lost);
+    },
+    exportData: () => void view?.export('json'),
   };
 }

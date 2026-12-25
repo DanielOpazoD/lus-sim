@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RIBCAGE } from '../anatomy/organs/ribcage';
 import { AnatomyScene, BASELINE_INSTANT } from '../anatomy/scene';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { Tissue } from '../anatomy/tissues';
@@ -15,7 +16,7 @@ import {
   skinSoftness,
   type ProbePose,
 } from '../probe/probe';
-import { chestView, intercostalZ, scanLine } from './support/chestView';
+import { chestView, intercostalZ, ribZ, scanLine } from './support/chestView';
 import { measurementViewPose } from '../app/measurementViews';
 
 /**
@@ -29,7 +30,7 @@ describe('pose por omisión: el punto BLUE superior derecho de la regla de las m
   it('sale de BLUE_UPPER_POSE, en el hemitórax derecho anterior, con el marcador craneal (corte longitudinal)', () => {
     const p = defaultPose();
     expect(p.phi).toBe(BLUE_UPPER_POSE.params.phi.value);
-    expect(p.z).toBe(BLUE_UPPER_POSE.params.z.value);
+    expect(p.z).toBe(BLUE_UPPER_POSE.params.spaceZ.value);
     expect([p.lift, p.yaw, p.rock, p.tilt]).toEqual([0, 0, 0, 0]);
     // un objeto nuevo en cada llamada
     expect(defaultPose()).not.toBe(p);
@@ -47,12 +48,19 @@ describe('pose por omisión: el punto BLUE superior derecho de la regla de las m
     expect(skinSoftness(p)).toBeCloseTo(0.15, 12);
   });
 
-  it('la vista de medida del BLUE superior está en la línea medioclavicular, a la altura del centro de su EIC2 (a ≤ 0,5 mm)', () => {
+  it('las vistas de medida, donde las deja la parrilla (a ≤ 0,5 mm): el centro del EIC2 de la LMC y del EIC4 de la LAA, y el borde de la 6.ª costilla en la del PLAPS', () => {
     // decisión 16: la medioclavicular de `thoraxLines.ts` y el EIC2 entre la 2.ª y la 3.ª costillas de la parrilla del
     // adulto promedio, bajo la sonda; hasta la decisión 41, la pose por omisión, y hoy la vista de medida (decisión 42)
     const v = measurementViewPose('blueUpper');
     expect(v.phi).toBeCloseTo(thoraxLinePhi('midclavicular', scene.torso), 12);
     expect(Math.abs(v.z - intercostalZ(scene, 2, v.phi))).toBeLessThanOrEqual(0.5);
+    // y las otras dos, que ninguna prueba ataba a la parrilla
+    const lower = measurementViewPose('blueLower');
+    expect(Math.abs(lower.z - intercostalZ(scene, 4, lower.phi))).toBeLessThanOrEqual(0.5);
+    // la del PLAPS, en el borde de abajo de la 6.ª costilla (± 0,5 mm): sus medidas están calibradas ahí
+    const plaps = measurementViewPose('plaps');
+    const edge = ribZ(scene, 6, plaps.phi) - 0.5 * RIBCAGE.params.ribHeightMm.value;
+    expect(Math.abs(plaps.z - edge)).toBeLessThanOrEqual(0.5);
   });
 
   it('el contacto por omisión apoya toda la cara (ninguna línea sin acoplar en el punto BLUE)', () => {

@@ -1,194 +1,378 @@
-import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  boot,
+  canvas,
+  contact,
+  contrast,
+  dragProbe,
+  expectContact,
+  layer,
+  navigator,
+  notice,
+  pose,
+  settle,
+  stats,
+  twoFrames,
+  view,
+} from './thoraxNavigator';
+import { patience, tap } from './support/software';
 
-// Playwright 1.63.0 ya incluye y exporta pngjs para sus comparaciones de capturas.
-// Decodificar en Node evita una segunda tarea asíncrona en el renderer ocupado por SwiftShader.
-const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle') as {
-  PNG: { sync: { read(buffer: Buffer): { data: Buffer } } };
-};
-
-/** Los mandos y gestos recorren la UI real. __lusTest solo observa; no coloca la sonda ni avanza el reloj. */
-async function boot(page: Page): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
-    if (message.type() === 'warning' && /WebGL: INVALID|GL_INVALID/.test(message.text())) errors.push(`warning: ${message.text()}`);
-  });
-  await page.goto('/?e2e=1&corazon=0');
-  await expect(page.locator('#status')).toContainText(/\d+ fps/, { timeout: 120_000 });
-  await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 60_000 }).toBe('object');
-  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
-  await expect(page.locator('.thorax-canvas')).toBeVisible();
-  return errors;
-}
-
-const pose = (page: Page) => page.evaluate(() => ({ ...window.__lusTest!.sim().pose }));
-const twoFrames = (page: Page) =>
-  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-
-async function canvasBox(page: Page) {
-  const canvas = page.locator('.thorax-canvas');
-  await canvas.scrollIntoViewIfNeeded();
-  const box = await canvas.boundingBox();
-  expect(box, 'el navegador debe tener un área de interacción visible').not.toBeNull();
-  return box!;
-}
-
-/** Humo visual, no métrica clínica: distingue un modelo con luces de un canvas uniforme tras restaurar WebGL. */
-async function navigatorContrast(page: Page): Promise<number> {
-  const { data: pixels } = PNG.sync.read(await page.locator('.thorax-canvas').screenshot());
-  let low = 255;
-  let high = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const grey = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
-    low = Math.min(low, grey);
-    high = Math.max(high, grey);
-  }
-  return high - low;
-}
-
-test('navegador 3D: botones, arrastre sobre el tórax, orientación y cámara independiente al congelar', async ({ page }) => {
-  test.setTimeout(240_000);
+test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve la cámara', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
-  const navigator = page.locator('#thorax-navigator');
+  const nav = navigator(page);
+  await view(page, 'front');
+
+  // un toque en la piel lleva la sonda a ese punto, sin cambiar cómo está orientada
   const initial = await pose(page);
-  await navigator.locator('.thorax-fine > summary').click();
-  await navigator.getByRole('button', { name: 'Craneal', exact: true }).click();
-  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(initial.z + 5, 8);
-  await navigator.getByRole('button', { name: 'Girar +', exact: true }).click();
-  await expect.poll(async () => (await pose(page)).yaw).toBeGreaterThan(initial.yaw + 0.05);
+  let [x, y] = await contact(page);
+  await tap(page, x + 30, y + 60);
+  await expectContact(page, [x + 30, y + 60], 'la sonda se apoya donde se toca');
+  await settle(page);
+  const tapped = await pose(page);
+  expect(tapped).toMatchObject({ yaw: initial.yaw, rock: initial.rock, tilt: initial.tilt, lift: initial.lift });
+  expect(tapped.phi).toBeLessThan(initial.phi - 0.05);
+  expect(tapped.z).toBeLessThan(initial.z - 20);
 
-  await navigator.getByRole('button', { name: 'Anterior', exact: true }).click();
-  await navigator.getByRole('button', { name: 'Mover', exact: true }).click();
-  await expect(navigator.getByRole('button', { name: 'Mover', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // En el encuadre anterior, el centro del canvas cae sobre la piel. Las coordenadas proceden del DOM,
-  // sin acceder al raycaster ni inyectar una pose. Se mide el arrastre desde la posición del pointerdown.
-  let box = await canvasBox(page);
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
+  // arrastrar la sonda la lleva pegada al puntero
+  const to = await dragProbe(page, -40, -50);
+  await expectContact(page, to, 'la sonda sigue al puntero');
+  const dragged = await pose(page);
+  expect(dragged.phi).toBeGreaterThan(tapped.phi + 0.05);
+  expect(dragged.z).toBeGreaterThan(tapped.z + 20);
+
+  // arrastrar el fondo gira la cámara y nunca la sonda
+  const box = (await canvas(page).boundingBox())!;
+  const from = (await stats(page)).cameraPosition;
+  await page.mouse.move(box.x + box.width - 14, box.y + box.height * 0.6);
   await page.mouse.down();
-  const down = await pose(page);
-  await page.mouse.move(x + box.width * 0.08, y - box.height * 0.06, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 110, box.y + box.height * 0.6, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(async () => (await pose(page)).phi).toBeLessThan(down.phi - 0.02);
-  await expect.poll(async () => (await pose(page)).z).toBeGreaterThan(down.z + 2);
+  await settle(page);
+  expect((await stats(page)).cameraPosition).not.toBe(from);
+  expect(await pose(page)).toEqual(dragged);
+  // la rueda acerca; el botón de centrar vuelve a la sonda
+  await page.mouse.wheel(0, -300);
+  await settle(page);
+  expect(await pose(page)).toEqual(dragged);
+  await nav.locator('[data-action=center]').click();
+  await settle(page);
 
-  // Las zonas del protocolo sobre la piel y dónde está la sonda (decisión 57): el rótulo nombra la zona marcada como activa
-  const active = navigator.locator('.thorax-zone-tags > [data-state="active"]');
-  for (const [phi, z, zone] of [
-    [0.7, 70, 'D1 anterior superior'],
-    [1, -20, 'D4 lateral basal'],
-    [0, 60, 'I3 lateral superior'],
-  ] as const) {
-    await page.evaluate(
-      ([f, height]) => {
-        const sim = window.__lusTest!.sim();
-        sim.setPose({ ...sim.pose, phi: f * Math.PI, z: height });
-      },
-      [phi, z] as const,
-    );
-    await expect(navigator.locator('.thorax-caption > strong')).toHaveText(zone);
-    await expect(active).toHaveText(zone.split(' ')[0]);
-    await expect(navigator.locator('.thorax-window')).toContainText(/Contacto (completo|parcial)/);
-  }
-  await expect(navigator.getByRole('button', { name: 'Zonas', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await navigator.getByRole('button', { name: 'Zonas', exact: true }).click();
-  await expect(navigator.locator('.thorax-zone-tags > span:visible')).toHaveCount(0);
-  await navigator.getByRole('button', { name: 'Zonas', exact: true }).click();
-  await expect(navigator.locator('.thorax-zone-tags > span:visible').first()).toBeVisible();
+  // el teclado, sobre el modelo: flechas para desplazar (con Mayúsculas, 1 mm); no inclinan la sonda, como harían fuera de él
+  await canvas(page).press('ArrowDown');
+  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(dragged.z - 5, 8);
+  await canvas(page).press('Shift+ArrowDown');
+  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(dragged.z - 6, 8);
+  await canvas(page).press('ArrowLeft');
+  await expect.poll(async () => (await pose(page)).phi).toBeGreaterThan(dragged.phi + 0.02);
+  expect(await pose(page)).toMatchObject({ rock: 0, tilt: 0 });
 
-  await navigator.getByRole('button', { name: 'Orientar', exact: true }).click();
-  await expect(navigator.getByRole('button', { name: 'Orientar', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const beforeOrientation = await pose(page);
-  box = await canvasBox(page);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // la esfera del giro, con el teclado y con el puntero: gira como la aguja (a favor del reloj, giro positivo) y para en transversal
+  const dial = nav.getByRole('slider', { name: /giro/i });
+  const yaw0 = (await pose(page)).yaw;
+  await dial.press('ArrowRight');
+  await expect.poll(async () => (await pose(page)).yaw - yaw0).toBeGreaterThan(0.05);
+  await dial.press('Home');
+  await expect.poll(async () => (await pose(page)).yaw).toBe(0);
+  const face = (await dial.boundingBox())!;
+  const [dx, dy] = [face.x + face.width / 2, face.y + face.height / 2];
+  await page.mouse.move(dx, dy - 14);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 18, box.y + box.height / 2 - 14, { steps: 3 });
+  await page.mouse.move(dx + 15, dy + 1, { steps: 3 });
   await page.mouse.up();
-  await expect.poll(async () => (await pose(page)).rock).toBeGreaterThan(beforeOrientation.rock + 0.04);
-  await expect.poll(async () => (await pose(page)).tilt).toBeLessThan(beforeOrientation.tilt - 0.03);
+  await expect.poll(async () => (await pose(page)).yaw).toBeCloseTo(Math.PI / 2, 6);
+  await expect(nav.locator('.tx-dial-needle')).toHaveAttribute('transform', 'rotate(90.0)');
+  // un toque va a longitudinal y otro, al transversal de siempre: el marcador, a la izquierda de quien mira
+  await tap(page, dx, dy);
+  await expect.poll(async () => (await pose(page)).yaw).toBe(0);
+  await tap(page, dx, dy);
+  await expect.poll(async () => (await pose(page)).yaw).toBeCloseTo(-Math.PI / 2, 6);
 
+  // ajuste fino, plegado
+  await expect(nav.locator('.tx-fine')).toBeHidden();
+  await nav.locator('[data-action=fine]').click();
+  const beforeFine = await pose(page);
+  await nav.getByRole('button', { name: 'Hacia la cabeza', exact: true }).click();
+  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(beforeFine.z + 5, 8);
+  await nav.locator('[data-adjust=rock]').press('ArrowRight');
+  await expect.poll(async () => (await pose(page)).rock).toBeGreaterThan(0.01);
+  await nav.locator('[data-adjust=lift]').press('ArrowRight');
+  await expect.poll(async () => (await pose(page)).lift).toBeLessThan(0);
+
+  // congelada: ni el toque, ni el arrastre, ni las flechas la mueven, y se dice por qué; la cámara sigue libre
   await page.locator('#freeze').click();
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
-  await expect(navigator.getByRole('button', { name: 'Craneal', exact: true })).toBeDisabled();
-  await expect(navigator.getByRole('button', { name: 'Girar +', exact: true })).toBeDisabled();
-  await expect(navigator.locator('.thorax-caption')).toContainText('cuadro congelado');
+  await expect(nav.getByRole('button', { name: 'Hacia la cabeza', exact: true })).toBeDisabled();
+  await expect(nav.locator('[data-adjust=rock]')).toBeDisabled();
+  await nav.locator('[data-action=fine]').click();
   const frozen = await pose(page);
   const frozenTime = await page.evaluate(() => window.__lusTest!.sim().physiology.clock.t);
-  await navigator.getByRole('button', { name: 'Anterior', exact: true }).click();
-  await twoFrames(page);
-  const front = await page.locator('.thorax-canvas').screenshot();
-  await navigator.getByRole('button', { name: 'Posterior', exact: true }).click();
-  await twoFrames(page);
-  const back = await page.locator('.thorax-canvas').screenshot();
-  expect(back.equals(front), 'cambiar la cámara debe redibujar el modelo incluso con la imagen congelada').toBe(false);
-
-  // Un arrastre congelado permite inspeccionar el cuerpo, pero no cambia el transductor ni el tiempo.
-  box = await canvasBox(page);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 12, { steps: 3 });
-  await page.mouse.up();
-  await twoFrames(page);
-  expect(await pose(page)).toEqual(frozen);
+  await view(page, 'front');
+  const front = await canvas(page).screenshot();
+  await view(page, 'back');
+  expect((await canvas(page).screenshot()).equals(front), 'cambiar la cámara redibuja el modelo con la imagen congelada').toBe(false);
+  await view(page, 'front');
+  [x, y] = await contact(page);
+  for (const act of [
+    () => tap(page, x + 40, y + 70),
+    () => dragProbe(page, 30, 20),
+    () => canvas(page).press('ArrowUp'),
+    () => page.locator('.zone', { hasText: 'I4' }).click(),
+  ]) {
+    await act();
+    await expect(notice(page)).toHaveText('Imagen congelada: reanuda para mover la sonda');
+    await settle(page);
+    expect(await pose(page)).toEqual(frozen);
+    await expect(notice(page)).toBeHidden({ timeout: 10_000 });
+  }
   expect(await page.evaluate(() => window.__lusTest!.sim().physiology.clock.t)).toBe(frozenTime);
   await page.locator('#freeze').click();
-  await expect(navigator.getByRole('button', { name: 'Craneal', exact: true })).toBeEnabled();
-  await navigator.getByRole('button', { name: 'Craneal', exact: true }).click();
-  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(frozen.z + 5, 8);
+  await expect(page.locator('#live-chip')).toHaveText('En vivo');
+  // al reanudar va a la zona que se pidió congelada, y las flechas vuelven a moverla desde ahí
+  await expect(nav.locator('.tx-foot strong')).toHaveText('I4 · lateral basal');
+  await settle(page);
+  const resumed = await pose(page);
+  expect(resumed).not.toEqual(frozen);
+  await canvas(page).press('ArrowUp');
+  await expect.poll(async () => (await pose(page)).z).toBeCloseTo(resumed.z + 5, 8);
   expect(errors).toEqual([]);
 });
 
-test('navegador 3D (decisión 33): la espalda se explora sentado, con arrastre', async ({ page }) => {
-  // 6 min: en el CI tardó 3,6–3,7 min en main (con 4 de plazo) y 3,8–4,0+ con el hígado y el bazo (decisión 37, cada cuadro
-  // ≈ 20 % más caro en SwiftShader). Las aserciones no cambian.
-  test.setTimeout(360_000);
+test('navegador 3D: las zonas del protocolo, su rótulo y el viaje a cada una (decisión 57)', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
-  const navigator = page.locator('#thorax-navigator');
-  const caption = navigator.locator('.thorax-caption');
-  await navigator.getByRole('button', { name: 'Mover', exact: true }).click();
-  // En supino, la espalda no se alcanza: la sonda se queda y el pie dice cómo llegar
-  await navigator.getByRole('button', { name: 'Posterior', exact: true }).click();
-  await twoFrames(page);
-  const supine = await pose(page);
-  let box = await canvasBox(page);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45);
-  await twoFrames(page);
-  expect(await pose(page)).toEqual(supine);
-  await expect(caption).toContainText('elige Sentado');
+  const nav = navigator(page);
+  const active = nav.locator('.tx-tag[data-state=active]');
+  for (const [code, title] of [
+    ['D4', 'D4 · lateral basal'],
+    ['I3', 'I3 · lateral superior'],
+    ['D1', 'D1 · anterior superior'],
+  ] as const) {
+    await page.locator('.zone', { hasText: code }).click();
+    await expect(nav.locator('.tx-foot strong')).toHaveText(title);
+    await settle(page);
+    await expect(active).toHaveText(code);
+    await expect(nav.locator('.tx-detail')).toContainText(/Contacto (completo|parcial)/);
+    // la cámara la acompaña: el contacto queda a la vista, dentro del lienzo
+    const box = (await canvas(page).boundingBox())!;
+    const [x, y] = await contact(page);
+    expect(x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height, code).toBe(true);
+    // los rótulos no se pisan
+    const boxes = await nav
+      .locator('.tx-tag:visible')
+      .evaluateAll((tags) => tags.map((t) => t.getBoundingClientRect().toJSON() as DOMRect));
+    expect(boxes.length).toBeGreaterThan(2);
+    boxes.forEach((a, i) =>
+      boxes.slice(i + 1).forEach((b) => {
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, code).toBe(true);
+      }),
+    );
+  }
+  // una zona posterior sienta al paciente y se mira de espaldas
+  await page.locator('.zone', { hasText: 'D5' }).click();
+  await expect(nav.locator('.tx-foot strong')).toHaveText('D5 · posterior superior');
+  await settle(page);
+  await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(nav.locator('.tx-detail')).not.toContainText('hueso');
+  // sin esperar a que llegue: lo que cambie otra mano por el camino se respeta, y medir encuentra la sonda en la zona pedida
+  const trip = await page.evaluate(() => {
+    const sim = () => window.__lusTest!.sim();
+    const press = (e: Element) => {
+      e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      (e as HTMLElement).click();
+    };
+    const from = { ...sim().pose };
+    press([...document.querySelectorAll('.zone')].find((z) => z.textContent.includes('I4'))!);
+    const started = { ...sim().pose };
+    sim().setPose({ ...sim().pose, lift: 2 });
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    return { from, started, arrived: { ...sim().pose } };
+  });
+  expect(trip.started).toEqual(trip.from);
+  await expect(nav.locator('.tx-foot strong')).toHaveText('I4 · lateral basal');
+  await settle(page);
+  expect(await pose(page)).toEqual(trip.arrived);
+  expect(trip.arrived.lift).toBe(2);
+  const painted = await canvas(page).screenshot();
+  await layer(page, 'zones', false);
+  await expect(nav.locator('.tx-tag:visible')).toHaveCount(0);
+  expect((await canvas(page).screenshot()).equals(painted)).toBe(false);
+  await layer(page, 'zones');
+  await expect(nav.locator('.tx-tag:visible').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
-  // Sentado desde el propio navegador: no cambia la pose anterior ni abre los ajustes.
-  await navigator.getByRole('button', { name: 'Sentado', exact: true }).click();
-  await expect(navigator.getByRole('button', { name: 'Sentado', exact: true })).toHaveAttribute('aria-pressed', 'true');
+test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona siguiente cuando se pide, y a la de otro paciente', async ({
+  page,
+}) => {
+  test.setTimeout(patience(300_000));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await boot(page);
+  const nav = navigator(page);
+  const measure = page.locator('#measure');
+  await page.locator('.zone', { hasText: 'D6' }).click();
+  await expect(measure).toHaveText('Medir zona D6');
+  await settle(page);
+  const before = await stats(page);
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D6 · ', { timeout: 120_000 });
+  await expect(page.locator('.zone[data-next]')).toHaveText(/^I1/);
+  await settle(page);
+  // la siguiente, I1, está delante: la cámara sigue detrás, con la sonda a la vista
+  const after = await stats(page);
+  expect(after.cameraPosition).toBe(before.cameraPosition);
+  expect(after.contact).toBe(before.contact);
+  await contact(page);
+  await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(nav.locator('.tx-tag[data-state=active]')).toHaveText(/^D6/);
+  // la propuesta que sí está a la vista se resalta en el cuerpo
+  await page.locator('.zone', { hasText: 'D5' }).click();
+  await expect(measure).toHaveText('Medir zona D5');
+  await settle(page);
+  await page.locator('.zone', { hasText: 'D4' }).click();
+  await expect(measure).toHaveText('Medir zona D4');
+  await settle(page);
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D4 · ', { timeout: 120_000 });
+  await contact(page);
+  // «Ir a…» lleva la sonda y la cámara
+  await page.locator('#reading').getByRole('button', { name: 'Ir a D5' }).click();
+  await expect(measure).toHaveText('Medir zona D5');
+  await settle(page);
+  await contact(page);
+  await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
+  await measure.click();
+  await expect(page.locator('#reading')).toContainText('D5 · ', { timeout: 120_000 });
+  // otro paciente empieza con la sonda delante: la vista vuelve con ella
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 3/ }).click();
+  await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  await expect(measure).toHaveText('Medir zona D1');
+  await settle(page);
+  await contact(page);
+  await expect(nav.locator('[data-view=front]')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+/**
+ * El tórax que no puede llevar la sonda: su cuerpo aún no ha llegado, perdió el contexto o falló al dibujar. Tocar una zona la lleva igual, y
+ * no espera a «Medir zona» para llegar.
+ */
+for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
+  test(`navegador 3D ${how}: tocar una zona lleva la sonda igual`, async ({ page }) => {
+    test.setTimeout(patience(240_000));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let arrive: () => void = () => undefined;
+    if (how === 'cargando') {
+      const later = new Promise<void>((resolve) => (arrive = resolve));
+      await page.route(/torax[^/]*\.bin/, async (route) => {
+        await later;
+        await route.continue();
+      });
+      await page.goto('/?e2e=1&corazon=0');
+      await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
+      await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'loading');
+    } else await boot(page);
+    const measure = page.locator('#measure');
+    const tap = (code: string) => page.locator('.zone', { hasText: code }).click();
+    const lose = () =>
+      page.evaluate(() => {
+        const gl = document.querySelector<HTMLCanvasElement>('#thorax-navigator canvas')!.getContext('webgl2')!;
+        gl.getExtension('WEBGL_lose_context')!.loseContext();
+      });
+    if (how === 'sin contexto') {
+      await lose();
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'lost');
+    }
+    if (how === 'averiado') {
+      await page.evaluate(() => {
+        const gl = document.querySelector<HTMLCanvasElement>('#thorax-navigator canvas')!.getContext('webgl2')!;
+        gl.useProgram = () => {
+          throw new Error('prueba: fallo al dibujar');
+        };
+      });
+      await canvas(page).press('+');
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'error');
+      await expect(page.locator('.tx-status')).toContainText('Mueve la sonda desde la imagen, las zonas y Ajustes');
+    }
+    // solo se mira: ningún otro mando la empuja
+    const before = await pose(page);
+    await tap('I4');
+    await expect(measure).toHaveText('Medir zona I4');
+    const there = await pose(page);
+    expect(Math.abs(there.phi - before.phi)).toBeGreaterThan(1);
+    if (how !== 'cargando') return;
+    // al llegar el cuerpo, la sonda sigue donde se la dejó
+    arrive();
+    await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+    await settle(page);
+    expect(await pose(page)).toEqual(there);
+    // y si el tórax se cae a mitad de camino, la sonda acaba donde iba
+    await tap('D2');
+    await lose();
+    await expect(measure).toHaveText('Medir zona D2');
+  });
+
+test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la línea media', async ({ page }) => {
+  // 6 min: en el CI tardó 3,6–3,7 min en main (con 4 de plazo) y 3,8–4,0+ con el hígado y el bazo (decisión 37, cada cuadro
+  // ≈ 20 % más caro en SwiftShader).
+  test.setTimeout(patience(360_000));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await boot(page);
+  const nav = navigator(page);
+  const posture = nav.locator('[data-action=posture]');
+  // en supino, la espalda no se alcanza: la sonda se queda y el aviso dice cómo llegar
+  await view(page, 'back');
+  const supine = await pose(page);
+  const box = (await canvas(page).boundingBox())!;
+  await tap(page, box.x + box.width * 0.4, box.y + box.height * 0.45);
+  await expect(notice(page)).toHaveText('Para llegar a la espalda, sienta al paciente');
+  await settle(page);
+  expect(await pose(page)).toEqual(supine);
+
+  // sentado desde el propio navegador: no cambia la pose anterior ni abre los ajustes
+  await expect(posture).toContainText('Acostado');
+  await posture.click();
+  await expect(posture).toContainText('Sentado');
   await expect(page.locator('#acquisition-settings')).toBeHidden();
   expect(await pose(page)).toEqual(supine);
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position)).toBe('sitting');
-  // el pie y la ayuda cambian con la posición, sin mover la sonda (el aviso de supino ya no vale)
-  await expect(caption).toContainText('sentado');
-  await expect(caption).not.toContainText('elige Sentado');
-  await expect(navigator).toContainText('también por la espalda');
-  box = await canvasBox(page);
-  // (medido con la GPU real a 1440 × 900: de −0,30π, por la línea media, a 1,36π, a z ≈ 50 mm)
-  const x0 = box.x + box.width * 0.4;
-  const y = box.y + box.height * 0.6;
-  await page.mouse.move(x0, y);
-  await page.mouse.down();
+  const target: [number, number] = [box.x + box.width * 0.38, box.y + box.height * 0.5];
+  await tap(page, ...target);
+  await expect.poll(async () => Math.sin((await pose(page)).phi)).toBeLessThan(-0.5);
+  await settle(page);
+  // de un lado de la columna al otro, arrastrando
+  await view(page, 'back');
   const first = await pose(page);
-  // por detrás de la axilar posterior (fuera del arco del supino, de −0,2π a 1,2π)
-  expect(first.phi < -0.2 * Math.PI || first.phi > 1.2 * Math.PI, JSON.stringify(first)).toBe(true);
-  await page.mouse.move(x0 + box.width * 0.15, y, { steps: 6 });
-  await page.mouse.up();
+  const to = await dragProbe(page, box.width * 0.24, 0, 8);
+  await expectContact(page, to, 'también por la espalda sigue al puntero');
   const last = await pose(page);
-  expect(last.phi < -0.2 * Math.PI || last.phi > 1.2 * Math.PI, JSON.stringify(last)).toBe(true);
-  // de un lado de la línea media posterior al otro
+  expect(Math.sin(last.phi), JSON.stringify(last)).toBeLessThan(-0.5);
   expect(Math.sign(Math.cos(last.phi)), JSON.stringify({ first, last })).toBe(-Math.sign(Math.cos(first.phi)));
-  await expect(caption).toContainText(/^(Derecho|Izquierdo|Línea media) posterior/);
-  await expect(caption).toContainText('sentado');
+  await expect(nav.locator('.tx-foot strong')).toHaveText(/posterior/);
+
+  // hacia la silueta, la cámara la acompaña; con el dedo quieto, la sonda se para: ni da la vuelta al cuerpo ni sigue girando sola
+  const [gx, gy] = await contact(page);
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 6, gy, { steps: 10 });
+  await settle(page);
+  const held = await pose(page);
+  await page.waitForTimeout(800);
+  expect(await pose(page), 'con el dedo quieto, la sonda también').toEqual(held);
+  await page.mouse.up();
+  await settle(page);
+  expect(await pose(page)).toEqual(held);
+  expect(await page.evaluate(() => document.querySelector('.thorax-canvas')!.hasAttribute('data-gesture'))).toBe(false);
+  await page.locator('.zone', { hasText: 'D6' }).click();
+  await expect(nav.locator('.tx-foot strong')).toHaveText('D6 · posterior basal');
+  await settle(page);
+  const kept = await pose(page);
 
   // «Restablecer paciente» conserva la posición y la sonda en la espalda
-  const atBasal = await pose(page);
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: 'Restablecer paciente', exact: true }).click();
   await expect(page.locator('#acquisition-settings').getByRole('button', { name: 'Sentado', exact: true })).toHaveAttribute(
@@ -197,19 +381,39 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, con arrastre',
   );
   await page.getByRole('button', { name: 'Cerrar ajustes' }).click();
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position)).toBe('sitting');
-  expect((await pose(page)).phi).toBeCloseTo(atBasal.phi, 8);
+  expect((await pose(page)).phi).toBeCloseTo(kept.phi, 8);
 
-  // Volver a supino deja la sonda en el borde de la cama (1,2π), no en la espalda
-  await navigator.getByRole('button', { name: 'Supino', exact: true }).click();
-  await expect(navigator.getByRole('button', { name: 'Supino', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await pose(page)).phi).toBeCloseTo(1.2 * Math.PI, 8);
+  // volver a acostarlo deja la sonda en el borde de la cama, no en la espalda
+  await posture.click();
+  await expect(posture).toContainText('Acostado');
+  await expect.poll(async () => Math.sin((await pose(page)).phi)).toBeCloseTo(Math.sin(1.2 * Math.PI), 8);
+  expect(errors).toEqual([]);
+});
+
+test('navegador 3D: con «reducir movimiento», la sonda y la cámara llegan de golpe', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await boot(page);
+  await view(page, 'front');
+  const [x, y] = await contact(page);
+  await page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>('#thorax-navigator')!;
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    new MutationObserver(() => seen.push(node.dataset.moving!)).observe(node, { attributes: true, attributeFilter: ['data-moving'] });
+  });
+  await tap(page, x + 30, y + 60);
+  await expectContact(page, [x + 30, y + 60], 'llega');
+  await navigator(page).locator('[data-view=right]').click();
+  await twoFrames(page);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.includes('true'))).toBe(false);
   expect(errors).toEqual([]);
 });
 
 test('navegador 3D: adquisición con contexto perdido y recuperación, con inyección en pausa', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
-  const navigator = page.locator('#thorax-navigator');
+  const nav = navigator(page);
   // Como en el humo de WebGL, se preparan las inyecciones de pérdida/restauración y capturas en pausa.
   // En CI con SwiftShader, la evaluación posterior a la captura en vivo agotó el plazo; no se conoce
   // el punto interno del bloqueo. Se comprueba adquisición durante la pérdida, no su inyección en vivo.
@@ -227,13 +431,13 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
   const ultrasoundRenderer = await page.evaluateHandle(() => window.__lusTest!.sim().renderer);
   const before = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.sample.t);
   await test.step('Captura 3D antes de perder el contexto', async () => {
-    expect(await navigatorContrast(page)).toBeGreaterThan(60);
+    expect(await contrast(page)).toBeGreaterThan(60);
   });
   try {
     // Solo se provoca la pérdida del canvas 3D; la imagen #gl conserva su contexto y su renderizador.
     await test.step('Solicitar pérdida del contexto 3D en pausa', () => extension.evaluate((ext) => ext!.loseContext()));
-    await expect(navigator).toHaveAttribute('data-ready', 'lost', { timeout: 30_000 });
-    await expect(navigator.locator('.thorax-caption')).toContainText('La imagen ecográfica continúa');
+    await expect(nav).toHaveAttribute('data-ready', 'lost', { timeout: 30_000 });
+    await expect(nav.locator('.tx-status')).toContainText('La imagen ecográfica sigue');
     await expect(page.locator('#live-chip')).toHaveText('Congelada');
     expect(await page.locator('#gl').evaluate((element) => (element as HTMLCanvasElement).getContext('webgl2')!.isContextLost())).toBe(
       false,
@@ -243,12 +447,12 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
 
     await page.locator('#freeze').click();
     await expect(page.locator('#live-chip')).toHaveText('En vivo');
-    await expect(navigator).toHaveAttribute('data-ready', 'lost');
+    await expect(nav).toHaveAttribute('data-ready', 'lost');
     const duringLoss = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.sample.t);
     await expect
       .poll(() => page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.sample.t), { timeout: 60_000 })
       .toBeGreaterThan(duringLoss);
-    await expect(navigator).toHaveAttribute('data-ready', 'lost');
+    await expect(nav).toHaveAttribute('data-ready', 'lost');
     expect(
       await ultrasoundRenderer.evaluate((renderer) => ({
         same: window.__lusTest!.sim().renderer === renderer,
@@ -260,10 +464,10 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
     await expect(page.locator('#live-chip')).toHaveText('Congelada');
     await twoFrames(page);
     await test.step('Solicitar restauración del contexto 3D en pausa', () => extension.evaluate((ext) => ext!.restoreContext()));
-    await expect(navigator).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+    await expect(nav).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
     await twoFrames(page);
     await test.step('Captura 3D después de restaurar el contexto', async () => {
-      expect(await navigatorContrast(page), 'el contexto restaurado debe volver a dibujar el tórax').toBeGreaterThan(60);
+      expect(await contrast(page), 'el contexto restaurado debe volver a dibujar el tórax').toBeGreaterThan(60);
     });
     expect(await ultrasoundRenderer.evaluate((renderer) => window.__lusTest!.sim().renderer === renderer)).toBe(true);
     await page.locator('#freeze').click();
@@ -278,11 +482,12 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
         lost: (document.getElementById('gl') as HTMLCanvasElement).getContext('webgl2')!.isContextLost(),
       })),
     ).toEqual({ same: true, lost: false });
-    await navigator.locator('.thorax-fine > summary').click();
-    const previous = await pose(page);
-    await navigator.getByRole('button', { name: 'Craneal', exact: true }).click();
-    await expect.poll(async () => (await pose(page)).z).toBeCloseTo(previous.z + 5, 8);
-    expect(errors).toEqual(['console: [ui] Se perdió el contexto WebGL del navegador del tórax']);
+    await expect(nav.locator('.tx-status')).toBeHidden();
+    await view(page, 'front');
+    const [x, y] = await contact(page);
+    await tap(page, x + 25, y + 40);
+    await expectContact(page, [x + 25, y + 40], 'restaurado, responde igual');
+    expect(errors).toEqual([expect.stringMatching(/^console: \[ui\] .*Se perdió el contexto WebGL del tórax 3D/)]);
   } finally {
     await extension.dispose();
     await ultrasoundRenderer.dispose();

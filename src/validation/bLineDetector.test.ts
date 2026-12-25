@@ -75,6 +75,18 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
     for (const D of d.pleuraMm) expect(Math.abs(D - 20)).toBeLessThan(0.7);
   });
 
+  it('una línea aislada más tenue que el umbral cuenta si destaca de sus lados; una neblina pareja del mismo brillo, no', () => {
+    // la pared a −20 dB y la pleura a 40: el umbral absoluto queda en 7 dB
+    const faint = { at: 64, width: 1.5, db: 0 };
+    expect(detectBLines(syntheticFrame([faint]))).toMatchObject({ count: 1, confluent: false, whiteFraction: 0, positions: [64] });
+    // la misma, ancha: no tiene valle a los lados
+    expect(detectBLines(syntheticFrame([{ ...faint, width: 60 }])).count).toBe(0);
+    // y la que solo sube 8 dB sobre lo de al lado, tampoco
+    expect(detectBLines(syntheticFrame([{ ...faint, db: -12 }])).count).toBe(0);
+    // junto a una costilla solo se ve un lado, y basta
+    expect(detectBLines(syntheticFrame([{ ...faint, at: 52 }], { ribs: [30, 50] })).count).toBe(1);
+  });
+
   it('cuenta las líneas discretas y da su posición; dos que se tocan, separadas por su valle', () => {
     const d = detectBLines(
       syntheticFrame([
@@ -95,6 +107,20 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
         ]),
       ).discrete,
     ).toBe(2);
+  });
+
+  it('la pleura es continua: donde se apaga sobre un pulmón blanco se la sigue a la altura de sus vecinas (decisión 69)', () => {
+    const f = syntheticFrame([{ at: 64, width: 1000 }]);
+    // cinco líneas con la pleura 18 dB más tenue y lo más brillante del blanco a 35 mm: el primer eco brillante no es la pleura
+    for (let l = 60; l < 65; l++)
+      for (let s = 0; s < f.samples; s++) {
+        const r = s * f.sampleMm;
+        if (r > 19 && r < 30) f.level[s * f.lines + l] = 22;
+        if (Math.abs(r - 35) < 0.6) f.level[s * f.lines + l] = 36;
+      }
+    const d = detectBLines(f);
+    for (const D of d.pleuraMm) expect(Math.abs(D - 20)).toBeLessThan(1.6);
+    expect(d.confluent && d.count >= 9).toBe(true);
   });
 
   it('la mediana de la columna: picos sueltos muy brillantes no hacen una línea B', () => {

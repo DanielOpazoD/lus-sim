@@ -41,16 +41,25 @@ export const WALL_TEXTURE = {
   septumSigmaMm: 0.15,
   /** Retrodispersión del septo fibroso (hígado = 1) [ESTIMADO]. */
   septumBack: 1.6,
-  /** Estrías del perimisio: separación media (mm, 1,5–3), semiespesor (mm) y retrodispersión [ESTIMADO]. */
+  /**
+   * Estrías del perimisio: separación media (mm, 1,5–3), semiespesor (mm) y retrodispersión [ESTIMADO 3–4,5]. lus-sim (la
+   * pared viva): con 3 y la matriz de `TISSUES` entera las tapaba el moteado y el músculo se veía gris y liso.
+   */
   striationSpacingMm: 2.2,
   striationSigmaMm: 0.15,
-  striationBack: 3.0,
+  striationBack: 3.1,
+  /**
+   * Amplitud de la matriz del músculo entre estrías, en fracción de la de `TISSUES` [ESTIMADO 0,4–0,9]: la retrodispersión de
+   * la tabla es la media del músculo entero, estrías incluidas, así que lo que hay entre ellas va por debajo. Con 0,7 y las
+   * estrías a 3,1 la energía media del músculo es la de antes (`wall.test.ts`, ±0,3 dB): se reparte, no se añade ganancia.
+   */
+  striationMatrix: 0.7,
   /** Irregularidad de la separación: ±15 % con una correlación de 6 mm. */
   striationJitter: 0.3,
   striationJitterMm: 6,
-  /** Tramos de estría: correlación de la máscara (mm) y umbrales del smoothstep (~40 % cubierto). */
-  striationSegmentMm: 8,
-  striationMask: [0.45, 0.6] as const,
+  /** Tramos de estría: correlación de la máscara (mm) y umbrales del smoothstep (~la mitad cubierta). */
+  striationSegmentMm: 10,
+  striationMask: [0.42, 0.57] as const,
   /** Especularidad de las láminas: ε + (1 − ε)·|cosθ|⁴. */
   orientationFloor: 0.2,
   /**
@@ -205,7 +214,8 @@ export function wallTexture(m: Vec3, tissue: Tissue, dir: Vec3, t: Torso, warp: 
   }
   if (tissue === Tissue.Muscle) {
     const s = muscleStriation(m, t);
-    return 1 + (STRIATION_GAIN * wallOrientation(worldLamina(warp, s), dir) - 1) * s[3];
+    const M = WALL_TEXTURE.striationMatrix;
+    return M + (STRIATION_GAIN * wallOrientation(worldLamina(warp, s), dir) - M) * s[3];
   }
   return 1;
 }
@@ -225,7 +235,7 @@ export function wallFaceGain(m: Vec3, face: Interface, t: Torso): number {
  * Eco de cara plana de una capa de la pared (`wallFaceEchoFlat` de la pasada B): el de las copias de la pared
  * que suma la serie de la pleura (decisión 61), en un bucle donde `faceGradient` no puede ir (el JIT de
  * SwiftShader). Las capas son casi paralelas a la piel: la normal y la norma del gradiente son las de la
- * profundidad radial (`torsoDepthGradient`), sin la ondulación de la capa (≤ 0,15 de pendiente: < 1 dB en el
+ * profundidad radial (`torsoDepthGradient`), sin la ondulación de la capa (≤ 0,29 de pendiente: < 1,5 dB en el
  * lóbulo de s 0,3); sin la cortical costal ni el pericondrio (0 en cualquier otra cara). `ifd`, la distancia de
  * la cara en la muestra (`interfaceDistance`); `dir`, la dirección unitaria del camino; `warp`, la jacobiana de la
  * compresión de la sonda (decisión 63), que lleva el gradiente al mundo.
@@ -263,6 +273,7 @@ export const WALL_TEXTURE_GLSL = /* glsl */ `
 #define WT_STRIA_SPACING ${f4(WALL_TEXTURE.striationSpacingMm)}
 #define WT_STRIA_SIGMA ${f4(WALL_TEXTURE.striationSigmaMm)}
 #define WT_STRIA_GAIN ${f4(STRIATION_GAIN)}
+#define WT_STRIA_MATRIX ${f4(WALL_TEXTURE.striationMatrix)}
 #define WT_STRIA_JITTER ${f4(WALL_TEXTURE.striationJitter)}
 #define WT_STRIA_JITTER_MM ${f4(WALL_TEXTURE.striationJitterMm)}
 #define WT_STRIA_SEGMENT_MM ${f4(WALL_TEXTURE.striationSegmentMm)}
@@ -358,7 +369,7 @@ float wallTexture(vec3 m, int tissue, vec3 dir, Warp w) {
   }
   if (tissue == T_MUSCLE) {
     vec4 s = muscleStriation(m);
-    return 1.0 + (WT_STRIA_GAIN * wallOrientation(normalize(warpNormal(w, s.xyz)), dir) - 1.0) * s.w;
+    return mix(WT_STRIA_MATRIX, WT_STRIA_GAIN * wallOrientation(normalize(warpNormal(w, s.xyz)), dir), s.w);
   }
   return 1.0;
 }

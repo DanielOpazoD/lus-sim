@@ -7,6 +7,7 @@ import {
   LAST_WALL_INTERFACE,
   interfaceReflectivity,
 } from '../anatomy/interfaces';
+import { CARDIAC_TISSUES } from '../anatomy/organs/heart';
 import { lungEdgeZ } from '../anatomy/organs/lungBorder';
 import { wallArc } from '../anatomy/organs/wall';
 import { AnatomyScene, type SceneInstant } from '../anatomy/scene';
@@ -39,10 +40,13 @@ import {
   WALL_COPY_FACE_GAIN,
   WALL_COPY_FACE_GAIN_RANGE,
   SLIDING_AX_MM,
+  SLIDING_BOIL_DEPTH_MM,
+  SLIDING_BOIL_MM,
   SLIDING_DB,
   SLIDING_EFOLD_MM,
   SLIDING_LAT_MM,
   SLIDING_PSF_GAIN_DB,
+  SLIDING_SALT,
   aLineGain,
   aLineOrder,
   curtainAirFraction,
@@ -59,10 +63,23 @@ import {
   pleuraSeriesEcho,
   pleuraTerms,
   slidingAmplitude,
+  pleuraEchoSplit,
+  pleuraRoughness,
   slidingField,
   slidingLattice,
 } from '../ultrasound/pleura';
-import { FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED, FRAG_TRANS_HITS, FRAG_TRANS_SEGMENTS } from '../ultrasound/shaders/passes.glsl';
+import { MEDIUM_CURTAIN } from '../ultrasound/medium';
+import {
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
+  FRAG_RAWFIELD,
+  FRAG_RAWFIELD_STEERED,
+  FRAG_TRANS_HITS,
+  FRAG_TRANS_SEGMENTS,
+} from '../ultrasound/shaders/passes.glsl';
+import { scattererField } from '../ultrasound/speckleField';
 import { WALL_TEXTURE } from '../ultrasound/wallTexture';
 import {
   GAS_DB_PER_CM,
@@ -76,10 +93,12 @@ import {
   transmissionHitsLine,
   type HitsLine,
   type HitsLineQuery,
+  curtainSegment,
 } from '../ultrasound/transmission';
 import { defaultPatient } from '../physiology/patientState';
 import { rng } from './syntheticSpeckle';
 import { emptyGrid } from './support/segmentGrid';
+import { sceneQuery } from './support/lesionScene';
 
 /**
  * Pleura parietal y cortina pulmonar (decisión 61): la cara nueva de la tabla, las amplitudes de la serie
@@ -298,9 +317,12 @@ describe('serie de reverberaciones bajo la pleura: amplitudes frente a los camin
       const code = src.replace(/\/\/.*$/gm, '');
       // el #define, la coherencia de su reflexión especular (su fila de uIface) y el eco de la réplica, centrado en su
       // cruce (pleuraSeriesEcho: la cara y si es de un lado, decisión 15 de lus-sim)
-      expect(code.match(/IF_PLEURA_WALL/g)?.length).toBe(4);
+      // y el lóbulo de la superficie del pulmón bajo el líquido (lungSurface.ts)
+      expect(code.match(/IF_PLEURA_WALL/g)?.length).toBe(5);
       expect(code.match(/interfaceProfileEcho\(IF_PLEURA_WALL,/g)?.length).toBe(1);
-      expect(code.match(/pleuraSeriesEcho\(cosI, k \* (D|sD) - (r|s)\)/g)?.length).toBe(1);
+      expect(code.match(/pleuraSeriesEcho\(seriesIncidence\(cosI, k, kind\), surfaceDelta\(k \* (D|sD) - (r|s), kind\)\)/g)?.length).toBe(
+        1,
+      );
     }
     // el gemelo GLSL de pleuraSeriesEcho: el desplazamiento de la cara de un lado, deshecho
     expect(PLEURA_GLSL).toContain(
@@ -358,8 +380,9 @@ describe('serie de reverberaciones bajo la pleura: amplitudes frente a los camin
     // R_t como uniform (lus-sim, decisión 35: `uPleuraRt`, el valor del registro salvo en el barrido de calibración)
     expect(PLEURA_GLSL).toContain('float pleuraRoundTrip(float tD, float chi) { return PLEURA_RP * chi * uPleuraRt * tD; }');
     // lus-sim (decisión 51): en la mirada 0, χ lleva además lo que las trampas de la línea le quitan a cada reflexión (ρ = bl.z)
-    expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z;');
-    expect(FRAG_RAWFIELD_STEERED).toContain('float chi = pleuraCoherence(cosI);');
+    // y la superficie del aire (decisión 62: 1 en la pleura sin lesiones)
+    expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z * surf.x;');
+    expect(FRAG_RAWFIELD_STEERED).toContain('float chi = pleuraCoherence(cosI) * surf.x;');
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED]) {
       expect(src).toContain('float G = pleuraRoundTrip(tD, chi);');
       // con los pesos de la descomposición de la neblina (decisión 38: 1 salvo en `calibrationOverride({ seriesParts })`)
@@ -491,9 +514,10 @@ describe('clasificación sin la cortina (gemelo de classifyWith(m, false))', () 
         if (inCurtain) {
           curtain++;
           // lo de detrás (lus-sim, decisión 18: la lámina cubre toda la pleura, así que no hay instante sin ella con que
-          // compararla): sobre la cúpula, el pulmón del tórax (o el corazón); bajo ella, el diafragma (el de la cúpula junto al
+          // compararla): sobre la cúpula, el pulmón del tórax (o el corazón, con su pericardio); bajo ella, el diafragma (el de la cúpula junto al
           // borde, o el de la ZOA, que engruesa al inspirar) o el «resto» (en VExUS, el hígado)
-          if (sdDiaphragm(m, scene.diaphragm, scene.torso) < 0) expect([Tissue.Lung, Tissue.Myocardium, Tissue.Blood]).toContain(b.tissue);
+          if (sdDiaphragm(m, scene.diaphragm, scene.torso) < 0)
+            expect(b.tissue === Tissue.Lung || CARDIAC_TISSUES.has(b.tissue), Tissue[b.tissue]).toBe(true);
           // lus-sim (decisión 37): o el hígado o el bazo
           else expect([Tissue.Diaphragm, Tissue.Bowel, Tissue.Liver, Tissue.LiverCapsule, Tissue.Spleen]).toContain(b.tissue);
         } else {
@@ -515,13 +539,22 @@ describe('clasificación sin la cortina (gemelo de classifyWith(m, false))', () 
     // la imagen); la pared que copia la serie, el prefijo de la pared de classify (classifyWall: piel, costillas y
     // las capas de la decisión 62, sin órganos ni tubos), con el eco de cara plana de sus capas (wallFaceEchoFlat,
     // sin faceGradient) y, pasada la cara interna, la capa más honda
-    expect(PLEURA_GLSL).toContain('Cls c = classifyWith(m, withCurtain);');
-    expect(PLEURA_GLSL).toContain('vec2 f1 = sampleSide(p + uElev * se, se, c, withCurtain, w);');
-    expect(FRAG_RAWFIELD).toContain('vec2 tissue = wTissue >= CURTAIN_MIN_AIR ? mediumField(p, dir, r, elevSigma(r), !under) : vec2(0.0);');
-    expect(FRAG_RAWFIELD_STEERED).toContain('vec2 f1 = sampleSidePh(p + uElev * se, se, c, ph0, g, withCurtain, w);');
-    expect(FRAG_RAWFIELD_STEERED).toContain('tissue = mediumFieldPh(p, dir, s, elevSigma(r), !under, lookPhase(rho, alpha, a, uSteer.w)');
+    // (el medio, en B0 y B1: `medium.ts`; los lados saben por el código del centro si la muestra ve la cortina)
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) expect(src).toContain('Cls c = classifyWith(m, withCurtain);');
+    expect(FRAG_MEDIUM_CORE).toContain('oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under) : MEDIUM_NONE;');
+    expect(FRAG_MEDIUM_CORE_STEERED).toContain('if (wTissue < CURTAIN_MIN_AIR) return MEDIUM_NONE;');
+    expect(FRAG_MEDIUM_SIDES).toContain('vec2 f1 = sampleSide(p + uElev * se, se, tissue, same, withCurtain, w);');
+    expect(FRAG_MEDIUM_SIDES_STEERED).toContain('vec2 f1 = sampleSidePh(p + uElev * se, se, tissue, same, ph0, g, withCurtain, w);');
+    for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED]) {
+      expect(src).toContain('int t = same ? center : classifyWith(m, withCurtain).tissue;');
+      expect(src).toContain(`bool withCurtain = code >= ${MEDIUM_CURTAIN};`);
+    }
+    for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED])
+      expect(src).toContain('vec2 tissue = wTissue >= CURTAIN_MIN_AIR ? texelFetch(uMedium, ivec2(gl_FragCoord.xy), 0).xy : vec2(0.0);');
     expect(ANATOMY_GLSL).toContain('float wall;\n  float u;\n  if (classifyWall(m, c, depth, tn, wall, u)) return c;');
-    expect(PLEURA_GLSL).toContain('if (!classifyWall(m, c, depth, tn, wallMm, wallU)) { c.tissue = T_FAT; c.n = tn; }');
+    // más honda que la pared (el líquido que hay entre ella y el pulmón), la copia no tiene nada que repetir
+    expect(PLEURA_GLSL).toContain('if (!classifyWall(m, c, depth, tn, wallMm, wallU)) {');
+    expect(PLEURA_GLSL).toContain('if (-depth - wallMm > 1.0) return vec2(0.0);');
     expect(PLEURA_GLSL).toContain('return field + vec2(WALL_COPY_FACE_GAIN * wallFaceEchoFlat(c, m, dir, w), 0.0);');
     expect(FRAG_RAWFIELD).toContain('vec2 f = wallField(pointOnLine(dir0, d), dir0, elevSigma(d), wD);');
     expect(FRAG_RAWFIELD_STEERED).toContain(
@@ -575,10 +608,11 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     }
   });
 
-  it('grano alargado a lo largo de la pleura (≥ 3 veces más largo que hondo) y nivel −8 a −12 dB con caída 10–20 mm', () => {
+  it('grano alargado a lo largo de la pleura (≥ 3 veces más largo que hondo) y nivel de −12 a 0 dB con caída 10–20 mm', () => {
     expect(SLIDING_LAT_MM / SLIDING_AX_MM).toBeGreaterThanOrEqual(3);
+    // el techo es físico: hace de espejo de la pared, y un espejo no puede superar lo que refleja (`SLIDING_DB`, `pleura.ts`)
     expect(SLIDING_DB).toBeGreaterThanOrEqual(-12);
-    expect(SLIDING_DB).toBeLessThanOrEqual(-8);
+    expect(SLIDING_DB).toBeLessThanOrEqual(0);
     expect(SLIDING_EFOLD_MM).toBeGreaterThanOrEqual(10);
     expect(SLIDING_EFOLD_MM).toBeLessThanOrEqual(20);
     // el campo va SLIDING_PSF_GAIN_DB por debajo: la imagen lo muestra a SLIDING_DB (medido en pleuraTwin.test.ts)
@@ -597,7 +631,88 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     expect(q[2]).toBeCloseTo((5 + 7) / SLIDING_LAT_MM, 12);
     // lus-sim (decisión 19): lo que ha bajado el pulmón de su altura y su columna (en VExUS, z0 − uCurtain.x, el descenso de
     // la cortina en todo el tórax)
-    expect(PLEURA_GLSL).toContain('vec3 q = (m + vec3(0.0, 0.0, lungSlideMm(m))) / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM);');
+    for (const line of [
+      'float slide = lungSlideMm(m);',
+      'vec3 l = m + vec3(0.0, 0.0, slide);',
+      'vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',
+    ])
+      expect(PLEURA_GLSL, line).toContain(line);
+  });
+
+  it('la arena hierve al deslizarse (decisión 69): 0,5 mm la decorrelan, quieta no cambia y el grano de cada instante es el mismo', () => {
+    const elev: Vec3 = [1, 0, 0];
+    const n: Vec3 = [0, -1, 0];
+    const pts = Array.from({ length: 3000 }, (_, i): Vec3 => [0.37 * (i % 50), 100, -90 + 0.061 * i]);
+    const at = (caudal: number, dz = 0, e?: Vec3) =>
+      pts.map((p) => Math.hypot(...slidingField([p[0], p[1], p[2] + dz], n, caudal, 3, 3.1, 0, e)));
+    const base = at(4, 0, elev);
+    // trasladada con el pulmón (sin salir del plano) 0,5 mm conservan la arena; con el hervido, no: la mitad ya se ha perdido
+    expect(corr(at(4), at(4.5))).toBeGreaterThan(0.9);
+    expect(corr(base, at(4.5, 0, elev))).toBeLessThan(0.5);
+    expect(corr(base, at(4.8, 0, elev))).toBeLessThan(0.2);
+    // quieto (apnea) es la misma, y con el pulmón en espiración (0) no hay nada que añadir
+    expect(at(4, 0, elev)).toEqual(base);
+    expect(at(0, 0, elev)).toEqual(at(0));
+    // el grano a lo largo de la pleura en un instante no lo cambia (±0,1: la interpolación del ruido no es igual en toda la celda)
+    expect(Math.abs(corr(base, at(4, 1, elev)) - corr(at(4), at(4, 1)))).toBeLessThan(0.1);
+  });
+
+  it('la arena no se aclara a la vez en toda la hondura (decisión 73): el modo M no sale a franjas verticales', () => {
+    // el peor caso: el eje fuera del plano cae sobre un eje de la retícula (las zonas laterales). La energía media de una línea entera
+    // mientras el pulmón recorre una celda del hervido, de máximo a mínimo
+    const n: Vec3 = [-1, 0, 0];
+    const elev: Vec3 = [0, 1, 0];
+    const swingDb = (i: number, deeper: boolean): number => {
+      const e: number[] = [];
+      for (let step = 0; step < 8; step++) {
+        const caudal = 2 + (SLIDING_BOIL_MM * step) / 8;
+        let sum = 0;
+        for (let h = 2; h < 82; h += 0.25) {
+          const q = slidingLattice([100, 0, -90 + 3.1 * i], n, caudal, h, elev);
+          if (!deeper) q[1] -= ((caudal / SLIDING_BOIL_MM) * h) / SLIDING_BOIL_DEPTH_MM;
+          const f = scattererField(q, 1, 3.1 + SLIDING_SALT);
+          sum += f[0] ** 2 + f[1] ** 2;
+        }
+        e.push(sum);
+      }
+      return 10 * Math.log10(Math.max(...e) / Math.min(...e));
+    };
+    const mean = (deeper: boolean) => Array.from({ length: 24 }, (_, i) => swingDb(i, deeper)).reduce((a, x) => a + x, 0) / 24;
+    expect(mean(false)).toBeGreaterThan(2.5);
+    // medido: 1,09 dB (quien estira la hondura solo mientras el pulmón se mueve arranca de la misma arena quieta; ver slidingBoilDepthMm)
+    expect(mean(true)).toBeLessThan(1.25);
+  });
+
+  it('la rugosidad local de la pleura (decisión 69): anclada al pulmón, reparte la energía del eco y no pasa del espejo', () => {
+    const chi = pleuraCoherence(1, K0);
+    const q: number[] = [];
+    for (let i = 0; i < 4000; i++) q.push(pleuraRoughness([0.31 * i, 100, 0.017 * i], 0, 3.1));
+    const mean = q.reduce((a, b) => a + b, 0) / q.length;
+    // σz media 0,055–0,065 mm (la de la tabla, 0,05, y su centro) y ningún punto más liso que 0,043 mm
+    expect(mean).toBeGreaterThan(1.2);
+    expect(mean).toBeLessThan(1.7);
+    expect(0.05 * Math.sqrt(Math.min(...q))).toBeCloseTo(0.0433, 4);
+    // el tramo más liso no pasa de 3 dB sobre la rugosidad de la tabla: la línea no recorta
+    expect(Math.max(...q.map((x) => 20 * Math.log10(pleuraEchoSplit(chi, x).specular)))).toBeLessThan(3);
+    // la energía especular media es la de la rugosidad de la tabla a ±1 dB: la variación no añade ganancia (con el centro en 1 y sin suelo, +4,5)
+    const energy = q.reduce((a, x) => a + pleuraEchoSplit(chi, x).specular ** 2, 0) / q.length;
+    expect(Math.abs(10 * Math.log10(energy))).toBeLessThan(1);
+    for (const x of q) {
+      const e = pleuraEchoSplit(chi, x);
+      expect(e.specular).toBeLessThanOrEqual(1 / chi + 1e-12);
+      // la especular y lo que recoge la sonda de la difusa no suman más energía que la que llega
+      expect((e.specular * chi) ** 2 + e.diffuse ** 2).toBeLessThanOrEqual(1 + 1e-12);
+    }
+    expect(pleuraEchoSplit(chi, 1).specular).toBeCloseTo(1, 12);
+    expect(pleuraEchoSplit(chi, 0)).toEqual({ specular: 1 / chi, diffuse: 0 });
+    // baja con el pulmón: el punto que ha bajado c es el que estaba c más arriba
+    expect(pleuraRoughness([-80, 60, 12], 5, 3.1)).toBe(pleuraRoughness([-80, 60, 17], 0, 3.1));
+    for (const line of [
+      'float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);',
+      'float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));',
+      'return vec2(eP * chiL / chi, 0.0) + scattererField(q, 1.0, uSeed + SLIDING_SALT + salt) * (aS + eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));',
+    ])
+      expect(PLEURA_GLSL, line).toContain(line);
   });
 });
 
@@ -657,20 +772,6 @@ function hitsBefore61(q: HitsLineQuery, origin: Vec3, dir0: Vec3, depthMm: numbe
   return { mirrorSeg, gasSeg, boneSeg, gasKind, mirrorR: hitR, dir };
 }
 
-/** Consulta de A0 sobre la escena real (sin deformación: la pared y la cortina no se mueven con ella). */
-function sceneQuery(scene: AnatomyScene, cal: SceneInstant): HitsLineQuery {
-  return {
-    at: (p) => {
-      const c = scene.classify(p, cal);
-      const normal = c.tissue === Tissue.Lung ? (scene.faceGradient(p, cal, 'dome')?.normal ?? [0, 0, 1]) : c.boundaryNormal;
-      return { tissue: c.tissue, normal, curtain: c.tissue === Tissue.Lung && scene.inLungRecess(p) };
-    },
-    behind: (p) => scene.classify(p, cal, false).tissue,
-    insideWall: (p) => scene.insideWallMm(p),
-    curtainEdge: (p) => scene.lungEdgeMm(p, cal),
-  };
-}
-
 describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma no cambia', () => {
   const scene = new AnatomyScene(defaultPatient());
   const fB = 3.0;
@@ -721,7 +822,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
           const th = -CONVEX_C35.halfSector + (2 * CONVEX_C35.halfSector * (i + 0.5)) / CONVEX_C35.lines;
           const origin = pointOnLine(fr, CONVEX_C35, th, 0);
           const dir = lineDirection(fr, th);
-          const got = transmissionHitsLine(q, origin, dir, depth, N, dbOf);
+          const got = transmissionHitsLine(q, origin, dir, depth, N);
           // solo las líneas cuyo primer tejido tras la pared es pulmón (las costillas tapan algunas)
           const crossing = pleuraCrossingLine(q.insideWall, q.curtainEdge, origin, dir, depth, N);
           if (!crossing) continue;
@@ -747,7 +848,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
           const th = -CONVEX_C35.halfSector + (2 * CONVEX_C35.halfSector * (i + 0.5)) / CONVEX_C35.lines;
           const origin = pointOnLine(fr, CONVEX_C35, th, 0);
           const dir = lineDirection(fr, th);
-          const got = transmissionHitsLine(q, origin, dir, depth, N, dbOf);
+          const got = transmissionHitsLine(q, origin, dir, depth, N);
           const old = hitsBefore61(q, origin, dir, depth, N);
           const step = depth / N;
           // ¿pasa el camino recto por el pulmón del receso antes de cualquier espejo? (solo con su pleura registrada:
@@ -777,16 +878,21 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
             expect(got.mirrorSeg < 0 || got.mirrorSeg > run.last + 1, tag).toBe(true);
             expect(got.gasSeg < 0 || got.gasSeg > run.last, tag).toBe(true);
             expect(p.curtainLast, tag).toBe(run.last);
-            // ΔL: lo que el gas de la lámina cuesta de más frente al tejido de detrás, segmento a segmento
-            let dL = 0;
-            for (let s = run.first; s <= run.last; s++) {
+            // A1 no cobra la lámina a lo que hay detrás: hasta el último segmento de la cortina, el tejido de detrás, sin gas
+            // salvo donde detrás también es pulmón (el del tórax); después y antes de la lámina, el de siempre
+            let sheetGas = 0;
+            for (let s = 0; s <= Math.min(run.last + 3, N - 1); s++) {
               const pp = pointOnLine(fr, CONVEX_C35, th, (s + 0.5) * step);
-              // entre dos tramos (un camino que roza la cúpula) puede haber diafragma: no es pulmón
-              if (q.at(pp).tissue === Tissue.Lung) dL += GAS_DB_PER_CM * (step / 10) - dbOf(q.behind(pp), step);
+              const seg = curtainSegment(q, pp, s, p.curtainLast);
+              expect(seg, tag).toBe(s <= run.last && scene.inLungCurtain(pp, cal) ? q.behind(pp) : q.at(pp).tissue);
+              if (s >= run.first && s <= run.last && q.behind(pp) !== Tissue.Lung) {
+                expect(TISSUES[seg].gas, tag).toBe(false);
+                if (q.at(pp).tissue === Tissue.Lung) sheetGas += dbOf(Tissue.Lung, step) - dbOf(seg, step);
+              }
             }
-            expect(p.dL, tag).toBeCloseTo(dL, 9);
-            // con el tórax detrás no cuesta nada de más (detrás también hay gas)
-            if (q.behind(pointOnLine(fr, CONVEX_C35, th, (run.first + 0.5) * step)) !== Tissue.Lung) expect(p.dL, tag).toBeGreaterThan(5);
+            // con el tórax detrás no se quita nada (detrás también hay gas); si no, al menos un segmento de gas
+            if (q.behind(pointOnLine(fr, CONVEX_C35, th, (run.first + 0.5) * step)) !== Tissue.Lung)
+              expect(sheetGas, tag).toBeGreaterThan(5);
             else thoraxBehind++;
           } else {
             // sin cortina en el camino: h0 y h1 son los de antes, espejo del diafragma incluido
@@ -802,7 +908,6 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
               // junto a la inserción del diafragma la cuña de pulmón bajo la pared es más fina que un segmento grueso
               expect(got.pleura.dz, tag).toBeLessThan(3);
               expect(got.pleura.dz, tag).toBeGreaterThan(-CURTAIN_RECORD_MM);
-              expect(got.pleura.dL).toBe(0);
               expect(got.pleura.curtainLast).toBe(-1);
             }
           }
@@ -822,7 +927,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
   // abajo (z −50). Lus-sim (decisión 28): con el tronco de 226 mm de profundidad, en z −50 solo 3 líneas rozaban el borde (no
   // porque baje: la 8.ª costilla de la LAM y el borde suben 1,5 mm; el plano es oblicuo y rasante y el flanco cambia de
   // curvatura, b²/a de 68,9 a 79,8 mm). En z −55, 56 y 46 líneas rasantes en las dos basculaciones; la aserción no cambia.
-  it('una línea que roza el borde de la cortina y alcanza el pulmón del receso lejos de su pleura lo refleja (espejo, ΔL 0)', () => {
+  it('una línea que roza el borde de la cortina y alcanza el pulmón del receso lejos de su pleura lo refleja (espejo, sin lámina)', () => {
     const cal = caliberOf(0);
     const q = sceneQuery(scene, cal);
     const step = depth / N;
@@ -839,11 +944,10 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
         if (run.first < 0 || (run.first + 0.5) * step - crossing.D < 20) continue;
         grazingLines++;
         const tag = `roca ${rock} línea ${i}: D ${crossing.D.toFixed(1)}, pulmón a ${((run.first + 0.5) * step).toFixed(0)} mm`;
-        const got = transmissionHitsLine(q, origin, dir, depth, N, dbOf);
+        const got = transmissionHitsLine(q, origin, dir, depth, N);
         const old = hitsBefore61(q, origin, dir, depth, N);
-        // la pleura (el volumen parcial del borde) sigue registrada, sin lámina ni ΔL
+        // la pleura (el volumen parcial del borde) sigue registrada, sin lámina
         expect(got.pleura, tag).not.toBeNull();
-        expect(got.pleura!.dL, tag).toBe(0);
         expect(got.pleura!.curtainLast, tag).toBe(-1);
         // y el pulmón lejano es el espejo de la decisión 57, en su segmento
         expect(got.mirrorSeg, tag).toBe(run.first);
@@ -858,10 +962,9 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
     );
   });
 
-  // A0 en la GPU clasifica lo de detrás de la lámina solo en la lámina (una vuelta más del bucle con
-  // classifyWith sin la cortina); en el pulmón del tórax que le sigue pegado no hace falta: sin la cortina es
-  // el mismo pulmón y su ΔL es 0. El gemelo lo suma en todo el tramo: la misma cuenta.
-  it('en el tramo de la cortina, fuera de la lámina lo de detrás es el mismo pulmón (ΔL 0)', () => {
+  // A1 clasifica sin la cortina hasta el último segmento del tramo; en el pulmón del tórax que sigue pegado a la lámina es el
+  // mismo pulmón, y su gas se suma como siempre: lo que hay detrás del tórax sigue a oscuras.
+  it('en el tramo de la cortina, fuera de la lámina lo de detrás es el mismo pulmón (su gas cuenta)', () => {
     let sheet = 0;
     let thorax = 0;
     for (const caudal of [0, 30]) {
@@ -906,7 +1009,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
           const th = -CONVEX_C35.halfSector + (2 * CONVEX_C35.halfSector * (i + 0.5)) / CONVEX_C35.lines;
           const origin = pointOnLine(fr, CONVEX_C35, th, 0);
           const dir = lineDirection(fr, th);
-          const got = transmissionHitsLine(q, origin, dir, depth, N, dbOf);
+          const got = transmissionHitsLine(q, origin, dir, depth, N);
           if (pleuraCrossingLine(q.insideWall, q.curtainEdge, origin, dir, depth, N) && curtainRunOf(q, fr, th, depth / N).first >= 0)
             continue;
           const old = hitsBefore61(q, origin, dir, depth, N);
@@ -923,6 +1026,8 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
 
   it('A1 marca el pulmón de la cortina con 3 y los gemelos de A2 no lo toman por un impacto de gas', () => {
     expect(FRAG_TRANS_SEGMENTS).toContain('float curtainLast = floor(h2.w / 4.0) - 1.0;');
+    // hasta el final de la cortina, lo de detrás de la lámina (gemelo `curtainSegment`)
+    expect(FRAG_TRANS_SEGMENTS).toContain('Cls c = classifyWith(toMaterial(p), reflected || float(s) > curtainLast);');
     expect(FRAG_TRANS_SEGMENTS).toContain(`float lung = !reflected && float(s) <= curtainLast ? ${CURTAIN_GAS_KIND.toFixed(1)} : 1.0;`);
     expect(STEERED_PREFIX_GLSL).toContain('if (g.w > 0.5 && g.w < 2.5 && sGas < 0.0) { sGas = crossing ? sMirror : sRow; gasKind = g.w; }');
     // una línea con 3 segmentos de cortina bajo la pared y gas intestinal más hondo
@@ -951,16 +1056,14 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
       'float dz = lungCurtainEdgeMm(toMaterial(origin + dir0 * rp));',
       `if (dz > -${CURTAIN_RECORD_MM.toFixed(1)}) { pleuraD = rp; pleuraDz = dz; }`,
       'if (mirrorSeg < 0.0 && !crossed) {',
-      // una sola clasificación por vuelta: la de la cortina y, en la vuelta siguiente, la de detrás de la lámina
-      'Cls c = classifyWith(m, !behind);',
-      'curtainDb += lungDb - segmentDb(c.tissue, step);',
-      'lungDb = segmentDb(c.tissue, step);',
-      // (lus-sim, decisión 20: tampoco avanza en las vueltas de la bisección de un borde del hueso)
-      'if (!behind && !bis) s++;',
-      'behind = lungCurtainDistance(m, insideWallMm(m), wallArc(m)) >= 0.0;',
+      // una sola clasificación por vuelta, sin avanzar en las de la bisección de un borde del hueso (lus-sim, decisión 20)
+      'Cls c = classify(m);',
+      'if (!bis) s++;',
       'curtainLast = float(s);',
       `curtainRun = c.tissue == T_LUNG && mirrorSeg < 0.0 && (curtainRun || (pleuraD >= 0.0 && float(s) * step <= pleuraD + ${CURTAIN_CONTIGUOUS_SEGMENTS.toFixed(1)} * step && inLungRecess(m, insideWallMm(m))));`,
-      `h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, curtainDb, ${CURTAIN_GAS_KIND.toFixed(1)} + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);`,
+      `h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, 0.0, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);`,
+      // la pleura con el pulmón pegado, el tipo de siempre (lesiones, decisión 62: 1 y 2, el aire detrás de una lesión)
+      `pleuraKind = ${CURTAIN_GAS_KIND.toFixed(1)};`,
     ])
       expect(FRAG_TRANS_HITS, line).toContain(line);
     expect(dbOf(Tissue.Lung, 1.125)).toBeCloseTo(GAS_DB_PER_CM * 0.1125, 12);
@@ -975,21 +1078,21 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
       'float fAir = D > 0.0 ? curtainAirFraction(h2.y, D, dir0) : 0.0;',
       'float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y));',
       'float tD = curtain ? texture(uTrans0, vec2(vUv.x, rCap / uDepth)).x : 0.0;',
-      'float tFree = min(t0.x, texture(uTrans2, vUv).x) * gain;',
-      'float T = (curtain ? (under ? min(tFree, tD) : texture(uTrans0, vec2(vUv.x, min(r, rCap) / uDepth)).x) : t0.x) * coupling;',
+      'float T = (curtain && !under ? texture(uTrans0, vec2(vUv.x, min(r, rCap) / uDepth)).x : t0.x) * coupling;',
       'float k = aLineOrder(r, D);',
-      'air += vec2(uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * pleuraSeriesEcho(cosI, k * D - r), 0.0);',
+      'float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * D - r, kind));',
       'vec3 ser = under ? pleuraSeriesDepths(r, D) : vec3(0.0);',
       'bool series = under && gn * tD * PLEURA_WALL_FIELD_BOUND * coupling > PLEURA_SERIES_FLOOR;',
       'int nWall = series ? 2 : 0;',
       'float d = j == 1 ? ser.y : ser.z;',
       'float td = texture(uTrans0, vec2(vUv.x, min(d, rCap) / uDepth)).x;',
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
-      'if (under && slidingAmplitude(r - D) * tD * coupling > PLEURA_SERIES_FLOOR) air += uSeriesParts.z * slidingFieldAt(mD, r - D, 0.0) * tD;',
+      'float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;',
+      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0);',
       // lus-sim (decisión 51): las trampas de la línea (su reirradiación y ρ) y el punto material de la pleura, una vez
-      'vec3 mD = needM ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);',
+      'vec3 mD = curtain ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);',
       'vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);',
-      'air += bl.xy * tD;',
+      'air += bl.xy * (tD * surf.z);',
     ])
       expect(FRAG_RAWFIELD, line).toContain(line);
     // y las funciones compartidas son las del gemelo

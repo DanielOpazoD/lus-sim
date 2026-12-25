@@ -1,5 +1,6 @@
 import { chai, describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
+import { ribLineArc, ribTableZ } from '../anatomy/organs/ribcage';
 import { thoraxLinePhi } from '../anatomy/thoraxLines';
 import { Tissue } from '../anatomy/tissues';
 import { defaultPatient } from '../physiology/patientState';
@@ -18,7 +19,7 @@ import {
   type PositionReach,
 } from '../app/coverage';
 import { CONVEX_C35, probeFrame, SCAN_REACH } from '../probe/probe';
-import { longitudinalPose } from './support/chestView';
+import { intercostalZ, longitudinalPose, ribZ } from './support/chestView';
 
 /**
  * Cobertura de exploración (decisión 26; requisito de cobertura de `docs/MISSION.md`: el pulmón se explora entero, meta del
@@ -76,14 +77,17 @@ describe('cobertura de exploración: cada celda', () => {
 });
 
 describe('cobertura de exploración: el total', () => {
+  // medido (24-12-2026): 134/136, con las dos mismas celdas pendientes. Son cuatro celdas menos (EIC10 de la LAM y EIC11 de la LAP, en
+  // los dos lados): la 11.ª acaba entre la axilar posterior y la media y la 12.ª, a 101 mm de la línea media (Tempo y cols.; tres
+  // hemitórax medidos), así que esos espacios no existen ahí: es el flanco
   // medido (04-10-2026): 138/140 (anterior 28/28, lateral 59/60, posterior 43/44, vértice 8/8), con la fosa supraclavicular sobre
   // el vértice de la decisión 48; antes (03-10-2026), 136/138 (vértice 6/6); con la decisión 37, 127/138
   // (anterior 25/28, lateral 56/60, posterior 40/44); antes, 106/138 (anterior 20/28, lateral 42/60, posterior 38/44)
   it('el total y las regiones: lo medido con el estómago, los riñones y el bazo normal (decisión 43) y la fosa alta (48)', () => {
-    expect(`${report.met}/${report.total}`).toBe('138/140');
+    expect(`${report.met}/${report.total}`).toBe('134/136');
     expect(report.byRegion).toEqual({
       anterior: { met: 28, total: 28 },
-      lateral: { met: 59, total: 60 },
+      lateral: { met: 55, total: 56 },
       posterior: { met: 43, total: 44 },
       apex: { met: 8, total: 8 },
     });
@@ -104,9 +108,10 @@ describe('cobertura de exploración: las celdas son las de la anatomía', () => 
   const cell = (id: string) => report.cells.find((c) => c.id === id)!;
 
   it('cada línea tiene los espacios que cruza la parrilla del adulto promedio (decisión 16), en los dos lados', () => {
-    // espacios por línea: uno menos que las costillas que la cruzan (7, 9, 10, 11 y 12 en la paraesternal, la LMC, la LAA,
-    // la LAM y la LAP; 12 en la escapular y la paravertebral), del 1.º hacia abajo y sin huecos
-    const want: Record<string, number> = { PE: 6, LMC: 8, LAA: 9, LAM: 10, LAP: 11, LE: 11, PV: 11 };
+    // espacios por línea: uno menos que las costillas que la cruzan (7, 9, 10, 10 y 11 en la paraesternal, la LMC, la LAA,
+    // la LAM y la LAP; 12 en la escapular y la paravertebral), del 1.º hacia abajo y sin huecos. Hasta el 24-12-2026, 11 y 12 en la
+    // LAM y la LAP, con las puntas de las flotantes estimadas; ahora son las medidas (`ribcage.test.ts`)
+    const want: Record<string, number> = { PE: 6, LMC: 8, LAA: 9, LAM: 9, LAP: 10, LE: 11, PV: 11 };
     for (const s of BOTH)
       for (const [l, n] of Object.entries(want)) {
         const got = report.cells.filter((c) => c.kind === 'ics' && c.id.startsWith(`${s} ${l} EIC`)).map((c) => c.ics);
@@ -179,21 +184,27 @@ describe('cobertura de exploración: las celdas son las de la anatomía', () => 
 describe('cobertura de exploración: el medidor mira lo que hay', () => {
   it('ve el pulmón con su pleura en el punto BLUE superior, el corazón en la ventana cardiaca y el hueso sobre una costilla', () => {
     const lmc = thoraxLinePhi('midclavicular', scene.torso);
-    const blue = probeCenterContent(scene, longitudinalPose(lmc, 83.7));
+    const blue = probeCenterContent(scene, longitudinalPose(lmc, intercostalZ(scene, 2, lmc)));
     expect(blue.content).toBe('lung');
     // A-T1: la pleura a 12–20 mm
     expect(blue.pleuraMm!).toBeGreaterThan(12);
     expect(blue.pleuraMm!).toBeLessThan(20);
     const window = report.cells.find((c) => c.id === 'I PE EIC4')!;
     expect(probeCenterContent(scene, longitudinalPose(window.phi, window.z)).content).toBe('heart');
-    expect(probeCenterContent(scene, longitudinalPose(lmc, 99.7)).content).toBe('bone');
+    expect(probeCenterContent(scene, longitudinalPose(lmc, ribZ(scene, 2, lmc))).content).toBe('bone');
   });
 
   it('el cartílago costal deja pasar el haz (A-T17): sobre él, el pulmón de debajo', () => {
-    // el 3.er cartílago izquierdo en la paraesternal (z ≈ 80): sin calcificar, el haz sigue hasta la pleura
-    const ps = thoraxLinePhi('parasternal', scene.torso, 1);
-    const m = probeCenterContent(scene, longitudinalPose(ps, 80));
-    expect(m.content).toBe('lung');
+    // el 5.º cartílago derecho en la paraesternal: sin calcificar, el haz sigue hasta la pleura. (Era el 3.º: con las uniones
+    // condrocostales medidas, 24-12-2026, la paraesternal cruza las costillas 1.ª–3.ª ya en su hueso, por fuera de la unión)
+    const ps = thoraxLinePhi('parasternal', scene.torso, -1);
+    const over = (n: number) => {
+      const k = scene.ribs.findIndex((r) => r.number === n && r.side === -1);
+      return probeCenterContent(scene, longitudinalPose(ps, ribTableZ(scene.ribCage, k, ribLineArc(ps, scene.torso, scene.ribCage))))
+        .content;
+    };
+    expect(over(5)).toBe('lung');
+    expect(over(3)).toBe('bone');
   });
 
   it('bajo el borde, el diafragma y el órgano: el hígado a la derecha, el bazo, el estómago y los riñones (decisión 43)', () => {
@@ -203,10 +214,19 @@ describe('cobertura de exploración: el medidor mira lo que hay', () => {
       expect([Tissue.Liver, Tissue.LiverCapsule], id).toContain(at(id).organ);
       expect(at(id).met, id).toBe(true);
     }
-    // el bazo normal, en la axilar media y la posterior
-    for (const id of ['I LAM EIC10', 'I LAP EIC10', 'I LAP EIC11']) {
-      expect(at(id).organ, id).toBe(Tissue.Spleen);
-      expect(at(id).met, id).toBe(true);
+    // el bazo normal, en la axilar posterior y, bajo la última costilla que cruza cada línea (la 10.ª en la axilar media y la 11.ª en
+    // la posterior: el flanco, donde hasta el 24-12-2026 había un EIC10 y un EIC11), a medio espacio de su borde inferior
+    expect(at('I LAP EIC10').organ).toBe(Tissue.Spleen);
+    expect(at('I LAP EIC10').met).toBe(true);
+    for (const [line, n] of [
+      ['midaxillary', 10],
+      ['posteriorAxillary', 11],
+    ] as const) {
+      const phi = thoraxLinePhi(line, scene.torso, 1);
+      const k = scene.ribs.findIndex((r) => r.number === n && r.side === 1);
+      const au = ribLineArc(phi, scene.torso, scene.ribCage);
+      const z = ribTableZ(scene.ribCage, k, au) - scene.ribs[k].halfWidth - 9;
+      expect(probeCenterContent(scene, longitudinalPose(phi, z)).organ, `bajo la ${n}.ª, ${line}`).toBe(Tissue.Spleen);
     }
     // en el espacio de Traube, el estómago: su pared (el tejido del «resto») dentro de su forma
     for (const id of ['I LMC EIC6', 'I LMC EIC7', 'I LMC EIC8', 'I LAA EIC7', 'I LAA EIC8', 'I LAA EIC9', 'I LAM EIC8', 'I LAM EIC9']) {

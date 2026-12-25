@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * El modo M a la cadencia del reloj (lus-sim, decisión 54; meta F-T10): la franja registra, además de la columna de cada
@@ -30,7 +31,7 @@ test('modo M a la cadencia del reloj: 5 columnas por cuadro y la orilla de mar e
 }) => {
   // en el CI (SwiftShader, 4 núcleos) cada cuadro del banco con sus 4 columnas cuesta ≥ 7 s: 60 cuadros pasaron de 7 min; 24 cuadros
   // a 1/8 s (3 s de franja, 120 columnas) bastan para la cuenta con 1 s de retardo. La estratósfera en apnea la cubre `pulso.spec.ts`.
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await boot(page);
   const t0 = Date.now();
   const r = await page.evaluate(() =>
@@ -47,7 +48,7 @@ test('modo M a la cadencia del reloj: 5 columnas por cuadro y la orilla de mar e
   // real: 0,73 frente a 0,27 con 300 columnas)
   expect(r.wallCorrelation, tag).toBeGreaterThan(0.6);
   expect(r.lungCorrelation, tag).toBeLessThan(r.wallCorrelation - 0.3);
-  // F-T10: la decorrelación empieza bajo la pleura, hoy 1–3 mm por debajo (GPU real: 1,22; la meta, ±1 mm, aún no se cumple)
+  // F-T10: la decorrelación empieza bajo la pleura, hoy 1–3 mm por debajo (GPU real: 1,35; la meta, ±1 mm, aún no se cumple)
   expect(r.onsetMinusPleuraMm, tag).toBeGreaterThan(1);
   expect(r.onsetMinusPleuraMm, tag).toBeLessThan(3);
   expect(errors).toEqual([]);

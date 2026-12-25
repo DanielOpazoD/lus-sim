@@ -30,32 +30,30 @@ describe('HUD', () => {
     transducerMHz: 3.5,
     depthMm: 120,
     gainDb: 0,
-    dynamicRangeDb: 70,
     compound: false,
     harmonic: false,
   };
-  it('esquinas con la FC, la profundidad, la frecuencia del transductor, la ganancia y el rango dinámico', () => {
+  it('esquinas con la FC, la frecuencia del transductor, la profundidad y la ganancia', () => {
     const b = hudText(base);
     expect(b.topLeft).toEqual(['Paciente sintético']);
-    expect(b.topRight).toEqual(['FC 70 lpm · Sinusal', '12,0 cm · 3,5 MHz · G 0 dB · RD 70']);
-    expect(b.bottomRight).toEqual([]);
+    expect(b.topRight).toEqual(['FC 70 lpm', '3,5 MHz', '12 cm · G 0 dB']);
     const f = hudText({ ...base, frozen: true, atrialFibrillation: true, depthMm: 100, gainDb: -4 });
-    expect(f.topLeft[0]).toBe('Paciente sintético · congelada');
-    expect(f.topRight).toEqual(['FC 70 lpm · FA', '10,0 cm · 3,5 MHz · G -4 dB · RD 70']);
+    expect(f.topLeft).toEqual(['Paciente sintético', 'Congelada']);
+    expect(f.topRight).toEqual(['FC 70 lpm (FA)', '3,5 MHz', '10 cm · G −4 dB']);
   });
   it('la esquina de «congelada» que pinta el cambio de estado en el acto es la misma que pinta el bucle', () => {
     for (const frozen of [false, true]) expect(hudTopLeft(base.patientLabel, frozen)).toEqual(hudText({ ...base, frozen }).topLeft);
   });
   it('conserva los pasos de medio centímetro al mostrar la profundidad', () => {
-    expect(hudText({ ...base, depthMm: 65 }).topRight[1]).toContain('6,5 cm');
-    expect(hudText({ ...base, depthMm: 70 }).topRight[1]).toContain('7,0 cm');
+    expect(hudText({ ...base, depthMm: 65 }).topRight[2]).toContain('6,5 cm');
+    expect(hudText({ ...base, depthMm: 70 }).topRight[2]).toBe('7 cm · G 0 dB');
   });
   it('«CX» cuando la composición espacial se forma (decisión 58 de VExUS), y solo entonces', () => {
-    expect(hudText({ ...base, compound: true }).topRight[1]).toBe('12,0 cm · 3,5 MHz · G 0 dB · RD 70 · CX');
+    expect(hudText({ ...base, compound: true }).topRight[1]).toBe('3,5 MHz · CX');
     expect(hudText({ ...base, compound: false }).topRight[1]).not.toContain('CX');
   });
   it('«THI» delante de la frecuencia con la armónica tisular (decisión 77 de VExUS)', () => {
-    expect(hudText({ ...base, harmonic: true, compound: true }).topRight[1]).toBe('12,0 cm · THI 3,5 MHz · G 0 dB · RD 70 · CX');
+    expect(hudText({ ...base, harmonic: true, compound: true }).topRight[1]).toBe('THI 3,5 MHz · CX');
     expect(hudText(base).topRight[1]).not.toContain('THI');
   });
   it('la FC mostrada se suaviza (media móvil) y arranca en el primer valor', () => {

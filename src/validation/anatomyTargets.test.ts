@@ -280,13 +280,13 @@ describe('A-T7–A-T10: signo del murciélago, periodo costal, espacios y banda 
   // pared lateral donde la base mide los espacios (Kim y cols.) y, en la parrilla, uno de los 16 mm (anatomía). Medido
   // (27-09-2026, decisiones 16 y 17): pleura 12,8 mm; línea pleural 4,2 mm bajo la línea costal (la pared sube hacia la
   // axila: la pleura de la costilla de arriba, más honda); sombras de 15,7 y 14,6 mm; EIC visible de 18,8 mm. En el punto
-  // BLUE superior (EIC2-LMC): 4,7 mm bajo la línea costal, sombras de 15,1 mm, EIC visible de 20,4 mm. La banda
+  // BLUE superior (EIC2-LMC): 4,6 mm bajo la línea costal, sombras de 15,1 mm, EIC visible de 22,2 mm (24-12-2026). La banda
   // intercostal (del plano músculo–intercostal a la fascia endotorácica): EIC3-LMC 2,0 mm (2,7 en inspiración profunda),
   // EIC5-LAM 3,0 (igual) y EIC7 a 1,2π 4,0. Antes (la pared heredada): 0,0 / 2,5 / 2,6, sin cambio al inspirar
   const lateral = batSign(chestView(scene, icsPose(5, LAM)));
   const anterior = batSign(chestView(scene, EIC2_LMC));
 
-  it('A-T7: la línea pleural está 4–6 mm bajo la línea costal (4,2 en EIC5-LAM; 4,7 en el punto BLUE superior)', () => {
+  it('A-T7: la línea pleural está 4–6 mm bajo la línea costal (4,2 en EIC5-LAM; 4,6 en el punto BLUE superior)', () => {
     for (const b of [lateral, anterior]) {
       expect(b.pleuraBelowRibLineMm).toBeGreaterThanOrEqual(4);
       expect(b.pleuraBelowRibLineMm).toBeLessThanOrEqual(6);
@@ -307,7 +307,7 @@ describe('A-T7–A-T10: signo del murciélago, periodo costal, espacios y banda 
   });
 
   notYetMet(
-    'A-T7: el EIC2 visible del punto BLUE superior mide 14–20 mm (hoy 20,4: la compresión ensancha ×1,13 sus 18 mm de anatomía)',
+    'A-T7: el EIC2 visible del punto BLUE superior mide 14–20 mm (hoy 22,2: la compresión ensancha ×1,13 sus 19,6 mm de anatomía)',
     () => {
       expect(anterior.intercostalMm).toBeGreaterThanOrEqual(14);
       expect(anterior.intercostalMm).toBeLessThanOrEqual(20);
@@ -442,9 +442,10 @@ describe('Costillas y espacios intercostales del adulto promedio (paso C1, decis
     // la medioclavicular cruza el reborde costal en el 9.º cartílago (la 10.ª acaba por fuera: «Surface Markings of the Abdomen»)
     ['midclavicular', [1, 2, 3, 4, 5, 6, 7, 8, 9]],
     ['anteriorAxillary', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
-    // la 11.ª acaba en la axilar media o algo por delante; la 12.ª, junto a la axilar posterior
-    ['midaxillary', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
-    ['posteriorAxillary', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
+    // la 11.ª cruza la axilar posterior y no llega a la media, y la 12.ª acaba detrás, a 101 mm de la línea media (Tempo y cols.,
+    // 100 TC; los tres hemitórax medidos el 24-12-2026). Con las puntas estimadas de antes, la 11.ª pasaba la media y la 12.ª, la posterior
+    ['midaxillary', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+    ['posteriorAxillary', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
     // junto a la columna, todas: las 12 articulan con las vértebras torácicas
     ['paravertebral', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
   ];
@@ -537,7 +538,7 @@ describe('Costillas y espacios intercostales del adulto promedio (paso C1, decis
     ['posterior', POSTERIOR, [7, 8, 9], 14, 18],
   ];
 
-  it('el ancho de cada espacio en la anatomía: EIC2 18, EIC3–4 14 y EIC5 15 en la LMC; 15,5–17 laterales bajos; 14,8–16 posteriores', () => {
+  it('el ancho de cada espacio en la anatomía: EIC2 19,6, EIC3–4 17 y EIC5 15,7 en la LMC; 15,5–17 laterales bajos; 14,8–16 posteriores', () => {
     for (const [name, phi, list, lo, hi] of anatTargets)
       for (const n of list) {
         const w = intercostalWidthMm(scene, n, phi);
@@ -564,7 +565,7 @@ describe('Costillas y espacios intercostales del adulto promedio (paso C1, decis
     list.map((n) => ({ n, name, lo, hi, img: intercostalImageWidthMm(scene, n, phi) })),
   );
 
-  it('el ancho de los espacios en la imagen (con la presión estándar): EIC5 de la LMC 12–18 mm, EIC5–9 de la LAM 14–20 y EIC7–9 a 1,2π 14–18 (16,8; 18,6–19,5; 16,8)', () => {
+  it('el ancho de los espacios en la imagen (con la presión estándar): EIC5 de la LMC 12–18 mm, EIC5–9 de la LAM 14–20 y EIC7–9 a 1,2π 14–18 (17,7; 18,6–19,5; 16,8)', () => {
     for (const x of images) {
       expect(x.img, `EIC${x.n} ${x.name}, imagen`).not.toBeNull();
       expect(x.img!, `EIC${x.n} ${x.name}, imagen`).toBeGreaterThanOrEqual(x.lo);
@@ -579,12 +580,14 @@ describe('Costillas y espacios intercostales del adulto promedio (paso C1, decis
   // `thorax-cylindrical-cage`) y EIC2 20,4; LAA EIC1 26,0; LAP EIC1–6 13,3–14,1 y 1,2π EIC1–6 12,4 (los espacios altos de
   // detrás, 11–12 mm de anatomía estimada: Gray los da más estrechos que delante y la base no los mide). Con el tronco de la
   // decisión 28 (02-10-2026) cambian solo la LAA (EIC2–9 17,2–19,5; EIC1 26,5) y la LAP (EIC7–10 18,3; EIC1–6 13,6–13,9); con la escápula
-  // (decisión 29), a 1,2π los EIC1–6 quedan en parte bajo ella: 13,1; 40,0 (su sombra); 10,4; 13,1; 12,3; 12,6
+  // (decisión 29), a 1,2π los EIC1–6 quedan en parte bajo ella: 13,1; 40,0 (su sombra); 10,4; 13,1; 12,3; 12,6. Desde el 24-12-2026 la
+  // LAM no tiene EIC10: la 11.ª acaba detrás de ella (Tempo y cols. para la 12.ª; tres hemitórax medidos), y con las costillas
+  // 1.ª–5.ª de delante en su altura: LMC EIC3–6 16,8–19,5, EIC1 24,9 (era 40,2) y EIC2 22,2; LAA EIC2–9 18,2–19,6 y EIC1 21,0; el resto, igual
   const visible = (phi: number, list: number[]) => list.map((n) => ({ n, img: intercostalImageWidthMm(scene, n, phi) }));
   const visibleOk: Array<[string, ReturnType<typeof visible>]> = [
     ['LMC', visible(LMC, [3, 6])],
     ['LAA', visible(LAA, [2, 9])],
-    ['LAM', visible(LAM, [1, 10])],
+    ['LAM', visible(LAM, [1, 9])],
     ['LAP', visible(LAP, [7, 10])],
     ['posterior', visible(POSTERIOR, [7])],
   ];
@@ -603,11 +606,11 @@ describe('Costillas y espacios intercostales del adulto promedio (paso C1, decis
       }
   };
 
-  it('A-T7 en la parrilla: el EIC visible mide 14–20 mm en la LMC (EIC3 y 6), la LAA (2 y 9), la LAM (1 y 10), la LAP (7 y 10) y a 1,2π (7)', () => {
+  it('A-T7 en la parrilla: el EIC visible mide 14–20 mm en la LMC (EIC3 y 6), la LAA (2 y 9), la LAM (1 y 9), la LAP (7 y 10) y a 1,2π (7)', () => {
     expectVisible(visibleOk);
   });
 
-  notYetMet('A-T7 en los espacios altos: LMC EIC1–2, LAA EIC1, LAP EIC1 y 1,2π EIC1 (hoy 40,2 y 20,4; 26,5; 13,7; 13,1)', () => {
+  notYetMet('A-T7 en los espacios altos: LMC EIC1–2, LAA EIC1, LAP EIC1 y 1,2π EIC1 (hoy 24,9 y 22,2; 21,0; 13,7; 13,0)', () => {
     expectVisible(visibleHigh);
   });
 
@@ -920,10 +923,9 @@ describe('A-T12–A-T16: pulmón, pleura, diafragma y corazón en los dos hemit�
   // longitud de la ZOA es NO ENCONTRADO). Con los 53 mm de la base (decisión 22), en el tronco de 210 mm de profundidad: en la
   // LAA, el 9.º (10,3 mm sobre la inserción; Boon y el consenso miden ahí, EIC 8–9 por delante de la LAA); en la LAM ninguno (el
   // 9.º lo tapa la cortina y el centro del 10.º queda a 4,4 mm de la inserción). Con el tronco de 226 mm (decisión 28) la
-  // reflexión de la LAA sube 1,2 mm y el EIC 9 solo 0,8: queda a 9,8 mm de la inserción: ningún EIC cumple el criterio y la meta, que cuelga
-  // del supuesto de la longitud de la ZOA, queda pendiente (con `zoaBelowReflectionMm` ≥ 20,3 volvería a medirse; no se toca un
-  // supuesto para que pase una prueba)
-  notYetMet('A-T15: el diafragma de la ZOA (EIC 8–10, LAA) engruesa ≥ 20 % a TLC en un EIC a ≥ 10 mm de su inserción', () => {
+  // reflexión de la LAA sube 1,2 mm y el EIC 9 solo 0,8: quedaba a 9,8 mm de la inserción y la meta estuvo pendiente. Desde el
+  // 24-12-2026, con las costillas hasta la punta de su transversa, el EIC 9 de la LAA vuelve a los 10 mm y se mide
+  it('A-T15: el diafragma de la ZOA (EIC 8–10, LAA) engruesa ≥ 20 % a TLC en un EIC a ≥ 10 mm de su inserción', () => {
     const deep = new RespiratoryModel({ ...defaultPatient(), respiratoryPattern: 'deep' }).excursionMm();
     const ZB = LUNG_BORDER.params.zoaBelowReflectionMm.value;
     for (const side of [-1, 1] as const)
@@ -939,12 +941,16 @@ describe('A-T12–A-T16: pulmón, pleura, diafragma y corazón en los dos hemit�
       }
   });
 
+  // el líquido del estómago (decisión 43) toca la pared a 5 mm bajo ella en la axilar anterior, justo en su nivel: no es pleural. Se
+  // mira la misma escena con la luz gástrica llena de gas (el nivel, bajo el tronco): todo el líquido que quede sería de la pleura
   it('A-T12: sin líquido pleural a la vista (ni en los recesos declives)', () => {
+    const dry = new AnatomyScene(defaultPatient());
+    Object.assign(dry, { stomach: { ...dry.stomach, gasY: -1e4 } });
     for (let phi = -Math.PI; phi < Math.PI; phi += Math.PI / 24)
       for (let z = -120; z <= 150; z += 5)
         for (const d of [0.5, 2, 5])
           expect(
-            scene.classify(
+            dry.classify(
               probeHitPoint(phi, scene.wallThicknessAt(torsoSkinPoint(phi, z, scene.torso)) + d, scene.torso, z),
               BASELINE_INSTANT,
             ).tissue,

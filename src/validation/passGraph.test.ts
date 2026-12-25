@@ -6,6 +6,10 @@ import {
   FRAG_BLIT,
   FRAG_COMPOUND,
   FRAG_LATERAL,
+  FRAG_MEDIUM_CORE,
+  FRAG_MEDIUM_CORE_STEERED,
+  FRAG_MEDIUM_SIDES,
+  FRAG_MEDIUM_SIDES_STEERED,
   FRAG_PERSIST,
   FRAG_RAWFIELD,
   FRAG_RAWFIELD_STEERED,
@@ -23,9 +27,9 @@ import {
  * una pasada sintética de otra cadencia, la forma que tendría el color si volviera.
  */
 describe('grafo de pasadas del renderer', () => {
-  it('la tabla del renderer es un grafo válido: A → B → C → D → K → G → persistencia → pantalla', () => {
+  it('la tabla del renderer es un grafo válido: A → B0 → B1 → B → C → D → K → G → persistencia → pantalla', () => {
     expect(passGraphErrors(FRAME_PASSES)).toEqual([]);
-    expect(FRAME_PASSES.map((p) => p.label).join(' ')).toBe('A0 A1 A2 A B C D K G P S');
+    expect(FRAME_PASSES.map((p) => p.label).join(' ')).toBe('A0 A1 A2 A B0 B1 B C D K G P S');
     expect(FRAME_PASSES.every((p) => p.cadence === 'frame')).toBe(true);
   });
 
@@ -40,6 +44,9 @@ describe('grafo de pasadas del renderer', () => {
   it('detecta una pasada que lee antes de que exista su entrada', () => {
     // la convolución axial antes del campo crudo
     expect(passGraphErrors(swap(at('rawField'), at('axial'))).join('\n')).toMatch(/axial lee «raw»/);
+    // el medio (`medium.ts`): los planos de elevación antes del central, y B antes de que el medio esté completo
+    expect(passGraphErrors(swap(at('mediumCore'), at('mediumSides'))).join('\n')).toMatch(/mediumSides lee «mediumCore»/);
+    expect(passGraphErrors(swap(at('mediumSides'), at('rawField'))).join('\n')).toMatch(/rawField lee «medium»/);
     // la suma acumulada de la transmisión antes de sus segmentos
     expect(passGraphErrors(swap(at('transmissionSegments'), at('transmissionPrefix'))).join('\n')).toMatch(
       /transmissionPrefix lee «transSeg»/,
@@ -207,7 +214,7 @@ describe('summarizeGpuTimings', () => {
 
 /**
  * Lo que cada pasada declara leer frente a lo que sus shaders muestrean (decisión 58, T7): la tabla dice qué
- * recurso lee cada sampler de los programas de cada pasada (A2, A y B tienen dos: el de la mirada 0 y el
+ * recurso lee cada sampler de los programas de cada pasada (A2, A, B0, B1 y B tienen dos: el de la mirada 0 y el
  * dirigido); los de la escena y el acoplamiento (uSceneTex, uCoupling) van en el preludio común y no
  * cuentan. Un sampler nuevo sin fila, una lectura sin declarar en cualquiera de los programas o una
  * declarada que no muestrea ninguno son errores: el grafo no puede mentir sobre sus dependencias.
@@ -233,10 +240,18 @@ const SAMPLERS: Record<PassId, { srcs: readonly string[]; samplers: Record<strin
       uHits3: 'transHits',
     },
   },
-  // la pleura parietal de A0 (uHits2, decisión 61) en los dos programas de B
+  // la pleura parietal de A0 (uHits2, decisión 61) en los dos programas de B0 y de B; el medio pasa de B0 a B1 y de B1 a B
+  mediumCore: {
+    srcs: [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED],
+    samplers: { uTrans0: 'trans', uTrans1: 'trans', uTrans3: 'trans', uHits2: 'transHits' },
+  },
+  mediumSides: {
+    srcs: [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED],
+    samplers: { uTrans0: 'trans', uTrans1: 'trans', uTrans3: 'trans', uMediumCore: 'mediumCore' },
+  },
   rawField: {
     srcs: [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED],
-    samplers: { uTrans0: 'trans', uTrans1: 'trans', uTrans2: 'trans', uTrans3: 'trans', uHits2: 'transHits' },
+    samplers: { uTrans0: 'trans', uTrans1: 'trans', uTrans3: 'trans', uHits2: 'transHits', uMedium: 'medium' },
   },
   axial: { srcs: [FRAG_AXIAL], samplers: { uField: 'raw', uTrans: 'trans' } },
   // (lus-sim, decisión 20: y la transmisión dibujada de A, que atenúa el pedestal en sombra)
@@ -283,6 +298,8 @@ describe('las lecturas declaradas son las de los shaders', () => {
     expect(samplerErrors(blind).join('\n')).toMatch(/rawField muestrea uTrans3 \(«trans»\) sin declararlo/);
     // y sin la pleura de A0 (decisión 61)
     expect(samplerErrors(blind).join('\n')).toMatch(/rawField muestrea uHits2 \(«transHits»\) sin declararlo/);
+    // y sin el medio que le dejan B0 y B1
+    expect(samplerErrors(blind).join('\n')).toMatch(/rawField muestrea uMedium \(«medium»\) sin declararlo/);
     // se revisan los dos programas de cada pasada: un sampler que solo declara el dirigido de A y no tiene
     // fila en la tabla también se ve
     const { uPreSteer: _omit, ...partial } = SAMPLERS.transmission.samplers;

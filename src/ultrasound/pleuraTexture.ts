@@ -1,0 +1,87 @@
+import { defineParameters } from '../core/evidence';
+
+/**
+ * Textura de la línea pleural y de la arena (decisión 69): cuánto cambia la rugosidad de la pleura de un punto a otro, qué
+ * parte del eco vuelve difusa y con cuánto deslizamiento deja de parecerse la arena a sí misma. Con una pleura igual en todas
+ * partes la línea salía trazada con regla (variación lateral 0,01–0,02; los clips, 0,13–0,40) y sin centelleo (0,003; 0,02–0,14).
+ */
+export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
+  roughnessScaleMm: {
+    value: 4,
+    unit: 'mm',
+    range: [2, 8],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023', 'demi-guias-2023'],
+    note:
+      'Longitud a lo largo de la pleura en que cambia su rugosidad local, anclada al pulmón: se desliza con él. Mento 2023 mide ' +
+      'que la rugosidad de la superficie cambia la reflexión, no esta escala. Menos que la PSF lateral (1,4 mm) no se vería; más de ' +
+      '8 mm deja lisa la línea de un espacio intercostal. Calibrar con la autocorrelación lateral de la línea en clips',
+  },
+  roughnessSwing: {
+    value: 2,
+    unit: 'fracción',
+    range: [2, 5],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023'],
+    note:
+      'La varianza de altura local de la pleura es la de la tabla de caras (σz 0,05 mm) por max(suelo, centro + swing·(2n − 1)), con n un ' +
+      'ruido de valor: su σz local va de 0,043 a ~0,08 mm. Elegido con la imagen: más fragmenta la línea, que es un signo de enfermedad, y ' +
+      'menos la deja lisa',
+  },
+  roughnessCentre: {
+    value: 1.3,
+    unit: 'fracción',
+    range: [1, 2],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023'],
+    note:
+      'Centro de esa varianza. La coherencia de Ament es convexa en ella: con el centro en 1 los tramos lisos subían la energía media de la ' +
+      'línea 4 dB (más brillo, que nadie pidió); con 1,3, el suelo y la parte difusa, la línea entera queda a ±0,5 dB de la de la rugosidad de la ' +
+      'tabla (media de cinco pulmones en el gemelo): varía sin subir',
+  },
+  roughnessFloor: {
+    value: 0.75,
+    unit: 'fracción',
+    range: [0.2, 0.9],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023', 'demi-guias-2023'],
+    note:
+      'Suelo de esa varianza: σz 0,043 mm. Ninguna pleura es un espejo perfecto; así el tramo más liso queda 3 dB sobre la rugosidad de la ' +
+      'tabla y no recorta. Con 0,36 (σz 0,03) subía 6 dB y el barrido de ganancia del banco daba el 12 % de la línea en el blanco',
+  },
+  diffuseAmplitude: {
+    value: 0.5,
+    unit: 'fracción',
+    range: [0.3, 1],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023', 'mohanty-dispersion-2017'],
+    note:
+      'Lo que la pleura rugosa quita al eco especular (1 − χ² de la energía) vuelve repartido en ángulo; la sonda recoge esta ' +
+      'fracción de amplitud, con el grano y la semilla de la arena. Es lo que rellena los tramos rugosos y centellea al deslizar',
+  },
+  slidingBoilMm: {
+    value: 0.4,
+    unit: 'mm',
+    range: [0.3, 1.4],
+    evidence: 'estimado',
+    sources: ['mohanty-dispersion-2017', 'tang-decorrelacion-2020'],
+    note:
+      'Deslizamiento con el que la arena deja de parecerse a sí misma además de trasladarse. Un solo dispersor pierde la correlación al ' +
+      'moverse una PSF (1,4 mm, el techo; Tang 2020); en el pulmón la dispersión es múltiple (Mohanty 2017) y los caminos cambian de fase ' +
+      'con λ/2 (0,3 mm, el suelo). Sin esto, donde el pulmón se desliza 2–3 mm (zonas altas) el modo M salía en bandas, un código de ' +
+      'barras en un pulmón sano. Quieto (apnea) no cambia nada',
+  },
+  slidingBoilDepthMm: {
+    value: 30,
+    unit: 'mm',
+    range: [15, 60],
+    evidence: 'estimado',
+    sources: ['mohanty-dispersion-2017'],
+    note:
+      'Hondura a la que la arena se decorrela el doble de deprisa que junto a la pleura. Lo que se dibuja más hondo es eco que ha tardado ' +
+      'más: en la dispersión múltiple (Mohanty 2017), un camino más largo con más choques, y cada uno suma su cambio de fase cuando el ' +
+      'pulmón se mueve. Con el mismo paso en toda la hondura, en las zonas laterales, donde el eje fuera del plano cae sobre un eje de la ' +
+      'retícula, la columna entera se aclaraba y se oscurecía a la vez y el modo M salía a franjas verticales. Quieto (apnea) no cambia ' +
+      'nada [ESTIMACIÓN PROPIA]',
+  },
+});

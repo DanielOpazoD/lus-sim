@@ -1,3 +1,4 @@
+import { AXIAL_SIGMA_MM } from './beamModel';
 import { INTERFACES, INTERFACE_COUNT, Interface, interfaceReflectivity } from '../anatomy/interfaces';
 import { NORMAL_CALIBRATION } from './normalCalibration';
 
@@ -119,7 +120,8 @@ export function interfaceUniforms(k0: number, kDb = IFACE_K_DB): Float32Array {
 }
 
 /**
- * ¿Llega el haz a la cara desde el lado de fuera? Solo cuenta para la cortical costal (decisión 62): su cara
+ * ¿Llega el haz a la cara desde el lado de fuera? Solo cuenta para lo opaco: el gas del tubo digestivo (decisión 68: la pared de
+ * detrás de un asa solo se alcanza a través del gas) y la cortical costal (decisión 62): su cara
  * posterior (la normal exterior, el gradiente de `ribSd`, apunta lejos de la sonda: `normal·dir > 0`) solo se
  * alcanza a través del hueso, que la apaga (−60 dB o más ida y vuelta); los rayos del borde de la apertura que
  * rodean la costilla siguen hacia dentro y nunca la iluminan desde fuera, así que la transmisión con apertura
@@ -127,7 +129,8 @@ export function interfaceUniforms(k0: number, kDb = IFACE_K_DB): Float32Array {
  * El cartílago transmite: su cara profunda sí se ve. Gemelo de la condición de `interfaceEcho` (GLSL).
  */
 export function faceLitFromProbe(face: Interface, normal: readonly number[], dir: readonly number[]): boolean {
-  return face !== Interface.RibCortex || normal[0] * dir[0] + normal[1] * dir[1] + normal[2] * dir[2] <= 0;
+  const opaque = face === Interface.RibCortex || face === Interface.GasLumen;
+  return !opaque || normal[0] * dir[0] + normal[1] * dir[1] + normal[2] * dir[2] <= 0;
 }
 
 /** Uniforms del último (k0, K) pedido: el gemelo evalúa el eco en cientos de miles de muestras. */
@@ -160,6 +163,27 @@ export function reflectionCosine(d0: readonly number[], dR: readonly number[]): 
 }
 
 /**
+ * Decisión 68: lo que la cúpula inclinada FUERA del plano reparte el eco del diafragma en la profundidad. El haz tiene grosor (σ
+ * elevacional de dos vías σE = se/√2) y una cara cuya normal se inclina θe hacia la elevación lo devuelve a lo largo de t = σE·tan θe,
+ * no en un punto: es la línea gruesa del diafragma. En el plano ya lo hace la PSF lateral (pasada D). `width`: por cuánto se
+ * multiplica la distancia (el perfil se ensancha 1/width); `gain`: el eco de una cara rugosa es incoherente a lo largo de t, así que se
+ * conserva su POTENCIA, no su amplitud: tras el pulso (σ axial), el pico baja como √(σ/√(σ² + t²)). Con θe = 0, los dos son 1. Gemelo
+ * de `pleuraEcho` (GLSL).
+ */
+export function elevationalSpread(
+  seOneWayMm: number,
+  d0: readonly number[],
+  dR: readonly number[],
+  elev: readonly number[],
+): { width: number; gain: number } {
+  const n = [dR[0] - d0[0], dR[1] - d0[1], dR[2] - d0[2]];
+  const nn = Math.max(n[0] * n[0] + n[1] * n[1] + n[2] * n[2], 1e-4);
+  const t = (Math.SQRT2 * seOneWayMm * (n[0] * elev[0] + n[1] * elev[1] + n[2] * elev[2])) / nn;
+  const width = 1 / Math.sqrt(1 + (t / IFACE_SIGMA_H_MM) ** 2);
+  return { width, gain: width * (1 + (t / AXIAL_SIGMA_MM) ** 2) ** 0.25 };
+}
+
+/**
  * Pasada B: eco de interfaz de una muestra (necesita `Cls`, `faceGradient` y `uElev` de la anatomía y del
  * haz, `lateralSigmaMm` de `LATERAL_PSF_GLSL` y `wallFaceGain` de `WALL_TEXTURE_GLSL`). `se` es la σ elevacional de UNA vía (`elevSigma`).
  */
@@ -169,6 +193,7 @@ uniform float uIfaceK0;                 // 2π/λ (1/mm)
 #define IFACE_SIGMA_H ${IFACE_SIGMA_H_MM.toFixed(4)}
 #define IFACE_SHIFT ${IFACE_SHIFT_MM.toFixed(4)}
 #define IFACE_REACH ${IFACE_REACH_MM.toFixed(4)}
+#define IFACE_INV_AXIAL2 ${(1 / AXIAL_SIGMA_MM ** 2).toFixed(4)} // 1/σ² del pulso (pasada C)
 #define IFACE_MIN_COS ${IFACE_MIN_COS.toFixed(4)}
 #define IFACE_GRAD_MAX ${IFACE_GRADIENT_MAX.toFixed(4)}
 // Perfil de integral unidad en el cruce exacto (o 2,5σh dentro del dueño si solo un lado conoce la
@@ -214,7 +239,8 @@ float interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
   float gn = length(gw);
   fg = vec4(gw / max(gn, 1e-9), gn);
   // la cara posterior de una costilla ósea solo se alcanza a través del hueso (faceLitFromProbe, decisión 62)
-  if (c.iface == IF_RIB && dot(fg.xyz, dir) > 0.0) return 0.0;
+  // ni la del gas del tubo digestivo, a través del gas (decisión 68: sin esto, el canto de un asa dibujaba un gancho)
+  if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return 0.0;
   float cosI = abs(dot(fg.xyz, dir));
   if (cosI < IFACE_MIN_COS) return 0.0;
   // tubos y costillas (decisión 62): cilindros con la curvatura de su sección en c.kc y su eje en c.tangent
@@ -225,8 +251,14 @@ float interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
   return interfaceProfileEcho(c.iface, cosI, curv, c.ifd / (fg.w * cosI));
 }
 // Pleura: su eco se centra en el cruce exacto del espejo de la pasada A (no sale de classify), una vez
-// por línea; el coseno sale de la reflexión (reflectionCosine)
-float pleuraEcho(float delta, vec3 d0, vec3 dR) {
-  return interfaceProfileEcho(IF_PLEURA, sqrt(max(0.0, 0.5 * (1.0 - dot(d0, dR)))), 1.0, delta);
+// por línea; el coseno sale de la reflexión (reflectionCosine). Decisión 68: en una cara inclinada fuera del plano, el grosor del
+// haz le devuelve el eco repartido en la profundidad (gemelo: elevationalSpread)
+float pleuraEcho(float delta, vec3 d0, vec3 dR, float se) {
+  vec3 n = dR - d0;                                   // 2·cosθ por la normal
+  float nn = max(dot(n, n), 1e-4);
+  float t = 1.41421356 * se * dot(n, uElev) / nn;     // σ elevacional de dos vías por la tangente de la inclinación (mm)
+  t *= t;
+  float w = inversesqrt(1.0 + t / (IFACE_SIGMA_H * IFACE_SIGMA_H));
+  return interfaceProfileEcho(IF_PLEURA, 0.5 * sqrt(nn), w * sqrt(sqrt(1.0 + t * IFACE_INV_AXIAL2)), delta * w);
 }
 `;

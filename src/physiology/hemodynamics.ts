@@ -1,5 +1,7 @@
 import { defineParameters } from '../core/evidence';
 import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES, type LungAeration } from './lungAeration';
+import type { PleuralEffusion } from './lungLesions';
+import { bodyUp } from './posture';
 
 /**
  * De la presión de llenado izquierda al agua pulmonar y a la aireación subpleural (lus-sim, decisión 52; la propuesta de
@@ -15,10 +17,16 @@ import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES, type LungAeration } from './lung
  *    ovejas: `extrapolacion`).
  *  - **Capa 2, la cinética.** Cada región tiende a su equilibrio con un primer orden, τ de subida y τ de bajada distintas: la
  *    presión que sube no cambia las líneas B en el primer minuto (P-T8) y el agua sigue alta un rato tras bajar la presión.
- *  - **Capa 3, la gravedad.** La presión capilar de cada región es Pfill + g·d, con d la profundidad bajo la aurícula izquierda
- *    en la dirección de la gravedad (de delante atrás en supino, del vértice a la base sentado) y g = 0,77 mmHg/cm amortiguado.
+ *  - **Capa 3, la postura y la gravedad** (decisión 65): tres términos con evidencia propia. (a) La presión de llenado sube
+ *    `supinePfillRiseMmHg` al acostarse (Santos 2015 mide 5 ± 4 mmHg entre supino y sentado). (b) La presión capilar de cada región
+ *    es esa presión más 0,77 mmHg/cm por su profundidad bajo la aurícula izquierda **medida en la pleura, no en la piel**, repartida
+ *    entre el eje vértice-base y el antero-posterior según la inclinación del tronco (45° sentado, 75° acostado) y transmitida al
+ *    pulmón con `gravityTransmission`, menos en el eje antero-posterior (`dorsalTransmission`, calibrado con el reparto de Mazzola
+ *    2021). Así el eje vértice-base **no desaparece en supino** (Schober 1985: en la IC supina las bases están muy aumentadas y los
+ *    ápices casi normales). (c) Al acostarse se pierde capacidad residual funcional: el pulmón entero tiene algo
+ *    menos de gas (`supineGasLoss`).
  *  - **Capa 4, al estado físico.** El agua de más de cada región quita gas al pulmón subpleural: φ = φ0 − β·ΔEVLW [SUPUESTO
- *    lineal, β calibrable contra Mayr: P-T1].
+ *    lineal, β calibrable contra Mayr: P-T1], y en decúbito se le resta además la capacidad residual perdida.
  *
  * Lo que no se encontró (`docs/HEART_FAILURE.md` §6) queda como parámetro estimado con rango, no como dato.
  */
@@ -110,14 +118,18 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     note: 'Constante de subida: las líneas B aparecen en minutos de esfuerzo (Reddy); primera subida a los 15 min en el cerdo (Gargani)',
   },
   tauDownMin: {
-    value: 180,
+    value: 500,
     unit: 'min',
     range: [70, 1900],
     evidence: 'estimado',
     sources: ['martindale-vni-2018', 'cortellaro-cinetica-2017'],
     note:
       'Constante de bajada: las t½ derivadas de los puntajes van de ≈ 48 min (VNI y nitratos, Martindale; τ ≈ 70 min) a ≈ 2,7 h y ' +
-      'luego ≈ 22 h (Cortellaro; τ ≈ 3,9 h y 32 h). Son de puntajes, no del agua: se calibran contra P-T21',
+      'luego ≈ 22 h (Cortellaro; τ ≈ 3,9 h y 32 h). Son de puntajes, no del agua: se calibran contra P-T21. Vuelta a medir con la ' +
+      'ley postural nueva y el detector real (decisión 65): con el reparto de antes, más abierto, 180 min daban −56 % de ' +
+      'líneas a las 3 h, la caída que publica Cortellaro (−54 %); con el reparto de ahora todas las regiones cruzan el umbral de ' +
+      'las trampas a la vez y 180 min dejaban −96 %. Con 500 min la curva medida se acerca a la publicada (−41 % a las 3 h, −85 % a ' +
+      'las 6) y los vértices se siguen aclarando antes que las bases',
   },
   hydrostaticGradient: {
     value: 0.77,
@@ -126,17 +138,79 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     sources: ['picano-aguapulmonar-2016'],
     note: 'ρ·g de la sangre (1,05 g/mL): 1,05 × 980,7 / 1333 = 0,77 mmHg por cm de altura (cálculo físico)',
   },
-  gravityDamping: {
-    value: 1,
+  gravityTransmission: {
+    value: 0.45,
     unit: 'fracción',
-    range: [0, 1],
+    range: [0.2, 1],
     evidence: 'estimado',
-    sources: ['picano-aguapulmonar-2016', 'cortellaro-cinetica-2017'],
+    sources: ['picano-aguapulmonar-2016', 'imanishi-pcwp-2023'],
     note:
-      'Fracción del gradiente hidrostático que llega a la presión capilar efectiva [SUPUESTO]. Calibrada con la GPU real (decisión ' +
-      '52): con menos gradiente el agua se reparte más igual, todas las regiones cruzan el umbral de las trampas a la vez y la suma ' +
-      'de 28 sitios salta de 0 a la saturación; con el gradiente entero el reparto es el más gradual. Sus anclas propias (25 % más de ' +
-      'líneas B en supino que sentado, C-T31; los ápices que se aclaran antes, P-T21) quedan por medir',
+      'Fracción del gradiente hidrostático que llega a la presión capilar efectiva [SUPUESTO]: la perfusión regional, el ' +
+      'reclutamiento vascular y la linfa se la comen en parte. Recalibrada con la GPU real y el detector (decisión 65): con ' +
+      '0,45 la suma de 8 zonas del paciente 2 sentado (PCWP 26,5, FE reducida, PAD 10; un clip en el centro de cada zona, como el ' +
+      'alumno y las cohortes) es 31, dentro de la meta de Palazzuoli 2022 (32, RIC 27–38), el reparto crece del vértice a la base ' +
+      'y ninguna zona satura',
+  },
+  dorsalTransmission: {
+    value: 0.3,
+    unit: 'fracción',
+    range: [0.05, 0.4],
+    evidence: 'estimado',
+    sources: ['schober-supino-1985', 'mazzola-zonas-2021'],
+    note:
+      'Cuánto del gradiente antero-posterior llega a la aireación, comparado con el del eje vértice-base. En la IC acostada medida ' +
+      'con PET el agua de las bases está muy aumentada y la de los vértices se desvía poco de la normal (Schober 1985): el eje ' +
+      'vértice-base no desaparece al acostarse, luego el dorsal no se lleva todo el gradiente. ' +
+      'Ninguna fuente da la fracción: con 0,30, el reparto medido por sitio da 1,6 veces más líneas atrás que en lo anterolateral, cerca de ' +
+      'la relación de Mazzola 2021 (2,44 frente a 1,65: 1,5)',
+  },
+  supinePfillRiseMmHg: {
+    value: 0.25,
+    unit: 'mmHg',
+    range: [0, 6],
+    evidence: 'estimado',
+    sources: ['santos-ee-2015', 'faggiano-postura-1998', 'frasure-postura-2015', 'marino-tiempo-2016'],
+    note:
+      'Cuánto sube la presión de llenado al acostarse. Documentado: en 118 pacientes con disnea no explicada la PCWP invasiva baja ' +
+      '5 ± 4 mmHg al pasar de supino a sentado (Santos 2015); no es universal (Faggiano 1998 la vio subir en 9 de 32 al sentarse). ' +
+      'El valor es una CALIBRACIÓN muy por debajo de esa cifra: la cadena convierte 1 mmHg en ≈ 12 líneas de la suma de 8 zonas, ' +
+      'diez veces lo que miden las series junto a la cama (Frasure 2015: puntaje 6 supino frente a 5 sentado; Marino 2016, en ' +
+      'síndrome nefrótico: 12 líneas a los 5 min y 16 a los 60), y con los 4 mmHg enteros todas las zonas saturan. Con 0,25 mmHg y ' +
+      '`supineGasLoss`, un clip en el centro de cada zona del paciente 2 suma 29 sentado y 33, 38 y 41 a los 5, 15 y 60 min de ' +
+      'acostarse: × 1,13, 1,30 y 1,39 (`hf-partial-calibration`)',
+  },
+  supineGasLoss: {
+    value: 0.045,
+    unit: 'fracción',
+    range: [0.02, 0.2],
+    evidence: 'extrapolacion',
+    sources: ['ibanez-crf-1982', 'yasuda-crepitos-1997', 'spyratos-volumenes-2011'],
+    note:
+      'Parte del gas subpleural que se pierde al acostarse por la caída de la capacidad residual funcional: la CRF siempre baja de ' +
+      'sentado a supino (100 sanos, Ibañez 1982) y en los cardiópatas con crépitos posturales el volumen de cierre supera la CRF y ' +
+      'la ventilación basal cae (Yasuda 1997). La fracción exacta es [SUPUESTO], calibrada con la GPU: φ′ = (1 − λ)φ / (1 − λφ), ' +
+      'la del mismo tejido con menos aire. Es el término inmediato de la postura (la capacidad residual cae al acostarse, sin ' +
+      'esperar al agua): da el +13 % de líneas a los 5 min, antes de que el agua se reparta',
+  },
+  effusionTauDownMin: {
+    value: 1800,
+    unit: 'min',
+    range: [600, 5000],
+    evidence: 'derivado',
+    sources: ['lindner-derrame-2020'],
+    note:
+      'Constante de tiempo con que el derrame pleural se reabsorbe cuando baja la congestión: en 188 ingresos por IC aguda el ' +
+      'derrame bajó en el 75 % durante la estancia (mediana 6 días), un tercio lo resolvió y el 47 % seguía al alta (Lindner 2020). ' +
+      'Con 30 h de τ (t½ ≈ 21 h) la mayor parte se reabsorbe en esos 6 días y lo que queda es el derrame de la congestión que ' +
+      'persiste. Es 3,6 veces la del agua del pulmón (`tauDownMin`), y las líneas B caen aún antes: esa diferencia es la lección',
+  },
+  effusionTauUpMin: {
+    value: 360,
+    unit: 'min',
+    range: [60, 1440],
+    evidence: 'estimado',
+    sources: ['lindner-derrame-2020'],
+    note: 'Constante de tiempo de formación del derrame al subir la congestión [SUPUESTO]: más rápida que la reabsorción, que pasa por la linfa pleural',
   },
   gasPerEvlwi: {
     value: 0.035,
@@ -147,8 +221,9 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
     note:
       'Gas subpleural que quita cada mL/kg de agua de más en la región: con el agua desplazando gas en un pulmón de ≈ 75 mL/kg ' +
       '(tejido normal ≈ 15 g/kg, Cressoni, a φ0 = 0,80) sería 0,013. Calibrado con la GPU real contra Mayr (BL28 ≈ 2,23·EVLWI − 8,4, ' +
-      'P-T1), medido con el detector en los 28 sitios: con 0,035, 0 / 23 / 127 líneas con EVLWI 10 / 15 / 20 (Mayr: 14 / 25 / 36). ' +
-      'Coincide en 15; por debajo no hay líneas hasta ≈ 12 mL/kg y por encima satura antes (decisión 52, `hf-partial-calibration`)',
+      'P-T1), medido con el detector en los 28 sitios: con 0,035 y la ley postural de la decisión 52 daba 23 líneas con EVLWI 15 (Mayr: 25). ' +
+      'Con la de la 65 el pulmón entero cruza de golpe el umbral de las trampas entre 10 y 15 mL/kg y da muchas más (la tabla, en ' +
+      'la decisión 65; `hf-partial-calibration`)',
   },
   laHeightMm: {
     value: 60,
@@ -202,14 +277,29 @@ export function softHinge(x: number, w = HP.hingeWidth.value): number {
  * amortiguación de la gravedad, el gas por mL/kg y un factor de las pendientes k.
  */
 export interface HemodynamicCalibration {
-  gravityDamping: number;
+  /** Fracción del gradiente hidrostático que llega a la presión capilar efectiva. */
+  gravityTransmission: number;
+  /** La misma fracción en el eje antero-posterior, relativa a la anterior. */
+  dorsalTransmission: number;
+  /** Cuánto sube la presión de llenado al acostarse (mmHg). */
+  supinePfillRiseMmHg: number;
+  /** Gas que se pierde al acostarse (fracción del que queda). */
+  supineGasLoss: number;
   gasPerEvlwi: number;
   slopeScale: number;
+  /** Constantes de tiempo del agua (min), para barrerlas sin recompilar. */
+  tauUpMin: number;
+  tauDownMin: number;
 }
 export const DEFAULT_CALIBRATION: Readonly<HemodynamicCalibration> = Object.freeze({
-  gravityDamping: HP.gravityDamping.value,
+  gravityTransmission: HP.gravityTransmission.value,
+  dorsalTransmission: HP.dorsalTransmission.value,
+  supinePfillRiseMmHg: HP.supinePfillRiseMmHg.value,
+  supineGasLoss: HP.supineGasLoss.value,
   gasPerEvlwi: HP.gasPerEvlwi.value,
   slopeScale: 1,
+  tauUpMin: HP.tauUpMin.value,
+  tauDownMin: HP.tauDownMin.value,
 });
 
 /** El agua de más en equilibrio (mL/kg) de una región con presión capilar `pc` (capa 1). */
@@ -222,9 +312,52 @@ export function regionalExcessSs(
   return cal.slopeScale * slopeMlKgPerMmHg(phenotype) * softHinge(pc - hingeMmHg(phenotype, rapMmHg));
 }
 
-/** La presión capilar de una región a `dCm` cm bajo la aurícula izquierda (capa 3). */
-export function regionalPressure(pfill: number, dCm: number, cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION): number {
-  return pfill + HP.hydrostaticGradient.value * cal.gravityDamping * dCm;
+/** Postura del paciente, la que decide la dirección de la gravedad. */
+export type Position = 'supine' | 'sitting';
+
+/**
+ * Profundidad (cm) de una región bajo la aurícula izquierda, por eje del cuerpo: no depende de la postura, que solo decide hacia
+ * dónde tira la gravedad (`gravityMmHg`).
+ */
+export interface RegionDepth {
+  /** Eje vértice-base: positivo por debajo de la aurícula. */
+  apexBaseCm: number;
+  /** Eje antero-posterior: positivo por detrás de ella. */
+  dorsalCm: number;
+}
+
+/**
+ * La profundidad por eje de un punto **de la pleura** (mm; `y` antero-posterior, `z` altura). Medirla en la piel, como se hacía
+ * antes, exageraba el eje antero-posterior: la pleura está 2–4 cm por dentro (`docs/knowledge/physics.md`, G2).
+ */
+export function regionDepth(yMm: number, zMm: number): RegionDepth {
+  return { apexBaseCm: (HP.laHeightMm.value - zMm) / 10, dorsalCm: (HP.laDepthMm.value - yMm) / 10 };
+}
+
+/** Lo que la gravedad suma a la presión capilar de una región en esa postura (mmHg; capa 3). */
+export function gravityMmHg(d: RegionDepth, position: Position, cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION): number {
+  const up = bodyUp(position);
+  const along = up.z * d.apexBaseCm + up.y * cal.dorsalTransmission * d.dorsalCm;
+  return HP.hydrostaticGradient.value * cal.gravityTransmission * along;
+}
+
+/** La presión de llenado efectiva de la postura: acostado sube `supinePfillRiseMmHg` (capa 3a). */
+export function fillingPressureMmHg(
+  pfill: number,
+  position: Position,
+  cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION,
+): number {
+  return pfill + (position === 'supine' ? cal.supinePfillRiseMmHg : 0);
+}
+
+/** La presión capilar de una región (capa 3): la de llenado de la postura más lo que le suma la gravedad. */
+export function regionalPressure(
+  pfill: number,
+  d: RegionDepth,
+  position: Position,
+  cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION,
+): number {
+  return fillingPressureMmHg(pfill, position, cal) + gravityMmHg(d, position, cal);
 }
 
 /** EVLWI global de un reparto regional (la media de las regiones de pulmón, equiponderadas). */
@@ -245,17 +378,19 @@ export function globalEvlwi(excess: readonly number[], lungNodes: readonly boole
  */
 export function steadyExcess(
   input: HemodynamicInput,
-  depthCm: readonly number[],
+  depths: readonly RegionDepth[],
   lungNodes: readonly boolean[],
+  position: Position,
   cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION,
 ): number[] {
-  const at = (pfill: number) => depthCm.map((d) => regionalExcessSs(regionalPressure(pfill, d, cal), input.phenotype, input.rapMmHg, cal));
+  const at = (pfill: number) =>
+    depths.map((d) => regionalExcessSs(regionalPressure(pfill, d, position, cal), input.phenotype, input.rapMmHg, cal));
   const c = input.control;
   if (c.kind !== 'evlwi') return at(c.mmHg);
   const target = c.mlKg;
   if (target <= HP.evlwiNormal.value) {
     // por debajo del normal no se quita agua: el reparto normal
-    return depthCm.map(() => 0);
+    return depths.map(() => 0);
   }
   let lo = -40;
   let hi = 120;
@@ -268,21 +403,56 @@ export function steadyExcess(
 }
 
 /** Un paso de la cinética (capa 2): cada nodo tiende a su equilibrio con τ de subida o de bajada; `dtS` en segundos. */
-export function relaxExcess(current: readonly number[], target: readonly number[], dtS: number): number[] {
+export function relaxExcess(
+  current: readonly number[],
+  target: readonly number[],
+  dtS: number,
+  cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION,
+): number[] {
   return current.map((e, i) => {
-    const tau = (target[i] > e ? HP.tauUpMin.value : HP.tauDownMin.value) * 60;
+    const tau = (target[i] > e ? cal.tauUpMin : cal.tauDownMin) * 60;
     return target[i] + (e - target[i]) * Math.exp(-Math.max(0, dtS) / tau);
   });
 }
 
-/** La aireación subpleural del paciente con ese agua de más (capa 4). */
-export function aerationFromExcess(excess: readonly number[], cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION): LungAeration {
+/**
+ * La aireación subpleural del paciente con ese agua de más (capa 4). Acostado, el mismo tejido lleva además menos aire porque la
+ * capacidad residual funcional baja: φ′ = (1 − λ)φ / (1 − λφ), el gas que queda al perder la fracción λ del volumen aireado.
+ */
+export function aerationFromExcess(
+  excess: readonly number[],
+  position: Position,
+  cal: Readonly<HemodynamicCalibration> = DEFAULT_CALIBRATION,
+): LungAeration {
   if (excess.length !== SUBPLEURAL_NODES) throw new RangeError(`aerationFromExcess: ${excess.length} nodos`);
   const g0 = SUBPLEURAL_AERATION.params.normalGasFraction.value;
-  return { gas: excess.map((e) => Math.min(g0, Math.max(0.05, g0 - cal.gasPerEvlwi * Math.max(0, e)))) };
+  const lambda = position === 'supine' ? cal.supineGasLoss : 0;
+  return {
+    gas: excess.map((e) => {
+      const g = Math.min(g0, g0 - cal.gasPerEvlwi * Math.max(0, e));
+      return Math.max(0.05, (g * (1 - lambda)) / (1 - lambda * g));
+    }),
+  };
 }
 
-/** Profundidad (cm) de un punto bajo la aurícula izquierda en la dirección de la gravedad: supino, de delante atrás; sentado, hacia abajo. */
-export function depthBelowLaCm(y: number, z: number, position: 'supine' | 'sitting'): number {
-  return position === 'supine' ? (HP.laDepthMm.value - y) / 10 : (HP.laHeightMm.value - z) / 10;
+/**
+ * El derrame pleural de un paciente sigue a la congestión del pulmón, pero mucho más despacio que las líneas B (`effusionTau*`):
+ * el volumen de equilibrio es el de su ficha escalado por el agua de más que el mando pide ahora frente a la que lo acompañaba
+ * (`refExcess`, mL/kg). Con una congestión de referencia que no llega a 0,5 mL/kg no hay nada que escalar y el derrame se queda
+ * como está: es un dato del caso, no una consecuencia calculada [SUPUESTO; no hay serie que ligue el volumen del derrame con el
+ * agua pulmonar].
+ */
+export function effusionTargetMl(base: PleuralEffusion, refExcess: number, nowExcess: number): PleuralEffusion {
+  if (!(refExcess > 0.5)) return base;
+  const k = Math.min(1.5, Math.max(0, nowExcess / refExcess));
+  return { rightMl: base.rightMl * k, leftMl: base.leftMl * k };
+}
+
+/** Un paso de la cinética del derrame (mL), con su τ de formación o de reabsorción. */
+export function relaxEffusion(current: PleuralEffusion, target: PleuralEffusion, dtS: number): PleuralEffusion {
+  const one = (c: number, t: number): number => {
+    const tau = (t > c ? HP.effusionTauUpMin.value : HP.effusionTauDownMin.value) * 60;
+    return t + (c - t) * Math.exp(-Math.max(0, dtS) / tau);
+  };
+  return { rightMl: one(current.rightMl, target.rightMl), leftMl: one(current.leftMl, target.leftMl) };
 }

@@ -1,0 +1,98 @@
+/**
+ * Lo que ocupa el sitio del aire en el tórax (lus-sim, decisión 62): la parte del estado del paciente que describe
+ * consolidaciones, derrame pleural y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
+ * no de la imagen: regiones sin aire, un volumen de líquido y regiones fibrosas, nunca un signo, un puntaje ni un hallazgo por
+ * zona (guía §5). Lo que se ve (el tejido gris, el borde en jirones, el broncograma, la pleura rota, las líneas B del halo) sale
+ * de la física que las lee (`anatomy/organs/lungFill.ts` y las pasadas A0 y B).
+ *
+ * Solo datos (viaja con el JSON del paciente, `clonePatient`). **Cambiar una lesión es poner otro objeto** en
+ * `patient.lesions`: el simulador lo compara por referencia en cada cuadro y vuelve a hornear la escena.
+ *
+ * Posición: el mapa pleural de la aireación, en mm: `u`, el arco de la piel desde la línea media anterior (negativo a la derecha
+ * del paciente; ±420 en la espalda), y `z`, la altura sobre la unión xifoesternal con el pulmón en espiración. La lesión va
+ * anclada al pulmón: se mueve con él al respirar.
+ */
+export interface Consolidation {
+  /** Centro sobre la pleura visceral (mm). */
+  u: number;
+  z: number;
+  /** Semiejes de su huella en la pleura (mm). */
+  radiusUMm: number;
+  radiusZMm: number;
+  /** Espesor de pulmón sin aire desde la pleura en el centro (mm). */
+  thicknessMm: number;
+  /**
+   * Lóbulo que la contiene: la cisura oblicua la corta en recto (`lower`, por debajo y detrás de ella; `upper`, por encima y
+   * delante). Sin él, ninguna cisura la corta.
+   */
+  lobe?: 'lower' | 'upper';
+  /**
+   * Parte del recorrido de los bronquios con aire (0–1): el broncograma. 0 en la atelectasia obstructiva y en las
+   * consolidaciones sin bronquios visibles; sin él, `bronchialAirFraction`.
+   */
+  bronchialAir?: number;
+  /** Gas del pulmón que la rodea, junto a ella (0–1): el halo de líneas B. Sin él, `haloGasFraction`. */
+  haloGas?: number;
+}
+
+/**
+ * Derrame pleural: el volumen de cada lado (mL). Dónde se acumula lo decide la gravedad con la postura del paciente. Es el volumen clínico, el
+ * que daría la separación de las pleuras en la base (regla de Balik); el líquido que la escena llega a contener es entre un 28 y un 40 %
+ * menor (`docs/APPROXIMATIONS.md`).
+ */
+export interface PleuralEffusion {
+  rightMl: number;
+  leftMl: number;
+}
+
+/** Fibrosis subpleural de una región: la pleura visceral irregular y su propio gas, que ni la postura ni el agua cambian. */
+export interface FibrosisRegion {
+  u: number;
+  z: number;
+  radiusUMm: number;
+  radiusZMm: number;
+  /** 0–1: cuánto de la línea pleural se pierde y cuántas consolidaciones milimétricas hay bajo ella. */
+  severity: number;
+  /** Fracción de gas subpleural donde hay fibrosis (0–1). */
+  gas: number;
+}
+
+export interface LungLesions {
+  consolidations?: Consolidation[];
+  effusion?: PleuralEffusion;
+  fibrosis?: FibrosisRegion[];
+}
+
+/** ¿Hay algo que ocupe el sitio del aire? */
+export function hasLesions(l: LungLesions | undefined): l is LungLesions {
+  if (!l) return false;
+  return !!l.consolidations?.length || !!l.fibrosis?.length || (l.effusion ? l.effusion.rightMl + l.effusion.leftMl > 0 : false);
+}
+
+/** Comprueba dominios; lanza con el motivo. */
+export function validateLesions(l: LungLesions): void {
+  const inRange = (v: number, lo: number, hi: number, name: string): void => {
+    if (!(v >= lo && v <= hi)) throw new Error(`LungLesions.${name} = ${v} fuera de [${lo}, ${hi}]`);
+  };
+  const region = (r: { u: number; z: number; radiusUMm: number; radiusZMm: number }, name: string): void => {
+    inRange(r.u, -420, 420, `${name}.u`);
+    inRange(r.z, -220, 260, `${name}.z`);
+    inRange(r.radiusUMm, 4, 420, `${name}.radiusUMm`);
+    inRange(r.radiusZMm, 4, 300, `${name}.radiusZMm`);
+  };
+  for (const [i, c] of (l.consolidations ?? []).entries()) {
+    region(c, `consolidations[${i}]`);
+    inRange(c.thicknessMm, 2, 120, `consolidations[${i}].thicknessMm`);
+    if (c.bronchialAir !== undefined) inRange(c.bronchialAir, 0, 1, `consolidations[${i}].bronchialAir`);
+    if (c.haloGas !== undefined) inRange(c.haloGas, 0, 1, `consolidations[${i}].haloGas`);
+  }
+  for (const [i, f] of (l.fibrosis ?? []).entries()) {
+    region(f, `fibrosis[${i}]`);
+    inRange(f.severity, 0, 1, `fibrosis[${i}].severity`);
+    inRange(f.gas, 0, 1, `fibrosis[${i}].gas`);
+  }
+  if (l.effusion) {
+    inRange(l.effusion.rightMl, 0, 3000, 'effusion.rightMl');
+    inRange(l.effusion.leftMl, 0, 3000, 'effusion.leftMl');
+  }
+}

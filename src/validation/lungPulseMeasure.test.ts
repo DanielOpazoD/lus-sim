@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandCorrelation, bandRows, bandSpectrum, decorrelationOnsetMm, rowLagCorrelation } from '../measure/lungPulse';
 import { PLEURA_GLSL } from '../ultrasound/pleura';
-import { FRAG_QUERY, FRAG_RAWFIELD } from '../ultrasound/shaders/passes.glsl';
+import { FRAG_QUERY, FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED } from '../ultrasound/shaders/passes.glsl';
 
 /**
  * La medida del pulso pulmonar y de la estratósfera en el modo M (decisión 32, `src/measure/lungPulse.ts`), sobre franjas
@@ -87,11 +87,11 @@ describe('S3: el pico espectral del pulso pulmonar', () => {
 
 describe('el latido en la GLSL (decisión 32)', () => {
   it('la arena del deslizamiento se ancla al punto del pulmón antes del latido, y la consulta lo devuelve', () => {
-    // lus-sim (decisión 51): la mirada 0 lo calcula una vez (lo usan también las trampas de las líneas B); la dirigida, en slidingField
-    expect(PLEURA_GLSL).toContain(
-      'vec2 slidingField(vec3 pD, float h, float salt) { return slidingFieldAt(lungPulseInverse(toMaterial(pD)), h, salt); }',
-    );
-    expect(FRAG_RAWFIELD).toContain('vec3 mD = needM ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);');
+    // lus-sim (decisión 51): la mirada 0 lo calcula una vez (lo usan también las trampas de las líneas B); la dirigida, al llamarla
+    expect(PLEURA_GLSL).toContain('vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt) {');
+    expect(FRAG_RAWFIELD_STEERED).toContain('pleuraAndSliding(lungPulseInverse(toMaterial(pD)), ');
+    expect(FRAG_RAWFIELD).toContain('vec3 mD = curtain ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);');
+    expect(FRAG_RAWFIELD).toContain('pleuraAndSliding(mD, ');
     expect(FRAG_QUERY).toContain('o3 = vec4(lungPulseInverse(m) - m, uLungPulse.x);');
   });
 });
@@ -125,6 +125,14 @@ describe('rowLagCorrelation y decorrelationOnsetMm', () => {
     const onset = decorrelationOnsetMm(corr, 50);
     expect(onset).toBeGreaterThanOrEqual(19);
     expect(onset).toBeLessThanOrEqual(21);
+  });
+  it('una fila sola que cambia en la pared no es el inicio: baja las 5 filas que la miran, y hacen falta 6', () => {
+    const { columns, times } = seashore(200, 0.02);
+    // la junta entre el músculo y la pleura, que entra y sale de la fila con la respiración: clara y oscura cada 0,5 s (el retardo)
+    const seam = columns.map((c, i) => c.map((g, r) => (r === 25 ? (Math.floor(i / 25) % 2 ? 0 : 3000) : g)));
+    const corr = rowLagCorrelation(seam, times, 0.5);
+    expect(corr.slice(23, 28).every((c) => c < 0.5)).toBe(true);
+    expect(decorrelationOnsetMm(corr, 50)).toBe(decorrelationOnsetMm(rowLagCorrelation(columns, times, 0.5), 50));
   });
   it('una franja quieta no empieza a decorrelar (NaN) y las guardas avisan', () => {
     const columns = Array.from({ length: 50 }, () => tex.slice(0, 100));

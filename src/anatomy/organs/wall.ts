@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../core/vec3';
 import { Interface } from '../interfaces';
-import { torsoDepth, torsoDepthGradient, type Torso, type WallLayersAt } from '../primitives';
+import { torsoDepth, torsoDepthGradient, torsoSkinPoint, type Torso, type WallLayersAt } from '../primitives';
 import { cupolaMm, cupolaSideMm } from './lungApex';
 
 /**
@@ -35,15 +35,20 @@ export const WALL = {
    * la transversalis, en fracción del músculo (oblicuo externo, interno y transverso: ~35/35/30 %).
    */
   planeFractions: [0.35, 0.3] as const,
-  /** Ondulación de los planos (mm): pendiente ≤ 5° (planos suaves). */
-  planeWaveMm: 0.8,
+  /**
+   * Ondulación de los planos (mm) [ESTIMADO 0,3–0,8]: con las longitudes de onda de `wallWave`, pendiente ≤ 13°, la de las
+   * fibras de un músculo peniforme. lus-sim (la pared viva): antes 0,8 con ondas de 82 a 157 mm a lo largo del tórax, más
+   * largas que la imagen: los planos salían paralelos entre sí y a la piel, trazados con regla.
+   */
+  planeWaveMm: 0.4,
   /**
    * Ondulación de las caras internas (mm): Scarpa y fascia profunda, y la transversalis en fracción de
    * (grasa preperitoneal − 1 mm) para que la capa no baje de 1 mm. Piel y peritoneo no ondulan: el espesor
-   * de la pared, y con él el hígado, no cambia.
+   * de la pared, y con él el hígado, no cambia. lus-sim (la pared viva) [ESTIMADO 0,4–1]: pendiente ≤ 15° con las longitudes
+   * de onda de `wallWave`; Scarpa a su 40 % de la grasa no llega ni a la piel ni a la fascia profunda.
    */
-  scarpaWaveMm: 0.8,
-  fasciaWaveMm: 1.2,
+  scarpaWaveMm: 0.6,
+  fasciaWaveMm: 0.8,
   transversalisWaveFraction: 0.25,
   /** Transición del recto (línea media) a la pared lateral: |u| en mm (línea semilunar a 5–8 cm). */
   rectusMm: [50, 80] as const,
@@ -66,11 +71,12 @@ export const WALL = {
   ribSearchMarginMm: 8,
   /**
    * lus-sim (decisión 17): en la pared torácica, Scarpa y la fascia profunda ondulan en proporción a la grasa hasta este
-   * grosor (con 3,7 mm de grasa, un 37 %: las caras de una grasa fina no se cruzan ni cruzan la piel); en el abdomen, entera.
+   * grosor (las caras de una grasa fina no se cruzan ni cruzan la piel: Scarpa ± 0,15 y la fascia ± 0,2 de la grasa, con
+   * 0,4 entre la piel y Scarpa y 0,6 entre Scarpa y la fascia); en el abdomen, entera.
    */
-  waveFatMm: 10,
+  waveFatMm: 4,
   /** lus-sim (decisión 17): ondulación del plano músculo–intercostal, en fracción de la de los planos del abdomen. */
-  thoraxPlaneWaveFraction: 0.25,
+  thoraxPlaneWaveFraction: 1,
 } as const;
 
 /** Grasa preperitoneal (mm) de un hábito: una parte del espesor muscular del hábito. */
@@ -111,14 +117,18 @@ export function wallWavenumber(lambda: number, t: Pick<Torso, 'a' | 'b'>): numbe
 }
 
 /**
- * Ondulación suave de la cara k de la pared en (u, z) (mm de arco y craneocaudal), de amplitud unidad: dos
- * senos de longitudes de onda inconmensurables que crecen con k (0 y 1 los planos intermusculares, 2 Scarpa,
- * 3 la fascia profunda, 4 la transversalis), periódicos en u.
+ * Ondulación de la cara k de la pared en (u, z) (mm de arco y craneocaudal), de amplitud unidad: dos senos de crestas
+ * oblicuas y cruzadas, con longitudes de onda inconmensurables que crecen con k (0 y 1 los planos intermusculares, 2 Scarpa,
+ * 3 la fascia profunda, 4 la transversalis), periódicos en u. lus-sim (la pared viva) [ESTIMADO]: a lo largo del cuerpo, de 15
+ * a 31 mm y de 8 a 15 mm, el tamaño de los lóbulos de grasa y de los fascículos que empujan cada fascia (PMC7441131), para que
+ * dos planos vecinos no vayan paralelos dentro de una imagen de 40–60 mm; la correlación entre capas de la pared a 0,5·D baja
+ * de 0,40 a lo que miden los clips (0,07–0,30).
  */
 export function wallWave(u: number, z: number, k: number, t: Pick<Torso, 'a' | 'b'>): number {
+  const v = 2 * Math.PI * z;
   return (
-    0.6 * Math.sin(wallWavenumber(9 + 4 * k, t) * u + 1.3 + 2.1 * k) +
-    0.4 * Math.sin(z / (13 + 3 * k) + wallWavenumber(31 + 5 * k, t) * u + 0.7 + 1.9 * k)
+    0.6 * Math.sin(wallWavenumber(9 + 4 * k, t) * u + v / (15 + 4 * k) + 1.3 + 2.1 * k) +
+    0.4 * Math.sin(wallWavenumber(4 + k, t) * u - v / (8.3 + 1.7 * k) + 0.7 + 1.9 * k)
   );
 }
 
@@ -233,6 +243,22 @@ export function wallArc(m: Vec3, t: Pick<Torso, 'a' | 'b'>): number {
       ((e * e) / 64) * Math.sin(4 * tau) +
       ((e * e * e) / 384) * Math.sin(6 * tau))
   );
+}
+
+/**
+ * El ángulo del tronco cuya piel está en el arco u (la inversa de `wallArc`, por bisección): la φ de la sonda sobre un punto del mapa
+ * pleural (u, z), donde van la aireación (`physiology/lungAeration.ts`) y las lesiones (`physiology/lungLesions.ts`).
+ */
+export function phiAtWallArc(u: number, t: Torso): number {
+  let lo = 0;
+  let hi = Math.PI;
+  const au = Math.abs(u);
+  for (let i = 0; i < 40; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (Math.abs(wallArc(torsoSkinPoint(Math.PI / 2 - mid, 0, t), t)) < au) lo = mid;
+    else hi = mid;
+  }
+  return Math.PI / 2 - Math.sign(u) * 0.5 * (lo + hi);
 }
 
 /** Gradiente del arco de la elipse: las columnas siguen radiales, no normales a la piel. */
@@ -385,8 +411,9 @@ float wallWavenumber(float lambda, float P) {
   return 6.2831853 * floor(P / (6.2831853 * lambda) + 0.5) / P;
 }
 float wallWave(float u, float z, float k, float P) {
-  return 0.6 * sin(wallWavenumber(9.0 + 4.0 * k, P) * u + 1.3 + 2.1 * k)
-    + 0.4 * sin(z / (13.0 + 3.0 * k) + wallWavenumber(31.0 + 5.0 * k, P) * u + 0.7 + 1.9 * k);
+  float v = 6.2831853 * z;
+  return 0.6 * sin(wallWavenumber(9.0 + 4.0 * k, P) * u + v / (15.0 + 4.0 * k) + 1.3 + 2.1 * k)
+    + 0.4 * sin(wallWavenumber(4.0 + k, P) * u - v / (8.3 + 1.7 * k) + 0.7 + 1.9 * k);
 }
 // (Scarpa, fascia profunda, transversalis, peritoneo) en (u, z) con las capas L = (piel, grasa, músculo, preperitoneal) y
 // el peso del abdomen (lus-sim, decisión 17: la pared torácica por región, organs/chestWall.ts)

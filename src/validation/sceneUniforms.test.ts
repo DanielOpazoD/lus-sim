@@ -85,7 +85,9 @@ describe('Esquema de uniforms de la escena', () => {
     expect(() => ribs.value({ ...scene, ribs: swapped } as unknown as AnatomyScene, ctx)).toThrow(/fuera del orden del shader/);
     // y la parrilla, sus constantes y el esternón
     const P = (name: string) => Array.from(SCENE_UNIFORMS.find((u) => u.name === name)!.value(scene, ctx));
-    expect(P('uRibParams')).toEqual([scene.ribCage.halfThickness, scene.ribCage.pleuraComplex, scene.ribCage.calcifiedRim, 0]);
+    // el cuarto, el semigrosor del cartílago (hasta el 24-12-2026, 0: el cartílago llevaba el del hueso)
+    const c = scene.ribCage;
+    expect(P('uRibParams')).toEqual([c.halfThickness, c.pleuraComplex, c.calcifiedRim, c.cartilageHalfThickness]);
     const st = scene.ribCage.sternum;
     expect(P('uSternum')).toEqual([st.zTop, st.zAngle, st.zTip, st.thickness]);
     expect(P('uSternumW')).toEqual([st.halfWidthTop, st.halfWidthBody, st.halfWidthXiphoid, 0]);

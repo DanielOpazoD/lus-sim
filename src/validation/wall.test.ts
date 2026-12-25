@@ -42,7 +42,7 @@ import {
   faceLitFromProbe,
   interfaceEchoField,
 } from '../ultrasound/interfaceEcho';
-import { FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED } from '../ultrasound/shaders/passes.glsl';
+import { FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED, FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED } from '../ultrasound/shaders/passes.glsl';
 import { intercostalZ } from './support/chestView';
 import {
   WALL_FACE_ECHO_GLSL,
@@ -273,17 +273,66 @@ describe('capas de la pared (decisión 62)', () => {
       }
   });
 
-  it('faceGradient de las caras de la pared: la normal de la piel y |∇| ≤ 1,1 (la métrica radial de las capas)', () => {
+  it('faceGradient de las caras de la pared: la normal de la piel a ≤ 16° y |∇| ≤ 1,1 (la métrica radial de las capas)', () => {
+    // lus-sim (la pared viva): las fascias ondulan hasta 16° (antes ≤ 8°, casi paralelas a la piel: planos trazados con regla)
     for (const d of [2.1, t.skinMm + t.fatMm - 0.2]) {
       const m = at(FLANK, ABDOMEN_Z, d);
       const g = scene.faceGradient(m, BASELINE_INSTANT)!;
       const n = torsoNormal(m, t);
-      expect(Math.abs(g.normal[0] * n[0] + g.normal[1] * n[1] + g.normal[2] * n[2])).toBeGreaterThan(0.99);
+      expect(Math.abs(g.normal[0] * n[0] + g.normal[1] * n[1] + g.normal[2] * n[2])).toBeGreaterThan(Math.cos((16 * Math.PI) / 180));
       expect(g.norm).toBeGreaterThan(0.99);
       expect(g.norm).toBeLessThan(1.1);
     }
     // las caras de pared y de costilla no tienen geometría de faceSdf (se tratan aparte)
     for (const f of [...WALL_FACES, Interface.RibCortex, Interface.Perichondrium]) expect(faceGeometryOf(f)).toBeNull();
+  });
+});
+
+describe('planos de la pared que no van paralelos (lus-sim, la pared viva)', () => {
+  /** Las caras de la pared torácica (sin las fundidas) a lo largo de z en φ: Scarpa, la fascia profunda y el plano intercostal. */
+  const facesAt = (phi: number, z: number) => {
+    const u = wallArc(at(phi, z, 0), t);
+    const w = wallDepths(t, u, z);
+    return [w.scarpa, w.fascia, wallPlaneDepth(u, z, 1, t, w)] as const;
+  };
+
+  it('en una ventana de 40 mm el grosor entre planos vecinos cambia ≥ 0,2 mm (desviación): no son paralelos', () => {
+    // con las ondas de 82–157 mm de antes, 0,02–0,10 mm: la correlación entre capas de la imagen a 0,5·D era 0,40 (clips 0,07–0,30)
+    const sd: number[][] = [[], []];
+    for (const phi of [0.25, 0.35, 0.65, 0.75].map((k) => k * Math.PI))
+      for (let z0 = -80; z0 <= 0; z0 += 40) {
+        const gaps: number[][] = [[], []];
+        for (let z = z0; z < z0 + 40; z += 1) {
+          const f = facesAt(phi, z);
+          gaps[0].push(f[1] - f[0]);
+          gaps[1].push(f[2] - f[1]);
+        }
+        gaps.forEach((g, i) => {
+          // sin la tendencia (el grosor por región cambia despacio): lo que queda es la ondulación
+          const n = g.length;
+          const mx = (n - 1) / 2;
+          const my = g.reduce((a, b) => a + b, 0) / n;
+          const slope = g.reduce((a, y, x) => a + (x - mx) * (y - my), 0) / ((n * (n * n - 1)) / 12);
+          sd[i].push(Math.sqrt(g.reduce((a, y, x) => a + (y - my - slope * (x - mx)) ** 2, 0) / n));
+        });
+      }
+    for (const s of sd) expect([...s].sort((a, b) => a - b)[s.length >> 1]).toBeGreaterThan(0.2);
+  });
+
+  it('y siguen en su sitio: en orden, sin tocarse (≥ 0,4 mm) y con pendiente ≤ 20° (la de un músculo peniforme más la del grosor por región)', () => {
+    let steepest = 0;
+    for (let phi = 0.15; phi <= 0.86; phi += 0.05)
+      for (let z = -110; z <= 30; z += 0.5) {
+        const f = facesAt(phi * Math.PI, z);
+        const g = facesAt(phi * Math.PI, z + 0.1);
+        const skin = wallDepths(t, wallArc(at(phi * Math.PI, z, 0), t), z).skin;
+        expect(f[0] - skin).toBeGreaterThan(0.4);
+        expect(f[1] - f[0]).toBeGreaterThan(0.4);
+        for (let i = 0; i < 2; i++) steepest = Math.max(steepest, Math.abs(g[i] - f[i]) / 0.1);
+      }
+    expect(steepest).toBeLessThan(Math.tan((20 * Math.PI) / 180));
+    // y sí ondulan
+    expect(steepest).toBeGreaterThan(Math.tan((8 * Math.PI) / 180));
   });
 });
 
@@ -324,6 +373,17 @@ describe('cortical costal: solo la cara que mira a la sonda (decisión 62)', () 
   // la alcanza a través del hueso; la transmisión con apertura (penumbra, decisión 54) y los caminos dirigidos (58)
   // la iluminaban a medias en los bordes de la costilla, y el eco (con |cosθ|) la dibujaba como a la anterior. Con
   // SwiftShader, el flanco con y sin la regla: sin ella, los anillos inferiores; con ella, solo el arco anterior.
+  it('de frente, la cortical queda bajo la línea pleural: la pleura es lo más brillante de la imagen (decisión 72)', () => {
+    const k0 = (2 * Math.PI) / (1540 / (CONVEX_C35_PROFILE.bEffectiveMHz * 1000));
+    const db = (face: Interface, deg: number): number =>
+      20 * Math.log10(interfaceEchoField(face, Math.cos((deg * Math.PI) / 180), 1, IFACE_SHIFT_MM, k0));
+    // la pleura con la varianza media de su rugosidad local (1,3 veces la de la tabla) pierde 1,2 dB: el margen los cubre. Con σz 0,045 y
+    // s 0,15 la cortical quedaba a 4 dB de ella y en la imagen la igualaba (I2: 158 frente a 154 de gris)
+    for (const deg of [0, 5, 10]) expect(db(Interface.PleuraWall, deg) - db(Interface.RibCortex, deg), `${deg}°`).toBeGreaterThan(6);
+    // y sigue siendo una línea ecogénica: ≥ 8 dB sobre cualquier capa de la pared
+    for (const f of WALL_FACES) expect(db(Interface.RibCortex, 0) - db(f, 0), Interface[f]).toBeGreaterThan(8);
+  });
+
   it('la cara posterior no da eco (en la mirada 0 ni en las dirigidas); sin la regla, casi tanto como la anterior', () => {
     // lus-sim: el corte longitudinal del EIC5 en la línea axilar media (costillas 4.ª a 7.ª en el plano)
     const z5 = intercostalZ(scene, 5, Math.PI);
@@ -361,13 +421,16 @@ describe('cortical costal: solo la cara que mira a la sonda (decisión 62)', () 
     expect(20 * Math.log10(backUnlit / front)).toBeGreaterThan(-3);
     // con la regla, nada (≥ 30 dB bajo la anterior, sea cual sea la transmisión)
     expect(backLit).toBe(0);
-    // gemelo GLSL de la regla, en el eco de interfaz de los dos programas de B
-    expect(INTERFACE_ECHO_GLSL).toContain('if (c.iface == IF_RIB && dot(fg.xyz, dir) > 0.0) return 0.0;');
-    for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED]) expect(src).toContain(INTERFACE_ECHO_GLSL);
+    // gemelo GLSL de la regla, en el eco de interfaz de los dos programas que lo dibujan (B0, `medium.ts`)
+    expect(INTERFACE_ECHO_GLSL).toContain('if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return 0.0;');
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) expect(src).toContain(INTERFACE_ECHO_GLSL);
     // el cartílago transmite: su cara profunda sí se ve
     expect(faceLitFromProbe(Interface.Perichondrium, [0, 0, 1], [0, 0, 1])).toBe(true);
     expect(faceLitFromProbe(Interface.RibCortex, [0, 0, 1], [0, 0, 1])).toBe(false);
     expect(faceLitFromProbe(Interface.RibCortex, [0, 0, -1], [0, 0, 1])).toBe(true);
+    // decisión 68: el gas del estómago y del colon, como la cortical
+    expect(faceLitFromProbe(Interface.GasLumen, [0, 0, 1], [0, 0, 1])).toBe(false);
+    expect(faceLitFromProbe(Interface.GasLumen, [0, 0, -1], [0, 0, 1])).toBe(true);
   });
 });
 
@@ -386,7 +449,7 @@ describe('eco de cara plana de las copias de la pared (serie de la pleura, decis
     }
   });
 
-  it('wallFaceEchoFlat da el eco de interfaceEcho (con faceGradient) a ±0,5 dB por cara, sin la ondulación a ±0,05', () => {
+  it('wallFaceEchoFlat da el eco de interfaceEcho (con faceGradient) a ±1,5 dB por cara ondulada, sin la ondulación a ±0,05', () => {
     // la energía del eco de cada cruce de cara a lo largo de líneas normales y oblicuas (hasta 20°): el eco
     // completo, con la normal y la norma numéricas de la cara (las de la GPU fuera de bucles), frente al de
     // cara plana (normal y norma de la profundidad radial), que va en el bucle de la serie
@@ -425,7 +488,10 @@ describe('eco de cara plana de las copias de la pared (serie de la pleura, decis
     }
     // todas las caras vistas (el recto no tiene planos: los dan el flanco y las oblicuas)
     expect([...worst.keys()].sort()).toEqual([...WALL_FACES].sort());
-    for (const [f, db] of worst) expect(db, Interface[f]).toBeLessThan(0.5);
+    // lus-sim (la pared viva): 1,5 dB, y no 0,5, porque las fascias ondulan hasta 16° y la cara plana no lo ve: es lo que cae
+    // el lóbulo de Kirchhoff de s 0,3 a esa pendiente, exp(−0,29²/(2·0,3²)) = −4 dB en la cresta más inclinada y ≤ 1,5 en la
+    // media de sus líneas (medido: 1,25). La copia va además a `WALL_COPY_FACE_GAIN`, estimado a ±3 dB
+    for (const [f, db] of worst) expect(db, Interface[f]).toBeLessThan(1.5);
     expect(worst.get(Interface.SkinFat)!).toBeLessThan(0.05);
     expect(worst.get(Interface.Peritoneum)!).toBeLessThan(0.05);
     // sin la cortical ni el pericondrio (cilindros: no son planos paralelos a la piel)
@@ -494,11 +560,11 @@ describe('gemelo GLSL (organs/wall.ts y wallTexture.ts)', () => {
     // la dirección del haz de la mirada 0 es la radial desde el centro de curvatura en el punto del MUNDO (con la
     // compresión de la sonda, decisión 63, m ya no es p en la pared) y la lámina va al mundo por la jacobiana
     expect(FRAG_RAWFIELD).toContain('if (tissue == T_FAT || tissue == T_MUSCLE) het *= wallTexture(m, tissue, dir, w);');
-    expect(FRAG_RAWFIELD).toContain('vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);');
+    expect(FRAG_MEDIUM_CORE).toContain('vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);');
     expect(FRAG_RAWFIELD_STEERED).toContain(
       'if (tissue == T_FAT || tissue == T_MUSCLE) het *= wallTexture(m, tissue, normalize(b0 + g / uSteer.w), w);',
     );
-    expect(FRAG_RAWFIELD_STEERED).toContain('vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);');
+    expect(FRAG_MEDIUM_CORE_STEERED).toContain('vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);');
     // la textura va antes del eco de interfaz (que usa wallFaceGain) en los dos programas
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED])
       expect(src.indexOf('float wallFaceGain(')).toBeLessThan(src.indexOf('float interfaceEcho('));
@@ -595,6 +661,23 @@ describe('textura de la pared (wallTexture.ts)', () => {
       const n = torsoNormal(m, t);
       expect(Math.abs(s[0] * n[0] + s[1] * n[1] + s[2] * n[2])).toBeGreaterThan(Math.cos((15 * Math.PI) / 180));
     }
+  });
+
+  it('las estrías reparten la energía del músculo y no la suben: la media de la textura es la de antes a ±0,3 dB', () => {
+    // lus-sim (la pared viva): E[textura²] = 5,27 con las estrías a 3 y la matriz entera (medido con esta cuenta antes de la decisión 69)
+    let n = 0;
+    let e = 0;
+    for (let i = 0; i < 300; i++)
+      for (let j = 0; j < 300; j++) {
+        const m = at(0.1 + (Math.PI - 0.2) * ((i * 0.6180339) % 1), -120 + 150 * ((i * 0.381966 + j * 0.0071) % 1), 1 + (22 * j) / 300);
+        const w = wallDepths(t, wallArc(m, t), m[2]);
+        const d = -torsoDepth(m, t);
+        if (d <= w.fascia || d >= w.transversalis) continue;
+        n++;
+        e += wallTexture(m, Tissue.Muscle, dirIn(m), t) ** 2;
+      }
+    expect(n).toBeGreaterThan(30000);
+    expect(Math.abs(10 * Math.log10(e / n / 5.27))).toBeLessThan(0.3);
   });
 
   it('anclada: la textura en un punto material no depende de la sonda (solo del haz por su brillo especular)', () => {
