@@ -6453,3 +6453,29 @@ dentro de sus límites. La forma no la ha revisado un clínico con un paciente d
 **Verificación.** `src/validation/thoraxBody.test.ts` mide el surco a 40, 60, 80 y 100 mm de la línea media sobre la piel que se dibuja, y exige menos de 2 mm; con el
 cuerpo anterior falla, con 10,2 mm ya a 40. Las demás pruebas del cuerpo no cambian: ningún hueso asoma, la tabla de alturas es la piel dibujada y las zonas se
 alcanzan. El binario se regenera idéntico.
+
+## 77. El hombro nace del costado, y la axila deja de ser una cueva
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Corregido el pecho (decisión 76), lo menos natural del tórax 3D eran el hombro, la axila y el cuello. El deltoides, un elipsoide, y la punta
+del brazo, media esfera, colgaban por debajo del hombro: 33,6 cm² de piel miraban hacia abajo a más de 45°, y la axila era una cueva. Por detrás quedaba un hoyo
+entre la escápula, el redondo mayor y el deltoides; en el cuello, dos cordones con un hueco a cada lado y una arista en la nuca.
+
+**Opciones.** (a) Uniones más anchas entre las mismas piezas: probado, la bola sigue y la sonda pierde de 10 a 16 mm de recorrido. (b) Bajar el brazo: tapa la
+pared lateral, que es lo que se explora. (c) Rehacer las piezas según lo que hacen los músculos con el brazo en alto.
+
+**Decisión.** (c), en `tools/thorax/skin.ts`.
+
+- **El brazo nace del costado como un cono**, entre dos pliegues: delante, el tendón del pectoral; detrás, el dorsal ancho y el redondo mayor, que suben seguidos hasta el brazo y
+  tapan la cabeza del húmero. Entre los dos queda el hueco de la axila, abierto.
+- **El deltoides se recoge** sobre el acromion, en vez de colgar.
+- **El infraespinoso y los redondos** llenan el hoyo de detrás, y el relieve bajo la espina de la escápula baja de 2,6 a 1,2 mm.
+- **El cuello**: trapecio, escalenos y esternocleidomastoideo con uniones anchas, y sin arista en la línea media.
+
+**Consecuencias.** La piel que mira hacia abajo en la axila pasa a 0,1 cm². Es solo presentación. Tocando el cuerpo, la sonda llega a z 176 mm en la axilar
+anterior (183 antes), 128 en la media (130) y 97 en la posterior (93). En la espalda alta, el tope pierde unos 35 mm en una franja junto a la escápula; en la línea
+escapular sigue en 225. En las siete líneas se alcanzan los mismos espacios intercostales que antes. El cuerpo pesa 755 218 bytes. No hay medida de un brazo en alto en la base: la forma es autoría y no la ha revisado un clínico.
+
+**Verificación.** `src/validation/thoraxBody.test.ts` exige menos de 2 cm² de piel a más de 45° en la axila; con el cuerpo anterior falla. Las demás pruebas del cuerpo no cambian.
+La cabeza del húmero queda a 12,5 mm de la piel y la escápula a 1,2.

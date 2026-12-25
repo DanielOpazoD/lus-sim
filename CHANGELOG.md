@@ -112,6 +112,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
+- El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden
+  los huecos que tenían (77).
 - Desaparecen una banda negra bajo las costillas izquierdas que parecía un derrame, y una raya brillante junto al gas del estómago (68, 73).
 - El modo M de las zonas laterales ya no sale a franjas verticales (73).
 - El navegador dice «sobre la 5.ª costilla» cuando la sonda está encima, y ya no nombra un «12.º espacio» (71).
