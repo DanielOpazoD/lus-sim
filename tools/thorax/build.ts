@@ -283,7 +283,8 @@ for (const q of pieces)
       for (const e of [-r, r]) sum += skin.distance(x + e, y, z) + skin.distance(x, y + e, z) + skin.distance(x, y, z + e);
       q.curve[i] = Math.round(clamp(128 + (sum / 6) * 90, 0, 255));
     } else open = Math.exp(-2.6 * Math.max(0, density.at(x + a * 9, y + b * 9, z + c * 9) - 0.05));
-    q.shade[i] = byte(clamp(open, 0.15, 1));
+    // en la piel, la axila queda en penumbra y no negra: la luz que rebota entre el brazo y el costado no entra en esta cuenta
+    q.shade[i] = byte(clamp(open, q.material === 'skin' ? 0.45 : 0.15, 1));
   }
 say('oclusión');
 
@@ -446,12 +447,12 @@ const manifest = {
         'escalada (x 1,12; y 0,95), deformada en altura hasta la parrilla del modelo, fundida en una sola superficie, alisada y reducida; C5–C7 son la T1 repetida a menor escala',
     },
     s0028: {
-      obra: 'TotalSegmentator dataset v3.0.0, caso s0028: lóbulos pulmonares, corazón, hígado, bazo y vértebras lumbares',
+      obra: 'TotalSegmentator dataset v3.0.0, caso s0028: lóbulos pulmonares, corazón, hígado, bazo y vértebras lumbares; las pendientes de la piel del pecho',
       autoria: 'Jakob Wasserthal y cols., University Hospital Basel',
       licencia: 'CC BY 4.0',
       doi: '10.5281/zenodo.22688904',
       modificaciones:
-        'etiquetas alisadas a superficie, deformadas a la parrilla del modelo, con el borde inferior del pulmón subido a fin de espiración, y reducidas; el diafragma se deduce de la cara inferior de pulmones y corazón',
+        'etiquetas alisadas a superficie, deformadas a la parrilla del modelo, con el borde inferior del pulmón subido a fin de espiración, y reducidas; el diafragma se deduce de la cara inferior de pulmones y corazón; del contorno del cuerpo, solo las pendientes de la pared anterior, sobre las que se esculpe la piel',
     },
     propia: {
       obra: 'lus-sim: piel, clavículas, escápulas, húmeros, cartílagos 8.º–10.º y discos, esculpidos',

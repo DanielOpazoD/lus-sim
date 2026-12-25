@@ -250,6 +250,33 @@ describe('El cuerpo realista que se publica', () => {
     }
   });
 
+  it('de la clavícula al pectoral la piel es una sola pendiente, sin surco (decisión 76)', () => {
+    // el perfil (hondura, altura) de la piel a `x` mm de la línea media, y lo que le falta hasta su envolvente convexa
+    const profile = (x: number): [number, number][] =>
+      Array.from({ length: 44 }, (_, i) => {
+        const z = 42 + 3 * i;
+        let [lo, hi] = [0.02 * Math.PI, 0.5 * Math.PI];
+        for (let k = 0; k < 40; k++) {
+          const mid = (lo + hi) / 2;
+          if (surface.point(mid, z)[0] > x) lo = mid;
+          else hi = mid;
+        }
+        return [surface.point(lo, z)[1], z];
+      });
+    for (const x of [40, 60, 80, 100]) {
+      const line = profile(x);
+      let hollow = 0;
+      for (let i = 1; i < line.length - 1; i++)
+        for (let a = 0; a < i; a++)
+          for (let b = i + 1; b < line.length; b++) {
+            const t = (line[i][1] - line[a][1]) / (line[b][1] - line[a][1]);
+            hollow = Math.max(hollow, line[a][0] + t * (line[b][0] - line[a][0]) - line[i][0]);
+          }
+      // en la persona de la TC, 0,2–0,4 mm; el cuerpo anterior tenía de 11 a 15
+      expect(hollow, `a ${x} mm de la línea media`).toBeLessThan(2);
+    }
+  });
+
   it('la tabla de alturas es la piel dibujada', () => {
     const position = body.meshes.get('skin')!.getAttribute('position');
     const errors: number[] = [];

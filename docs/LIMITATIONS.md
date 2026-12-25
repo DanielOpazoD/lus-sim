@@ -275,7 +275,7 @@ conservan su identificador (decisiones 10 y 11).
   la mano sobre la cabeza, su borde vertebral sigue aprox. la cisura oblicua (Gray): la lámina sube hacia la axila y podría
   quedar bajo la sonda en la axilar posterior alta, lo que el modelo no hace (su escápula, la de `scapula-plate`, no pasa de la
   escapular). La piel y los músculos de la axila no se estiran ni adelgazan con el brazo (cuánto, sin medida en la base). **Hasta dónde
-  sube la sonda depende de cómo se mueva**: tocando o arrastrando sobre el cuerpo, hasta el brazo dibujado (z 194 mm en la axilar
+  sube la sonda depende de cómo se mueva**: tocando o arrastrando sobre el cuerpo, hasta el brazo dibujado (z 183 mm en la axilar
   anterior, 130 en la media y 93 en la posterior), lo que deja fuera de ese camino, a cada lado, el 1.er espacio de la axilar media y los
   tres primeros de la posterior; arrastrando sobre la imagen o con el teclado, hasta z 225, donde por encima de la 1.ª costilla (z 175,5
   en la axilar media) la sonda se apoya en la pared genérica del cilindro y en el paciente están el contenido de la axila y la cabeza del

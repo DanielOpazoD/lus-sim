@@ -12,11 +12,11 @@
       "modificaciones": "escalada (x 1,12; y 0,95), deformada en altura hasta la parrilla del modelo, fundida en una sola superficie, alisada y reducida; C5–C7 son la T1 repetida a menor escala"
     },
     "s0028": {
-      "obra": "TotalSegmentator dataset v3.0.0, caso s0028: lóbulos pulmonares, corazón, hígado, bazo y vértebras lumbares",
+      "obra": "TotalSegmentator dataset v3.0.0, caso s0028: lóbulos pulmonares, corazón, hígado, bazo y vértebras lumbares; las pendientes de la piel del pecho",
       "autoria": "Jakob Wasserthal y cols., University Hospital Basel",
       "licencia": "CC BY 4.0",
       "doi": "10.5281/zenodo.22688904",
-      "modificaciones": "etiquetas alisadas a superficie, deformadas a la parrilla del modelo, con el borde inferior del pulmón subido a fin de espiración, y reducidas; el diafragma se deduce de la cara inferior de pulmones y corazón"
+      "modificaciones": "etiquetas alisadas a superficie, deformadas a la parrilla del modelo, con el borde inferior del pulmón subido a fin de espiración, y reducidas; el diafragma se deduce de la cara inferior de pulmones y corazón; del contorno del cuerpo, solo las pendientes de la pared anterior, sobre las que se esculpe la piel"
     },
     "propia": {
       "obra": "lus-sim: piel, clavículas, escápulas, húmeros, cartílagos 8.º–10.º y discos, esculpidos",
@@ -25,10 +25,10 @@
     }
   },
   "sha256": {
-    "gzip": "db3519da9035bd431091bf9ef862559a37a520112a8a415537ed488e37143ac9",
-    "contenido": "e830b42dd7f633a848203a9bcf792093b8610a9a71b7dd81126b12e99f46fc57"
+    "gzip": "ad05f8cb9f9219ada99298181d28228ad64d546a6ac193b5bc9d7ab67d4ab277",
+    "contenido": "b9fa4f527ec09ae09686234f3e9b9009301912eb407b3d1a69cf9c919d97d6c5"
   },
-  "bytes": { "gzip": 763209, "contenido": 924032 },
+  "bytes": { "gzip": 760626, "contenido": 920356 },
   "triangulos": 188431,
   "registro": {
     "costillas2a12": { "n": 120, "media": 0.64, "p95": 2.16, "max": 2.8 },
@@ -39,8 +39,8 @@
       "material": "bone",
       "vertices": 47330,
       "triangulos": 95136,
-      "bytes": 464327,
-      "errorDeReduccionMm": 0.78,
+      "bytes": 464251,
+      "errorDeReduccionMm": 0.79,
       "piezas": [
         ["xiphoid process", "bodyparts3d", 156],
         ["tenth thoracic vertebra", "bodyparts3d", 1734],
@@ -168,10 +168,10 @@
     },
     {
       "material": "skin",
-      "vertices": 23302,
+      "vertices": 23309,
       "triangulos": 45999,
-      "bytes": 211214,
-      "errorDeReduccionMm": 0.16,
+      "bytes": 207617,
+      "errorDeReduccionMm": 0.15,
       "piezas": [["skin", "propia", 45999]]
     }
   ]
