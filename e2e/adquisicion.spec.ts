@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START_POINTS } from '../src/app/startPoints';
+import { patience } from './support/software';
 
 const PLAPS = START_POINTS.find((sp) => sp.id === 'plaps')!;
 
@@ -22,7 +23,7 @@ const frame = (page: Page) =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
 test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclado al congelar', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   // la imagen manda: ocupa más de dos tercios del ancho
   const image = (await page.locator('.stage').boundingBox())!;
@@ -93,7 +94,7 @@ test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclad
 });
 
 test('cine conserva ubicación, equipo y maniobra del cuadro mostrado', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const start = await page.evaluate(() => {
     const sim = window.__lusTest!.sim();
@@ -188,7 +189,7 @@ test('cine conserva ubicación, equipo y maniobra del cuadro mostrado', async ({
 });
 
 test('pantalla de 320 px: profundidad y ganancia se abren junto a la barra, sin desbordamiento horizontal', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 320, height: 740 });
   const errors = await boot(page);
   const changedGainDb = await page.evaluate(() => window.__lusTest!.sim().bmode.gainDb + 1);

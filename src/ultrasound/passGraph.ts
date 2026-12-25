@@ -69,7 +69,7 @@ export const FRAME_PASSES: readonly PassSpec[] = [
   { id: 'transmissionSegments', label: 'A1', reads: ['scene', 'transHits'], writes: 'transSeg', cadence: 'frame' },
   { id: 'transmissionPrefix', label: 'A2', reads: ['transSeg', 'transHits'], writes: 'transPrefix', cadence: 'frame' },
   { id: 'transmission', label: 'A', reads: ['transPrefix', 'transHits'], writes: 'trans', cadence: 'frame' },
-  // B en tres programas (`medium.ts`): el medio en el plano central, los dos planos de elevación y el resto. B0 y B leen además la
+  // B en tres programas (`medium.ts`, decisión 74): el medio en el plano central, los dos planos de elevación y el resto. B0 y B leen además la
   // pleura parietal de A0 (decisión 61)
   { id: 'mediumCore', label: 'B0', reads: ['scene', 'trans', 'transHits'], writes: 'mediumCore', cadence: 'frame' },
   { id: 'mediumSides', label: 'B1', reads: ['scene', 'trans', 'mediumCore'], writes: 'medium', cadence: 'frame' },

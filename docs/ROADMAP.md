@@ -77,13 +77,10 @@ Objetivos: O2, O1, O5.
 - Neumotórax con su geometría y el punto pulmonar; pulso pulmonar desde el reloj cardíaco.
 - Variantes de hábito corporal (delgado, obeso).
 - Pendientes de anatomía de las decisiones 42 y 44: la cúpula como superficie propia (un casquete con su distancia y su
-  normal) en lugar del techo horizontal de cada columna, que A0 dibuja como pleura rasante (`wall-cupola-transition`); las
-  capas del cuello sobre ella con fuente (escalenos, esternocleidomastoideo, vasos subclavios); y la forma anterior de las
-  costillas 2.ª–5.ª (`anterior-rib-shape`): en el modelo su punto más bajo está en la medioclavicular (u ≈ 96), por fuera de su
-  unión condrocostal (u 64–84), y en la anatomía el tramo óseo sube hacia fuera desde ella y el cartílago va al esternón
-  horizontal (2.º) o subiendo; la 2.ª baja 10,5 mm del esternón a la unión y 19,8 hasta la medioclavicular (por eso el BLUE
-  superior cae en el EIC1). Corregirlo mueve las costillas 2.ª–4.ª en la medioclavicular hasta ≈ 19 mm y, con ellas, las vistas
-  de medida y los puntos BLUE: decisión aparte con la recalibración (decisión 44).
+  normal) en lugar del techo horizontal de cada columna, que A0 dibuja como pleura rasante (`wall-cupola-transition`). Las capas del cuello
+  ya están (decisión 50), y
+  la 2.ª, la 3.ª y la 4.ª costilla subieron con la 71. Falta el último tramo, 8–15 mm (`anterior-rib-shape`), que exige subir también la clavícula
+  y la cúpula.
 - El corazón de EchoTwin (decisión 49). Fase 1, hecha: el corazón del caso normal, estático en telediástole, en la ventana
   cardiaca y la región paraesternal izquierda. Fase 2, hecha (decisión 53): el latido con el reloj único y el pulso pulmonar de
   la misma curva de volumen. Siguiente paso: el diafragma ajustado bajo el corazón (la decisión 229 de

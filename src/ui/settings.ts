@@ -2,7 +2,7 @@ import { EQUIPMENT_LIMITS, type EquipmentCommand } from '../app/equipment';
 import type { Simulator } from '../app/simulator';
 import type { Store } from '../app/store';
 import type { RespiratoryPattern } from '../physiology/patientState';
-import type { PatientPosition, ProbePose } from '../probe/probe';
+import { LIFT_LIMITS_MM, type PatientPosition, type ProbePose } from '../probe/probe';
 import { button, ControlSet, controlId, el, segmented, slider, toggle } from './controls';
 import { formatDb, formatDepthMm, formatNumber } from './format';
 import { Sheet } from './sheet';
@@ -74,8 +74,10 @@ export class Settings {
     if (!frozen && this.locked.contains(document.activeElement)) this.sheet.focus();
     this.locked.hidden = !frozen;
     for (const g of body.querySelectorAll<HTMLFieldSetElement>('fieldset')) g.disabled = frozen;
-    // el control enfocado acaba de apagarse: el foco no se pierde
-    if (held && document.activeElement === document.body) this.locked.querySelector('button')!.focus();
+    // el control enfocado acaba de apagarse: el foco no se pierde. El navegador se lo quita en el acto o en el cuadro siguiente (Linux), y
+    // entonces ya no lo tendría nadie
+    const now = document.activeElement;
+    if (held && (now === document.body || now?.matches(':disabled'))) this.locked.querySelector('button')!.focus();
     this.controls.sync();
   }
 
@@ -158,8 +160,8 @@ export class Settings {
     this.controls.track(
       slider(g, {
         label: 'Presión',
-        min: -6,
-        max: 6,
+        min: -LIFT_LIMITS_MM.max,
+        max: -LIFT_LIMITS_MM.min,
         step: 0.5,
         get: () => -pose().lift,
         set: (v) => move({ lift: -v }),

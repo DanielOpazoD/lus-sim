@@ -8,6 +8,7 @@ import {
   interfaceShellEquivalence,
   capsuleEquivalence,
   pleuraEquivalence,
+  type LineError,
   ribEndsEquivalence,
   volumeEquivalence,
   type EquivalencePoseReport,
@@ -111,7 +112,7 @@ export interface TestHooks {
   /** Las cápsulas del hígado y del bazo, TS ↔ GLSL: cara, distancia y normal en las bases (lus-sim, decisión 37). */
   capsules: () => CapsuleReport;
   /** La pleura parietal de A0 frente a su gemelo de TS, línea a línea, en los puntos de partida. */
-  pleuraEquivalence: () => PleuraEquivalenceReport;
+  pleuraEquivalence: (error?: LineError) => PleuraEquivalenceReport;
   /** Equivalencia TS ↔ GLSL en nubes alrededor de los extremos de las 24 costillas (tejido, cara y su normal). */
   ribEnds: () => RibEndsReport;
   /**
@@ -176,7 +177,7 @@ export interface TestHooks {
   /** Lo que asoma la primera línea A bajo cada tipo de superficie del aire (mirada 0). */
   surfaceSeries: () => ReturnType<typeof surfaceSeries>;
   /** Gemelo TS ↔ GLSL de la superficie del aire de cada línea (A0) en la pose y con las lesiones actuales (`lesionBench.ts`). */
-  surfaceEquivalence: () => SurfaceEquivalence;
+  surfaceEquivalence: (error?: LineError) => SurfaceEquivalence;
   /** Gemelo TS ↔ GLSL de las trampas de las líneas B en la pleura de las líneas de la pose actual (`bLineBench.ts`). */
   bLineEquivalence: () => BLineEquivalence;
   /** Un clip en la pose (o la actual) medido con el detector de líneas B, en la mirada 0. */
@@ -288,6 +289,12 @@ export interface TestHooks {
    * mirada 0 lanza; devuelve si lanzó, el mensaje y la mirada del último cuadro.
    */
   envelopeGuard: (opts: { startPoint: MeasurementViewId }) => { threw: boolean; message: string; look: number };
+  /**
+   * Para la imagen en vivo (`true`) o la reanuda (decisión 75): el bucle sigue con la interfaz, el HUD y el tórax, pero no forma cuadros ni
+   * avanza el reloj, que solo mueven los demás ganchos; dibuja uno, eso sí, cuando cambia el tamaño del lienzo o el paciente. Para lo que se
+   * comprueba sin la imagen viva: con SwiftShader cada cuadro tarda de 2 a 4 s.
+   */
+  holdImage: (on: boolean) => void;
   /** El simulador vivo. */
   sim: () => Simulator;
   /**
@@ -388,7 +395,11 @@ export const A_LINE_BACKGROUND_MM = 4;
 /** Prominencia mínima (dB sobre la mediana del fondo) de un pico para contar como línea A. */
 export const A_LINE_MIN_PROMINENCE_DB = 6;
 
-export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: EquipmentCommand) => void): TestHooks {
+export function createTestHooks(
+  getSim: () => Simulator,
+  dispatch: (cmd: EquipmentCommand) => void,
+  holdImage: (on: boolean) => void = () => undefined,
+): TestHooks {
   let hf: HeartFailureModel | undefined;
   const hooks: TestHooks = {
     equivalenceSweep: (opts) => {
@@ -399,7 +410,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
     interfaceShell: () => interfaceShellEquivalence(getSim()),
     capsules: () => capsuleEquivalence(getSim()),
     ribEnds: () => ribEndsEquivalence(getSim()),
-    pleuraEquivalence: () => withCompound(getSim(), dispatch, false, () => pleuraEquivalence(getSim())),
+    pleuraEquivalence: (error) => withCompound(getSim(), dispatch, false, () => pleuraEquivalence(getSim(), error)),
     mirror: (opts) => {
       const sim = getSim();
       const pattern = sim.patient.respiratoryPattern;
@@ -560,7 +571,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
     frameRepeat: (opts) => withCompound(getSim(), dispatch, opts.compound, () => frameRepeat(getSim(), opts.compound, opts.times)),
     tissueLevel: (opts) => withCompound(getSim(), dispatch, false, () => tissueLevel(getSim(), opts)),
     surfaceSeries: () => withCompound(getSim(), dispatch, false, () => surfaceSeries(getSim())),
-    surfaceEquivalence: () => withCompound(getSim(), dispatch, false, () => surfaceEquivalence(getSim())),
+    surfaceEquivalence: (error) => withCompound(getSim(), dispatch, false, () => surfaceEquivalence(getSim(), error)),
     bLineEquivalence: () => withCompound(getSim(), dispatch, false, () => bLineEquivalence(getSim())),
     bLineClip: (opts) => {
       const gain = getSim().bmode.gainDb;
@@ -774,6 +785,7 @@ export function createTestHooks(getSim: () => Simulator, dispatch: (cmd: Equipme
         }
       });
     },
+    holdImage,
     sim: getSim,
     heartBeat: async (layers) => {
       const sim = getSim();

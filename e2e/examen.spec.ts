@@ -4,6 +4,7 @@ import { observe } from '../src/app/heartFailure';
 import { spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../src/app/probeLocation';
 import { CASES } from '../src/cases';
 import { protocolById, siteScore, type SiteObservation } from '../src/lus/protocols';
+import { patience } from './support/software';
 
 /**
  * Lo que el examen no debe inventar (decisión 64), con el detector de verdad sobre la imagen de la GPU: los sitios y los mandos en los que
@@ -63,7 +64,7 @@ function allHealthy(clips: readonly [string, SiteObservation][]): void {
 }
 
 test('paciente 1, sano: con la sonda paralela a las costillas no hay una consolidación', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await start(page);
   // sentado, que es como se examina la espalda: el pulmón baja y la pleura cruza el sector en cuesta
   await page.evaluate(() => void (window.__lusTest!.sim().patient.position = 'sitting'));
@@ -71,6 +72,16 @@ test('paciente 1, sano: con la sonda paralela a las costillas no hay una consoli
   const clips: [string, SiteObservation][] = [];
   for (const id of ['right-post-bas', 'left-post-bas'])
     for (const yaw of [-75, -72, -69, 66, 69, 72, 84]) clips.push([`${id} ${yaw}°`, await read(page, center(id), yaw)]);
+  allHealthy(clips);
+  expect(errors).toEqual([]);
+});
+
+test('paciente 1, sano: en la espalda alta, la punta de la escápula no es una consolidación', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await start(page);
+  await page.evaluate(() => void (window.__lusTest!.sim().patient.position = 'sitting'));
+  const { center } = poses(1);
+  const clips: [string, SiteObservation][] = [];
   // la espalda alta, 5 mm hacia la cabeza y en transversal: la punta de la escápula da la profundidad y la pleura está mucho más honda
   for (const yaw of [-90, 90]) {
     const c = center('right-post-sup');
@@ -81,7 +92,7 @@ test('paciente 1, sano: con la sonda paralela a las costillas no hay una consoli
 });
 
 test('paciente 1, sano: el borde del pulmón sobre el corazón no es un derrame', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   // aquí el corazón es lo que se pone a prueba: se espera a que llegue, que es cuando se registran los ganchos
   const errors = await start(page, 1, true);
   await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 240_000 }).toBe('object');
@@ -94,16 +105,20 @@ test('paciente 1, sano: el borde del pulmón sobre el corazón no es un derrame'
 });
 
 test('paciente 3: girar la sonda no esconde la consolidación de la base derecha', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await start(page, 3);
   const { center } = poses(3);
   for (const id of ['right-lat-bas', 'right-post-bas'])
-    for (const yaw of [-90, -45, 0, 45, 90]) expect((await read(page, center(id), yaw)).consolidation, `${id} ${yaw}°`).toBe(true);
+    for (const yaw of [-90, -45, 0, 45, 90]) {
+      // de cada 30 cuadros sueltos a 45°, uno se queda en «tejido» (GPU real, 150 fases): por eso el clip es de tres y va por mayoría
+      const o = await read(page, center(id), yaw);
+      expect(o.consolidation, `${id} ${yaw}°: ${JSON.stringify(o)}`).toBe(true);
+    }
   expect(errors).toEqual([]);
 });
 
 test('paciente 2: donde el derrame tapa el pulmón no hay un 0, sino «el líquido no deja contar»', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await start(page, 2);
   await page.evaluate(() => void (window.__lusTest!.sim().patient.position = 'sitting'));
   const { at } = poses(2);
@@ -122,7 +137,7 @@ test('paciente 2: donde el derrame tapa el pulmón no hay un 0, sino «el líqui
 });
 
 test('la composición, el rango dinámico y la ganancia cambian cómo se ve la imagen, no lo que se mide', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await start(page, 3);
   const measure = async (code: string): Promise<string> => {
     await page.locator('.zone', { hasText: code }).click();
@@ -152,7 +167,7 @@ test('la composición, el rango dinámico y la ganancia cambian cómo se ve la i
 });
 
 test('sin sitio para ver bajo la pleura no hay un 0: pide más profundidad', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await start(page, 4);
   await page.locator('.zone', { hasText: 'I5' }).click();
   await expect(page.locator('#measure')).toHaveText('Medir zona I5');

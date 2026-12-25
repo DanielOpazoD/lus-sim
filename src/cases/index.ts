@@ -75,9 +75,9 @@ export const DYSPNEA_66 = defineParameters('cases.dyspnea66', {
     sources: ['imanishi-pcwp-2023', 'gargani-eacvi-2023'],
     note:
       'Presión de enclavamiento, sobre la bisagra de la FE reducida (25, Imanishi 2023). Elegida con la GPU real, sentado y con un ' +
-      'clip en el centro de cada zona, como mide el alumno: las 8 zonas suman 29,4 (30,4 sin derrame), dentro del rango ' +
+      'clip en el centro de cada zona, como mide el alumno: las 8 zonas suman 31 (28–36 en 24 rondas; 32 sin derrame), dentro del rango ' +
       'intercuartílico de Palazzuoli 2022 (32, RIC 27–38) y cerca de la mediana de Imanishi con PCWP ≥ 25 (24; máximo 35). A los 5 ' +
-      'min de acostarlo, 33. Con 26 mmHg la suma es 22 y con 27, 41: medio mmHg la mueve de 7 a 12 líneas',
+      'min de acostarlo, 36. Con 26 mmHg la suma es 24 y con 27, 39: medio mmHg la mueve de 7 a 8 líneas',
   },
   effusionRightMl: {
     value: 350,
@@ -206,7 +206,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('ant-sup', 'lat-sup', 'post-sup'),
         grade: [0, 1],
-        finding: 'Pocas líneas B separadas (1–3 por campo), más hacia el borde de abajo de la zona: arriba el pulmón aún está casi seco.',
+        finding: 'Pocas líneas B separadas (1–4 por campo), más hacia el borde de abajo de la zona: arriba el pulmón aún está casi seco.',
       },
       {
         zones: ZONES('ant-inf', 'lat-bas'),
@@ -216,8 +216,6 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('post-bas'),
         grade: [1, 2],
-        // uno de cada nueve clips del centro cuenta dos líneas anchas, y con menos de tres el grado es 0
-        center: [0, 1],
         finding:
           'Lo más mojado del tórax: líneas B múltiples, en algún espacio muy juntas, y, en la parte declive, líquido pleural —más a la ' +
           'derecha— con el pulmón que flota dentro. Explóralas sentado.',
@@ -351,13 +349,22 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('lat-bas', 'post-bas'),
         grade: [1, 2],
         finding:
-          'Líneas B juntas, casi siempre grado 2. La línea pleural se rompe y se hunde a trechos: en algún espacio se ve lisa, así que recorre la zona.',
+          'Líneas B juntas: grado 2 en el peor espacio. La línea pleural se rompe y se hunde a trechos: en algún espacio se ve lisa, así que ' +
+          'recorre la zona.',
       },
       {
-        zones: ZONES('lat-sup', 'post-sup'),
+        zones: ZONES('post-sup'),
         grade: [1, 2],
         finding:
           'Líneas B repartidas de forma desigual, con tramos de pleura normal entre ellas: separadas en unos espacios y juntas en otros.',
+      },
+      {
+        zones: ZONES('lat-sup'),
+        grade: [1, 2],
+        // el centro de D3 da tres líneas en unos clips y dos en otros
+        center: [0, 1],
+        finding:
+          'Líneas B separadas en el centro y líneas A en lo más alto; en los espacios de abajo, muchas y juntas. El reparto es desigual.',
       },
       {
         zones: ZONES('ant-inf'),

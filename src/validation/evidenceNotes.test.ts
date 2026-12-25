@@ -18,8 +18,8 @@ function sources(dir = SRC): string[] {
 
 /**
  * Las notas de evidencia fuera del bundle (decisión 29, `tools/build/evidenceNotes.ts`): el build vacía el valor de cada `note`
- * de un `defineParameters` (≈ 36 kB del bundle que la aplicación no lee) sin tocar lo demás ni el número de líneas. Desde la obra
- * «fidelidad», también la lista de fuentes (≈ 13 kB), que queda en una clave con la misma forma.
+ * de un `defineParameters` (≈ 36 kB del bundle que la aplicación no lee) sin tocar lo demás ni el número de líneas. Desde la
+ * decisión 72, también la lista de fuentes (≈ 13 kB), que queda en una clave con la misma forma.
  */
 describe('Notas de evidencia en el build (tools/build/evidenceNotes.ts)', () => {
   it('vacía las notas (literales y sumas de literales) y conserva el resto y las líneas', () => {

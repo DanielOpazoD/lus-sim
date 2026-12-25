@@ -193,6 +193,10 @@
   font-weight: 400;
   line-height: 1.4;
 }
+.tx-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
 @keyframes tx-in {
   from {
     opacity: 0;

@@ -4,6 +4,7 @@ import { GREY_CURVE, GREY_KNEE, greyOfLevel } from '../src/ultrasound/greyMap';
 import { PLEURA_RT_RANGE } from '../src/ultrasound/pleura';
 import { displayLevelDb } from '../src/ultrasound/renderer';
 import { START_POINTS } from '../src/app/startPoints';
+import { LINE_ERROR, patience } from './support/software';
 
 /** Muestras mínimas de la cara de la luz de los vasos del hilio en la comparación de cápsulas (decisión 46: con SwiftShader, 160 de la vena y 123 de la arteria). */
 const VESSEL_FACE_MIN = 60;
@@ -43,7 +44,7 @@ async function openBench(page: Page): Promise<string[]> {
 }
 
 test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, caras, pleura, normales y transmisión', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await openBench(page);
   const normals = await page.evaluate(() => window.__lusTest!.cupolaNormals());
   expect(normals.points).toBeGreaterThan(1000);
@@ -185,7 +186,7 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
   // sitio. GPU real: 0 mm (la bisección cae en múltiplos exactos de su paso final). SwiftShader: una decisión de la
   // bisección en una línea de 576 cambia con el redondeo y mueve D un paso final (0,0117 mm a 12 cm, 1/60 del eco de
   // 0,7 mm), y dz hasta 0,061 mm: con σ del borde blando ≥ σ_taper = 4 mm, la fracción de aire cambia < 1 %
-  const pleura = await page.evaluate(() => window.__lusTest!.pleuraEquivalence());
+  const pleura = await page.evaluate((error) => window.__lusTest!.pleuraEquivalence(error), LINE_ERROR);
   const ptag = JSON.stringify(pleura);
   // los tres puntos de partida y (lus-sim, decisión 18) la ventana cardiaca, sin pleura en su centro (el corazón toca la
   // pared), y el borde del pulmón en la axilar media izquierda
@@ -256,12 +257,15 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
     return sim.sample.resp.diaphragmCaudalMm;
   });
   expect(caudal).toBeGreaterThan(50);
-  const insp = await page.evaluate(() => ({
-    vol: window.__lusTest!.volumeEquivalence(20_000),
-    sweep: window.__lusTest!.equivalenceSweep({ inspiration: true }),
-    shell: window.__lusTest!.interfaceShell(),
-    pleura: window.__lusTest!.pleuraEquivalence(),
-  }));
+  const insp = await page.evaluate(
+    (error) => ({
+      vol: window.__lusTest!.volumeEquivalence(20_000),
+      sweep: window.__lusTest!.equivalenceSweep({ inspiration: true }),
+      shell: window.__lusTest!.interfaceShell(),
+      pleura: window.__lusTest!.pleuraEquivalence(error),
+    }),
+    LINE_ERROR,
+  );
   const itag = JSON.stringify({ caudal, ...insp });
   expect(insp.vol.interiorPoints, itag).toBeGreaterThan(15_000);
   expect(insp.vol.tissueAgreement, itag).toBe(1);
@@ -295,7 +299,7 @@ test('la anatomía GLSL del tórax coincide con la TypeScript: planos, volumen, 
 test('el latido (fase 2 del corazón): la GPU y la TS coinciden en cinco fases y el corazón se mueve', async ({ page }) => {
   // con SwiftShader la aplicación no hornea el latido (tardaría de 16 a 80 veces el de telediástole): la prueba hornea 6 capas en la
   // ventana; con GPU ya late entero
-  test.setTimeout(900_000);
+  test.setTimeout(patience(900_000));
   const errors = await openBench(page);
   const beat = await page.evaluate(() => {
     const hooks = window.__lusTest!;
@@ -332,7 +336,7 @@ test('F-T34: con el pulmón aireado, el hígado y el bazo virtuales sobre el dia
   // rectas tras el espejo, la encontrarían; ahí el nivel (−72,9) no pasa del tejido real (−66,4): no se ve. La tercera parte, el
   // virtual ≥ 3 dB más débil que el real, no se cumple (1,7–2,0 dB en las tres primeras; sin compensar, 9–10: la atenuación del
   // camino de más): va aparte, con `test.fail`
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const views = await measureMirror(page);
   const tag = JSON.stringify(views);
@@ -346,7 +350,7 @@ test('F-T34: con el pulmón aireado, el hígado y el bazo virtuales sobre el dia
 });
 
 test.fail('F-T34: el virtual ≥ 3 dB más débil que el real en el nivel mostrado [aún no se cumple]', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   await openBench(page);
   const views = await measureMirror(page);
   for (const v of views) expect(v.contrastDb, JSON.stringify(views)).toBeGreaterThanOrEqual(3);
@@ -361,7 +365,7 @@ test('el gas del estómago bajo la cúpula izquierda: su sombra y sus reverberac
   // las mismas ventanas; hasta la decisión 68, lleno de líquido; desde ella, pared plegada): con SwiftShader (03-10-2026), la sombra a 10–40 mm del gas, −59,2 dB frente a −53,8 sin gas, y
   // la primera reverberación 1,9 dB sobre el valle (sin gas, 2,6 bajo él). Los umbrales, cerca de la mitad de lo medido
   // [SUPUESTO]: la base no da cuánto (Sommer y Taylor; Rubin y cols.)
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await openBench(page);
   const gas = await page.evaluate(() => window.__lusTest!.stomachGas({ depthMm: 100 }));
   const fluid = await page.evaluate(() => window.__lusTest!.stomachGas({ depthMm: 100, noGas: true }));
@@ -383,7 +387,7 @@ test('el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobr
   // cola sucia, pero no el eco de la propia cara del gas (k = 1), 10,6 dB bajo la pared de delante. Ahora es una cara de la tabla
   // (`Interface.GasLumen`), en la pared parietal del estómago y en la del colon. El umbral, [SUPUESTO]: un reflector casi total
   // frente a la pared gástrica
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   await openBench(page);
   const gas = await page.evaluate(() => window.__lusTest!.stomachGas({ depthMm: 100 }));
   console.log('GASFACE', JSON.stringify(gas));
@@ -415,7 +419,7 @@ test('el moteado del músculo de la pared tiene estadística de Rayleigh', async
   // delante es el pectoral, en los dos primeros espacios (z 150–170): las vistas están ahí, a los dos lados y a 10–45 mm de la línea
   // media. El mínimo de parches y la banda del SNR no cambian. Con GPU real: 92 parches, SNR 1,84–2,10 por vista, 1,94 de media (con la
   // pared de antes, a z 70–160, 71 y 2,07).
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const stats = await page.evaluate(() => {
     const views = [
@@ -443,7 +447,7 @@ test('el moteado del músculo de la pared tiene estadística de Rayleigh', async
 test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del negro a la línea pleural', async ({ page }) => {
   // el gris mostrado de cada píxel frente a la envolvente interpolada en su (θ, r) con la cuenta de la CPU (`displayLevelDb` y
   // `greyOfLevel`): la imagen, sin pasada de por medio, dice si la GLSL y el TS se separan
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   for (const greyKnee of [null, 1]) {
     const q = await page.evaluate((knee) => {
@@ -525,7 +529,7 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
   //    grupos, también el 4.º (antes se le perdonaba el 10 %). La del simulador es rugosa y su rugosidad cambia a lo largo de la línea
   //    (decisión 69): el eco difuso, de fase propia, corre el pico de un grupo hasta 0,21 mm, y medir desde esa línea lo multiplica por
   //    k (0,68 mm en el 3.º y 0,86 en el 4.º, en 1–2 grupos). Eso le pasa también a una pleura real y no es un error de la serie.
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await openBench(page);
   /** Cuántos errores caben en la tolerancia, y cuántos se exigen: todos, o con la pleura rugosa el 90 %. */
   const within = (errs: number[], tol: number): number => errs.filter((e) => Math.abs(e) <= tol).length;
@@ -605,7 +609,7 @@ test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada
 test('F-T08 en el BLUE inferior de la regla de las manos: la línea pleural asoma sobre el negro en el núcleo de la sombra central [aún no se cumple]', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const sp = START_POINTS.find((p) => p.id === 'blueLower')!;
   const pose = { phi: sp.phi, z: sp.z, lift: 0, yaw: sp.yaw, rock: 0, tilt: 0 };
@@ -653,7 +657,7 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
   //    líneas libres;
   //  - la línea A de orden 2 en toda la sombra completa, −100,4…−114,9 dB en la pantalla (antes, tenue en 14–18 líneas por
   //    punto: el pedestal de lóbulos laterales de la pasada D la traía de los espacios vecinos).
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const) {
     const s = await page.evaluate((id) => window.__lusTest!.ribShadow({ startPoint: id, respiration: 'apnea-expiratory' }), startPoint);

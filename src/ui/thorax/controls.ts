@@ -1,4 +1,4 @@
-import type { PatientPosition, ProbePose } from '../../probe/probe';
+import { LIFT_LIMITS_MM, type PatientPosition, type ProbePose } from '../../probe/probe';
 import { wrapAngle } from './camera';
 import { YawDial } from './dial';
 import type { Box } from './zones';
@@ -17,8 +17,17 @@ const VIEWS = [
   { id: 'left', label: 'Izquierdo', short: 'Izq.', azimuth: 0 },
   { id: 'back', label: 'Espalda', short: 'Espalda', azimuth: -Math.PI / 2 },
 ] as const;
-const CREDIT =
-  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel, DOI 10.5281/zenodo.22688904, CC BY 4.0. Modificados.';
+const LICENSE: [string, string] = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'];
+/** El crédito que piden las licencias de las mallas: texto, y enlaces como [rótulo, dirección]. */
+const CREDIT: readonly (string | [string, string])[] = [
+  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, ',
+  LICENSE,
+  '. Vértebras lumbares y órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel, ',
+  ['DOI 10.5281/zenodo.22688904', 'https://doi.org/10.5281/zenodo.22688904'],
+  ', ',
+  LICENSE,
+  '. Modificados.',
+];
 
 export interface ControlActions {
   view(azimuth: number): void;
@@ -172,7 +181,17 @@ export class ThoraxControls {
     const plane = choice('checkbox', 'Plano de corte', '', (on) => actions.plane(on));
     plane.value = 'plane';
     zones.checked = plane.checked = true;
-    el(menu, 'p', 'tx-credit').textContent = CREDIT;
+    const credit = el(menu, 'p', 'tx-credit');
+    for (const part of CREDIT) {
+      if (typeof part === 'string') {
+        credit.append(part);
+        continue;
+      }
+      const link = document.createElement('a');
+      [link.textContent, link.href] = part;
+      Object.assign(link, { target: '_blank', rel: 'noopener noreferrer' });
+      credit.append(link);
+    }
 
     footer.className = 'tx-foot tx-glass';
     const where = el(footer, 'div', 'tx-where');
@@ -210,6 +229,8 @@ export class ThoraxControls {
       input.type = 'range';
       Object.assign(input, { min: String(min), max: String(max), step: '1' });
       input.dataset.adjust = key;
+      // la etiqueta nombra a su primer control, que es el valor: el mando lleva su nombre propio
+      input.setAttribute('aria-label', name);
       input.addEventListener('input', () => actions.adjust({ [key]: key === 'lift' ? -input.valueAsNumber : input.valueAsNumber * DEG }), {
         signal,
       });
@@ -218,7 +239,7 @@ export class ThoraxControls {
     };
     slider('rock', 'Bascular', -40, 40);
     slider('tilt', 'Inclinar', -40, 40);
-    slider('lift', 'Presión', -25, 6);
+    slider('lift', 'Presión', -LIFT_LIMITS_MM.max, -LIFT_LIMITS_MM.min);
     footer.append(fine);
 
     this.notice = el(root, 'p', 'tx-notice tx-glass');

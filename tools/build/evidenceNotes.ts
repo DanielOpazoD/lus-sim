@@ -10,7 +10,7 @@ import type { Plugin } from 'vite';
  * cargar y el resto del objeto no cambia. Solo se tocan las notas que son literales de cadena o sumas de ellos; los saltos de
  * línea se conservan (el mapa de fuentes sigue siendo línea a línea). En desarrollo y en las pruebas, las notas enteras.
  *
- * Lo mismo con las fuentes (obra «fidelidad», 25-12-2026): las claves de `docs/REFERENCES.md` de cada parámetro (≈ 13 kB) quedan en
+ * Lo mismo con las fuentes (decisión 72, 25-12-2026): las claves de `docs/REFERENCES.md` de cada parámetro (≈ 13 kB) quedan en
  * una sola, `STRIPPED_SOURCE`, con la forma de una clave; una lista vacía sigue vacía, así que la validación al cargar no cambia.
  */
 let ts: typeof TS | null = null;

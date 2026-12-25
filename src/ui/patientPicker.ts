@@ -61,6 +61,11 @@ export class PatientPicker {
     this.options.forEach((o, i) => o.setAttribute('aria-selected', String(i === this.current)));
   }
 
+  /** ¿Es este el paciente vigente? */
+  has(id: string): boolean {
+    return this.cases[this.current].id === id;
+  }
+
   /** Mientras se construye el paciente nuevo. */
   busy(on: boolean): void {
     this.button.setAttribute('aria-busy', String(on));
@@ -82,7 +87,8 @@ export class PatientPicker {
 
   private pick(i: number): void {
     this.close();
-    if (i !== this.current) this.choose(this.cases[i].id);
+    // mientras se prepara otro, elegir el vigente es quedarse con él
+    if (i !== this.current || this.button.getAttribute('aria-busy') === 'true') this.choose(this.cases[i].id);
   }
 
   private key(e: KeyboardEvent): void {

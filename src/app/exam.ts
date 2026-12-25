@@ -82,6 +82,8 @@ const organBehind = (z: Pick<Zone, 'id' | 'sites'>): boolean => !z.id.endsWith('
 /** Por qué no se pudo leer un clip y qué hacer: no es un 0. */
 export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side' | 'sites'>): { finding: string; detail: string } {
   const organ = zone.side === 'right' ? 'hígado' : 'bazo';
+  // delante y a la izquierda, bajo el pulmón están el lóbulo izquierdo del hígado, el corazón y el estómago: el bazo queda atrás
+  const leftFront = zone.side === 'left' && zone.id.includes('-ant');
   switch (o.unread) {
     case 'dark':
       return { finding: 'Imagen casi negra', detail: 'No se distingue la pleura: sube la ganancia y mide de nuevo.' };
@@ -95,6 +97,11 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
       return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':
       // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
+      if (organBehind(zone) && leftFront)
+        return {
+          finding: 'Tejido: ¿pulmón u órgano?',
+          detail: 'Aquí asoman hígado, corazón y estómago. Lleva la sonda hacia la cabeza y mide de nuevo.',
+        };
       return organBehind(zone)
         ? {
             finding: `Tejido: ¿pulmón o ${organ}?`,

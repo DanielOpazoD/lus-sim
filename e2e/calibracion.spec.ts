@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { compareToReference, simValuesOf } from '../src/measure/fidelity/compare';
 import { calibrationReference, type CalibrationGroup } from '../tools/fidelity/calibration';
 import type { ReferenceStats } from '../tools/fidelity/reference';
+import { patience } from './support/software';
 
 /**
  * C3b-A: adquisición reproducible del preajuste normal y barrido de presentación.
@@ -45,7 +46,7 @@ if (!convex) throw new Error('calibración: falta el estrato normal/convex del b
 
 for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
   test(`C3b-A en ${startPoint}: barrido de rango dinámico sobre réplicas de una apnea fija`, async ({ page }, testInfo) => {
-    test.setTimeout(300_000);
+    test.setTimeout(patience(300_000));
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * El costo por cuadro espera a la GPU (decisión 40; O6: modo B a ≥ 30 FPS). `frameCostMs` mide el tiempo de pared de n cuadros
@@ -11,7 +12,7 @@ import { expect, test } from '@playwright/test';
  *    guardar un cuadro en el cine es la envolvente (R32F), y dejaba un `GL_INVALID_OPERATION` por medida.
  */
 test('el costo por cuadro espera a la GPU y no deja errores de WebGL (decisión 40)', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {

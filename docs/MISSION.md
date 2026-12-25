@@ -55,7 +55,8 @@ Se mide como **cobertura de exploración** y su meta, en la versión 0.2.0, es d
   expone el lado de abajo; en supino se llega hasta la línea axilar posterior (PLAPS), como en la clínica.
 - Lo que no se puede tocar es solo lo que tampoco se toca en la clínica (por ejemplo, el hueso de la escápula o el esternón).
 
-Cómo está (25-12-2026): el motor cubre 138 de 140 celdas (`src/validation/coverage.test.ts`); las dos que faltan están en
+Cómo está (25-12-2026): el motor cubre 134 de 136 celdas (`src/validation/coverage.test.ts`; eran 140 hasta que las
+costillas 11.ª y 12.ª se acortaron a su sitio, decisión 71); las dos que faltan están en
 `abdomen-generic-tissue`. Tocando el tórax 3D el alcance es menor: el brazo levantado que se dibuja cierra la axila y deja fuera, a cada
 lado, el 1.er espacio de la axilar media y los tres primeros de la posterior; a esas ocho celdas se llega arrastrando sobre la imagen o con
 el teclado (decisión 60, `arms-raised-anatomy`). Falta que un clínico diga si ese tope es el del paciente o si hay que bajar el brazo.

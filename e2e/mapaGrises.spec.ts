@@ -10,6 +10,7 @@ import {
   type SpeckleTile,
 } from '../src/measure/fidelity/speckleMap';
 import { GREY_CURVE } from '../src/ultrasound/greyMap';
+import { patience } from './support/software';
 
 /**
  * Autoprueba del estimador del mapa de grises desde el moteado (decisión 31) sobre el simulador, cuyo mapa se conoce
@@ -45,7 +46,7 @@ for (const startPoint of ['blueUpper', 'plaps'] as const)
   test(`el mapa de grises se lee del moteado del simulador, y el diagnóstico delata que su pared no es moteado de Rayleigh (${startPoint})`, async ({
     page,
   }, testInfo) => {
-    test.setTimeout(300_000);
+    test.setTimeout(patience(300_000));
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {

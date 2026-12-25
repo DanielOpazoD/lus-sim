@@ -641,7 +641,31 @@ export function icsCenter(scene: AnatomyScene, line: ThoraxLine, side: -1 | 1, n
   return { phi, z: 0.5 * (ribTableZ(scene.ribCage, k(n), au) + ribTableZ(scene.ribCage, k(n + 1), au)) };
 }
 
-export function pleuraEquivalence(sim: Simulator): PleuraEquivalenceReport {
+/**
+ * Cuánto se aparta un punto de una línea en la GPU por la precisión de sus funciones: lo que gira la línea (rad) y lo que corre el punto a lo
+ * largo de ella (mm). Con la GPU real, nada; con SwiftShader, `e2e/support/software.ts`.
+ */
+export interface LineError {
+  angleRad: number;
+  depthMm: number;
+}
+
+/** La línea a `theta` y, si la GPU puede apartarse, las que quedan a un lado y a otro: `shift` es lo que su origen avanza por ella (mm). */
+export function linesWithin(sim: Simulator, theta: number, error?: LineError): { theta: number; shift: number; origin: Vec3; dir: Vec3 }[] {
+  const steps = (x = 0): number[] => (x ? [0, -x, x] : [0]);
+  const around = steps(error?.angleRad).flatMap((turn) => steps(error?.depthMm).map((shift) => [turn, shift]));
+  return around.map(([turn, shift]) => {
+    const origin = pointOnLine(sim.frame, sim.transducer, theta + turn, shift);
+    const end = pointOnLine(sim.frame, sim.transducer, theta + turn, shift + 1);
+    return { theta: theta + turn, shift, origin, dir: [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]] };
+  });
+}
+
+/**
+ * Con `error`, una línea que roza el borde del pulmón y que la GPU registra o no según esas milésimas solo es una discrepancia si TS no hace lo
+ * mismo en ninguna de `linesWithin`.
+ */
+export function pleuraEquivalence(sim: Simulator, error?: LineError): PleuraEquivalenceReport {
   const tr = sim.transducer;
   const depth = sim.bmode.depthMm;
   const pose0 = { ...sim.pose };
@@ -673,19 +697,20 @@ export function pleuraEquivalence(sim: Simulator): PleuraEquivalenceReport {
         lines++;
         // el ángulo de la línea l en la GPU (`lineTheta(vUv.x)`, centro del téxel), no `lineAngle`
         const theta = -tr.halfSector + (2 * tr.halfSector * (l + 0.5)) / tr.lines;
-        const origin = pointOnLine(sim.frame, tr, theta, 0);
-        const end = pointOnLine(sim.frame, tr, theta, 1);
-        const dir: [number, number, number] = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
-        const cpu = pleuraCrossingLine(
-          (p) => scene.insideWallMm(toMaterial(p)),
-          (p) => scene.lungEdgeMm(toMaterial(p), instant),
-          origin,
-          dir,
-          depth,
-          COARSE_DEPTH,
-        );
+        const [exact, ...around] = linesWithin(sim, theta, error);
+        const crossing = ({ origin, dir }: typeof exact) =>
+          pleuraCrossingLine(
+            (p) => scene.insideWallMm(toMaterial(p)),
+            (p) => scene.lungEdgeMm(toMaterial(p), instant),
+            origin,
+            dir,
+            depth,
+            COARSE_DEPTH,
+          );
         const gD = h2[l * 4];
         const gpuHas = gD >= 0;
+        let cpu = crossing(exact);
+        if (!!cpu !== gpuHas) cpu = around.map(crossing).find((c) => !!c === gpuHas) ?? cpu;
         if (cpu) cpuPleura++;
         if (l === tr.lines >> 1) centralDepthMm[sp.id] = cpu?.D ?? -1;
         if (!!cpu !== gpuHas) {

@@ -15,9 +15,10 @@ import {
   twoFrames,
   view,
 } from './thoraxNavigator';
+import { patience, tap } from './support/software';
 
 test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve la cámara', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -26,7 +27,7 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   // un toque en la piel lleva la sonda a ese punto, sin cambiar cómo está orientada
   const initial = await pose(page);
   let [x, y] = await contact(page);
-  await page.mouse.click(x + 30, y + 60);
+  await tap(page, x + 30, y + 60);
   await expectContact(page, [x + 30, y + 60], 'la sonda se apoya donde se toca');
   await settle(page);
   const tapped = await pose(page);
@@ -83,9 +84,9 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   await expect.poll(async () => (await pose(page)).yaw).toBeCloseTo(Math.PI / 2, 6);
   await expect(nav.locator('.tx-dial-needle')).toHaveAttribute('transform', 'rotate(90.0)');
   // un toque va a longitudinal y otro, al transversal de siempre: el marcador, a la izquierda de quien mira
-  await page.mouse.click(dx, dy);
+  await tap(page, dx, dy);
   await expect.poll(async () => (await pose(page)).yaw).toBe(0);
-  await page.mouse.click(dx, dy);
+  await tap(page, dx, dy);
   await expect.poll(async () => (await pose(page)).yaw).toBeCloseTo(-Math.PI / 2, 6);
 
   // ajuste fino, plegado
@@ -114,7 +115,7 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   await view(page, 'front');
   [x, y] = await contact(page);
   for (const act of [
-    () => page.mouse.click(x + 40, y + 70),
+    () => tap(page, x + 40, y + 70),
     () => dragProbe(page, 30, 20),
     () => canvas(page).press('ArrowUp'),
     () => page.locator('.zone', { hasText: 'I4' }).click(),
@@ -139,7 +140,7 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
 });
 
 test('navegador 3D: las zonas del protocolo, su rótulo y el viaje a cada una (decisión 57)', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -206,7 +207,7 @@ test('navegador 3D: las zonas del protocolo, su rótulo y el viaje a cada una (d
 test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona siguiente cuando se pide, y a la de otro paciente', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -261,7 +262,7 @@ test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona sigui
  */
 for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
   test(`navegador 3D ${how}: tocar una zona lleva la sonda igual`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(patience(240_000));
     await page.setViewportSize({ width: 1440, height: 900 });
     let arrive: () => void = () => undefined;
     if (how === 'cargando') {
@@ -318,7 +319,7 @@ for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
 test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la línea media', async ({ page }) => {
   // 6 min: en el CI tardó 3,6–3,7 min en main (con 4 de plazo) y 3,8–4,0+ con el hígado y el bazo (decisión 37, cada cuadro
   // ≈ 20 % más caro en SwiftShader).
-  test.setTimeout(360_000);
+  test.setTimeout(patience(360_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -327,7 +328,7 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la l�
   await view(page, 'back');
   const supine = await pose(page);
   const box = (await canvas(page).boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.45);
+  await tap(page, box.x + box.width * 0.4, box.y + box.height * 0.45);
   await expect(notice(page)).toHaveText('Para llegar a la espalda, sienta al paciente');
   await settle(page);
   expect(await pose(page)).toEqual(supine);
@@ -340,7 +341,7 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la l�
   expect(await pose(page)).toEqual(supine);
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position)).toBe('sitting');
   const target: [number, number] = [box.x + box.width * 0.38, box.y + box.height * 0.5];
-  await page.mouse.click(...target);
+  await tap(page, ...target);
   await expect.poll(async () => Math.sin((await pose(page)).phi)).toBeLessThan(-0.5);
   await settle(page);
   // de un lado de la columna al otro, arrastrando
@@ -390,7 +391,7 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la l�
 });
 
 test('navegador 3D: con «reducir movimiento», la sonda y la cámara llegan de golpe', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
@@ -401,7 +402,7 @@ test('navegador 3D: con «reducir movimiento», la sonda y la cámara llegan de 
     const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
     new MutationObserver(() => seen.push(node.dataset.moving!)).observe(node, { attributes: true, attributeFilter: ['data-moving'] });
   });
-  await page.mouse.click(x + 30, y + 60);
+  await tap(page, x + 30, y + 60);
   await expectContact(page, [x + 30, y + 60], 'llega');
   await navigator(page).locator('[data-view=right]').click();
   await twoFrames(page);
@@ -410,7 +411,7 @@ test('navegador 3D: con «reducir movimiento», la sonda y la cámara llegan de 
 });
 
 test('navegador 3D: adquisición con contexto perdido y recuperación, con inyección en pausa', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const nav = navigator(page);
   // Como en el humo de WebGL, se preparan las inyecciones de pérdida/restauración y capturas en pausa.
@@ -484,7 +485,7 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
     await expect(nav.locator('.tx-status')).toBeHidden();
     await view(page, 'front');
     const [x, y] = await contact(page);
-    await page.mouse.click(x + 25, y + 40);
+    await tap(page, x + 25, y + 40);
     await expectContact(page, [x + 25, y + 40], 'restaurado, responde igual');
     expect(errors).toEqual([expect.stringMatching(/^console: \[ui\] .*Se perdió el contexto WebGL del tórax 3D/)]);
   } finally {

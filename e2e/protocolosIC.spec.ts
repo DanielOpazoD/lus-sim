@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * Los protocolos de insuficiencia cardiaca (lus-sim, decisión 52): el mando hemodinámico lleva el agua a la aireación del paciente
@@ -21,7 +22,7 @@ async function boot(page: Page): Promise<string[]> {
 
 test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la señal; el panel dibuja el mapa', async ({ page }) => {
   // 15 min: 6,2–6,6 min en los corredores habituales del CI y 9,9–10 en uno 1,6 veces más lento, que agotaba los 10 de antes
-  test.setTimeout(900_000);
+  test.setTimeout(patience(900_000));
   const errors = await boot(page);
   const r = await page.evaluate(() => {
     const t = window.__lusTest!;
@@ -104,68 +105,44 @@ const PANEL = [-1, 1].flatMap((side) =>
   ].map(([u, z]) => [side * u, z] as const),
 );
 
-test('IC: la postura mueve las líneas B (y el derrame va muy por detrás del agua)', async ({ page }) => {
-  // cuatro sitios en cinco estados: en el CI por software cada medida cuesta como un sitio del barrido de arriba
-  test.setTimeout(900_000);
-  const errors = await boot(page);
-  const r = await page.evaluate(
-    ([sitios, panel]) => {
+type Sites = readonly (readonly [u: number, z: number])[];
+type Mando = { pcwpMmHg: number; waitMin?: number; position: 'sitting' | 'supine' };
+/**
+ * Pone la postura y el mando (en equilibrio, o los minutos que se esperan) y mide cada sitio: la media de tres clips en fases distintas de la
+ * respiración.
+ */
+const measurePanel = (page: Page, sites: Sites, { pcwpMmHg, waitMin, position }: Mando): Promise<number[]> =>
+  page.evaluate(
+    ([sites, mmHg, waitMin, position]) => {
       const t = window.__lusTest!;
-      const sim = t.sim();
-      const mando = { control: { kind: 'pcwp' as const, mmHg: 26 }, phenotype: 'hfref' as const, rapMmHg: 10 };
-      const medir = (): Record<string, number> => {
-        const out: Record<string, number> = {};
-        for (const [k, u, z] of sitios) {
-          t.goToPleura(u, z);
-          out[k] = t.bLineClip({ frames: 2 }).clip.count;
+      t.sim().patient.position = position;
+      t.setHeartFailure(
+        { control: { kind: 'pcwp', mmHg }, phenotype: 'hfref', rapMmHg: 10 },
+        waitMin === null ? { equilibrate: true } : { equilibrate: false, waitMin },
+      );
+      return sites.map(([u, z]) => {
+        t.goToPleura(u, z);
+        let sum = 0;
+        for (let i = 0; i < 3; i++) {
+          t.advance(1.1);
+          sum += t.bLineClip({ frames: 2 }).clip.count / 3;
         }
-        return out;
-      };
-      // cada sitio del panel, la media de tres clips en fases distintas de la respiración
-      const medirPanel = (): number[] =>
-        panel.map(([u, z]) => {
-          t.goToPleura(u, z);
-          let sum = 0;
-          for (let i = 0; i < 3; i++) {
-            t.advance(1.1);
-            sum += t.bLineClip({ frames: 2 }).clip.count / 3;
-          }
-          return sum;
-        });
-      const estados: Record<string, Record<string, number>> = {};
-      sim.patient.position = 'sitting';
-      t.setLungLesions(null, 'sitting');
-      t.setHeartFailure(mando, { equilibrate: true });
-      estados.sentado = medir();
-      const panelSentado = medirPanel();
-      sim.patient.position = 'supine';
-      t.setHeartFailure(mando, { equilibrate: false, waitMin: 15 });
-      estados['supino 15 min'] = medir();
-      const panelSupino = medirPanel();
-      t.setHeartFailure(mando, { equilibrate: false, waitMin: 345 });
-      const panelSeisHoras = medirPanel();
-      // el derrame del paciente 2, sentado: el líquido se ve en la base posterior y las líneas B siguen ahí
-      sim.patient.position = 'sitting';
-      t.setLungLesions({ effusion: { rightMl: 350, leftMl: 170 } }, 'sitting');
-      t.setHeartFailure(mando, { equilibrate: true });
-      estados['con derrame'] = medir();
-      const liquidoMm = sim.scene.lungFill.fill.maxFluid;
-      const derrame0 = { ...sim.patient.lesions!.effusion! };
-      // y con el mando descongestionado, el agua se va en horas y el derrame no
-      t.setHeartFailure({ ...mando, control: { kind: 'pcwp', mmHg: 18 } }, { equilibrate: false, waitMin: 360 });
-      estados['6 h después del diurético'] = medir();
-      const derrame6h = { ...sim.patient.lesions!.effusion! };
-      t.setHeartFailure(null);
-      t.setLungLesions(null, 'supine');
-      return { estados, panelSentado, panelSupino, panelSeisHoras, liquidoMm, derrame0, derrame6h };
+        return sum;
+      });
     },
-    [SITIOS, PANEL] as const,
+    [sites, pcwpMmHg, waitMin ?? null, position] as const,
   );
-  const tag = JSON.stringify(r);
+const total = (panel: number[]): number => panel.reduce((a, b) => a + b, 0);
+
+test('IC: sentado, más líneas B abajo y atrás; al acostarlo hay más en un cuarto de hora', async ({ page }) => {
+  // dieciséis sitios en dos estados: 192 cuadros. Era una sola prueba con las dos de abajo, de 12 min en un corredor rápido (decisión 75)
+  test.setTimeout(patience(900_000));
+  const errors = await boot(page);
+  const seated = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'sitting' });
+  const supine = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
+  const tag = JSON.stringify({ seated, supine });
   console.log(`POSTURA IC: ${tag}`);
-  const suma = (k: string): number => Object.values(r.estados[k]).reduce((a, b) => a + b, 0);
-  const total = (panel: number[]): number => panel.reduce((a, b) => a + b, 0);
-  const sitting = (u: number, z: number): number => r.panelSentado[PANEL.findIndex((q) => q[0] === u && q[1] === z)];
+  const sitting = (u: number, z: number): number => seated[PANEL.findIndex((q) => q[0] === u && q[1] === z)];
   // sentado: de arriba abajo hay más líneas, y atrás más que delante (Mazzola 2021)
   for (const side of [-1, 1]) {
     expect(sitting(98 * side, 26), tag).toBeGreaterThan(sitting(98 * side, 54));
@@ -173,17 +150,60 @@ test('IC: la postura mueve las líneas B (y el derrame va muy por detrás del ag
   }
   // simetría razonable entre los dos vértices: el modelo no tiene lado preferido
   expect(Math.abs(sitting(-98, 54) - sitting(98, 54)), tag).toBeLessThanOrEqual(3);
-  // al acostarlo hay más líneas en un cuarto de hora (55,9 → 64,9 de media de ocho corridas con GPU real, y la menor diferencia, 8,0), y a
-  // las horas las de delante no se han secado (16,9 → 22,0)
-  expect(total(r.panelSupino), tag).toBeGreaterThan(total(r.panelSentado));
-  const front = (panel: number[]): number => total(panel.filter((_, i) => i % 8 < 4));
-  expect(front(r.panelSeisHoras), tag).toBeGreaterThanOrEqual(front(r.panelSentado));
+  // 66,7 → 73,1 de media de ocho corridas con GPU real, y la menor diferencia, 4,3
+  expect(total(supine), tag).toBeGreaterThan(total(seated));
+  expect(errors).toEqual([]);
+});
+
+test('IC: a las seis horas de acostarlo, las zonas de delante no se han secado', async ({ page }) => {
+  test.setTimeout(patience(600_000));
+  const errors = await boot(page);
+  const front = PANEL.filter((_, i) => i % 8 < 4);
+  const seated = await measurePanel(page, front, { pcwpMmHg: 26, position: 'sitting' });
+  await measurePanel(page, [], { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
+  const sixHours = await measurePanel(page, front, { pcwpMmHg: 26, position: 'supine', waitMin: 345 });
+  const tag = JSON.stringify({ seated, sixHours });
+  console.log(`POSTURA IC, 6 h: ${tag}`);
+  // 23,3 → 26,6 con GPU real
+  expect(total(sixHours), tag).toBeGreaterThanOrEqual(total(seated));
+  expect(errors).toEqual([]);
+});
+
+test('IC: el derrame va muy por detrás del agua', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await boot(page);
+  const r = await page.evaluate((sites) => {
+    const t = window.__lusTest!;
+    const sim = t.sim();
+    const mando = { control: { kind: 'pcwp' as const, mmHg: 26 }, phenotype: 'hfref' as const, rapMmHg: 10 };
+    const medir = (): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const [k, u, z] of sites) {
+        t.goToPleura(u, z);
+        out[k] = t.bLineClip({ frames: 2 }).clip.count;
+      }
+      return out;
+    };
+    // el derrame del paciente 2, sentado: el líquido se ve en la base posterior y las líneas B siguen ahí
+    sim.patient.position = 'sitting';
+    t.setLungLesions({ effusion: { rightMl: 350, leftMl: 170 } }, 'sitting');
+    t.setHeartFailure(mando, { equilibrate: true });
+    const before = medir();
+    const fluidMm = sim.scene.lungFill.fill.maxFluid;
+    const effusion0 = { ...sim.patient.lesions!.effusion! };
+    // y con el mando descongestionado, el agua se va en horas y el derrame no
+    t.setHeartFailure({ ...mando, control: { kind: 'pcwp', mmHg: 18 } }, { equilibrate: false, waitMin: 360 });
+    const after = medir();
+    return { before, after, fluidMm, effusion0, effusion6h: { ...sim.patient.lesions!.effusion! } };
+  }, SITIOS);
+  const tag = JSON.stringify(r);
+  console.log(`DERRAME IC: ${tag}`);
   // el derrame ocupa la base posterior sin borrar las líneas B de las zonas de encima
-  expect(r.liquidoMm, tag).toBeGreaterThan(10);
-  expect(r.estados['con derrame']['base anterior derecha'], tag).toBeGreaterThan(0);
+  expect(r.fluidMm, tag).toBeGreaterThan(10);
+  expect(r.before['base anterior derecha'], tag).toBeGreaterThan(0);
   // seis horas de diurético: las líneas B caen mucho y el derrame apenas (τ 3,6 veces mayor)
-  expect(suma('6 h después del diurético'), tag).toBeLessThan(suma('con derrame') / 2);
-  expect(r.derrame6h.rightMl, tag).toBeGreaterThan(r.derrame0.rightMl * 0.7);
-  expect(r.derrame6h.rightMl, tag).toBeLessThan(r.derrame0.rightMl);
+  expect(total(Object.values(r.after)), tag).toBeLessThan(total(Object.values(r.before)) / 2);
+  expect(r.effusion6h.rightMl, tag).toBeGreaterThan(r.effusion0.rightMl * 0.7);
+  expect(r.effusion6h.rightMl, tag).toBeLessThan(r.effusion0.rightMl);
   expect(errors).toEqual([]);
 });

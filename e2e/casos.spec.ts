@@ -3,6 +3,8 @@ import { AnatomyScene } from '../src/anatomy/scene';
 import { zoneHeights, zoneSpan } from '../src/app/probeLocation';
 import { caseById } from '../src/cases';
 import { protocolById } from '../src/lus/protocols';
+import { patience } from './support/software';
+import { settle } from './thoraxNavigator';
 
 /**
  * El examen de los pacientes 3 y 4 por la interfaz (decisiones 64 y 66): se elige, se lee la historia sin el diagnóstico, se lleva la sonda
@@ -55,7 +57,7 @@ async function conclude(page: Page, option: RegExp, verdict: string | RegExp = '
 }
 
 test('paciente 3: la base derecha es pulmón sin aire; por delante y a la izquierda, normal', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await choose(page, 3);
   for (const code of ['D4', 'D6']) {
     const r = await examine(page, code);
@@ -73,7 +75,7 @@ test('paciente 3: la base derecha es pulmón sin aire; por delante y a la izquie
 });
 
 test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y el centro no es la zona entera', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await choose(page, 3);
   const { grade } = await examine(page, 'D1');
   expect(grade).toBe('0');
@@ -100,7 +102,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   // neumonía entra y sale del campo al respirar, y un clip suelto da de 1 a 3 (`peorEspacio.spec.ts`)
   await page.locator('.zone', { hasText: 'D5' }).click();
   await expect(page.locator('#measure')).toHaveText('Medir zona D5');
-  await page.waitForTimeout(700); // la sonda llega deslizándose
+  await settle(page); // la sonda llega deslizándose
   await page.evaluate(
     (z) => {
       const sim = window.__lusTest!.sim();
@@ -119,7 +121,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
 });
 
 test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados, sin consolidación', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   const errors = await choose(page, 4);
   const irregular = new Set<string>();
   for (const code of ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6']) {
@@ -147,7 +149,7 @@ test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados
 });
 
 test('inclinar la sonda no inventa una consolidación: se pide enderezarla', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await choose(page, 4);
   await examine(page, 'I4');
   let asked = false;
@@ -155,7 +157,7 @@ test('inclinar la sonda no inventa una consolidación: se pide enderezarla', asy
     for (const tilt of [-0.6, -0.3, 0.3, 0.6]) {
       await page.locator('.zone', { hasText: code }).click();
       await expect(page.locator('#measure')).toHaveText(`Medir zona ${code}`);
-      await page.waitForTimeout(700); // la sonda llega deslizándose
+      await settle(page); // la sonda llega deslizándose
       await page.evaluate((t) => {
         const sim = window.__lusTest!.sim();
         sim.setPose({ ...sim.pose, tilt: t });
@@ -168,4 +170,40 @@ test('inclinar la sonda no inventa una consolidación: se pide enderezarla', asy
     }
   expect(asked).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('elegir otra vez al paciente vigente anula el cambio que se estaba descargando, y no borra lo medido', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = false;
+  await page.route(/lungFillBake-.*\.js/, async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // sin los ganchos de prueba, que traen las lesiones por adelantado
+  await page.goto('/?corazon=0');
+  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 120_000 });
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+  const pick = async (n: number): Promise<void> => {
+    await page.locator('#patient-button').click();
+    await page.getByRole('option', { name: new RegExp(`Paciente ${n}`) }).click();
+  };
+  await pick(3);
+  await expect.poll(() => asked).toBe(true);
+  await expect(page.locator('#patient-button')).toHaveAttribute('aria-busy', 'true');
+  await pick(1);
+  await expect(page.locator('#patient-button')).toHaveAttribute('aria-busy', 'false');
+  await examine(page, 'D2');
+  const arrived = page.waitForResponse(/lungFillBake-.*\.js/);
+  release();
+  await arrived;
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#hud-tl')).toContainText('Paciente 1');
+  await expect(page.locator('.zone', { hasText: 'D2' })).toHaveAttribute('aria-label', /grado 0/);
+  // y sigue pudiendo cambiar
+  await pick(3);
+  await expect(page.locator('#hud-tl')).toContainText('Paciente 3', { timeout: 60_000 });
 });

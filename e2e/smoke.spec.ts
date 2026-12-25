@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 // Playwright 1.63.0 incluye y exporta pngjs (como en e2e/navegacion3d.spec.ts): la captura se decodifica en Node
 const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle') as {
@@ -68,7 +69,7 @@ async function screen(page: Page): Promise<{ max: number; lit: number; mean: num
 }
 
 test('arranca, dibuja cuadros con el reloj en marcha, se presenta y avisa de que no es un dispositivo médico', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await expect(page).toHaveTitle('LUS LAB · Simulador de ecografía pulmonar');
   await expect(page.getByRole('heading', { name: 'LUS LAB' })).toBeVisible();
@@ -89,7 +90,7 @@ test('arranca, dibuja cuadros con el reloj en marcha, se presenta y avisa de que
 });
 
 test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorre cuadros y la sonda no se mueve', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const hud = page.locator('#hud-tr');
   const initialGain = await page.evaluate(() => window.__lusTest!.sim().equipment.bmode.gainDb);
@@ -102,7 +103,13 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
   await expect(hud).toContainText(`G −${Math.abs(initialGain - 2)} dB`);
   // el deslizador de la profundidad sigue al equipo
   await expect(page.getByLabel('Profundidad', { exact: true })).toHaveValue('130');
-  // Espacio congela (el reloj se detiene)
+  // Espacio congela (el reloj se detiene), con dos cuadros anteriores de 13 cm que recorrer en el cine
+  const thirdLastDepth = () =>
+    page.evaluate(() => {
+      const r = window.__lusTest!.sim().renderer;
+      return r.cineCount > 2 ? r.cineFrame(r.cineCount - 3).bmode.depthMm : null;
+    });
+  await expect.poll(thirdLastDepth, { timeout: patience(60_000) }).toBe(130);
   await page.keyboard.press(' ');
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
   await expect(page.locator('#hud-tl')).toContainText('Congelada');
@@ -156,7 +163,7 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
 });
 
 test('la sonda: arrastrar sobre la imagen la desliza', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const pose = () => page.evaluate(() => window.__lusTest!.sim().pose);
   const p0 = await pose();
@@ -172,7 +179,7 @@ test('la sonda: arrastrar sobre la imagen la desliza', async ({ page }) => {
 });
 
 test('«Restablecer paciente» vuelve a la respiración de su definición y el informe técnico se descarga', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: 'Apnea al espirar' }).click();
@@ -222,7 +229,7 @@ test('sobrevive a la pérdida del contexto WebGL, también con la imagen congela
   // CI (PR #38, 12 medidas en 3 corredores): el renderizador nuevo se arma en 13–22 ms y dibuja su primer cuadro a los 3,4–6,7 s
   // de restaurar el contexto; lo lento era mirar: con la imagen en vivo, una captura del lienzo tarda 26–42 s y decodificarla en
   // la página otros 19–41 s, y la espera de 90 s se agotaba sin terminar una sola muestra.
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await page.locator('#sector-wrap').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press(' ');

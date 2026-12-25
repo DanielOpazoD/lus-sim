@@ -9,7 +9,7 @@ la salida actual no protege nada.
 | Unitarias rápidas  | `src/validation/*.test.ts` sin marcador                                                                             | `npm test`, `check`, CI                                                                                                                                                                                                            | Núcleo (reloj, azar por semilla, unidades), evidencia de los parámetros, capas, documentación (rutas y scripts citados, enlaces a los documentos de tema) y bibliografía (citas que existen, entradas localizables y sin huérfanas), procedencia del código portado.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Lentas             | primera línea `// @tier slow`                                                                                       | `npm run test:all`, `check`, CI                                                                                                                                                                                                    | Propiedades del motor con fast-check (`src/validation/properties.test.ts`) y del campo respiratorio (`src/validation/respiratoryField.test.ts`, decisión 22), y los gemelos B → C → D de los ecos de interfaz y de la pleura (`src/validation/interfaceTwin.test.ts`, `src/validation/pleuraTwin.test.ts`); más adelante, la cadena completa del alumno.                                                                                                                                                                                                                                                                                                                              |
 | Cobertura          | `npm run test:coverage`                                                                                             | `check`, CI                                                                                                                                                                                                                        | Umbrales globales (≥ 90 % sentencias, ≥ 85 % ramas) que solo pueden subir; excluye lo que necesita DOM o WebGL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| e2e                | `e2e/*.spec.ts` (Playwright + SwiftShader)                                                                          | `npm run e2e`, CI (9 fragmentos)                                                                                                                                                                                                   | Arranque con imagen y sin errores, mandos, sonda y pérdida del contexto WebGL (`e2e/smoke.spec.ts`, paso B2b); desde el paso B2a (`e2e/imagen.spec.ts`), equivalencia TS ↔ GLSL en el tórax (con la parrilla costal desde la decisión 16), estadística de Rayleigh del moteado y las líneas A en la envolvente de la GPU (su separación y F-T01 frente a la línea pleural mostrada, que cumplen desde la decisión 15) y la sombra costal (F-T08, que cumple desde la decisión 20).                                                                                                                                                                                                    |
+| e2e                | `e2e/*.spec.ts` (Playwright + SwiftShader)                                                                          | `npm run e2e`, CI (19 fragmentos)                                                                                                                                                                                                  | Arranque con imagen y sin errores, mandos, sonda y pérdida del contexto WebGL (`e2e/smoke.spec.ts`, paso B2b); desde el paso B2a (`e2e/imagen.spec.ts`), equivalencia TS ↔ GLSL en el tórax (con la parrilla costal desde la decisión 16), estadística de Rayleigh del moteado y las líneas A en la envolvente de la GPU (su separación y F-T01 frente a la línea pleural mostrada, que cumplen desde la decisión 15) y la sombra costal (F-T08, que cumple desde la decisión 20).                                                                                                                                                                                                    |
 | Procedencia        | `src/validation/provenance.test.ts`                                                                                 | `npm test` (verdad solo en local)                                                                                                                                                                                                  | La tabla de `docs/PROVENANCE.md` dice la verdad frente a los repos de origen; en CI, formato y existencia.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Banco de fidelidad | `src/measure/fidelity/` (métricas), `e2e/fidelidad.spec.ts` (simulador), `tools/fidelity/reference.ts` (referencia) | unitarias y propiedad en `check`; la e2e en CI; `npm run fidelity:ref` a mano donde está el banco; la prueba dorada del banco, con `npm run fidelity:bank` (fuera de `check`: ≈ 3 min sin carga, más de 15 con la máquina cargada) | Las métricas de `docs/knowledge/reference-images.md` §3.2 (P1, P2, P4, A1, A2, T1, T2, S1) y las propuestas (M sin suelo y N4; N1–N3, con el suelo) sobre la imagen mostrada, con la censura de lo recortado; la invariancia afín de lo que se declara invariante (fast-check, 200 corridas, con mutaciones del código) y el barrido de ganancia del simulador; que el detector automático vea la pleura, las líneas A y las sombras del simulador; las estadísticas del banco de referencia real (fuera del repo, decisión 5) con la geometría fijada y compuertas, entre clips y entre sujetos, y el simulador frente a su p10–p90, solo informado hasta la calibración (ciclo 3b). |
 | Prueba ciega       | (fase 2) mosaicos real/simulado                                                                                     | al cerrar cada fase de imagen                                                                                                                                                                                                      | Que un observador experto no distinga la imagen simulada por un rasgo concreto; se registra el rasgo que la delata.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -17,42 +17,43 @@ la salida actual no protege nada.
 
 ## La e2e en el CI
 
-- **Las ventanas del banco, cada una en su trabajo; el resto, en siete fragmentos** (`.github/workflows/ci.yml`; 03-10-2026).
-  Playwright reparte `--shard` por cuenta y en orden, sin mirar cuánto dura cada prueba: cada prueba nueva movía las tres
-  ventanas del banco de fidelidad (4–6 min cada una en el CI) hasta juntarlas en un fragmento de 15 min (CI87, CI99, #45,
-  #49), y la solución de añadir un fragmento duraba hasta la prueba siguiente. Ahora cada ventana corre sola, elegida por
-  nombre (`--grep "banco de fidelidad en blueUpper"`, …), y las demás se reparten en nueve fragmentos que las excluyen (siete hasta la decisión 37, cuyo hígado y bazo hicieron cada
-  prueba ≈ 20 % más lenta en SwiftShader)
-  (`--grep-invert "banco de fidelidad en |el detector del sector con la mano"`; la guarda del detector con la mano, de 4,6 min, también corre sola: era la meta aún no cumplida de la decisión 39 y se cumple desde la 45). Para ver el reparto sin correrlo:
-  `CI=1 npx playwright test --list --grep-invert "banco de fidelidad en " --shard=2/9`. Una ventana nueva del banco lleva
-  su propia entrada en la matriz. El agregador `check` exige que toda la matriz apruebe, además de `verificar`; el plazo
-  por corredor es de 25 minutos (15 hasta el 03-10-2026: con el hígado y el bazo y la pared viva las ventanas del banco tardan
-  3,6–10,1 min en el CI, y su plazo de prueba pasa a 15).
-  **Las pruebas lentas del banco** (02-10-2026): la del mapa de grises corría las dos vistas en 4,9–5,0 min frente a su plazo
-  de 5 y pasa a una prueba por vista (1,5 min cada una en local; las aserciones no cambian). Cada ventana del banco de
-  fidelidad tardó 2,0–5,1 min en el CI según el corredor (los corredores difieren hasta 2,5 veces), y su plazo pasa de 5 a 7
-  min con esa medida; no se puede partir por respiración sin perder la comparación apnea/orilla de mar. Un primer intento que
-  agota el plazo y su reintento se comen el fragmento: el reparto debe dejar margen para eso.
-  Los cinco fragmentos del ciclo 2 crecieron a seis con B+M. Con las pruebas del navegador humano, el segundo de seis
-  concentraba una calibración y todo el banco de fidelidad: en CI99 agotó 15 minutos dos veces, también al repetirlo
-  solo, sin fallos de aserción. El primer intento completó sus cinco pruebas antes de ser cancelado; el segundo
-  completó cuatro. Siete fragmentos separan el barrido de ganancia y PLAPS del resto del banco, sin omitir pruebas,
-  cambiar semillas, relajar tolerancias ni ampliar plazos. No se añaden trabajadores concurrentes al mismo corredor.
-  Históricamente, dos trabajadores compartiendo CPU con SwiftShader empeoraron la duración (13,6 min frente a 8,5 min
-  sumando cada prueba aislada); se conserva un trabajador por fragmento.
+- **Fragmentos que duran lo mismo** (decisión 75). La matriz de `.github/workflows/ci.yml` lanza diecinueve trabajos y
+  `tools/ci/e2e-shards.ts` dice qué pruebas corre cada uno: las reparte de la más larga a la más corta, cada una al fragmento que menos lleva,
+  por lo que tarda en el CI (`tools/ci/e2e-seconds.json`). Una prueba nueva entra sola, contada como de 4 min hasta que se mida: no hay que
+  tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 19`; para poner al día las duraciones, el
+  registro de una tanda del CI por la entrada: `gh run view <tanda> --log | npx tsx tools/ci/e2e-shards.ts --measure`. Una prueba vitest
+  exige que ningún fragmento pase de 18 min de pruebas con lo medido; el plazo del trabajo es de 30, para que quepa un reintento.
+  Antes, `--shard` repartía por cuenta y en orden: se pasó de cinco a nueve fragmentos (decisiones 20, 30, 33 y 37), con las ventanas del
+  banco de fidelidad en trabajos aparte, y cada prueba nueva volvía a juntar tres de las largas. El agregador `check` exige que toda la matriz
+  apruebe, además de `verificar`.
+- **Un trabajador por fragmento.** Dos trabajadores con SwiftShader en los 4 núcleos de un corredor se estorban (13,6 min frente a 8,5 sumando
+  cada prueba aislada).
+- **Los plazos, con `patience`** (`e2e/support/software.ts`). Un plazo solo corta lo que se quedó colgado: se escribe para una GPU y, sin ella,
+  se alarga un factor común, con el tope de lo que puede durar un fragmento. También el de cada `expect` (15 s con GPU, 37 s sin ella). No se
+  ajusta el de una prueba suelta a lo que tardó un día.
+- **Con la imagen parada, lo que no es la imagen** (`withoutImage`, gancho `holdImage`). Para la disposición, los textos y un gesto de 0,2 s,
+  el bucle sigue con la interfaz, el HUD y el tórax, pero no forma cuadros, salvo uno al cambiar el tamaño del lienzo: recorrer 14 tamaños en
+  cinco estados no acababa en 10 min y acaba en 2–6, según el corredor. Lo que depende de la imagen, del reloj o de la medida se prueba siempre en vivo.
+- **Un toque es un toque** (`tap`). `page.mouse.click` no suelta el botón hasta que la página contesta a la pulsación; con un cuadro por
+  delante eso son segundos, y el tórax lo toma por una pulsación larga. `tap` manda las dos cosas seguidas, como una mano.
+- **El tórax dibuja la sonda de la imagen mostrada**, que sin GPU llega segundos después que la sonda: `settle` espera también a eso.
+- **La precisión del dibujo por software se cuenta en la geometría, no en el límite** (`LINE_ERROR`). El seno de SwiftShader yerra hasta 1,9e-4
+  (la GPU de Apple, 1,3e-7; Vulkan admite 4,9e-4): gira la línea hasta 0,03 mm a 100 mm del centro y corre el punto alguna milésima. Donde una línea
+  roza una frontera, la GPU y su gemelo de TypeScript caen a un lado y a otro. Los bancos línea a línea (`surfaceEquivalence`,
+  `pleuraEquivalence`) comparan entonces con lo que da TypeScript dentro de ese giro, con los límites de la GPU. En 1800 cuadros de lesiones medidos en el
+  CI, solo dos se salen, y por poco: 2,02e-3 de brillo (el límite es 2e-3; sin contar el giro, 1,7e-2) y 0,033 mm de profundidad (0,03). Subir el
+  límite habría tapado también un gemelo equivocado.
+- **Un dedo se manda paso a paso** (`Input.dispatchTouchEvent`). `Input.synthesizeScrollGesture`, sin pantalla en Linux, apoya y levanta el dedo
+  sin moverlo: en una Mac desplaza y en el CI, nunca.
 - **Los plazos se miden con un trabajador.** Un plazo nuevo se justifica con lo medido en el CI, no en local. Los corredores
   no son iguales (AMD EPYC 7763, 9V45 y 9V74; Intel Xeon 8370C, 8573C y 6973P, con 4 vCPU): la misma prueba tarda hasta 2,5
   veces más en uno que en otro, y el margen se mide en el lento.
-- **Se esperan hechos, no plazos** (decisiones 29 y 30). Con SwiftShader en el CI la aplicación dibuja un cuadro cada 1–20 s (B + M
-  en el teléfono, el peor caso) y cada clic de Playwright espera un par de cuadros: lo que la prueba comprueba se espera
+- **Se esperan hechos, no plazos** (decisiones 29 y 30). Con SwiftShader en el CI un cuadro del modo B cuesta 2 s en un corredor rápido y 4 en
+  uno lento; desde la decisión 75 la interfaz contesta entre uno y otro, pero nunca detrás de más de uno: lo que la prueba comprueba se espera
   por lo que la aplicación dice que hizo (los cuadros del renderizador nuevo en el cine, la columna M), y lo que la
   interfaz muestra en respuesta a un gesto se escribe en el acto, no en el cuadro siguiente.
-- **Mirar la pantalla cuesta.** Con la imagen en vivo en el CI, una captura del lienzo tarda 26–42 s y decodificarla en la
-  página otros 19–41 s; congelada, 5–11 s y 1 s. Las capturas se decodifican en Node (pngjs, que trae Playwright): 0,02 s.
-- **Cada evento de ratón cuesta lo que un cuadro** (decisión 48, la e2e de los brazos arriba): en el CI, con la imagen en
-  vivo, un arrastre de cuatro puntos con el cambio de vista tardó 37–56 s y cada captura del lienzo 46–61 s; la prueba con dos
-  arrastres y dos capturas llegó a 241–243 s y agotó su plazo de 240 dos veces (run 37254446871). Se deja un arrastre real de
-  dos puntos y un clic, sin capturas: lo que se prueba es adónde llega la sonda, y las capturas de la GPU real van fuera del CI.
+- **Mirar la pantalla cuesta.** Una captura del lienzo con la imagen en vivo tarda unos 6 s en el CI (19–25 antes de la decisión 75) y del
+  tórax, menos de 1. Se decodifican en Node (pngjs, que trae Playwright): 0,02 s; en la página eran 19–41.
 - **Lo pasajero se registra, no se espera a verlo.** El aviso de la recuperación de la GPU dura 5 s y el primer cuadro del
   renderizador nuevo puede bloquear la página más que eso con SwiftShader: la prueba registra los avisos con un
   MutationObserver al aparecer (con un trabajador por fragmento, esperar a verlo falló en los dos intentos del CI).
@@ -217,8 +218,8 @@ la salida actual no protege nada.
   de la LAM izquierda y la cortina derecha), con ≥ 0,999 de acuerdo interior, y la pleura de A0 en sus cinco planos; con la GLSL
   en dos pasos de punto fijo, falla.
 - **Una meta que cuelga de un supuesto lo dice la prueba.** A-T15 a TLC exige el EIC a ≥ 10 mm de la inserción de la ZOA, que
-  depende de su longitud estimada (`zoaBelowReflectionMm`): con 15 mm en lugar de 20 falla por su aserción. Desde el tronco de
-  226 mm (decisión 28) falla también con 20 (el EIC 9 de la LAA, a 9,8 mm: la reflexión sube más que él) y es `notYetMet`; su mitad en FRC sigue en `it`.
+  depende de su longitud estimada (`zoaBelowReflectionMm`): con 15 mm en lugar de 20 falla por su aserción. Con 20 volvió a
+  cumplirse con las costillas de la decisión 71 (el EIC 9 de la LAA); entre la 28 y la 71 fue `notYetMet`.
 
 ## Pulso pulmonar (decisión 32)
 
@@ -395,7 +396,43 @@ sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `
 - **Mide el motor, no el ratón.** La prueba pone la sonda en cada celda; no comprueba si se llega tocando el cuerpo que se ve. Con el de la
   decisión 60 quedan fuera de ese camino ocho celdas (`arms-raised-anatomy`), y ninguna prueba lo vigila.
 
-## Lesiones, lectura y casos (decisiones 61 a 66)
+## La imagen, la pared y las costillas (decisiones 67 a 73)
+
+- **El mapa de grises** (`src/validation/greyMap.test.ts`): el codo empalma en valor y en pendiente, crece siempre y no llega al blanco; su inversa
+  es exacta, porque el banco y los detectores miden en dB; y la GLSL hace la misma cuenta.
+- **La pared y la pleura** (`wall.test.ts`, `pleura.test.ts`, `pleuraTwin.test.ts`): los planos no son paralelos, la textura del músculo no
+  sube la energía
+  media, y la pleura varía a lo largo sin subir su nivel.
+- **El hígado, el colon y el estómago** (`abdominalTubes.test.ts`, `liverSpleen.test.ts`, `stomachKidney.test.ts`): los calibres son los de
+  la fuente, los vasos
+  van por dentro de su órgano y el gas no toca otro órgano, en los seis hábitos.
+- **Las costillas** (`ribcage.test.ts`, `startPoints.test.ts`): los espacios por línea y los puntos BLUE sobre un espacio, no sobre una costilla.
+- **El contador de líneas B** (`src/validation/bLineDetector.test.ts`), sobre cuadros sintéticos: ni un eco hondo ni una fascia son la pleura, y la
+  ganancia no cambia el conteo.
+- **Lo que solo se ve en la GPU** (`e2e/imagen.spec.ts`, `e2e/orilla.spec.ts`, `e2e/pulso.spec.ts`): la sombra de las costillas, las líneas A
+  y el modo M.
+- **Lo que ninguna prueba dice** es si la imagen parece real: tras un cambio se comparan las mismas vistas, antes y después, a tamaño normal.
+
+## La imagen sin tarjeta gráfica (decisión 74)
+
+SwiftShader, el dibujo por software del CI, pone en línea cada llamada de un programa. Si crece demasiado, el proceso gráfico muere al dibujarlo por
+primera vez: la imagen queda en negro, sin ningún error de WebGL. En una Mac no se reproduce. Por eso la pasada B va en tres programas:
+
+| Pasada | Qué hace                                                        | Prueba                                              |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------- |
+| B0     | El plano central: el tejido, su moteado y el eco de interfaz    | `passGraph.test.ts`: el orden y lo que lee cada una |
+| B1     | Los dos planos de elevación y el pulmón sin aire. Lee B0        | `steeredSample.test.ts` y los gemelos               |
+| B      | La transmisión, el gas, la pleura y el pulmón. Lee el medio, B1 | `compoundRenderer.test.ts`                          |
+
+`src/validation/shaderLimits.test.ts` mide el tamaño de cada programa con todo en línea y pone un techo de 140 000 piezas:
+
+- **Por debajo**, seguro: ninguno de los medidos murió.
+- **Por encima**, hay que medirlo. No quiere decir que muera: entre 155 000 y 222 000 los hay de las dos clases, y el tamaño no los separa.
+
+Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegador sin GPU. No subas el techo para que pase. El mayor hoy es A0
+(116 414): una estructura anatómica nueva puede obligar a partirlo.
+
+## Lesiones, lectura y casos (decisiones 61 a 66, 70 y 72)
 
 - **El estado y la anatomía, en TypeScript** (`src/validation/lungLesions.test.ts`): sin lesiones, la clasificación de siempre en todo el
   tórax; el gas de las lesiones se compone con el del agua sin escribir en ella; la frontera en escalones, el broncograma, el volumen del
@@ -403,9 +440,7 @@ sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `
 - **La imagen, en la GPU** (`e2e/lesiones.spec.ts`): **el mismo cuadro, repetido, sale bit a bit igual**, y quitar la lesión devuelve la imagen
   de antes. Es la guarda contra las muestras al azar que deja la GPU de Apple, sin ningún error, cuando el programa de la pasada B
   crece demasiado: es un fallo de esa GPU, así que al tocar la pasada hay que correrla en ella, no solo en el CI. El fallo contrario, el
-  del CI —SwiftShader en x86 muere al dibujar un programa demasiado grande, y en una Mac no se reproduce—, lo avisa antes de llegar al CI
-  el techo de código en línea de `src/validation/shaderLimits.test.ts`: es una cota prudente, no una frontera, y pasarla pide medir en el
-  CI o partir el programa. Además, los gemelos con
+  del CI, está en «La imagen sin tarjeta gráfica». Además, los gemelos con
   cada lesión, lo que emerge (sin líneas A bajo la consolidación, líquido negro que abre la ventana) y que el código de las
   lesiones solo se descarga con el primer paciente que trae una.
 - **La lectura** (`src/validation/lungSolid.test.ts`), sobre cuadros sintéticos: tejido con aire y sin él, borde quebrado y liso, líquido,
@@ -421,6 +456,11 @@ sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `
   LUS_E2E_GPU=1 LUS_DETECTOR=<carpeta> npx playwright test e2e/bancoDetector.spec.ts
   npx tsx tools/detector/table.ts <carpeta>
   ```
+
+  Son tres grabaciones: con la primera se ajustan los umbrales, y las otras dos solo comprueban. `LUS_DETECTOR_OTHER=1` graba la otra rejilla
+  de sondas y
+  `LUS_DETECTOR_POSITION=supine`, acostado. Cada una tarda unos 6 min con la GPU real y ocupa 5 GB. Las tablas se anotan en la decisión 64 y en
+  ningún otro sitio.
 
 - **Lo que el examen no debe inventar** (`e2e/examen.spec.ts`): en el sano, ni consolidación con la sonda paralela a las costillas ni derrame
   junto al esternón; la composición y el rango dinámico no cambian lo que se mide, y sin profundidad para ver bajo la pleura no hay un 0.
@@ -449,7 +489,8 @@ que cada cuadro conserva pose, contacto efectivo, muestra y maniobra respiratori
 había vencido para el cine, copia independiente de vectores/respiración, vuelta del anillo y sustitución de
 escena/GPU. El gesto sin paso fisiológico debe actualizar el plano sin adelantar el reloj.
 
-Las pruebas puras del tórax 3D leen el binario que se publica (`src/validation/thoraxBody.test.ts`): que es el del manifiesto, con sus
+Las pruebas puras del tórax 3D leen el binario que se publica (`src/validation/thoraxBody.test.ts`; si cambia la parrilla del modelo, fallan hasta
+regenerarlo: cómo, en `docs/PROVENANCE.md`): que es el del manifiesto, con sus
 licencias, y cabe en su presupuesto (800 KB, 200 000 triángulos); que los once espacios de cada lado están donde los explora la sonda, con
 su número, a menos de 4 mm (1 de media) y con su anchura, en las siete líneas; que el pulmón, el hígado y el bazo acaban donde los ve la
 sonda; que ningún hueso ni órgano asoma por la piel; que un punto de la piel vuelve a su

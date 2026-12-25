@@ -65,12 +65,7 @@ function readClip(sim: Simulator, opts: { pose?: ProbePose; frames?: number; int
     });
     const solid = detectSolid(frame);
     solids.push(solid);
-    frames.push(
-      detectBLines(
-        frame,
-        solid.lines.map((k) => k === 'tissue' || k === 'fluid'),
-      ),
-    );
+    frames.push(detectBLines(frame, solid.surfaceMm));
   }
   const h2 = sim.renderer.readPleuraHits();
   const last = frames[frames.length - 1];

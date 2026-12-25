@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * El pulso pulmonar en la imagen (lus-sim, decisión 32): lo que la física del latido hace ver en el modo M, en la GPU.
@@ -39,7 +40,7 @@ async function timed<T>(label: string, run: () => Promise<T>): Promise<T> {
 
 test('pulso pulmonar: el gemelo GLSL y la estratósfera lejos del corazón en apnea (F-T11)', async ({ page }) => {
   // en el CI (#42) la prueba entera con 73 columnas pasó de 240 s: se parte en dos y se mide cada paso
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   const errors = await timed('arranque', () => boot(page));
   // el gemelo, en la telesístole (el corazón vacío del todo): float32 frente a float64
   const eq = await timed('gemelo', () => page.evaluate(() => window.__lusTest!.lungPulseEquivalence()));
@@ -59,7 +60,7 @@ test('pulso pulmonar: el gemelo GLSL y la estratósfera lejos del corazón en ap
 });
 
 test('pulso pulmonar: sobre el ápex en apnea, el pico del modo M a la FC (S3) y sin estratósfera', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   const errors = await timed('arranque', () => boot(page));
   // 3 s de modo M a 10 columnas por segundo (Nyquist 5 Hz; resolución 1/3 Hz)
   const apex = await timed('ápex', () =>

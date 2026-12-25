@@ -121,13 +121,15 @@
 // diferido: el inicial queda en 353,3 kB. El total, con la interfaz nueva y el motor ya juntos, pasa de 1106,9 a 1130,6 y sube a 1140.
 // 2026-12-25 (decisiones 59 a 66, juntas): cada nota de arriba mide su parte por separado; la interfaz, el tórax y las lesiones con su
 // detector suman 1210,8 kB, con 354,6 de inicial, y el total sube a 1225.
-// 2026-12-25 (obra «fidelidad»): la apertura con los elementos que tocan la piel, los vasos del hígado y el gas del colon, la textura de
+// 2026-12-25 (decisiones 67 a 73): la apertura con los elementos que tocan la piel, los vasos del hígado y el gas del colon, la textura de
 // la pared y de la pleura, el árbol de los bronquios y los cartílagos llevan el inicial a 366,2 kB y el total a 1226,0. Se compensa
 // quitando del build las claves bibliográficas de cada parámetro (`tools/build/evidenceNotes.ts`), que la aplicación no lee: 358,4 y
 // 1214,8. Ningún límite sube.
-// 2026-12-25 (la pasada B en tres programas, `src/ultrasound/medium.ts`): el texto de B0 y B1, con sus gemelos dirigidos, lleva el
+// 2026-12-25 (decisión 74: la pasada B en tres programas, `src/ultrasound/medium.ts`): el texto de B0 y B1, con sus gemelos dirigidos, lleva el
 // inicial de 358,4 a 361,3 kB y el total de 1214,8 a 1217,7. Es código que hace falta para la primera imagen. El inicial (y su
 // entrada) sube a 365; el total no cambia.
+// 2026-12-25 (decisiones 64 a 74, juntas): el examen corregido (sus reglas para no leer una pared como pulmón, y lo que falta por ver, en
+// `heartFailure` y `examRail`) y la imagen nueva suman 1226,4 kB, con 362,2 de inicial. El total sube a 1240; el inicial no cambia.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -142,7 +144,7 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
 const INITIAL_JS_BUDGET = 365 * KB;
-const TOTAL_JS_BUDGET = 1225 * KB;
+const TOTAL_JS_BUDGET = 1240 * KB;
 const DEFERRED_JS =
   /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */

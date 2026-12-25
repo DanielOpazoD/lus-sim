@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience, withoutImage } from './support/software';
 
 /**
  * El recorrido de quien aprende (lus-sim, decisiones 58 y 59): elegir un paciente, leer su historia, llevar la sonda a una zona,
@@ -56,7 +57,7 @@ async function choosePatient(page: Page, which = /Paciente 2/): Promise<void> {
 }
 
 test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   // sin nada medido no hay conclusión que pedir
@@ -157,8 +158,8 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua borra lo medido', async ({ page }) => {
-  test.setTimeout(600_000);
+test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
+  test.setTimeout(patience(600_000));
   await page.setViewportSize({ width: 1280, height: 720 });
   const errors = await boot(page);
   await choosePatient(page);
@@ -193,6 +194,17 @@ test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua bor
   await expect(conclusion).toContainText(`${total} de 36`);
   await conclusion.getByRole('button', { name: 'Cerrar conclusión' }).click();
   await expect(page.locator('#conclude')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente', async ({ page }) => {
+  test.setTimeout(patience(420_000));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = await boot(page);
+  await choosePatient(page);
+  await zone(page, 'D4').click();
+  await measured(page);
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
 
   // acostado, restablecer conserva la postura (decisión 33) y el agua del caso; lo medido se borra, y se dice
   await page.locator('#settings-toggle').click();
@@ -236,7 +248,7 @@ test('las 12 zonas: la suma LUS, el acierto y otro paciente; cambiar el agua bor
 });
 
 test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y la zona sigue sin medir', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await boot(page);
   await choosePatient(page);
   await zone(page, 'D4').click();
@@ -267,7 +279,7 @@ test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y
 });
 
 test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da grado', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await boot(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await zone(page, 'D4').click();
@@ -315,7 +327,7 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
 });
 
 test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   const errors = await boot(page);
   // a la espalda se sienta al paciente, y se dice hasta que se le tumba
   await zone(page, 'D5').click();
@@ -382,6 +394,11 @@ test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta',
   await zone(page, 'D3').click();
   await measured(page);
   let worst = Number(await zone(page, 'D3').getAttribute('data-value'));
+  // en el centro de D3, uno de cada doce clips da 0, según la fase de la respiración: se vuelve a medir, que la zona guarda el peor
+  for (let k = 0; k < 4 && worst === 0; k++) {
+    await measured(page);
+    worst = Number(await zone(page, 'D3').getAttribute('data-value'));
+  }
   expect(worst).toBeGreaterThan(0);
   const { z } = await patient(page);
   let lower = false;
@@ -407,7 +424,7 @@ test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta',
 });
 
 test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suyas y un Escape cierra una sola cosa', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   await page.setViewportSize({ width: 1280, height: 640 });
   const errors = await boot(page);
   const history = page.locator('#history-toggle');
@@ -474,7 +491,7 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
 });
 
 test('lo que no llega se dice y se puede reintentar: el examen, el docente, el tórax y un paciente', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const blocked = /\/(examRail|heartFailurePanel|thorax)-.*\.js/;
   await page.route(blocked, (route) => route.abort());
   const errors = await open(page);
@@ -516,7 +533,7 @@ test('lo que no llega se dice y se puede reintentar: el examen, el docente, el t
 });
 
 test('la zona que esperaba a reanudar es del paciente de antes: el nuevo empieza en su punto de partida', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await page.locator('#freeze').click();
   await zone(page, 'I6').click();
@@ -550,7 +567,7 @@ test('la zona que esperaba a reanudar es del paciente de antes: el nuevo empieza
 test('sin el código de sus lesiones el paciente no se pone: ni se ve ni se mide un pulmón sano; al volver a elegirlo, llega', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   // los ganchos de prueba traen ese código consigo: aquí no llegan, y todo se mira desde fuera
   const lesions = /\/lungFillBake-.*\.js/;
   let asked = 0;
@@ -706,7 +723,7 @@ const SIZES = [
 ] as const;
 
 test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqué de la respuesta se leen enteros', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(patience(420_000));
   const errors = await boot(page);
   /** Los px que le faltan al texto: con su ancho real, porque `scrollWidth` redondea y calla un recorte de una letra. */
   const missing = (selector: string) =>
@@ -733,10 +750,12 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
   ] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await choosePatient(page, patientName);
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
-      await expect.poll(() => missing('#patient-reason'), { message: `${patientName}, ${width} × ${height}` }).toBeLessThanOrEqual(0.5);
-    }
+    await withoutImage(page, async () => {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => missing('#patient-reason'), { message: `${patientName}, ${width} × ${height}` }).toBeLessThanOrEqual(0.5);
+      }
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await measured(page);
     await page.locator('#conclude').click();
@@ -744,14 +763,16 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
     await conclusion.getByRole('radio', { name: wrong }).check();
     await conclusion.getByRole('button', { name: 'Comprobar' }).click();
     await expect(conclusion.locator('.verdict + h3')).toHaveText(title);
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
-      const text = conclusion.locator('.verdict + h3 + p');
-      await text.scrollIntoViewIfNeeded();
-      expect(await missing('.verdict + h3, .verdict + h3 + p'), `${title}, ${width} × ${height}`).toBeLessThanOrEqual(0.5);
-      // ni recortado a lo alto
-      expect(await text.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
-    }
+    await withoutImage(page, async () => {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const text = conclusion.locator('.verdict + h3 + p');
+        await text.scrollIntoViewIfNeeded();
+        expect(await missing('.verdict + h3, .verdict + h3 + p'), `${title}, ${width} × ${height}`).toBeLessThanOrEqual(0.5);
+        // ni recortado a lo alto
+        expect(await text.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      }
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.keyboard.press('Escape');
     await expect(conclusion).toBeHidden();
@@ -760,17 +781,18 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
 });
 
 test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medida, en modo M y congelada', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await boot(page);
   await choosePatient(page);
-  const everywhere = async (state: string) => {
-    for (const [width, height] of SIZES) {
-      await page.setViewportSize({ width, height });
-      // los lienzos se ajustan en el cuadro siguiente: antes se vería la geometría anterior
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await expect.poll(() => faults(page), { message: `${state}, ${width} × ${height}`, timeout: 20_000 }).toEqual([]);
-    }
-  };
+  const everywhere = (state: string) =>
+    withoutImage(page, async () => {
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        // los lienzos se ajustan en el cuadro siguiente: antes se vería la geometría anterior
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await expect.poll(() => faults(page), { message: `${state}, ${width} × ${height}`, timeout: patience(20_000) }).toEqual([]);
+      }
+    });
   await everywhere('en vivo');
   // los ajustes estrechan la imagen en horizontal, y en vertical llegan hasta la barra
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -792,7 +814,7 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
 });
 
 test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; los ajustes dejan ver la imagen', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await boot(page);
   await page.locator('#history-toggle').click();
@@ -845,7 +867,7 @@ test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; 
 });
 
 test('con el dedo: pasar por encima de un deslizador desplaza los ajustes y no lo mueve', async ({ browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const context = await browser.newContext({
     baseURL: info.project.use.baseURL,
     viewport: { width: 390, height: 844 },
@@ -871,14 +893,16 @@ test('con el dedo: pasar por encima de un deslizador desplaza los ajustes y no l
     const from = await scrolled();
     const at = (await rock.boundingBox())!;
     const cdp = await context.newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: at.x + 0.7 * at.width,
-      y: at.y + at.height / 2,
-      yDistance: -80,
-      gestureSourceType: 'touch',
-      speed: 400,
+    // paso a paso: `Input.synthesizeScrollGesture`, sin pantalla en Linux, apoya y levanta el dedo sin moverlo
+    const [x, y] = [at.x + 0.7 * at.width, at.y + at.height / 2];
+    const finger = (type: 'touchStart' | 'touchMove', dy: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: y + dy }] });
+    await withoutImage(page, async () => {
+      await finger('touchStart', 0);
+      for (let dy = -8; dy >= -96; dy -= 8) await finger('touchMove', dy);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(scrolled).toBeGreaterThan(from + 40);
     });
-    await expect.poll(scrolled).toBeGreaterThan(from + 40);
     expect(await page.evaluate(() => window.__lusTest!.sim().pose.rock)).toBe(0);
     // y un toque sobre él sí lo mueve
     const now = (await rock.boundingBox())!;
@@ -891,7 +915,7 @@ test('con el dedo: pasar por encima de un deslizador desplaza los ajustes y no l
 });
 
 test('las pistas de la primera visita: tres, se cierran y no vuelven hasta pedirlas', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page, '&pistas=1');
   const coach = page.getByRole('dialog', { name: 'Primeros pasos' });
   await expect(coach).toContainText('1 de 3');
@@ -919,7 +943,7 @@ test('las pistas de la primera visita: tres, se cierran y no vuelven hasta pedir
 });
 
 test('sin almacenamiento, las pistas salen y se registra por qué volverán', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {

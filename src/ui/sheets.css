@@ -494,8 +494,11 @@ tr:first-child th {
 .results + p {
   margin-top: 12px;
 }
+/* «1–2» no se parte por el guion: baja entero lo del centro */
+.results td .range {
+  white-space: nowrap;
+}
 .results td small {
-  margin-left: 6px;
   color: var(--ink-2);
   font-size: 11px;
   white-space: nowrap;

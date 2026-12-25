@@ -75,6 +75,18 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
     for (const D of d.pleuraMm) expect(Math.abs(D - 20)).toBeLessThan(0.7);
   });
 
+  it('una línea aislada más tenue que el umbral cuenta si destaca de sus lados; una neblina pareja del mismo brillo, no', () => {
+    // la pared a −20 dB y la pleura a 40: el umbral absoluto queda en 7 dB
+    const faint = { at: 64, width: 1.5, db: 0 };
+    expect(detectBLines(syntheticFrame([faint]))).toMatchObject({ count: 1, confluent: false, whiteFraction: 0, positions: [64] });
+    // la misma, ancha: no tiene valle a los lados
+    expect(detectBLines(syntheticFrame([{ ...faint, width: 60 }])).count).toBe(0);
+    // y la que solo sube 8 dB sobre lo de al lado, tampoco
+    expect(detectBLines(syntheticFrame([{ ...faint, db: -12 }])).count).toBe(0);
+    // junto a una costilla solo se ve un lado, y basta
+    expect(detectBLines(syntheticFrame([{ ...faint, at: 52 }], { ribs: [30, 50] })).count).toBe(1);
+  });
+
   it('cuenta las líneas discretas y da su posición; dos que se tocan, separadas por su valle', () => {
     const d = detectBLines(
       syntheticFrame([

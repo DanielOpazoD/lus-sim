@@ -113,8 +113,11 @@ export class ExamRail {
     this.render();
   }
 
-  /** Cambia de paciente y empieza su examen; si no se pudo, sigue el anterior y devuelve el error. */
-  async choose(id: string): Promise<unknown> {
+  /**
+   * Cambia de paciente y empieza su examen; si no se pudo, sigue el anterior y devuelve el error. `wanted` dice si todavía se quiere: mientras
+   * se descargaban las lesiones se pudo elegir otro, o seguir con el de antes, y entonces no toca nada.
+   */
+  async choose(id: string, wanted: () => boolean): Promise<unknown> {
     const next = caseById(id);
     let error: unknown;
     // primero, el código de sus lesiones: sin él se vería, y se mediría, un pulmón sano
@@ -124,6 +127,7 @@ export class ExamRail {
       } catch (e) {
         return e;
       }
+      if (!wanted()) return null;
     }
     // la zona que esperaba a reanudar era del paciente de antes: el nuevo empieza en su punto de partida
     const { pending } = this;

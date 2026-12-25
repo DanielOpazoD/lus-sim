@@ -664,7 +664,7 @@ describe('textura de la pared (wallTexture.ts)', () => {
   });
 
   it('las estrías reparten la energía del músculo y no la suben: la media de la textura es la de antes a ±0,3 dB', () => {
-    // lus-sim (la pared viva): E[textura²] = 5,27 con las estrías a 3 y la matriz entera (medido con esta cuenta en 08aa74b)
+    // lus-sim (la pared viva): E[textura²] = 5,27 con las estrías a 3 y la matriz entera (medido con esta cuenta antes de la decisión 69)
     let n = 0;
     let e = 0;
     for (let i = 0; i < 300; i++)

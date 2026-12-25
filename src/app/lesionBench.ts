@@ -10,6 +10,7 @@ import { pointOnLine, type ProbePose } from '../probe/probe';
 import { readSurfaceHit, shardLight } from '../ultrasound/lungSurface';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
 import { transmissionHitsLine, type HitsLineQuery } from '../ultrasound/transmission';
+import { linesWithin, type LineError } from './equivalenceSweep';
 import type { Simulator } from './simulator';
 
 /**
@@ -75,7 +76,15 @@ export interface SurfaceEquivalence {
   worst: string;
 }
 
-export function surfaceEquivalence(sim: Simulator): SurfaceEquivalence {
+/** Lo que `v` se aparta de lo que abarcan `xs` (0 si cae dentro). */
+const outside = (v: number, xs: readonly number[]): number => Math.max(0, Math.min(...xs) - v, v - Math.max(...xs));
+
+/**
+ * Con `error` (lo que la precisión de la GPU aparta un punto de su línea), la línea de la GPU se compara con lo que da TS en su sitio y a los
+ * lados (`linesWithin`): vale si es una de esas, o si cae entre ellas. No es una tolerancia en milímetros ni en brillo, que tendría que cubrir la
+ * frontera más empinada: solo cede donde apartarse unas milésimas ya cambia lo que se ve.
+ */
+export function surfaceEquivalence(sim: Simulator, error?: LineError): SurfaceEquivalence {
   sim.render();
   const h2 = sim.renderer.readPleuraHits();
   const tr = sim.transducer;
@@ -99,35 +108,55 @@ export function surfaceEquivalence(sim: Simulator): SurfaceEquivalence {
   };
   for (let l = 0; l < tr.lines; l++) {
     // el ángulo de la línea l en la GPU (`lineTheta(vUv.x)`, centro del téxel)
-    const theta = -tr.halfSector + (2 * tr.halfSector * (l + 0.5)) / tr.lines;
-    const origin = pointOnLine(sim.frame, tr, theta, 0);
-    const end = pointOnLine(sim.frame, tr, theta, 1);
-    const dir: Vec3 = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
-    const cpu = transmissionHitsLine(q, origin, dir, depth, COARSE_DEPTH).pleura;
+    const theta0 = -tr.halfSector + (2 * tr.halfSector * (l + 0.5)) / tr.lines;
+    const twins = linesWithin(sim, theta0, error).map((line) => ({
+      ...line,
+      hit: transmissionHitsLine(q, line.origin, line.dir, depth, COARSE_DEPTH).pleura,
+    }));
     const gpu = readSurfaceHit(h2, l);
+    const same = twins.filter((t) => (t.hit?.kind ?? 0) === (gpu?.kind ?? 0));
+    const near = same[0] ?? twins[0];
+    const { theta, dir, hit: cpu } = near;
     if (cpu) out[cpu.kind === 1 ? 'airless' : cpu.kind === 2 ? 'fluid' : 'pleura']++;
-    if ((cpu?.kind ?? 0) !== (gpu?.kind ?? 0)) {
+    if (!same.length) {
       out.kindMismatch++;
       out.worst ||= `línea ${l}: tipo TS ${cpu?.kind ?? '—'} a ${cpu?.D.toFixed(2) ?? '—'} mm, GPU ${gpu?.kind ?? '—'} a ${gpu?.D.toFixed(2) ?? '—'} mm`;
       continue;
     }
     if (!cpu || !gpu) continue;
-    out.depthMaxErrMm = Math.max(out.depthMaxErrMm, Math.abs(cpu.D - gpu.D));
-    const m = sim.anatomy.deformation.toMaterial(pointOnLine(sim.frame, tr, theta, gpu.D), sim.sample.resp);
-    const inside = Math.max(scene.insideWallMm(m), 0);
-    const u = wallArc(m, scene.torso);
-    const mapZ = (i: number): number => lungMapZ(m, lungSlideMm(scene.lungBorder, m, scene.torso, caudal), i);
+    out.depthMaxErrMm = Math.max(
+      out.depthMaxErrMm,
+      outside(
+        gpu.D,
+        same.map((t) => t.hit!.D + t.shift),
+      ),
+    );
+    /** El punto del mapa pleural donde esa línea tiene la superficie de la GPU. */
+    const place = (line: { theta: number; shift: number }) => {
+      const m = sim.anatomy.deformation.toMaterial(pointOnLine(sim.frame, tr, line.theta, gpu.D + line.shift), sim.sample.resp);
+      const inside = Math.max(scene.insideWallMm(m), 0);
+      const slide = lungSlideMm(scene.lungBorder, m, scene.torso, caudal);
+      return { m, inside, u: wallArc(m, scene.torso), mapZ: (i: number): number => lungMapZ(m, slide, i) };
+    };
     if (cpu.kind === 1) {
-      out.glowMaxErr = Math.max(
-        out.glowMaxErr,
-        Math.abs(gpu.glow - lungFillAt(f, u, mapZ(inside))[1] * shardLight(u, mapZ(inside), inside)),
+      const at = twins.map(place);
+      const glow = at.map((p) => lungFillAt(f, p.u, p.mapZ(p.inside))[1] * shardLight(p.u, p.mapZ(p.inside), p.inside));
+      out.glowMaxErr = Math.max(out.glowMaxErr, outside(gpu.glow, glow));
+      out.insideMaxErrMm = Math.max(
+        out.insideMaxErrMm,
+        outside(
+          gpu.inside,
+          at.map((p) => p.inside),
+        ),
       );
-      out.insideMaxErrMm = Math.max(out.insideMaxErrMm, Math.abs(gpu.inside - inside));
     } else if (cpu.kind === 2) {
-      const n = scene.fluidSurfaceNormal(m);
+      const n = scene.fluidSurfaceNormal(place(near).m);
       const lat: Vec3 = [0, 1, 2].map((i) => sim.frame.lateral[i] * Math.cos(theta) - sim.frame.axial[i] * Math.sin(theta)) as Vec3;
       if (Math.hypot(gpu.normal[0] - dot(n, normalize(dir)), gpu.normal[1] - dot(n, lat)) > 1e-3) out.normalMismatch++;
-    } else out.lossMaxErr = Math.max(out.lossMaxErr, Math.abs(gpu.loss - (f.maxRough > 0 ? lungFillAt(f, u, mapZ(0))[2] : 0)));
+    } else {
+      const loss = twins.map(place).map((p) => (f.maxRough > 0 ? lungFillAt(f, p.u, p.mapZ(0))[2] : 0));
+      out.lossMaxErr = Math.max(out.lossMaxErr, outside(gpu.loss, loss));
+    }
   }
   return out;
 }

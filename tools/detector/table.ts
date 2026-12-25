@@ -7,8 +7,9 @@
  * `--src` mide otra versión del detector (la de antes de un cambio, en otra copia del repositorio que ya tenga `polarFrame`) sobre los
  * mismos cuadros.
  *
- * Qué cuenta como verdad (mediana de los tres cuadros del clip, en mm de pleura): consolidación, pulmón sin aire de `tissueMm` o más de
- * grueso en `tissueWidthMm` o más de ancho; derrame, líquido de `fluidMm` de grueso en `fluidWidthMm`. Un hallazgo es falso si en ninguno
+ * Qué cuenta como verdad (mediana de los tres cuadros del clip, en mm de pleura): consolidación, pulmón sin aire de 15 mm o más de
+ * grueso en 8 mm o más de ancho; derrame, líquido de 4 mm de grueso en 4 mm de ancho. No salen de los cortes del detector: cambiarlos no
+ * puede cambiar la verdad. Un hallazgo es falso si en ninguno
  * de los tres cuadros hay ni una línea con eso detrás (`SOME_AIRLESS_MM` o más de pulmón sin aire). Lo de en medio (la lesión que asoma en
  * una esquina) no cuenta ni a favor ni en contra.
  */
@@ -86,16 +87,18 @@ const SICK: Record<number, readonly string[]> = {
 };
 /** Los focos subpleurales de la fibrosis, de 1 a 6 mm de grueso, no son una consolidación. */
 const SOME_AIRLESS_MM = 8;
+/** El grueso desde el que una lesión y un derrame cuentan como verdad. */
+const THICK_AIRLESS_MM = 15;
+const THICK_FLUID_MM = 4;
 const mid = (v: number[]): number => [...v].sort((a, b) => a - b)[v.length >> 1];
 
 async function run({ dir, src, patient, gain }: Job): Promise<Row[]> {
   const load = async <T>(file: string): Promise<T> => (await import(pathToFileURL(resolve(src, file)).href)) as T;
   const { detectBLines, clipBLines } = await load<typeof BLines>('measure/bLines.ts');
-  const { detectSolid, clipSolid, LUNG_SOLID } = await load<typeof LungSolid>('measure/lungSolid.ts');
+  const { detectSolid, clipSolid } = await load<typeof LungSolid>('measure/lungSolid.ts');
   const { observe } = await load<typeof HeartFailure>('app/heartFailure.ts');
   const { polarFrame } = await load<typeof Clip>('app/bLineClip.ts');
   const { siteReadable, siteScore } = await load<typeof Protocols>('lus/protocols.ts');
-  const P = LUNG_SOLID.params;
   const fd = openSync(`${dir}/paciente-${patient}.bin`, 'r');
   const out: Row[] = [];
   for (const line of readFileSync(`${dir}/paciente-${patient}.jsonl`, 'utf8').trim().split('\n')) {
@@ -108,12 +111,7 @@ async function run({ dir, src, patient, gain }: Job): Promise<Row[]> {
       return polarFrame({ lines, samples, data }, bmode, { fMHz: c.fMHz, apexMm: c.apexMm, lineStepRad: c.stepRad, tiltRad: 0 });
     });
     const solids = frames.map((f) => detectSolid(f));
-    const lined = frames.map((f, i) =>
-      detectBLines(
-        f,
-        solids[i].lines.map((k) => k === 'tissue' || k === 'fluid'),
-      ),
-    );
+    const lined = frames.map((f, i) => detectBLines(f, solids[i].surfaceMm));
     const clip = clipBLines(lined);
     const solid = clipSolid(solids);
     const o = observe({ clip, solid });
@@ -138,9 +136,9 @@ async function run({ dir, src, patient, gain }: Job): Promise<Row[]> {
       tissueMm: solid.tissueMm,
       fluidMm: solid.fluidMm,
       lungMm: mid(width((t) => t === (Tissue.Lung as number))),
-      airlessMm: mid(width((t, thick) => t === (Tissue.AirlessLung as number) && thick >= P.tissueMm.value)),
+      airlessMm: mid(width((t, thick) => t === (Tissue.AirlessLung as number) && thick >= THICK_AIRLESS_MM)),
       airlessMaxMm: Math.max(...width((t, thick) => t === (Tissue.AirlessLung as number) && thick >= SOME_AIRLESS_MM)),
-      wetMm: mid(width((t, thick) => t === (Tissue.PleuralFluid as number) && thick >= P.fluidMm.value)),
+      wetMm: mid(width((t, thick) => t === (Tissue.PleuralFluid as number) && thick >= THICK_FLUID_MM)),
       wetMaxMm: Math.max(...width((t) => t === (Tissue.PleuralFluid as number))),
     });
   }

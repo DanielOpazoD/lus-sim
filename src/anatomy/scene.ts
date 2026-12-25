@@ -1025,8 +1025,8 @@ export class AnatomyScene {
     // lus-sim (decisión 43): el estómago, tras el bazo (que lo recorta): la pared gástrica (el tejido del «resto», el intestino de
     // VExUS) a `wallMm` de su borde (el suyo, el del diafragma o el de la pared) y, dentro, la luz: gas sobre su nivel (supino) y,
     // debajo, pared plegada (el estómago en ayunas está colapsado)
-    // bajo la inserción del diafragma, la capa del grosor de la ZOA sigue (el transverso): la cara del estómago no da un escalón (obra
-    // «límites»)
+    // bajo la inserción del diafragma, la capa del grosor de la ZOA sigue (el transverso): la cara del estómago no da un escalón
+    // (decisión 68)
     const parietal = Math.min(dDia, inside - zoaMm);
     const dStomach = stomachNear ? Math.max(stomachSdf(m, u, parietal, skin, this.stomach), -parietal) : 1e3;
     if (dStomach < 0) {

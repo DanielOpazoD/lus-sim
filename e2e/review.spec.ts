@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { patience } from './support/software';
 
 interface ReviewExport {
   synthetic: boolean;
@@ -64,7 +65,7 @@ async function mark(page: Page, touch: boolean): Promise<number> {
 }
 
 test('revisión B: medida, historial y exportación local coherentes sin cambiar la adquisición', async ({ page }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const reviewRequests: string[] = [];
   page.on('request', (request) => {
     if (/\/frozenReview-.*\.js/.test(request.url())) reviewRequests.push(request.url());
@@ -142,7 +143,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
 });
 
 test('«Distancia» desde la imagen en vivo, con el cine en marcha y arrastrando un extremo', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   // en vivo, congela y empieza a medir
   await mark(page, false);
@@ -183,7 +184,7 @@ test('«Distancia» desde la imagen en vivo, con el cine en marcha y arrastrando
 });
 
 test('revisión táctil y teclado: geometría estable al rotar y sin mediciones sobre otro cuadro', async ({ browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const context = await browser.newContext({
     baseURL: info.project.use.baseURL,
     viewport: { width: 390, height: 844 },

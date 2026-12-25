@@ -7,6 +7,10 @@ observación que la motivó y sigue la plantilla de `CONTRIBUTING.md`. Referenci
 `docs/GUIDE.md`; «base» = `docs/KNOWLEDGE.md`. `docs/DECISIONS_INDEX.md` se genera con
 `npm run docs:index`.
 
+El código que vino de VExUS y de EchoTwin cita también, en sus comentarios, las decisiones de esos proyectos, que tienen su
+propia numeración. Si el tema de una cita no casa con la entrada de aquí, es de allí: `docs/PROVENANCE.md` dice qué
+archivos son portados.
+
 ## 1. Proyecto paralelo, nacido para unirse a EchoTwin y VExUS
 
 **Fecha.** 2026-09-26.
@@ -14,8 +18,8 @@ observación que la motivó y sigue la plantilla de `CONTRIBUTING.md`. Referenci
 **Contexto.** Daniel pidió (26-09-2026) un simulador de ecografía pulmonar con los mismos principios de
 alta fidelidad anatómica, ecográfica, clínica y física que EchoTwin y VExUS, desarrollado en paralelo y
 teniendo presente que probablemente los tres se unirán. Los dos simuladores existentes están en
-desarrollo activo en otras sesiones: vexus-sim integra trenes de PR apilados y EchoTwin trabaja en la
-rama `feat/borde-pulmonar`.
+desarrollo activo en otras sesiones: vexus-sim integra trenes de PR apilados y EchoTwin trabaja en el
+borde del pulmón.
 
 **Opciones.** (a) Segunda aplicación dentro de vexus-sim: comparte el motor sin copiarlo, pero choca con
 el desarrollo en curso y mezcla dos historiales de decisiones. (b) Monorepo ya (motor + VExUS + LUS):
@@ -736,7 +740,11 @@ sobre la distancia costilla–pleura de la imagen y la cara interna de la pared,
 inexacto para descartar (b), comentarios y una entrada del CHANGELOG desfasados, y la detección del orden 4 del PLAPS, que
 fallaba con GPU real; todo está corregido o anotado arriba.
 
-## 16. Paso C1: la parrilla costal del adulto promedio (12 costillas y 11 espacios intercostales por hemitórax)
+## 16. Paso C1: la parrilla costal del adulto promedio (12 costillas y 11 espacios intercostales por hemitórax) [Estado: sustituida en parte por 71]
+
+**Sustituida en parte por la 71 (2026-12-25).** Han cambiado las alturas de las costillas de delante, el grosor de los cartílagos, las puntas de
+la 11.ª y la 12.ª y su unión con la columna. El primer espacio mide 21,5 mm en la medioclavicular, y no 36. Sigue vigente la parrilla: 12 costillas
+y 11 espacios por lado.
 
 **Fecha.** 2026-09-26.
 
@@ -1084,7 +1092,10 @@ altura en cada línea, no pasa del descenso del borde y se apaga arriba), `organ
 sus constantes) y `pleura.test.ts`. Revisión adversarial de contexto limpio (de la primera versión, con la excursión de la
 base): ver la PR.
 
-## 20. La costilla apaga la pleura: lente de fase, lóbulos laterales por su apertura y el preajuste sin saturar (F-T08)
+## 20. La costilla apaga la pleura: lente de fase, lóbulos laterales por su apertura y el preajuste sin saturar (F-T08) [Estado: sustituida en parte por 67]
+
+**Sustituida en parte por la 67 (2026-12-25).** La pleura ya no se protege bajando la ganancia, sino comprimiendo los brillos: el preajuste está
+en −10 dB. Siguen vigentes la costilla como lente, los lóbulos laterales y la transmisión del hueso.
 
 **Fecha.** 2026-09-27.
 
@@ -1664,7 +1675,10 @@ Las E2E comprueban seis posiciones de cámara distintas sin alterar el modo B co
 reconstruir mallas, el acceso dorsal con el control visible, la conservación de la pose al sentar,
 el límite de la cama al volver a supino y el bloqueo de postura al congelar.
 
-## 24. Calibración acotada del contraste del pulmón normal convexo (C3b-A)
+## 24. Calibración acotada del contraste del pulmón normal convexo (C3b-A) [Estado: sustituida en parte por 67]
+
+**Sustituida en parte por la 67 (2026-12-25).** La curva de grises, la ganancia y R_t son otras. Siguen vigentes K, el protocolo y la partición
+por sujetos.
 
 **Fecha.** 2026-09-28.
 
@@ -2370,7 +2384,10 @@ plazo de 240 s agotado) y 1 de 6 después (el arranque: ver «El arranque bloque
 entre la pérdida y su evento): la cubre la exigencia del registro de errores, que no trajo «FBO incompleto» en ninguna de las
 14 ejecuciones de la prueba con el cambio (9 en el CI: 8 repetidas y la del CI completo; 5 en local: 3 con un trabajador y 2 con cuatro).
 
-## 31. La medida en dB: el detector de líneas A sin la tendencia y el mapa de grises desde el moteado
+## 31. La medida en dB: el detector de líneas A sin la tendencia y el mapa de grises desde el moteado [Estado: sustituida en parte por 67]
+
+**Sustituida en parte por la 67 (2026-12-25).** El mapa del simulador ya no es el de curva 3,5 sin codo; el banco invierte el nuevo. Sigue vigente
+cómo se mide.
 
 **Fecha.** 2026-10-02.
 
@@ -2766,7 +2783,7 @@ modelarla.
 
 **Decisión.** Se probó (a) y se rechaza: no acerca las métricas al banco.
 
-- **Lo que se probó** (rama de registro `feat/reverberacion-difusa`, dd3acff, sin integrar): `pleuraDiffuse.ts`, gemelo
+- **Lo que se probó** (un parche que no se integró): `pleuraDiffuse.ts`, gemelo
   TS y GLSL en las dos ramas de la pasada B. La potencia difusa de cada reflexión es R²(1 − χ²); su lóbulo, por eje y en
   seno, θ_d = √(2g/(1 − e^{−g}))/(k0·l) con g = −ln χ² (la varianza media de la serie de Beckmann; tiende a 2·s_f en
   óptica geométrica); el haz difuso que sube h mm sobre la pleura se ensancha a σ² + (θ_d·h)² por eje, y frente a la ida
@@ -2795,15 +2812,18 @@ modelarla.
   porcina de Ostras 2023, la superficie histológica y el reflector plano dan niveles medios comparables bajo la pleura
   (fig. 3E; [@ostras-histopatologia-2023]).
 
-**Consecuencias.** La serie sigue solo coherente. El parche queda en la rama `feat/reverberacion-difusa` (dd3acff) por si
-otra hipótesis lo necesita; pasa `npm run check` con las pruebas que fijan el GLSL actualizadas. Lo que falta en la
+**Consecuencias.** La serie sigue solo coherente. El parche no se integró; pasa `npm run check` con las pruebas que fijan el GLSL
+actualizadas. Lo que falta en la
 neblina hay que buscarlo en otro mecanismo (decisión 35).
 
 **Verificación.** La tabla de arriba: `e2e/calibracion.spec.ts` con la GPU real en main (85211e4) y en la rama, con l =
 0,2 mm y con l = 5 mm. La revisión bibliográfica (Thorsos, Soldati, Ostras, Beckmann por Nayar 1989 y Olson 2021) se
 leyó en texto completo salvo Thorsos (resumen).
 
-## 35. La reflexión de la cara de la sonda, R_t = 0,1: el ajuste conjunto de la pleura con la partición de la decisión 24
+## 35. La reflexión de la cara de la sonda, R_t = 0,1: el ajuste conjunto de la pleura con la partición de la decisión 24 [Estado: sustituida en parte por 67 y 73]
+
+**Sustituida en parte por la 67 y la 73 (2026-12-25).** R_t ya no es 0,1: su valor está en la 73, y la neblina se trata como un espejo de la
+pared. Sigue vigente cómo se eligió.
 
 **Fecha.** 2026-10-02.
 
@@ -3078,7 +3098,10 @@ los dos bordes tapados desde 8 mm (sin el arco, el ápice a 7 px y los bordes a 
 invariancia afín con fast-check (200 corridas por propiedad), la e2e de fidelidad y de calibración con la GPU real. `npm run check` y el CI de la PR (la e2e con
 SwiftShader: con la máquina a carga media 50–150, en local solo se corrió con la GPU real).
 
-## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34)
+## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34) [Estado: sustituida en parte por 68 y 73]
+
+**Sustituida en parte por la 68 y la 73 (2026-12-25).** La cúpula es un elipsoide, el diafragma se ve por las costillas y el hígado tiene vasos.
+Siguen vigentes el sitio de los órganos, la cortina y el espejo.
 
 **Fecha.** 2026-10-03.
 
@@ -3371,7 +3394,7 @@ línea pleural y las líneas A: es el dilema que queda para la próxima hipótes
 - **El lóbulo de la pleura en cada ida y vuelta: probado y aplazado.** La cara de la sonda es lisa y su normal es la línea.
   Por eso cada ida y vuelta pleura–cara solo vuelve por la línea con el lóbulo de Kirchhoff de la pleura, Λ(θ)/Λ(0), el mismo
   que ya paga la línea pleural (decisión 57 de VExUS). Hoy la réplica k lo paga una vez, no k veces, y la meta F-T04 no se
-  cumple. Se probó en la rama `feat/lobulo-pleura` (1f49b3d: TS y GLSL, F-T04 como prueba con su mutación). Lo que dio:
+  cumple. Se probó en un parche que no se integró (TS y GLSL, F-T04 como prueba con su mutación). Lo que dio:
   - **No sirve para el dilema.** En los puntos de partida del simulador la pleura queda casi normal a cada línea bajo la sonda
     comprimida: cos θ mediano 0,9997 / 0,9974–0,9984 / 0,9978, es decir, −0,05 / −0,3 a −0,45 / −0,4 dB por ida y vuelta.
     En el banco de fidelidad M cambia ≤ 0,02. Lejos de los ≥ 10 dB por orden que pide el dilema.
@@ -3408,7 +3431,7 @@ la pared (un espejo casi sin pérdida) y líneas A que caen ≥ 30 dB por orden.
 - La cota: la tabla de caras de `anatomy/interfaces.ts`.
 - La imagen sin cambios: la calibración de C3b-A en main y en la rama, a ±0,001 en M y r₂.
 - El coste: `frameCostMs` en los tres puntos.
-- El lóbulo: la calibración y `e2e/fidelidad.spec.ts` con la GPU real en la rama `feat/lobulo-pleura` y en main (con
+- El lóbulo: la calibración y `e2e/fidelidad.spec.ts` con la GPU real en ese parche y en main (con
   repeticiones en el BLUE inferior).
 - Soldati 2020 se leyó en texto completo (§1–3 y fig. 1).
 - Sin revisión adversarial de contexto limpio: el agente que la llevaba se detuvo por el límite de uso; la revisó el
@@ -3804,8 +3827,8 @@ Las tres cosas que la decidirían:
 - la curvatura de la pleura bajo la sonda apretada;
 - el modo de adquisición de los clips.
 
-Mecanismos por medir cuando se sepan: la armónica a lo largo de la serie, la desviación del frente en cada ida y vuelta (la
-rama `feat/lobulo-pleura`, ≤ 0,5 dB en los puntos de partida) y el desenfoque entre los dos espejos curvos.
+Mecanismos por medir cuando se sepan: la armónica a lo largo de la serie, la desviación del frente en cada ida y vuelta (la que se probó en la
+decisión 38, ≤ 0,5 dB en los puntos de partida) y el desenfoque entre los dos espejos curvos.
 
 **Verificación.**
 
@@ -3816,7 +3839,10 @@ rama `feat/lobulo-pleura`, ≤ 0,5 dB en los puntos de partida) y el desenfoque 
   2008, con su ficha de las referencias.
 - Revisión adversarial de contexto limpio (resumen en la PR).
 
-## 42. Los puntos BLUE con la regla de las manos, en los dos hemitórax, y las vistas de medida separadas de los puntos clínicos
+## 42. Los puntos BLUE con la regla de las manos, en los dos hemitórax, y las vistas de medida separadas de los puntos clínicos [Estado: sustituida en parte por 71]
+
+**Sustituida en parte por la 71 (2026-12-25).** La regla de las manos no cambia, pero la sonda se apoya en el espacio vecino si el punto cae sobre
+una costilla, y las vistas de medida se movieron con la parrilla.
 
 **Fecha.** 2026-10-03.
 
@@ -3946,7 +3972,10 @@ en la vista de medida. `tools/anatomy/ansurSubgroup.ts` rehace las cifras de ANS
 SwiftShader (el borde de la sombra, F-T08 en el BLUE inferior clínico, la cáscara). `npm run check`, la e2e con SwiftShader y el
 CI de la PR. Revisión adversarial de contexto limpio (I1–I4 y M1–M5, resueltos; resumen en la PR).
 
-## 43. El estómago, los riñones y el bazo normal: las bases de la cobertura, y el costo de las caras de los órganos
+## 43. El estómago, los riñones y el bazo normal: las bases de la cobertura, y el costo de las caras de los órganos [Estado: sustituida en parte por 68]
+
+**Sustituida en parte por la 68 (2026-12-25).** El estómago ya no lleva líquido bajo su gas, y la cara del gas refleja. Siguen vigentes su sitio, los
+riñones y el bazo.
 
 **Fecha.** 2026-10-03.
 
@@ -4181,7 +4210,9 @@ arriba), la grasa retroperitoneal sin tope, filas de procedencia que no decían 
 no contaba la cápsula (corregidos); menores: el grueso del estómago de otro hábito, umbrales flojos, una prueba citada que no existía,
 la profundidad del riñón en el obeso y el lóbulo izquierdo detrás del estómago (documentados o corregidos). Aplicado.
 
-## 44. La ladera de la cúpula pleural sin esquina y con pendiente acotada; el recorrido de la 2.ª costilla queda para una decisión aparte
+## 44. La ladera de la cúpula pleural sin esquina y con pendiente acotada; el recorrido de la 2.ª costilla queda para una decisión aparte [Estado: sustituida en parte por 71]
+
+**Sustituida en parte por la 71 (2026-12-25).** El recorrido de la 2.ª costilla, que aquí quedó pendiente, está resuelto.
 
 **Fecha.** 2026-10-03.
 
@@ -4814,7 +4845,11 @@ la piel es la del tronco cilíndrico (`thorax-cylindrical-cage`), sin la depresi
   cuello con el tope del plexo y fuera del tercio lateral; pruebas que fallan sin el cambio (la sonda apoyada en la fosa, la
   arteria estrecha del hábito delgado) y el salto del aire y del pulmón solo junto a los subclavios en `hilumVessels.test.ts`.
 
-## 51. Las líneas B emergen de las trampas subpleurales que abre el agua, y un detector las cuenta sobre la señal
+## 51. Las líneas B emergen de las trampas subpleurales que abre el agua, y un detector las cuenta sobre la señal [Estado: sustituida en parte por 61, 70 y 72]
+
+**Sustituida en parte por la 61, la 70 y la 72 (2026-12-25).** Cambian el reparto de la reverberación, el nivel con que nacen las trampas, su caída
+y los márgenes del contador; los valores vigentes están en `docs/APPROXIMATIONS.md`. Sigue vigente la idea: las líneas salen del agua del
+paciente, y el contador las cuenta sobre la señal.
 
 **Fecha.** 2026-10-04.
 
@@ -5467,7 +5502,10 @@ dedos y lector de pantalla en un teléfono real; Safari y Firefox; los colores f
   y las bandas («moderada», «grave»), y se dice por qué; las del síndrome intersticial, que no son de una causa, se quedan. Los cortes no
   cambian.
 
-## 60. Un cuerpo realista en el tórax 3D y una navegación de tocar, arrastrar y girar
+## 60. Un cuerpo realista en el tórax 3D y una navegación de tocar, arrastrar y girar [Estado: sustituida en parte por 71]
+
+**Sustituida en parte por la 71 (2026-12-25).** El cuerpo se rehízo con la parrilla nueva: su tamaño, sus triángulos y la distancia a las costillas
+del modelo están en la 71. La cobertura es ahora de 134 de 136 celdas.
 
 **Fecha.** 2026-12-24.
 
@@ -5545,7 +5583,10 @@ de clips con líneas B en el banco.
 `bLinesTwin.test.ts`: las metas de recuento y de cobertura de la decisión 51 sobre la imagen del gemelo. `e2e/lineasB.spec.ts`: lo mismo
 en la GPU.
 
-## 62. La consolidación, el derrame y la fibrosis como estado físico del paciente
+## 62. La consolidación, el derrame y la fibrosis como estado físico del paciente [Estado: sustituida en parte por 70 y 74]
+
+**Sustituida en parte por la 70 y la 74 (2026-12-25).** El borde en jirones, el broncograma y las zonas respetadas de la fibrosis son los de la 70. La
+pasada B ya no está en su límite: se partió en tres.
 
 **Fecha.** 2026-12-24.
 
@@ -5685,26 +5726,52 @@ esternón izquierdo, el pulmón que se adelgaza sobre el corazón daba un derram
 pedir más ancho al derrame o verlo en todos los cuadros, que perdía derrames verdaderos; y bajar el corte del eco para recuperar un clip de la
 grabación de comprobación, que dejaría de comprobar nada.
 
-El banco está ahora en el repositorio (`e2e/bancoDetector.spec.ts` y `tools/detector/table.ts`) y esta tabla sustituye a la anterior, que solo tenía
-la sonda recta o poco girada. GPU real (Apple M4), 0 dB; con −10 y +10 dB cambian como mucho 3 clips por fila.
+El banco está ahora en el repositorio (`e2e/bancoDetector.spec.ts` y `tools/detector/table.ts`).
 
-| Qué                                 | Sentado     | Sentado, otra rejilla | Acostado    |
-| ----------------------------------- | ----------- | --------------------- | ----------- |
-| Consolidación verdadera             | 159 de 168  | 160 de 167            | 164 de 173  |
-| Derrame verdadero                   | 138 de 187  | 132 de 188            | 87 de 144   |
-| Consolidación falsa                 | 1 de 3952   | 0 de 4103             | 0 de 4125   |
-| Derrame falso                       | 0 de 3945   | 0 de 4095             | 0 de 4140   |
-| Grado 0 sin 10 mm de pleura legible | 0 de 4204   | 0 de 4348             | 0 de 4396   |
-| Pleura irregular sin fibrosis       | 23 de 3160  | 7 de 3220             | 12 de 3256  |
-| Grado 0 en una zona enferma         | 79 de 1376  | 67 de 1456            | 107 de 1472 |
-| Clips sin leer                      | 206 de 4204 | 390 de 4348           | 147 de 4396 |
+**Enmienda (2026-12-25): una sola calibración para la imagen de las decisiones 72 y 73.** Los umbrales se habían ajustado dos veces por separado, una
+con la imagen de antes y otra con la nueva, y nadie había medido la mezcla: leía el 86–88 % de las consolidaciones, daba 20 falsas, y detrás de un
+derrame las líneas B se veían y no se contaban.
 
-Los umbrales se eligieron con la primera columna. La consolidación falsa que queda es del paciente 2, con un derrame grande delante. Son cuadros del
-simulador, no de pacientes.
+- **El broncograma**, más tenue, se dibuja con 11 dB sobre el tejido y cuenta por su pico: 15 dB, y 22 desde 24 mm, donde está el seno del riñón.
+  El eco ha de estar en un tramo que ya de por sí sea tejido. No cuentan una línea ancha y lisa sin pulmón detrás (una cápsula), la línea A de una
+  pleura oblicua ni un eco tenue que deja oscuro detrás (una fascia).
+- **El derrame** se busca también por encima de la línea seguida, que tras una lámina fina es la superficie del pulmón, y desde 3 mm de negro si
+  detrás se ve algo. Una lámina de menos de 4–5 mm sigue sin informarse.
+- **Las líneas B que salen del pulmón de detrás del líquido se cuentan**, desde esa superficie (`surfaceMm`). Donde hay tejido, o líquido sobre un
+  órgano, no se buscan. Los 330 clips con derrame que tienen grado traen líneas B, 5,7 de media. `coveredShare` se queda para cuando asoma muy poco
+  pulmón: sin ella quedan 7 ceros en 385 clips con derrame, y con ella, 1.
+- **La pleura irregular** pide ver la parietal encima del hundimiento: sin ella era la pleura que asoma junto a la sombra de una costilla.
+- Una línea B aislada que no llega al margen cuenta si destaca 12 dB de lo que tiene a los lados.
+
+Esta tabla sustituye a las anteriores. GPU real (Apple M4), 0 dB; con −10 y +10 dB cambian como mucho 3 clips por fila. Entre paréntesis, la mezcla
+sin recalibrar:
+
+| Qué                                 | Sentado           | Sentado, otra rejilla | Acostado          |
+| ----------------------------------- | ----------------- | --------------------- | ----------------- |
+| Consolidación verdadera             | 152 de 167 (144)  | 148 de 165 (142)      | 153 de 168 (147)  |
+| Derrame verdadero                   | 146 de 188 (123)  | 154 de 180 (131)      | 85 de 138 (72)    |
+| Consolidación falsa                 | 0 de 4150 (1)     | 0 de 4112 (17)        | 0 de 4126 (2)     |
+| Derrame falso                       | 0 de 4138         | 0 de 4100             | 0 de 4149         |
+| Grado 0 sin 10 mm de pleura legible | 0 de 4396         | 0 de 4348             | 0 de 4396         |
+| Grado 0 sobre una consolidación     | 1 de 167          | 1 de 165              | 1 de 168          |
+| Pleura irregular sin fibrosis       | 13 de 3256        | 19 de 3220            | 16 de 3256        |
+| Pleura irregular en la fibrosis     | 288 de 808 (320)  | 265 de 800 (321)      | 393 de 808 (432)  |
+| Grado 0 en una zona enferma         | 135 de 1472 (170) | 90 de 1456 (130)      | 118 de 1472 (140) |
+| Alguna línea B en el sano           | 0 de 1144         | 0 de 1114             | 0 de 1211         |
+| Clips sin leer                      | 327 de 4396       | 382 de 4348           | 174 de 4396       |
+
+La consolidación queda de 4 a 6 puntos por debajo de la que se leía con la imagen de antes (95, 96 y 95 %): los bronquios de ahora son más tenues, y
+las que se pierden asoman por un borde del sector o tras una costilla. Casi todas salen como «tejido» o «sin pleura», no como un 0. Los umbrales se
+eligieron con las tres rejillas a la vista y con un segundo banco de otras lesiones y poses: ya no hay una columna ciega. La comprobación con sitios
+nuevos es el banco del peor espacio (66). Ahí salieron cuatro sitios con consolidaciones falsas que estas rejillas no tenían; las causas están
+corregidas y en `lungSolid.test.ts`, y en las tres rondas siguientes no quedó ninguna. En el segundo banco sí quedan 3 cuadros falsos de 1 737,
+uno en cada una de sus condiciones: el corazón junto a un pulmón blanco, detrás de un derrame y bajo el reborde. Son cuadros del simulador, no de
+pacientes.
 
 **Verificación.** `lungSolid.test.ts`, sobre cuadros sintéticos: tejido con aire y sin él, borde quebrado y liso, banda negra con la línea
 parietal y sin ella, el líquido normal de 2 mm, la pleura rota, la ganancia, la sombra de la escápula, la sonda inclinada y el cuadro de
-solo hueso; la pleura en cuesta, la banda que no es del todo negra, el cuadro sin profundidad y el derrame que no deja contar.
+solo hueso; la pleura en cuesta, la banda que no es del todo negra, el cuadro sin profundidad y el derrame que no deja contar; el seno y la cápsula
+del riñón, la lámina fina de líquido, las líneas B de detrás de un derrame, la línea A y los trozos sueltos de tejido.
 `e2e/casos.spec.ts`: los pacientes 3 y 4 por la interfaz, y que inclinar la sonda no inventa una consolidación. `e2e/examen.spec.ts`: en el sano, la
 sonda paralela a las costillas y el borde del esternón; la composición y el rango dinámico; la profundidad corta; y que la consolidación verdadera se
 sigue leyendo con la sonda girada.
@@ -5737,27 +5804,29 @@ su evidencia, y la magnitud de los dos posturales calibrada contra el cambio que
 
 **Consecuencias.** Sustituye en la 52 la ley postural y la τ de bajada, y en la 58, la calibración del paciente 2, sus sumas y el aviso de
 que solo valía sentado. La postura va ahora en el sentido del paciente, pero la suma sigue siendo muy sensible: medio mmHg la mueve de 7
-a 12 líneas, y el pulmón entero cruza de golpe el umbral de las trampas (`hf-partial-calibration`). Las cifras medidas se anotan solo
+a 8 líneas, y el pulmón entero cruza de golpe el umbral de las trampas (`hf-partial-calibration`). Las cifras medidas se anotan solo
 aquí; los demás documentos remiten a estas tablas.
 
-Suma de 8 zonas del paciente 2, un clip en cada centro, medida el 2026-12-25 con la GPU real (Apple M4):
+Suma de 8 zonas del paciente 2, un clip en cada centro, media de 8 a 24 rondas. Vuelta a medir el 2026-12-25 con la imagen de las decisiones 72 y 73 y
+la calibración de la 64, con la GPU real (Apple M4). Con la mezcla sin recalibrar la suma había caído a 11–13; vuelve a su sitio sin tocar ni la
+presión ni las leyes:
 
-| Estado                             | Líneas                                      | Publicado                       |
-| ---------------------------------- | ------------------------------------------- | ------------------------------- |
-| Sentado, con el derrame            | 29–30 (sin él, 30–31)                       | 32, RIC 27–38 (Palazzuoli 2022) |
-| Sentado, con 26 / 27 mmHg          | 22 / 41                                     | —                               |
-| Acostado, a los 5 / 15 / 60 min    | 33–34 / 38 / 41 (× 1,13 / 1,27–1,30 / 1,39) | puntaje + 20 % (Frasure 2015)   |
-| Diurético (PCWP 20), 3 h           | 15–16 (− 46 a − 48 %)                       | − 54 % (Cortellaro 2017)        |
-| Diurético, 6 h / 24 h              | 4–5 / 0                                     | − 76 % a las 24 h               |
-| Derrame derecho a las 3 / 6 / 24 h | 318 / 289 / 165 mL                          | —                               |
+| Estado                             | Líneas                                    | Publicado                       |
+| ---------------------------------- | ----------------------------------------- | ------------------------------- |
+| Sentado, con el derrame            | 30–32 (sin él, 32)                        | 32, RIC 27–38 (Palazzuoli 2022) |
+| Sentado, con 26 / 27 mmHg          | 24 / 39                                   | —                               |
+| Acostado, a los 5 / 15 / 60 min    | 36 / 40–41 / 42–43 (× 1,16 / 1,31 / 1,36) | puntaje + 20 % (Frasure 2015)   |
+| Diurético (PCWP 20), 3 h           | 18 (− 41 %)                               | − 54 % (Cortellaro 2017)        |
+| Diurético, 6 h / 24 h              | 4–5 (− 85 %) / 0                          | − 76 % a las 24 h               |
+| Derrame derecho a las 3 / 6 / 24 h | 318 / 289 / 165 mL                        | —                               |
 
 La presión y el agua frente a las series, sentado y con PAD 8, con el mismo detector:
 
 | Mando                                   | Líneas del modelo | Publicado                                         |
 | --------------------------------------- | ----------------- | ------------------------------------------------- |
-| FE reducida, 8 zonas, PCWP 24 / 26 / 30 | 1 / 21 / 76       | ≈ 1 hasta 24 y ≈ 24 desde 25 mmHg (Imanishi 2023) |
-| FE preservada, 8 zonas, PCWP 22         | ≈ 20              | ≈ 8 entre 19 y 24 mmHg (Imanishi 2023)            |
-| EVLWI 10 / 15 / 20 mL/kg, 28 sitios     | 2 / 212 / 278     | 14 / 25 / 36 (Mayr 2022)                          |
+| FE reducida, 8 zonas, PCWP 24 / 26 / 30 | 1 / 18–21 / 74–76 | ≈ 1 hasta 24 y ≈ 24 desde 25 mmHg (Imanishi 2023) |
+| FE preservada, 8 zonas, PCWP 22         | 15–19             | ≈ 8 entre 19 y 24 mmHg (Imanishi 2023)            |
+| EVLWI 10 / 15 / 20 mL/kg, 28 sitios     | 7 / 206 / 263     | 14 / 25 / 36 (Mayr 2022)                          |
 
 **Verificación.** `heartFailureModel.test.ts`: los tres términos, las zonas anteriores no se secan con las horas acostado, la profundidad
 se mide en la pleura, los vértices se aclaran antes que las bases, y el derrame sigue al mando a saltos de 20 mL y salta a su volumen en
@@ -5790,16 +5859,17 @@ por zona: rompe la guía (§5). (c) Casos que guardan la lesión (62), y el alum
 `docs/APPROXIMATIONS.md` («Pacientes virtuales») y lo que les falta, en `docs/LIMITATIONS.md`; ninguno está validado por revisión clínica
 externa. Lo que cada zona debe dar está en `expected`, en `src/cases/index.ts`.
 
-Examen de 12 zonas por la interfaz, tres veces por paciente, el 2026-12-25 con la GPU real (Apple M4), con un clip en el centro de cada
-zona. Grado / líneas B; C, consolidación; D, derrame; p, pleura irregular en alguna de las tres. Si la imagen cambia hay que repetirlo, y
-esta tabla es el único sitio donde se anota:
+Un clip en el centro de cada zona, 24 rondas por paciente, el 2026-12-25 con la GPU real (Apple M4), la imagen de las decisiones 72 y 73 y la
+calibración de la 64; un examen por la interfaz da lo mismo. Grado (el infrecuente, entre paréntesis) / media de líneas B; C, consolidación; D,
+derrame; p, pleura irregular en más de la mitad de las rondas. En las otras zonas de los pacientes 1, 2 y 3 no salió ninguna. Si la imagen cambia hay
+que repetirlo, y esta tabla es el único sitio donde se anota:
 
-| Paciente | D1    | D2      | D3      | D4      | D5      | D6    | I1        | I2    | I3  | I4    | I5    | I6      |
-| -------- | ----- | ------- | ------- | ------- | ------- | ----- | --------- | ----- | --- | ----- | ----- | ------- |
-| 1        | 0/0   | 0/0     | 0/0     | 0/0     | 0/0     | 0/0   | 0/0       | 0/0   | 0/0 | 0/0   | 0/0   | 0/0     |
-| 2        | 0/2   | 1/5–6   | 0–1/2–3 | 1/6–7 D | 0–1/2–3 | 1/6 D | 0/1–2     | 1/3–5 | 0/1 | 1/5–6 | 0/1   | 1/4–5 D |
-| 3        | 0/0   | 0/0     | 1/3     | 3 C     | 1/3     | 3 C   | 0/0       | 0/0   | 0/0 | 0/0   | 0/0   | 0/0     |
-| 4        | 0/2 p | 1/4–5 p | 1/5     | 2/8–9   | 1/7–9 p | 2/9 p | 0–1/2–3 p | 1/5 p | 1/6 | 2/9   | 2/7 p | 2/7–9 p |
+| Paciente | D1  | D2        | D3    | D4   | D5      | D6      | I1      | I2    | I3  | I4  | I5        | I6        |
+| -------- | --- | --------- | ----- | ---- | ------- | ------- | ------- | ----- | --- | --- | --------- | --------- |
+| 1        | 0/0 | 0/0       | 0/0   | 0/0  | 0/0     | 0/0     | 0/0     | 0/0   | 0/0 | 0/0 | 0/0       | 0/0       |
+| 2        | 0/1 | 1/5       | 0/2   | 1/7  | 1 (0)/4 | 1–2/7 D | 0 (1)/2 | 1/6   | 0/2 | 1/7 | 0/1       | 2 (1)/6 D |
+| 3        | 0/0 | 0/0       | 1/4–5 | 3 C  | 1 (0)/3 | 3 C     | 0/0     | 0/0   | 0/0 | 0/0 | 0/0       | 0/0       |
+| 4        | 0/1 | 1 (0)/3 p | 1/6 p | 2/12 | 2/7 p   | 2/9 p   | 0/1     | 1/6 p | 1/5 | 1/7 | 2 (1)/7–8 | 2 (1)/7 p |
 
 **Enmienda (2026-12-25): lo esperado es el peor espacio de la zona.** `expected` se había fijado con esa tabla, un clip en cada centro, y el
 examen puntúa otra cosa: el peor espacio de la zona. A quien la recorría entera y daba con la neumonía en los espacios bajos de D3 y D5, la
@@ -5810,22 +5880,548 @@ las líneas B que rodean la neumonía. En los espacios bajos de D3 la lesión en
 el clip. En los de D5, casi siempre 3.
 
 Banco del peor espacio, el 2026-12-25 con la misma GPU: 36 sitios por zona (el centro y una rejilla de 5 anchuras por 7 alturas, hasta sus
-bordes), tres clips en cada uno a distinta fase de la respiración, dos rondas. Centro → peor espacio, el del sitio que da más grado en la
+bordes), tres clips en cada uno a distinta fase de la respiración, tres rondas. Centro → peor espacio, el del sitio que da más grado en la
 mayoría de sus clips. Es el único sitio donde se anota, y se repite, si cambian la imagen, el detector o las lesiones, con
 `npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts`:
 
-| Paciente | D1    | D2    | D3      | D4    | D5      | D6    | I1      | I2    | I3    | I4    | I5    | I6    |
-| -------- | ----- | ----- | ------- | ----- | ------- | ----- | ------- | ----- | ----- | ----- | ----- | ----- |
-| 1        | 0 → 0 | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
-| 2        | 0 → 1 | 1 → 1 | 0–1 → 1 | 1 → 2 | 0–1 → 1 | 1 → 2 | 0–1 → 1 | 1 → 1 | 0 → 1 | 1 → 1 | 0 → 1 | 1 → 2 |
-| 3        | 0 → 1 | 0 → 1 | 1 → 3   | 3 → 3 | 1 → 3   | 3 → 3 | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
-| 4        | 0 → 1 | 1 → 2 | 1 → 2   | 2 → 2 | 1 → 2   | 2 → 2 | 0 → 1   | 1 → 2 | 1 → 2 | 2 → 2 | 2 → 2 | 2 → 2 |
+| Paciente | D1    | D2      | D3    | D4      | D5      | D6      | I1      | I2    | I3    | I4    | I5      | I6      |
+| -------- | ----- | ------- | ----- | ------- | ------- | ------- | ------- | ----- | ----- | ----- | ------- | ------- |
+| 1        | 0 → 0 | 0 → 0   | 0 → 0 | 0 → 0   | 0 → 0   | 0 → 0   | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0   | 0 → 0   |
+| 2        | 0 → 1 | 1 → 1   | 0 → 1 | 1 → 2   | 0–1 → 1 | 1–2 → 1 | 0–1 → 1 | 1 → 1 | 0 → 1 | 1 → 1 | 0 → 1   | 1–2 → 2 |
+| 3        | 0 → 1 | 0 → 1   | 1 → 3 | 3 → 3   | 0–1 → 3 | 3 → 3   | 0 → 0   | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0   | 0 → 0   |
+| 4        | 0 → 1 | 0–1 → 2 | 1 → 2 | 1–2 → 2 | 1–2 → 2 | 2 → 2   | 0 → 1   | 1 → 1 | 1 → 2 | 1 → 2 | 1–2 → 2 | 1–2 → 2 |
 
-Los cuatro pacientes caen en lo esperado en las dos rondas y ningún clip suelto se sale. Quedan sin leer unos 50 clips de 1296 en los pacientes 1 y 3, 60
-en el 4 y 110 en el 2: la escápula y el derrame.
+Los cuatro pacientes caen en lo esperado en las tres rondas, sin ninguna consolidación ni derrame donde no los hay. Un clip suelto de 15 552 pasa de lo
+esperado: un grado 2 en el espacio más bajo de I5 del paciente 2, pegado a I6. Quedan sin leer 51–56 clips de 1296 en el paciente 1, 110 en el 2, 65–70 en
+el 3 y 58–65 en el 4: la escápula y el derrame. La pleura irregular sale en 499–516 clips del paciente 4 y en 2–7 de cada uno de los otros tres: eso, y no
+el número de líneas B, lo separa del edema. Un sitio cuenta si se lee en la mayoría de sus clips. Con la imagen nueva, el centro de I6 del paciente 2
+pasa de 1 a 1–2, y los de D3 e I3 del 4 pueden quedarse en 0: `expected` lo recoge en `center`, sin ampliar ningún grado de zona.
 
 **Verificación.** `cases.test.ts`: los textos del alumno no nombran el diagnóstico ni lo que va a encontrar, cada zona tiene su hallazgo
 esperado, cada opción incorrecta tiene su porqué y los pacientes 3 y 4 traen la lesión, no el hallazgo; qué basta y qué no para afirmar cada
 diagnóstico. `e2e/casos.spec.ts`: la base derecha del paciente 3 es pulmón sin aire y lo demás, normal; acertar con solo D1 no se da por
 visto; en el centro de D3 y D5 se ve menos, y en el último espacio de D5, la lesión; el 4 da líneas B en las dos bases y pleura irregular en los dos
 lados, sin consolidación.
+
+## 67. El mapa de grises comprime los brillos en lugar de recortarlos, y la neblina es un espejo de la pared
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** El mapa recortaba en blanco todo lo que pasara de su techo. La única ganancia que no quemaba la línea pleural, −20 dB, dejaba en
+negro casi todo lo que hay bajo el pulmón sano, y el hígado y el bazo, casi negros. La revisión clínica del prototipo rechazó una primera
+propuesta (curva 2, codo 0,4 y ganancia de 0 dB) por demasiada ganancia, y dio por buena la segunda, con curva 4 y −10 dB.
+
+**El nivel aprobado** es el de esa segunda propuesta: la pleura es lo más brillante, la línea A de orden 2 queda en un gris de 82–84 y el fondo,
+casi negro. Nada de lo que viene después (68 a 74) puede aclarar la imagen por encima de él.
+
+**Opciones.** (a) Subir la ganancia con el recorte duro: quema la pleura. (b) Un codo que comprime los ecos fuertes, con curva suave y 0 dB: es
+lo que se rechazó. (c) El mismo codo, con más curva y menos ganancia.
+
+**Decisión.** (c).
+
+- `src/ultrasound/greyMap.ts`: curva 4 y codo en 0,4, con inversa exacta. Es una sola fuente para la GLSL y TypeScript, y la usan el modo B y el
+  modo M. El rango dinámico sigue en 70 dB.
+- La ganancia de fábrica del preajuste pulmonar pasa de −20 a −10 dB (rango, −15 a −8). El mando no cambia: de −40 a 20.
+- `SLIDING_DB` pasa de −8 a 0 (rango, −12 a 0): la neblina que se ve bajo la pleura hace de espejo de la pared, y un espejo no devuelve más de lo
+  que refleja.
+- La reflexión de la cara de la sonda, `pleuraRt`, baja de 0,1 a 0,05. La lente deja ≈ 0,10 [@itsumi-lente-2009], y el resonador entre dos caras
+  curvas pierde además de 3 a 8,6 dB. Es una estimación, no una medida, y la 73 la retoca.
+- El contador de líneas B mide la señal, sin el techo del blanco (`src/app/bLineClip.ts`).
+- El banco de fidelidad (21, 31) invierte el codo. Sus autopruebas de invariancia lo apagan: con codo, el gris deja de ser afín en la ganancia,
+  y eso es una propiedad del mapa, no un fallo del banco.
+- El detector del sector vuelve a medir, sobre lo encendido, un borde apoyado en menos del 5 % de las filas; sin esto el PLAPS con la mano del
+  operador daba 58 px de error. El del pulso pulmonar pide 6 filas seguidas de arena, y no 3, porque una sola contamina 5.
+
+**Descartado.** Conservar los −8 dB de la neblina y el 0,1 de la sonda con el mapa nuevo: la línea A de orden 2 quedaba en 0,60–0,66 de la pleura, y
+los clips dan 0,17–0,25.
+
+**Medido** (GPU real, Apple M4). Efecto de este cambio solo; los niveles con todo junto están en la 72 y la 73.
+
+| BLUE superior / BLUE inferior / PLAPS        | Antes              | Después            |
+| -------------------------------------------- | ------------------ | ------------------ |
+| Pared (gris)                                 | 30 / 38 / 34       | 53 / 64 / 57       |
+| Neblina, a 1,5 veces la hondura de la pleura | 12 / 11 / 13       | 48 / 47 / 48       |
+| Fondo, a 3,5 veces                           | 0                  | 20 / 23 / 20       |
+| Pico de la pleura                            | 218 / 230 / 229    | 168 / 171 / 170    |
+| Línea A de orden 2                           | 85 / 80 / 87       | 92 / 88 / 90       |
+| r₂: la línea A de orden 2 entre la pleura    | 0,40 / 0,36 / 0,37 | 0,44 / 0,43 / 0,37 |
+
+Órganos, en mediana de gris: hígado 9–28 → 30–55; bazo 17 → 36; riñón 5 → 23; consolidación 29–35 → 51–57; miocardio 23 → 45; líquido, 0 → 0. La
+sombra de la costilla no cambia respecto a la pleura (−68 a −72 dB). El sano sigue en 0 líneas B y el paciente 2, en las mismas.
+
+**Consecuencias.** La curva, el codo y la ganancia se eligieron por el juicio clínico sobre la imagen, no por una medida: ningún fabricante publica
+su mapa (`grey-map-estimated`, `docs/LIMITATIONS.md`). Las entradas anteriores que hablan de «la ganancia de fábrica, −20 dB» (20, 24, 35, 39)
+son historia.
+
+**Pruebas que cambiaron, con su razón.**
+
+- _La sombra de la costilla_ (F-T08) pide un gris de 18 o menos, y no el negro: con −20 dB se cumplía por la ganancia, no por la sombra. Los
+  decibelios respecto a la pleura son los mismos.
+- _El pulmón blanco_ (F-T27), solo con un 45 % de aire, deja de exigirse a cada realización. La meta, con un 35 % o menos, no cambia.
+- _La réplica del pulmón sano_ (`e2e/lesiones.spec.ts`) pide más de 8 dB sobre la neblina, y no 15: la neblina subió 8.
+- `interfaceTwin.test.ts` y `pleuraTwin.test.ts` conservan el mapa anterior, porque sus metas son cocientes de gris fijados con él.
+
+**Verificación.** `greyMap.test.ts` (la inversa, y la misma cuenta en la GPU), `e2e/mapaGrises.spec.ts` y `e2e/imagen.spec.ts`.
+
+## 68. Los límites del pulmón con el hígado y con el bazo se pueden recorrer
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Quien bajaba la sonda por el costado no encontraba lo que se ve en un paciente. El diafragma no se dibujaba. Al inspirar se abría una
+cuña negra entre el pulmón y el órgano. Los bordes del sector salían con franjas claras. El estómago dejaba bajo las costillas izquierdas una
+banda negra que se leía como un derrame. Y el hígado, el bazo y lo que los rodea eran un solo gris, sin vasos.
+
+**Opciones.** (a) Dibujar el diafragma y la cortina encima de la imagen: lo prohíbe la guía (§5). (b) Subir el eco del hígado y del bazo: aclara la
+imagen por encima del nivel aprobado (67). (c) Dar a cada estructura su geometría y su eco, y bajar lo que la rodea.
+
+**Decisión.** (c).
+
+1. **El diafragma se ve.** La rugosidad de su cara sube de 0,21 a 0,45 de pendiente [ESTIMADO por la imagen]. Desde las costillas la cúpula se ve a
+   51–61° de su normal, y con 0,21 el eco caía 30–40 dB. Que se ve a través del hígado y del bazo lo muestran las ventanas del FAST
+   [@lobo-bordehigado-2017] y las que se usan para guiar una punción pleural [@boccatonda-toracocentesis-2024].
+2. **Y es más grueso donde la cúpula se inclina.** El haz tiene grosor: una cara inclinada fuera del plano devuelve el eco repartido en
+   profundidad. `elevationalSpread` ensancha el perfil y conserva la potencia. De frente no cambia nada.
+3. **La cortina no abre cuñas.** La lámina de pulmón del receso contaba dos veces, por su gas y por su peso. Ahora solo la tapa el peso, y lo que
+   hay detrás se clasifica siempre. El borde del pulmón se afina en 2 mm, y no en 4.
+4. **Los bordes del sector se apagan.** La apertura se trunca donde acaba el arreglo o el contacto con la piel (−12 dB en la última línea), y la
+   línea del borde ya no se repite.
+5. **El estómago en ayunas no es un lago.** Bajo su gas hay pared plegada, y no 144 mL de líquido: el líquido libre medido por resonancia es de
+   35 ± 7 mL [@mudie-estomago-2014].
+6. **El hígado tiene vasos.** Tres venas suprahepáticas (8,7 mm en el centro y 4,4 en la periferia [@rossle-suprahepaticas-2016], medidas en
+   cirróticos), con la media y la izquierda en un tronco de 15 mm [@cheng-suprahepaticas-1996], y la porta de 11,2 mm [@bilic-porta-2014], con
+   sus ramas y la pared ecogénica. Son tubos de la tabla de los vasos (`src/anatomy/organs/abdominalTubes.ts`): no cuestan ningún uniform.
+7. **El colon y el estómago tienen gas que se ve.** Los dos ángulos del colon (13 mm de radio [@pritchard-colon-2014]) pasan bajo el hígado y el
+   bazo. La cara del gas refleja, y no se ve desde detrás. Su sombra sucia cae con 15 mm, y no con los 40 de VExUS, que no pagaban la atenuación
+   del camino.
+8. **Contraste.** Baja lo que rodea a los órganos (el resto del abdomen, de 1,0 a 0,5; la grasa retroperitoneal, de 1,4 a 0,8, y a 0,5 en la 73)
+   [ESTIMADO, mirando la imagen]. El hígado y el bazo no suben.
+
+**Descartado.** Dibujar los 35 mL del estómago como una luz en el fondo: en la ventana del bazo era un círculo negro que se leía como un quiste.
+
+**Medido** (paciente de entrada, preajuste pulmonar, 16 cm). D e I, lado; LMC, medioclavicular; LAA, LAM y LAP, axilares; el número, la altura en
+milímetros desde el xifoides.
+
+| Medida                                                       | Antes                 | Después               |
+| ------------------------------------------------------------ | --------------------- | --------------------- |
+| Líneas con el diafragma a la vista, D LAM −75 (de 44)        | 2                     | 41                    |
+| Lo mismo en D LAA −70 / D LAP −75 / D LMC −80 / I LAP −75    | 6 / 2 / 9 / 8         | 56 / 45 / 60 / 48     |
+| Gris del diafragma en esas cinco vistas                      | 26–44                 | 55–78                 |
+| Grosor del diafragma a −6 dB, D LAM                          | 2,3 mm                | 3,0 mm                |
+| Cuadros con saltos de más de 12 dB, en nueve respiraciones   | 173 de 1341           | 7, ninguno en reposo  |
+| Borde del sector, D LMC −80 / LMC +40 / LAM −40              | −4 / −8 / −8 dB       | −24 / −26 / −25 dB    |
+| Gris del hígado / del bazo / de lo que los rodea (por vista) | 45–49 / 47–53 / 43–52 | 44–48 / 45–54 / 24–34 |
+| Gris medio del sector, D LAM −40 / I LAM −60 / I LMC −50     | 16,7 / 17,9 / 21,3    | 13,7 / 11,1 / 7,8     |
+| Pico de la pleura / de la cara del gas                       | 170 / 64              | 170 / 137             |
+
+**Consecuencias.** El trazado de los vasos es de manual y acaban ciegos; el calibre de las suprahepáticas en sanos no se encontró
+(`hilum-vessels-blind-ends`). El colon son dos tubos lisos, siempre con gas (`abdomen-generic-tissue`). El gas del colon se leía como una
+consolidación: lo arregla el detector (72), no la imagen.
+
+**Verificación.** `abdominalTubes.test.ts` (calibres, trazado dentro del hígado y qué lado del gas se ve), `aperture.test.ts` (el arreglo que ve
+cada línea), `interfaceEcho.test.ts`, `stomachKidney.test.ts`, `liverSpleen.test.ts` y `e2e/imagen.spec.ts`.
+
+## 69. La pared no es paralela, la pleura no es igual en todas partes y la arena cambia al deslizarse
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Con el nivel aprobado (67), la imagen normal seguía delatándose. Los planos de la pared corrían paralelos a la sonda. La línea
+pleural salía trazada con regla: su brillo variaba un 1–2 % a lo largo (salvo en D2), y en los clips reales, un 13–40 %. No centelleaba. Y el
+modo M de un pulmón
+sano que se desliza mucho salía en bandas, casi un código de barras.
+
+**Opciones.** (a) Añadir ruido a la imagen ya formada: tapa el problema y no se mueve con el pulmón. (b) Dar a cada capa y a la pleura su propia
+irregularidad, anclada al tejido. En cualquiera de las dos, sin subir el nivel: solo se reparte la energía que ya había.
+
+**Decisión.** (b).
+
+- **Pared** (`src/ultrasound/wallTexture.ts`). Cada plano lleva su ondulación y el músculo, estrías cortas de 10 mm sobre una matriz más floja. La
+  energía media del músculo no cambia (±0,3 dB).
+- **Pleura** (`src/ultrasound/pleuraTexture.ts`). Su rugosidad cambia cada 4 mm y se desliza con el pulmón. Lo que la rugosidad quita al eco de
+  espejo vuelve en parte difuso, con el grano de la arena. El tramo más liso queda 3 dB sobre la media y no más; la media de la línea, a ±1,5 dB
+  de la que tenía. Las líneas A heredan esa variación.
+- **Arena del modo M.** Además de trasladarse, deja de parecerse a sí misma con 0,4 mm de deslizamiento, entre media longitud de onda (dispersión
+  múltiple [@mohanty-dispersion-2017]) y la anchura del haz. Quieta no cambia: la apnea sigue siendo un código de barras.
+- **Ruido del receptor.** Sube de 2,5 a 3,2 diezmilésimas (≈ −70 dB) y se separa del número que decide cuántas réplicas de la pleura se suman.
+- **Contador de líneas B.** Sigue la pleura por continuidad: un eco más de 1,5 mm más hondo que la mediana de sus vecinos no es la pleura.
+
+**Dos metas que chocaban.** Llegar al 13 % de variación en todas las zonas pedía tramos 6 dB más brillantes y otros casi apagados. La línea se
+fragmentaba, que es un signo de enfermedad, y el contador tomaba por pleura un eco más hondo. Manda el parecido: menos variación y una línea
+continua (`pleura-lateral-variation-low`).
+
+**Descartado.** Más ruido del receptor (4 diezmilésimas o más): el fondo a 16 cm dejaba de ser casi negro. Una cola difusa bajo el hueso: la sombra
+es negra y así debe seguir. Repartir la rugosidad sin un suelo: subía la línea 4 dB.
+
+**Medido** (GPU real, 12 zonas a 12 cm; mínimo / mediana / máximo).
+
+| Medida                                                  | En los clips | Antes                 | Después               |
+| ------------------------------------------------------- | ------------ | --------------------- | --------------------- |
+| Parecido entre las capas de la pared, a media hondura   | 0,07–0,30    | 0,315 / 0,397 / 0,577 | 0,177 / 0,242 / 0,410 |
+| Variación del brillo de la línea pleural a lo largo     | 0,13–0,40    | 0,010–0,021           | 0,041–0,132           |
+| Centelleo de la línea entre cuadros                     | 0,02–0,14    | 0,000–0,004           | 0,000–0,057           |
+| Tamaño del grano a lo ancho, bajo la pleura             | 0,16–0,24    | 0,171 / 0,201 / 0,253 | 0,164 / 0,190 / 0,242 |
+| Índice de arena del modo M (0, bandas; 1, arena), en D1 | —            | 0,19–0,42             | 0,63–0,74             |
+
+En gris, la pleura pasa de 165–174 a 157–174 (145 en la segunda zona izquierda), la neblina, de 43–53 a 37–49, y la sombra de la costilla
+sigue en 0. El sano no gana
+ninguna línea B. El mismo cuadro repetido sale igual, muestra a muestra.
+
+**Consecuencias.** Los números de la textura son estimaciones: ninguna fuente mide a qué escala cambia la rugosidad de una pleura sana
+(`pleura-texture-estimated`). En la pausa espiratoria la línea no centellea (`pleura-no-twinkle-at-rest`), y en la peor zona los planos de la pared
+siguen algo paralelos (`wall-planes-still-parallel`).
+
+**Pruebas que cambiaron, con su razón.** La geometría de las líneas A, la calibración y la pérdida del espejo se comprueban con la pleura de
+rugosidad uniforme, que es la que definen; con la rugosa se añadió otra medida (72). En `bLinesTwin.test.ts` el blanco se toma en el punto más
+brillante de la pleura, porque ya no es igual en todas partes.
+
+**Verificación.** `pleura.test.ts` (el reparto de la energía, el tope de 3 dB, la arena que cambia al deslizarse y no en apnea),
+`pleuraTwin.test.ts` (la línea varía sin subir de nivel), `wall.test.ts` (la energía del músculo), `bLineDetector.test.ts` y
+`receiver.test.ts`. Cada una
+falla si se quita lo que guarda.
+
+## 70. La patología: menos brillo, y formas que salen de la anatomía
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Las líneas B eran reglas de luz de brillo constante. El borde profundo de la consolidación era un hilo de cuentas. Dentro de una
+fibrosis había ventanas enteras normales. Y el broncograma eran trozos sueltos de tubo. Además, la revisión clínica del prototipo había pedido menos
+ganancia (67), así que ningún arreglo podía aclarar la imagen.
+
+**Opciones.** (a) Retocar cada signo por separado en la imagen: lo prohíbe la guía (§5). (b) Cambiar de dónde sale cada uno: la caída de la
+reverberación, los focos del borde, el reparto de la fibrosis y el árbol bronquial.
+
+**Decisión.** (b).
+
+1. **Líneas B.** La reverberación cae con una constante de 24 mm (antes 35). Las trampas de aire nacen 6 dB más abajo, y la fase de cada una gira
+   con la deformación del pulmón: titilan al respirar y se quedan fijas en apnea.
+2. **Borde profundo de la consolidación.** Focos más bajos (0,45 de la línea pleural, y no 0,7), más gruesos y con velo entre ellos.
+3. **Fibrosis.** Las zonas respetadas son parches de 13 mm dentro de la misma ventana, con la pleura lisa y el gas normal. El gas que les falta se
+   carga en los tramos retraídos: la media de la región no cambia.
+4. **Broncograma.** Un árbol que crece del hilio a la consolidación y se reparte su volumen [@montesantos-arbolbronquial-2016]. Una rama solo lleva
+   aire si lo lleva su madre, y en las últimas el aire llega hasta un frente que avanza 3 mm al inspirar (5 como mucho). El eco es la cara del
+   aire que mira a la sonda. Se hornea en la CPU, como antes (62).
+
+**Medido** (antes → después de este cambio).
+
+| Medida                                                  | Antes     | Después   |
+| ------------------------------------------------------- | --------- | --------- |
+| Líneas B: gris del fondo entre el de su nacimiento      | 0,92–1,04 | 0,69–0,84 |
+| Edema leve, gris medio bajo la pleura                   | 47,5      | 29,3      |
+| Edema grave, ídem                                       | 73,1      | 50,6      |
+| Consolidación, ídem                                     | 30,1      | 22,2      |
+| Pulmón normal, ídem                                     | 7,8       | 7,8       |
+| Titileo de las líneas B entre cuadros, en el edema leve | 0,032     | 0,093     |
+| Focos del borde sobre su velo (en los clips, 1,3–2,4)   | 1,3–3,3   | 1,6–2,6   |
+| Fibrosis: ventanas del todo normales, en 42 posturas    | 16 %      | 11 %      |
+| Fibrosis: ventanas con tramos sanos y enfermos          | 42 %      | 48 %      |
+| Broncograma: trazos en una ventana de 3 cm              | 7         | 3         |
+| Broncograma: largo entre ancho de los trazos (> 4 mm)   | 3,0       | 4,8       |
+
+**Lo que no se alcanzó.** La meta de largo entre ancho del broncograma era ≈ 6 y se queda en 4,8. Las líneas B de los clips titilan ≈ 0,22, un techo
+porque incluye el ruido del vídeo. El velo tras una consolidación queda a 0,53–0,99 del gris de esta, y en los clips a 1,1–2,1: es a
+propósito, para no pasar del nivel aprobado (`consolidation-veil-low`). Con el gas de la fibrosis en 0,58, la mitad de sus ventanas sigue sin
+líneas B.
+
+**Consecuencias.** Las trampas y la constante de caída quedan en el borde bajo de su rango: más allá, las líneas B dejarían de leerse. El
+broncograma es solo aéreo (`bronchogram-air-only`). El contador se tuvo que volver a ajustar (72).
+
+**Pruebas que cambiaron, con su razón.** Con un 45 % de gas el pulmón ya no es blanco del todo: son de 4 a 7 líneas sueltas; con un 35 %, sigue
+siéndolo. F-T17 y F-T18 esperan el nivel y la caída nuevos. La fibrosis se comprueba en doce sitios, y no en tres.
+
+**Verificación.** `bLines.test.ts`, `bLinesTwin.test.ts`, `lungLesions.test.ts` (el árbol, el frente de aire, los parches y la media de la región) y
+`e2e/lesiones.spec.ts`.
+
+## 71. La parrilla costal, a su altura y con sus cartílagos
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Los espacios del modelo se midieron contra tres hemitórax (el varón de BodyParts3D [@mitsuhashi-bodyparts3d-2009] y los dos lados de
+una TC de TotalSegmentator [@wasserthal-totalsegmentator-2023]) y contra las anchuras publicadas. En la línea medioclavicular la 2.ª, la 3.ª y la 4.ª
+costilla estaban 21, 26 y 22 mm por debajo de las del varón, y el primer espacio medía 36 mm cuando en los tres hemitórax mide 8–13. En la
+paraesternal no se veían costillas: el cartílago era tan fino como el hueso y el haz lo cruzaba sin huella. La 11.ª y la 12.ª llegaban donde no
+existen, y el rótulo decía «12.º espacio». Y entre las costillas y la columna quedaba una franja de pulmón sin hueso.
+
+**Opciones.** (a) Copiar las alturas del varón de BodyParts3D: es una sola persona, y subir más la 2.ª–4.ª exige subir también la clavícula y la
+cúpula pleural. (b) Dejar las alturas y corregir solo los cartílagos: el primer espacio seguiría siendo tres veces el real. (c) Un compromiso, con
+las anchuras publicadas por delante.
+
+**Decisión.** (c).
+
+1. **Alturas de delante.** De la 1.ª a la 7.ª costilla, a 149, 113, 80, 49, 18, −12 y −41 mm del xifoides en la medioclavicular. Los espacios miden
+   21,5, 19,6, 17, 17, 15,7, 15 y 15 mm. Los fijan las anchuras publicadas, la línea de Treves para la 5.ª y la cúpula pleural para la 1.ª. El
+   2.º espacio mide de media 18–21 mm [@sasaki-espaciosic-2019; @kimh-espaciosic-2013; @seong-espaciosic-2020]; el 3.º, 12–14 en dos series
+   [@sasaki-espaciosic-2019; @seong-espaciosic-2020], y en otra solo una de cada cuatro personas baja de 15 [@cook-mamaria-2016].
+2. **Cartílago** de 9 mm de grosor [@hwang-cartilago-2015; @smereczynski-paredtoracica-2017], con 10 mm de transición desde el hueso. En la
+   paraesternal la sonda cruza hueso en los espacios 1.º a 3.º y cartílago desde el 4.º.
+3. **Rótulo.** Si el centro de la sonda está sobre una costilla, dice «sobre la 5.ª costilla» o «sobre el 5.º cartílago»; bajo la última costilla
+   de la línea, no nombra ningún espacio.
+4. **Puntas.** La 12.ª acaba a 101 mm de la línea media (TC de 100 adultos [@tempo-costilla12-2023]); la 11.ª, entre la axilar posterior y la media.
+   Desaparecen el 10.º espacio de la axilar media y el 11.º de la posterior.
+5. **Junto a la columna.** Cada costilla llega a su apófisis transversa, una por nivel, con 14 mm de hueco entre dos
+   [@li-intertransversa-2022].
+6. **Lo que se movió con ellas.** Las vistas de medida, los puntos BLUE (la regla de las manos no cambia, pero la sonda se apoya en el espacio
+   vecino si cae sobre una costilla, como pasaba en dos de los tres), la altura en que se apaga el deslizamiento y la punta del corazón, que sigue
+   en el 5.º espacio y sobre el diafragma.
+7. **El cuerpo 3D** se rehízo con la parrilla nueva (`tools/thorax/build.ts`; cómo, en `docs/PROVENANCE.md`). El generador dejaba una esquirla de 12 cm
+   en el cuello; ya no, y una prueba lo vigila.
+
+**Medido.** El cuerpo 3D, sobre el binario publicado: las costillas 2.ª a 12.ª quedan a 0,64 mm de media de las del modelo (máximo, 2,80) y el
+centro de los espacios 2.º a 11.º, a 0,47 (máximo, 1,59). El binario pesa 745,3 KiB y tiene 188 431 triángulos. Sustituyen a las cifras de la 60. El bazo
+no se mueve.
+
+**Consecuencias.** La 2.ª, la 3.ª y la 4.ª suben 13, 12 y 9 mm y siguen 8, 14,5 y 13,5 por debajo del varón (`anterior-rib-shape`). **No se
+encontró** ninguna anchura publicada del primer espacio ni las alturas de las costillas en la medioclavicular de un adulto: ahí solo hay tres
+hemitórax de dos personas. Sustituye el recorrido de las costillas de la 16 y los puntos BLUE de la 42, y resuelve la 2.ª costilla que la 44 dejó
+pendiente.
+
+**Verificación.** `ribcage.test.ts`; `probeLocation.test.ts`, que baja por las siete líneas de los dos lados contra la parrilla de la imagen;
+`probe.test.ts` (vistas de medida y puntos BLUE); `cardiac.test.ts` (el corazón, en el diafragma); `thoraxBody.test.ts` (el cuerpo 3D, sin piezas
+sueltas), y la equivalencia entre TypeScript y la GPU.
+
+## 72. Todo junto: el nivel no sube y los detectores se vuelven a medir
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** La 68, la 69, la 70 y la 71 cuadraban cada una por separado. Juntas, no. La cortical de la costilla brillaba tanto como la pleura. El
+detector veía consolidaciones bajo el reborde costal, que eran gas del colon. Y el contador perdía líneas B, porque sus trampas nacen ahora 6 dB
+más abajo (70). La 64 ya lo avisaba: si la imagen cambia, hay que repetir el banco.
+
+**Opciones.** (a) Subir el brillo hasta que los detectores vuelvan a acertar: pasa del nivel aprobado (67). (b) Dejar los detectores como estaban y
+anotar lo que pierden. (c) Bajar lo que brilla de más y cambiar las reglas de los detectores por razones de la imagen, no por el resultado.
+
+**Decisión.** (c).
+
+1. **La cortical de la costilla, más rugosa** (0,065 mm y pendiente 0,2; antes, 0,045 y 0,15) [ESTIMADO]. Queda 10 dB bajo la pleura de frente.
+2. **Contador de líneas B** (`src/measure/bLines.ts`).
+   - El margen bajo la pleura (`marginDb`) pasa de 30 a 33 dB, porque las trampas bajaron 6. Está acotado por los dos lados: con 30 la congestión
+     grave deja de leerse como pulmón blanco, y con 36 un pulmón con un 45 % de aire sale blanco.
+   - La pleura se busca a 7 dB del máximo, y no a 10 (`pleuraFindDb`). Sobre un pulmón blanco la línea domina menos, y las fascias de la pared
+     entraban en ese margen.
+3. **Detector de tejido y pleura** (`src/measure/lungSolid.ts`).
+   - _Pleura irregular_: se busca un eco hundido, de 0,8 a 5 mm bajo la línea, y no un tramo apagado. Una pleura sana y rugosa (69) también se apaga
+     a trozos.
+   - _Gas del colon_: un eco compacto con negro detrás no es un broncograma.
+   - _Borde quebrado_: su rugosidad se mide frente a una parábola, para no castigar la curva del riñón ni la del bazo.
+   - _Inclinación_: el aviso de enderezar la sonda sale desde 0,25 rad (14°), y no desde 0,3. En la fibrosis salían consolidaciones falsas por
+     encima de ese ángulo.
+4. **El paciente 4** lleva más gas en la base y por delante (0,47 y 0,56; antes, 0,37 y 0,51): se leía como un edema.
+5. **El paquete.** Las claves bibliográficas de los parámetros no viajan en la aplicación, como ya pasaba con sus notas.
+
+**Cuánto aciertan los detectores** está solo en la tabla de la 64, recalibrada con la imagen final. Lo que da cada paciente, en la 66.
+
+**Medido** (GPU real, Apple M4, preajuste sin tocar). «Antes» es la imagen anterior a la 67. Los niveles por zona, y los de después de la revisión, en
+la 73.
+
+| BLUE superior / BLUE inferior / PLAPS        | Antes              | Aprobado  | Todo junto         |
+| -------------------------------------------- | ------------------ | --------- | ------------------ |
+| Pared (gris)                                 | 30 / 38 / 34       | 50–62     | 48 / 53 / 56       |
+| Neblina, a 1,5 veces la hondura de la pleura | 12 / 11 / 13       | 44–46     | 46 / 43 / 45       |
+| Fondo, a 3,5 veces                           | 0 / 0 / 0          | 18–21     | 17 / 19 / 18       |
+| Pico de la pleura                            | 218 / 230 / 229    | 165–169   | 158 / 159 / 165    |
+| Línea A de orden 2                           | 85 / 80 / 87       | 82–84     | 73 / 72 / 80       |
+| Cortical de la costilla                      | 207 / 206 / 199    | –         | 145 / 146 / 141    |
+| M de la pared                                | 1,41 / 1,28 / 1,37 | 1,23–1,43 | 1,30 / 1,22 / 1,28 |
+| M de la neblina                              | 1,55 / 1,46 / 1,52 | 1,43–1,50 | 1,32 / 1,33 / 1,40 |
+| r₂                                           | 0,40 / 0,36 / 0,37 | 0,35–0,39 | 0,30 / 0,30 / 0,32 |
+
+M y r₂ se definen en la 21. En las 12 zonas a 12 cm, en mediana: pleura 140–170 (antes, 209–243), cortical 135–143 (168–195), grasa 53–78, músculo
+42–57, neblina 39–50, fondo 10–25 y sombra de la costilla 0.
+
+**Consecuencias.** La neblina tiene menos contraste y las líneas A son más tenues que en el nivel aprobado; la 73 las devuelve a su sitio. En la
+segunda zona izquierda, oblicua y junto al corazón, la pleura no destaca sobre la costilla (`pleura-dimmer-than-rib`). El edema suma menos líneas B
+que antes: lo que pierde es brillo, y las tenues ya no se cuentan.
+
+**Pruebas que cambiaron, con su razón.** Solo una pide menos que antes, y en un caso.
+
+- _Líneas A_ (`e2e/imagen.spec.ts`). Con la pleura lisa pide más: los cuatro órdenes a 0,2 mm en todos los grupos. Con la rugosa pide menos, el
+  90 % en los órdenes 1 a 3 y nada en el 4.º: el eco difuso corre el pico hasta 0,21 mm, y medir desde él lo multiplica por el orden. A una pleura
+  real le pasa lo mismo.
+- _Moteado_ (`e2e/imagen.spec.ts`). Se mide en siete vistas altas, donde sobra músculo; la banda exigida no cambia.
+- _Postura_ (`e2e/protocolosIC.spec.ts`). Acostarse da un 16 % más de líneas, menos que el azar de un clip. Ahora se miden 16 sitios en tres
+  fases, y sale en 8 de 8.
+
+**Verificación.** `wall.test.ts` exige la cortical más de 6 dB bajo la pleura; `bLinesTwin.test.ts`, `bLineDetector.test.ts` y `lungSolid.test.ts`, las
+reglas nuevas. El mismo cuadro repetido no cambia ni una muestra en seis escenas. **No se ejecutó** el banco contra clips reales
+(`fidelityReferenceBank.test.ts`), que pide los clips.
+
+## 73. Usarlo como un residente: el diafragma se ve, la arena tiene grano y el gas de canto no brilla
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Con todo junto (72) se usó el simulador como lo usaría un residente: las 12 zonas a 12 y a 16 cm, la bajada al hígado y al bazo, la
+respiración honda, el modo M, las zonas de atrás con el paciente sentado y las lesiones. Se buscaba qué delata que es un simulador, y lo primero que
+se miró fue la ganancia: no era lechosa en ninguna vista.
+
+**Decisión.** Por orden de lo que más se veía.
+
+1. **La cúpula del diafragma** (`src/anatomy/primitives.ts`) es un elipsoide, `√(1 − ρ²)`, y no `√(1 − ρ⁴)`, que tenía una meseta y dejaba el hígado
+   en una caja. A un 20, 40, 60 y 80 % del camino al vértice, una radiografía publicada [@lee-cortina-2017] mide un 28, 56, 78 y 91 % de la altura;
+   antes, el modelo daba 77, 93, 99 y 100, y ahora, 60, 80, 92 y 98.
+2. **El diafragma** brilla 12 dB sobre el hígado [ESTIMADO], y se ve también de canto.
+3. **La cara del gas del estómago contra el diafragma** lleva la orientación de la cúpula. Llevaba la del tórax, y de canto al haz brillaba como si
+   estuviera de frente.
+4. **La arena del modo M** honda cambia más deprisa que la de junto a la pleura (el doble a 30 mm [ESTIMADO]), porque su eco ha hecho un camino más
+   largo. En las zonas laterales toda la columna se aclaraba a la vez, y salían franjas verticales. En apnea no cambia nada.
+5. **La apertura** se muestrea con 13 tomas y no con 9: quita el peine de la penumbra bajo la costilla, sin costo medible.
+6. **La reflexión de la cara de la sonda** (`pleuraRt`) pasa de 0,05 a 0,06, dentro de 0,037–0,071. La rugosidad de la pleura (69) quita eco a
+   la réplica, y con 0,05 la línea A de orden 2 había bajado a 78,7; con 0,06 da 82,5. Se mide con el reloj fijado, en 24 instantes por zona: una sola
+   toma por zona da entre 80 y 86 según el momento de la respiración. Con esa misma medida, la imagen aprobada da 89,4: la de ahora queda por debajo.
+7. **La grasa retroperitoneal** baja a 0,5, como el resto del abdomen: se veía un recuadro con bordes rectos. El umbral de las inclusiones del
+   detector (`focusDb`) sube los mismos 2 dB, de 14 a 16; sin eso, el seno del riñón pasaba por una consolidación.
+8. **El detector del sector** ajusta el arco de la piel alrededor de su propio centro: saltaba 0,09 px en una pila de cada 24.
+
+**Descartado.** Un corrimiento fijo de la arena con la hondura: quieta, bajaba 2 dB y tapaba las líneas A hondas. Tramos de fibrosis de 7 mm en vez de
+11: la pleura no se veía más irregular y el paciente 4 perdía grado.
+
+**Medido** (GPU real, preajuste sin tocar).
+
+|                                       | Aprobado | Antes de la revisión (72) | Ahora  |
+| ------------------------------------- | -------- | ------------------------- | ------ |
+| Gris medio del sector, 45 medidas     | 11,86    | 9,41                      | 9,37   |
+| Píxeles de más de 150                 | 0,12 %   | 0,06 %                    | 0,06 % |
+| Línea A de orden 2, media de 12 zonas | 89,4     | 78,7                      | 82,5   |
+| Neblina, media de 12 zonas            | 47,6     | 43                        | 43,6   |
+| Sombra de la costilla                 | –        | 0                         | 0      |
+
+Las 45 medidas son las 12 zonas a 12 y a 16 cm y tres lesiones en siete sitios. En cuatro de ellas el gris medio pasa del aprobado: D2 a 12 cm (7,2
+frente a 7,0) y a 16 cm (4,96 frente a 4,92), y un derrame en dos sitios (11,1 frente a 9,9 y 10,1 frente a 8,8). Miradas una a una, es que entra más hígado en el campo con la
+parrilla nueva (71), no que nada brille más. El mismo cuadro repetido no cambia ni una muestra en seis escenas.
+
+**Consecuencias.** Con esta imagen la pleura irregular falsa subió en el banco, sobre todo en vistas inclinadas o pegadas a la columna: por eso la 64
+se volvió a calibrar, y su tabla es la que vale. Queda escrito lo que sigue delatándose: la pleura fibrosa sale demasiado lisa
+(`fibrosis-pleura-too-smooth`), el diafragma hace un gancho en inspiración honda con derrame (`diaphragm-hook-deep-inspiration`), la arena se queda en
+bandas en la pausa espiratoria (`mmode-expiratory-pause-bands`) y los vasos del abdomen parecen ranuras cuando se cortan a lo largo
+(`abdominal-vessels-schematic`).
+
+**Pruebas que cambiaron, con su razón.**
+
+- _La columna sobre el diafragma_ (F-T34) no cuenta las líneas que la encontrarían pegada al espejo: ahí el eco es el del propio diafragma, que
+  ahora se ve. El límite no cambia.
+- _El gradiente de la cúpula_ (`faceGradient.test.ts`) se toma en el eje, donde la cúpula nueva existe.
+- _La transmisión del hueso_ (`boneTransmission.test.ts`) se compara con su valor exacto, y no con una cota: pide más.
+
+**Verificación.** `pleura.test.ts` (la arena no se aclara a la vez en toda la hondura), `stomachKidney.test.ts` (la orientación de la cara del gas),
+`primitives.test.ts`, `mirrorBench.test.ts`, `aperture.test.ts` y las e2e de equivalencia entre TypeScript y la GPU.
+
+## 74. La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Sin tarjeta gráfica, Chromium dibuja WebGL con SwiftShader, que corre en el procesador; es lo que usa la integración continua. Desde que
+el motor lleva lesiones (62), el proceso gráfico moría ahí (salida 139, en Linux x86) al dibujar por primera vez la pasada B, sin ningún error de
+WebGL, y la imagen quedaba en negro. SwiftShader pone en línea cada llamada, y con las lesiones el programa había pasado de 165 000 a 224 000
+piezas de código en línea. Lo más probable es que se desborde la pila de su compilador, pero **no se ha visto directamente**: lo medido es que
+muere en ese dibujo y que partirlo lo evita.
+
+**Opciones.** (a) Quitar código de las lesiones: cambia la imagen. (b) Bajar la calidad solo sin tarjeta gráfica: la integración continua dejaría de
+probar lo que ve el alumno. (c) Dos programas, tejido y pulmón: el tejido solo seguía siendo el mayor, porque clasifica tres puntos por muestra.
+(d) Tres programas.
+
+**Decisión.** (d), en `src/ultrasound/medium.ts`, con las mismas funciones y los mismos números.
+
+- **B0** (`mediumCore`): el plano central. Clasifica el tejido y da su moteado y el eco de las interfaces.
+- **B1** (`mediumSides`): los dos planos de elevación, los grumos y el pulmón sin aire. Lee B0.
+- **B** (`rawField`): la transmisión, el gas, la pleura y el pulmón. Lee B1 y suma.
+
+Lo mismo en las miradas dirigidas de la composición y en las columnas intermedias del modo M.
+
+| Piezas en línea (mirada central / dirigida) | Sin lesiones      | Con lesiones, un programa | Ahora             |
+| ------------------------------------------- | ----------------- | ------------------------- | ----------------- |
+| B                                           | 164 610 / 163 030 | 224 663 / 221 770         | 42 926 / 39 379   |
+| B0                                          | –                 | –                         | 72 528 / 73 240   |
+| B1                                          | –                 | –                         | 112 127 / 112 877 |
+| A0, la transmisión                          | 68 100            | 116 414                   | 116 238, el mayor |
+
+**Consecuencias.**
+
+- **La imagen sale en la integración continua**, con la composición apagada y encendida y en modo M. El primer dibujo de B0, B1 y B tarda allí de 6 a
+  8 s, y A0, de 17 a 20: es lo más lento del arranque sin tarjeta gráfica.
+- **Con tarjeta gráfica cuesta lo mismo** (Apple M4): de 4,4 a 5,9 ms de mediana por cuadro según la vista. Los cocientes entre después y
+  antes van de 0,94
+  a 1,03, dentro del ruido.
+- **Memoria**: unos 9 MB más. **Paquete**: el inicial pasa de 358,4 a 361,3 kB, y su límite, de 360 a 365. El total de todo lo de estas decisiones (59 a 74) sube a 1240 kB.
+- **El tamaño del programa no predice si muere.** Entre 155 000 y 222 000 piezas hay programas que viven y que mueren. El límite de la prueba, 140 000,
+  es prudente: por debajo no ha muerto ninguno. Pasarlo no quiere decir que muera, sino que hay que medirlo sin tarjeta gráfica (`docs/TESTING.md`).
+- **A la A0 le quedan unas 23 600 piezas** hasta ese límite: la próxima estructura anatómica puede obligar a partirla.
+
+**La imagen, comparada** en 22 vistas (los puntos BLUE, los límites con el hígado y el bazo, una costilla, el corazón y los pacientes 2, 3 y
+4), con la misma
+tarjeta, paciente, semilla e instante:
+
+- En todas menos el corazón cambian 11 píxeles, un nivel de gris, y el modo M es idéntico.
+- **En la vista del corazón no es igual**: cambia hasta 10 niveles de gris, en el grano del cartílago y de otros tejidos, y hasta 8 en modo
+  M. En una segunda comparación, con otras 21 escenas, llegó a 32 niveles en unos pocos píxeles (un derrame grande y barridos del corazón). El origen es
+  un redondeo. El compilador de Metal suma en otro orden la semilla del ruido, y el último bit la convierte en otro grano, con la misma
+  estadística. Con semillas exactas en 32 bits, en una versión de prueba, las 22 vistas quedan a un nivel de gris. No se arregló aquí porque
+  cambiaría todos los números del ruido.
+
+**Verificación.** `shaderLimits.test.ts` (el límite, que falla si el medio vuelve a B), `passGraph.test.ts` (el orden y lo que lee cada pasada),
+`compoundRenderer.test.ts`, `steeredSample.test.ts` y los gemelos de las pasadas B, C y D.
+
+## 75. La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** El CI no tiene GPU. Con la imagen de las decisiones 67 a 74, un cuadro del modo B cuesta allí 2 s en un corredor rápido y 4 en uno lento.
+Seis de los nueve fragmentos de la e2e agotaron sus 30 min y `verificar` llegó a 18 de 20. Había tres causas. La interfaz iba en la cola de la GPU detrás de
+varios cuadros: cerrar un cajón tardaba de 12 a 19 s. `--shard` reparte por cuenta y en orden, y juntaba las pruebas largas. Y varias pruebas eran tres
+o cuatro en una.
+
+**Opciones.** (a) Subir los plazos y añadir fragmentos: la tanda se alarga con cada prueba nueva. (b) Una imagen más barata para el CI: dejaría de probar
+la que ve el alumno. (c) Que la aplicación reparta el tiempo cuando la imagen es lenta, que lo que no mira la imagen se pruebe con ella parada, y que los
+fragmentos se llenen por minutos.
+
+**Decisión.** (c).
+
+- **`src/app/framePacer.ts`.** Tras dos cuadros seguidos de más de 150 ms, no hay nunca más de un cuadro en la cola (una valla de WebGL dice cuándo acaba) y
+  después la interfaz tiene un descanso: la mitad de lo que costó, 1,5 s como mucho. Un tamaño o un paciente nuevos no esperan al descanso. En cuanto un cuadro
+  cuesta menos de 150 ms, se quita. Con una GPU normal no entra nunca: no cambian los cuadros, ni el reloj del paciente, ni la repetibilidad. También
+  sirve a quien abra el simulador sin tarjeta gráfica.
+- **Los fragmentos se llenan por minutos.** `tools/ci/e2e-shards.ts` reparte las pruebas de la más larga a la más corta, según
+  `tools/ci/e2e-seconds.json`, que sale del registro del propio CI. Son diecinueve, que con `verificar` hacen 20 trabajos, los que corren a la vez.
+  Una prueba vitest exige que ninguno pase de 18 min de pruebas. `check` no cambia.
+- **Las pruebas largas, partidas** por donde ya eran independientes: el banco de fidelidad, la postura en la insuficiencia cardiaca, las 12 zonas, la espalda
+  alta y el cuadro bit a bit. Ninguna comprobación se quita, ninguna se reserva para la GPU y ningún límite sube.
+- **`e2e/support/software.ts`** tiene lo único que cambia sin GPU: `patience` (un factor de 2,5 para todos los plazos), `withoutImage` (la imagen parada mientras
+  se miran la disposición y los textos), `tap` (un toque que lo sigue siendo con un cuadro por delante) y `LINE_ERROR`.
+- **La precisión del dibujo por software se cuenta en la geometría.** El brillo de los jirones se apartaba de su gemelo hasta 1,7e-2, con un límite de 2e-3. No
+  es la textura, que se lee téxel a téxel: es el seno de SwiftShader, que yerra 1,9e-4 (la GPU de Apple, 1,3e-7; Vulkan admite 4,9e-4) y gira la línea hasta
+  0,03 mm a 100 mm. Con un seno exacto en el shader, el error bajó a la mitad. Los bancos línea a línea comparan ahora con lo que da TypeScript dentro de ese
+  giro, y los límites siguen siendo los de la GPU.
+
+**Consecuencias.** La espera al CI pasa de más de 30 min, sin acabar, a entre 20 y 25.
+
+| Trabajo (min)       | Antes                                   | Ahora, en tres tandas enteras |
+| ------------------- | --------------------------------------- | ----------------------------- |
+| Fragmento más largo | 30, cancelado (6 de 9)                  | 19,5 · 20,8 · 24,6            |
+| Fragmento más corto | 14,1                                    | 6,9 · 8,8 · 8,2               |
+| Ventanas del banco  | 9,3, 9,5 y 13,4, cada una en su trabajo | en el reparto                 |
+| `verificar`         | 18 de 20                                | 14,4 · 14,1 · 19,0, de 30     |
+
+Las tres eran de dieciocho fragmentos. El de 24,6 cayó en un corredor lento, y por eso ahora son diecinueve.
+
+| Prueba (min)                                      | Antes       | Ahora, según el corredor        |
+| ------------------------------------------------- | ----------- | ------------------------------- |
+| Banco de fidelidad, PLAPS                         | 13,2        | 3,7–3,8, más 3,6–7,7 en la suya |
+| Banco de fidelidad, BLUE inferior                 | 9,3         | 2,7–3,8, más 3,7–7,6            |
+| Banco de fidelidad, BLUE superior                 | 9,1         | 2,7–3,8, más 5,2–5,3            |
+| Todo cabe sin desplazar la página                 | 10,1, plazo | 4,0–6,0                         |
+| Las 12 zonas                                      | 9,9         | 2,7–3,8, más 1,2–2,9            |
+| Los motivos y el porqué, enteros                  | 7,1, plazo  | 2,8–5,3                         |
+| La anatomía GLSL y la TypeScript                  | 7,3         | 2,8–5,0                         |
+| La vista se queda con la sonda al medir           | 5,0, plazo  | 1,7–3,3                         |
+| Las zonas del protocolo en el tórax               | 4,0, plazo  | 1,3–2,1                         |
+| Brazos arriba                                     | 4,1, plazo  | 1,4–1,7                         |
+| El detector con la mano del operador (no se toca) | 7,3         | 9,3–10,2                        |
+
+Lo que salió al mirar:
+
+- Al congelar desde un control de los ajustes, en Linux el foco se perdía. Ahora pasa a «Reanudar».
+- Con la sonda muy inclinada, 1 clip de cada 17 decía «Hay hueso delante» y mandaba a otro espacio. Ahora pide enderezarla.
+- **Sigue abierto:** en el BLUE inferior respirando, el detector del sector del banco toma la sombra de una costilla por el borde en 5 de 60 fases, también con la
+  GPU real (de 7 a 110 px; el límite es 25). El límite no cambia: en el CI, un fallo suelto lo salva el reintento.
+- De 1800 cuadros de lesiones medidos en el CI, dos pasan sus límites por menos de un 11 %. También ahí queda el reintento.
+
+**Verificación.** `src/validation/framePacer.test.ts`: con cuadros de 16 o 33 ms no se salta ninguno; con cuadros lentos, uno en la cola y el descanso; la salida, el
+cambio de tamaño y la pérdida del contexto. `src/validation/e2eShards.test.ts`: cada prueba en un fragmento y solo en uno, y ninguno de más de 18 min.
+`lungSolid.test.ts`: la sonda inclinada. Tres tandas enteras del CI en verde, y la e2e con la GPU real: 98 aprobadas y 20 saltadas, las herramientas que se
+lanzan a mano.

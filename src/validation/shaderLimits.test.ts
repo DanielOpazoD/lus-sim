@@ -477,6 +477,8 @@ describe('Límites del shader con margen para crecer', () => {
   //   203 827  B1 con 2 clasificaciones (de una, el tejido)    223 715  B entera, con las lesiones (y 224 663)
   //   221 499  B1 con 2 planos de elevación                    276 185  B1 con 3 planos de elevación
   //
+  // Con la imagen de la decisión 73 el mayor sigue siendo A0, con 116 238; le siguen B1 dirigida, 112 741, y B1, 111 991.
+  //
   // El tamaño NO predice la muerte: entre 155 000 y 222 000 hay de las dos, según cuánto de lo calculado siga vivo a la vez (se probó a
   // descontar lo que el compilador puede tirar de una clasificación de la que solo se lee el tejido: con ningún peso, de 0 a 1, quedan los
   // 11 que viven por debajo de los 12 que mueren). Así que el techo es una cota prudente: bajo él no

@@ -194,6 +194,9 @@ export const SCAN_REACH = defineParameters('probe.scanReach', {
   },
 });
 
+/** Lo que la sonda se hunde (negativo) o se separa (positivo) de la piel, mm: el tope de la pose y de los dos mandos de «Presión». */
+export const LIFT_LIMITS_MM = { min: -6, max: 25 } as const;
+
 export function clampPose(p: ProbePose, position: PatientPosition = 'supine'): ProbePose {
   return {
     // De la línea axilar posterior izquierda a la derecha en decúbito supino (lus-sim, decisión 10): VExUS
@@ -202,7 +205,7 @@ export function clampPose(p: ProbePose, position: PatientPosition = 'supine'): P
     phi: position === 'sitting' ? wrapPhi(p.phi) : clamp(p.phi, -Math.PI * 0.2, Math.PI * 1.2),
     // hacia los pies, la de VExUS; hacia la cabeza, la fosa supraclavicular (decisión 48)
     z: clamp(p.z, -200, SCAN_REACH.params.cranialMm.value),
-    lift: clamp(p.lift, -6, 25),
+    lift: clamp(p.lift, LIFT_LIMITS_MM.min, LIFT_LIMITS_MM.max),
     yaw: ((((p.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI,
     rock: clamp(p.rock, -0.7, 0.7),
     tilt: clamp(p.tilt, -0.7, 0.7),

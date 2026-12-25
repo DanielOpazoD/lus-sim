@@ -240,7 +240,7 @@ const COVERED_SHARE = LUNG_SOLID.params.coveredShare.value;
  * Lo que un clip dice de su sitio, todo medido en la imagen. Sin pleura con aire a la vista (hueso, solo tejido, la ganancia fuera de
  * rango) el conteo es NaN, con el motivo: un 0 diría que el pulmón está bien. El 0 se pide con más cuidado que lo demás: tres líneas B en una
  * ventana estrecha son un hallazgo, pero ninguna en menos de `LEGIBLE_MM` de pleura no es una pleura sin líneas B. Tampoco si el líquido
- * tapa más de `COVERED_SHARE`: detrás de él sale un pulmón cuyas líneas B se ven y no se cuentan.
+ * tapa más de `COVERED_SHARE`: del pulmón de detrás asoma muy poco.
  */
 export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): SiteObservation {
   const zero = !solid.consolidation && clip.count < 3 && !clip.confluent;
@@ -262,9 +262,11 @@ export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): Sit
               : solid.tissueOnly
                 ? 'tissue'
                 : blind
-                  ? solid.shallow
-                    ? 'depth'
-                    : 'noPleura'
+                  ? solid.tilted
+                    ? 'oblique'
+                    : solid.shallow
+                      ? 'depth'
+                      : 'noPleura'
                   : undefined;
   return {
     count: unread ? Number.NaN : clip.count,

@@ -3,6 +3,7 @@ import { mSubstepBudget } from './ultrasound/mmode';
 import { buildDiagnostics, buildLabel, diagnosticsFileName, gpuInfo } from './app/diagnostics';
 import { BmodeFrameRate } from './app/frameRate';
 import { ErrorBudget } from './app/errorBudget';
+import { FramePacer, webglFence } from './app/framePacer';
 import { errorLog, errorMessage, type ErrorSource } from './app/errorLog';
 import { SimulationSession } from './app/session';
 import type { Simulator } from './app/simulator';
@@ -248,13 +249,14 @@ const input = new ProbeInput(
 // ven la escena de antes de que llegue (en la ventana, el pulmón de la cortina). La e2e cerca del corazón lo tiene, como producción
 const query = new URLSearchParams(location.search);
 const cardiacReady = query.has('e2e') && query.get('corazon') === '0' ? Promise.resolve() : session.loadCardiac();
-registerDevtools(sim, dispatch, cardiacReady);
+registerDevtools(sim, dispatch, cardiacReady, (on) => (pacer.held = on));
 /**
  * El cine y la imagen congelada eran del simulador o del renderizador anterior: tras reiniciar el paciente o recuperar
  * la GPU, una imagen congelada ya no existe (se vería negra, con la regla y el HUD de otro cuadro). Se vuelve a la
  * imagen en vivo y se dice (lo halló la revisión).
  */
 function afterReplaced(what: string): void {
+  pacer.hurry();
   if (store.get().frozen) {
     store.set({ frozen: false });
     banner.show(`${what}: la imagen congelada se perdió y vuelve la imagen en vivo`, 5000);
@@ -304,20 +306,32 @@ function rail(): Promise<ExamRail> {
   return examRail;
 }
 let railView: ExamRail | null = null;
+/** Cada elección anula la anterior: con la red lenta, la que llegaba tarde cambiaba de paciente y borraba lo medido. */
+let choice = 0;
 const picker = new PatientPicker(CASE_LIST, (id) => {
-  const notLoaded = failed('No se pudo cargar el paciente', 'caso');
+  const mine = ++choice;
+  const wanted = (): boolean => mine === choice;
+  if (picker.has(id)) return picker.busy(false);
+  const report = failed('No se pudo cargar el paciente', 'caso');
+  const notLoaded = (e: unknown): void => {
+    if (wanted()) report(e);
+  };
   picker.busy(true);
   void rail()
     .then(async (x) => {
       // construir al paciente ocupa el hilo: antes, un cuadro para que se vea que se prepara
       await nextFrame();
-      const error = await x.choose(id);
+      if (!wanted()) return;
+      const error = await x.choose(id, wanted);
+      if (!wanted()) return;
       if (error) return notLoaded(error);
       patientLabel = `${CASE_LIST.find((c) => c.id === id)!.name} · sintético`;
       picker.show(id);
     })
     .catch(notLoaded)
-    .finally(() => picker.busy(false));
+    .finally(() => {
+      if (wanted()) picker.busy(false);
+    });
 });
 
 // --- Controles de la barra ----------------------------------------------------
@@ -382,6 +396,7 @@ function fitCanvases(): void {
     glCanvas.height = h;
     overlay.width = w;
     overlay.height = h;
+    pacer.hurry(); // el lienzo nuevo está en negro
   }
 }
 window.addEventListener('resize', fitCanvases);
@@ -398,6 +413,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) bmodeRate.reset();
 });
 let lastStatus = 0;
+// decisión 75: con la imagen a segundos por cuadro, una parte del tiempo es de la interfaz
+const pacer = new FramePacer();
+let lastImage = last;
 const errorBudget = new ErrorBudget();
 let loopDegraded = false;
 const heartRate = new HeartRateDisplay();
@@ -406,16 +424,28 @@ let lastDisplayedAcquisition: Simulator['displayedAcquisition'] | null = null;
 function frame(now: number, dt: number): void {
   const s = sim();
   input.tick(dt);
-  s.advance(dt);
   // lus-sim (decisión 49): mientras se hornea el corazón la imagen espera y el horneado tiene la GPU para él (≈ 0,25 s con GPU);
   // con SwiftShader, los cuadros entre sus pasos lo alargaban tanto que en el CI los ganchos no llegaban en 120 s
   const baking = s.renderer.heartBaking;
-  if (!gpu.lost && !baking) {
+  const live = !gpu.lost && !baking && !s.frozen;
+  if (!live) pacer.idle();
+  // decisión 75: en un descanso no avanzan ni la imagen ni el reloj del paciente, que va con ella; todo lo demás, sí
+  const rest = live && !pacer.due(now);
+  const sinceImage = rest ? 0 : now - lastImage;
+  const elapsed = Math.min(0.25, sinceImage / 1000);
+  if (!rest) {
+    lastImage = now;
+    s.advance(elapsed);
+  }
+  if (!gpu.lost && !baking && !rest) {
     // decisión 54: las columnas M intermedias que caben en lo que tarda el cuadro real
-    s.render({ mline: mMode.prepare(s), mSubsteps: mSubstepBudget(dt) });
+    s.render({ mline: mMode.prepare(s), mSubsteps: mSubstepBudget(elapsed) });
     // un cuadro del modo B solo si se dibujó (con la imagen congelada `render` no dibuja)
     if (s.frozen) bmodeRate.reset();
-    else bmodeRate.frame(now);
+    else {
+      bmodeRate.frame(now);
+      pacer.drawn(now, sinceImage, webglFence(s.renderer.gl));
+    }
     cine.tick();
     requestNavigator();
   }
@@ -436,7 +466,7 @@ function frame(now: number, dt: number): void {
   const h = hudText({
     patientLabel,
     frozen: s.frozen,
-    heartRateBpm: s.frozen ? 60 / acquired.sample.rr : heartRate.update(acquired.sample.rr, dt),
+    heartRateBpm: s.frozen ? 60 / acquired.sample.rr : heartRate.update(acquired.sample.rr, elapsed),
     atrialFibrillation: s.patient.rhythm === 'atrial-fibrillation',
     transducerMHz: s.transducer.f0B / 1e6,
     depthMm: shown.depthMm,
@@ -446,15 +476,17 @@ function frame(now: number, dt: number): void {
   });
   renderLines(hud.tl, h.topLeft);
   renderLines(hud.tr, h.topRight);
-  frames++;
+  if (!rest) frames++;
   if (now - lastStatus > 250) {
     lastStatus = now;
     // Telemetría en tiempo real: limitar dt para el motor no debe esconder pausas de la interfaz.
-    lastFps = (frames * 1000) / Math.max(1, now - fpsWindowStarted);
+    if (frames) {
+      lastFps = (frames * 1000) / Math.max(1, now - fpsWindowStarted);
+      frames = 0;
+      fpsWindowStarted = now;
+    }
     // con la imagen congelada no se forman cuadros: el bucle sigue (HUD, cine), pero sus fps no son los de la imagen
     status.textContent = `${s.frozen ? 'congelada' : `${lastFps.toFixed(0)} fps`} · t ${t.toFixed(1)} s`;
-    frames = 0;
-    fpsWindowStarted = now;
     syncControls(); // la pose cambia con el ratón; el equipo avisa por su cuenta
     railView?.sync();
   }

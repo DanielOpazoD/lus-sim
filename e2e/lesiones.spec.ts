@@ -7,6 +7,7 @@ import { wallArc } from '../src/anatomy/organs/wall';
 import type { Vec3 } from '../src/core/vec3';
 import type { LungLesions } from '../src/physiology/lungLesions';
 import { lesionScene, pleuralPoint } from '../src/validation/support/lesionScene';
+import { LINE_ERROR, patience } from './support/software';
 
 /**
  * Las lesiones del pulmón en la GPU (decisiones 62 y 63): consolidación, derrame y fibrosis (`physiology/lungLesions.ts`).
@@ -67,19 +68,19 @@ const place = (page: Page, c: Case): Promise<void> =>
     t.advance(1.3);
   }, c);
 
-test('el mismo cuadro sale bit a bit igual, y quitar la lesión devuelve la imagen de antes', async ({ page }) => {
-  test.setTimeout(300_000);
-  const errors = await boot(page);
-  const out = await page.evaluate(
-    ({ lobar, mixed }) => {
-      const t = window.__lusTest!;
-      const rows: { id: string; compound: boolean; changed: number; maxDiff: number; samples: number }[] = [];
-      for (const [id, gas, lesions] of [
-        ['normal', null, null],
-        ['edema', 0.5, null],
-        ['consolidación', null, lobar],
-        ['atelectasia con derrame', null, mixed],
-      ] as const) {
+for (const [id, gas, lesions] of [
+  ['normal', null, null],
+  ['edema', 0.5, null],
+  ['consolidación', null, LOBAR],
+  ['atelectasia con derrame', null, CASES[3].lesions],
+] as const)
+  test(`el mismo cuadro sale bit a bit igual: ${id}`, async ({ page }) => {
+    test.setTimeout(patience(300_000));
+    const errors = await boot(page);
+    const rows = await page.evaluate(
+      ([gas, lesions]) => {
+        const t = window.__lusTest!;
+        const rows: { at: string; compound: boolean; changed: number; maxDiff: number; samples: number }[] = [];
         t.setLungGas(gas);
         t.setLungLesions(lesions);
         for (const [u, z] of [
@@ -89,36 +90,41 @@ test('el mismo cuadro sale bit a bit igual, y quitar la lesión devuelve la imag
         ]) {
           t.goToPleura(u, z);
           t.advance(0.1);
-          for (const compound of [false, true]) rows.push({ id: `${id} (${u}, ${z})`, compound, ...t.frameRepeat({ compound, times: 3 }) });
+          for (const compound of [false, true]) rows.push({ at: `${u}, ${z}`, compound, ...t.frameRepeat({ compound, times: 3 }) });
         }
-      }
-      // poner una lesión y quitarla: el cuadro de antes
-      t.setLungGas(null);
-      t.setLungLesions(null);
-      t.goToPleura(-271, 10);
-      t.setCompound(false);
-      t.advance(0.1);
-      const sim = t.sim() as unknown as { render(): void; renderer: { frameCount: number; readEnvelope(): { data: Float32Array } } };
-      const shot = (): Float32Array => {
-        sim.renderer.frameCount = 1000;
-        sim.render();
-        return sim.renderer.readEnvelope().data;
-      };
-      const diff = (a: Float32Array, b: Float32Array): number => a.reduce((n, x, i) => n + (x !== b[i] ? 1 : 0), 0);
-      const before = shot();
-      t.setLungLesions(lobar);
-      const withLesion = diff(before, shot());
-      t.setLungLesions(null);
-      const removed = diff(before, shot());
-      t.setLungLesions({ consolidations: [], fibrosis: [], effusion: { rightMl: 0, leftMl: 0 } });
-      const empty = diff(before, shot());
-      t.setLungLesions(null);
-      return { rows, withLesion, removed, empty, samples: before.length };
-    },
-    { lobar: LOBAR, mixed: CASES[3].lesions },
-  );
-  for (const r of out.rows) expect(r.changed, JSON.stringify(r)).toBe(0);
-  expect(out.rows[0].samples).toBeGreaterThan(50_000);
+        return rows;
+      },
+      [gas, lesions] as const,
+    );
+    for (const r of rows) expect(r.changed, JSON.stringify(r)).toBe(0);
+    expect(rows[0].samples).toBeGreaterThan(50_000);
+    expect(errors).toEqual([]);
+  });
+
+test('quitar la lesión devuelve la imagen de antes', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await boot(page);
+  const out = await page.evaluate((lobar) => {
+    const t = window.__lusTest!;
+    t.goToPleura(-271, 10);
+    t.setCompound(false);
+    t.advance(0.1);
+    const sim = t.sim() as unknown as { render(): void; renderer: { frameCount: number; readEnvelope(): { data: Float32Array } } };
+    const shot = (): Float32Array => {
+      sim.renderer.frameCount = 1000;
+      sim.render();
+      return sim.renderer.readEnvelope().data;
+    };
+    const diff = (a: Float32Array, b: Float32Array): number => a.reduce((n, x, i) => n + (x !== b[i] ? 1 : 0), 0);
+    const before = shot();
+    t.setLungLesions(lobar);
+    const withLesion = diff(before, shot());
+    t.setLungLesions(null);
+    const removed = diff(before, shot());
+    t.setLungLesions({ consolidations: [], fibrosis: [], effusion: { rightMl: 0, leftMl: 0 } });
+    const empty = diff(before, shot());
+    return { withLesion, removed, empty, samples: before.length };
+  }, LOBAR);
   expect(out.withLesion).toBeGreaterThan(0.1 * out.samples);
   expect(out.removed).toBe(0);
   expect(out.empty).toBe(0);
@@ -126,7 +132,7 @@ test('el mismo cuadro sale bit a bit igual, y quitar la lesión devuelve la imag
 });
 
 test('el código de las lesiones se descarga con el primer paciente que trae una, y la imagen cambia sola', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(patience(120_000));
   const errors = await boot(page);
   const state = () =>
     page.evaluate(() => {
@@ -145,23 +151,23 @@ test('el código de las lesiones se descarga con el primer paciente que trae una
 });
 
 test('los gemelos con cada lesión: el volumen, la transmisión y la superficie del aire de cada línea', async ({ page }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(patience(400_000));
   const errors = await boot(page);
   const seen = { pleura: 0, fluid: 0, airless: 0 };
   let normalOff = 0;
   let lines = 0;
   for (const c of CASES) {
     await place(page, c);
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate((error) => {
       const t = window.__lusTest!;
       return {
-        surface: t.surfaceEquivalence(),
+        surface: t.surfaceEquivalence(error),
         // la lesión es ≈ 0,07 % del volumen sorteado: con 20 000 puntos caían de 5 a 17 en ella según la fase de la respiración con
         // que arranca la página, y la guarda de «la muestra toca la lesión» (más de 10) fallaba al azar
         vol: t.volumeEquivalence(60_000),
         tr: t.transmissionParity({ every: 8, compound: false }),
       };
-    });
+    }, LINE_ERROR);
     const s = `${c.id}: ${JSON.stringify(r.surface)}`;
     console.log(`LESIONES ${s}`);
     expect(r.surface.kindMismatch, s).toBe(0);
@@ -323,7 +329,7 @@ test('el gemelo del broncograma: la cara, la pared y la cola de cada bronquio, p
 });
 
 test('lo que emerge: consolidación sin líneas A y casi isoecoica con el hígado; líquido negro, que abre la ventana', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await boot(page);
   const r = await page.evaluate((lobar) => {
     const t = window.__lusTest!;
@@ -370,7 +376,7 @@ test('lo que emerge: consolidación sin líneas A y casi isoecoica con el hígad
 });
 
 test('la fibrosis da las mismas líneas B sentado y acostado; su pleura se rompe y el pulmón de alrededor no cambia', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(patience(300_000));
   const errors = await boot(page);
   const out = await page.evaluate((lesions) => {
     const t = window.__lusTest!;

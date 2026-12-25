@@ -198,8 +198,10 @@ describe('El examen de un paciente (decisión 58)', () => {
     const o: SiteObservation = { count: NaN, confluent: false, unread: 'tissue' };
     for (const z of protocolById('lus12').zones) {
       const { finding, detail } = describeUnread(o, z);
-      const high = z.id.endsWith('-sup');
-      expect(finding, z.id).toBe(high ? 'Tejido: ¿pulmón sin aire?' : `Tejido: ¿pulmón o ${z.side === 'right' ? 'hígado' : 'bazo'}?`);
+      const organ = z.id === 'left-ant-inf' ? 'u órgano' : z.side === 'right' ? 'o hígado' : 'o bazo';
+      expect(finding, z.id).toBe(z.id.endsWith('-sup') ? 'Tejido: ¿pulmón sin aire?' : `Tejido: ¿pulmón ${organ}?`);
+      expect(finding.length, finding).toBeLessThanOrEqual(26);
+      expect(detail.length, detail).toBeLessThanOrEqual(100);
       // en la pantalla «encima» y «subir» se leen como hondura: se dice con el cuerpo
       expect(detail, z.id).not.toMatch(/encima|debajo|sube|a la derecha de la imagen/);
     }

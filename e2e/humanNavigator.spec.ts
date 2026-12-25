@@ -14,6 +14,7 @@ import {
   twoFrames,
   view,
 } from './thoraxNavigator';
+import { patience, tap } from './support/software';
 
 /**
  * Presupuesto declarado del tórax 3D (docs/ARCHITECTURE.md): triángulos y llamadas de un cuadro entero, con sus pasadas de sombra y de
@@ -23,7 +24,7 @@ import {
 const BUDGET = { piel: [110_000, 9], ventana: [450_000, 18], capas: [400_000, 18] } as const;
 
 test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin reconstrucciones', async ({ page }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -78,7 +79,8 @@ test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin
   const before = await pose(page);
   await canvas(page).press('ArrowUp');
   await expect.poll(async () => (await pose(page)).z).toBeCloseTo(before.z + 5, 8);
-  await page.waitForTimeout(400);
+  // y hay un cuadro con la sonda en el sitio nuevo: el cine tiene los dos
+  await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.pose.z)).toBeCloseTo(before.z + 5, 8);
   await page.locator('#freeze').click();
   await settle(page);
   const cine = page.locator('#cine');
@@ -102,7 +104,7 @@ test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin
 });
 
 test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada se desborda', async ({ browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const context = await browser.newContext({
     baseURL: info.project.use.baseURL,
     viewport: { width: 390, height: 844 },
@@ -215,7 +217,7 @@ test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada
  * espera al hilo principal, ocupado con el modo B.
  */
 test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por delante, hasta la fosa supraclavicular', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await boot(page);
   const nav = navigator(page);
@@ -260,7 +262,7 @@ test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por del
 });
 
 test('sin el modelo detallado hay un cuerpo simple, se dice y la sonda se mueve igual; reintentar lo trae', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   let blocked = true;
   await page.route(/torax[^/]*\.bin/, (route) => (blocked ? route.abort() : route.continue()));
   const errors = await boot(page);
@@ -270,7 +272,7 @@ test('sin el modelo detallado hay un cuerpo simple, se dice y la sonda se mueve 
   await view(page, 'front');
   expect(await contrast(page)).toBeGreaterThan(60);
   const [x, y] = await contact(page);
-  await page.mouse.click(x + 30, y + 40);
+  await tap(page, x + 30, y + 40);
   await expectContact(page, [x + 30, y + 40], 'con el cuerpo simple también');
   blocked = false;
   await nav.getByRole('button', { name: 'Reintentar' }).click();

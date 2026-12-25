@@ -71,7 +71,7 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
           Array.from({ length: n }, () => {
             window.__lusTest!.advance(1.37);
             const { clip, solid } = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4 });
-            return { clip: { ...clip, pleuraMm: [] }, solid: { ...solid, lines: [] } };
+            return { clip: { ...clip, pleuraMm: [] }, solid: { ...solid, lines: [], surfaceMm: [] } };
           }),
         ),
       { poses: part.map((s) => s.pose), n: CLIPS },
@@ -85,8 +85,12 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
   }
   return out;
 }
-/** El grado de la mayoría de los clips de un sitio, sin los ilegibles; null, ninguno se leyó. */
-const typical = (grades: number[]): number | null => [...grades].sort((a, b) => a - b)[Math.floor((grades.length - 1) / 2)] ?? null;
+/**
+ * El grado de la mayoría de los clips de un sitio, sin los ilegibles; null, no se leyó en la mayoría: uno solo de tres, junto a la escápula o
+ * tras el líquido, no dice cómo es el sitio (si pasa de lo esperado se imprime como clip suelto).
+ */
+const typical = (grades: number[]): number | null =>
+  2 * grades.length > CLIPS ? [...grades].sort((a, b) => a - b)[Math.floor((grades.length - 1) / 2)] : null;
 const gradeOf = (o: SiteObservation): number | null => (o.consolidation || siteReadable(o) ? siteScore(o) : null);
 
 for (const c of CASES)

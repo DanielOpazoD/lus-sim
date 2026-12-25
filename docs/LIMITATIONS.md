@@ -36,19 +36,19 @@ conservan su identificador (decisiones 10 y 11).
   de VExUS a todas las alturas (320 × 210 mm de piel en VExUS; en lus-sim, desde la decisión 28, 320 × 226: la profundidad del
   tórax de ANSUR II en los varones de IMC 18,5–25), así que la parrilla no se estrecha hacia la abertura superior (Gray:
   10 × 5 cm): las costillas 1.ª–3.ª son tan anchas como las bajas, la 1.ª y el 1.er espacio intercostal corren bajo la
-  medioclavicular (36 mm de espacio; en el tórax real, tras la clavícula; desde la decisión 27 la clavícula existe, pero su eje queda ≈ 24 mm sobre el de la 1.ª costilla en la LMC) y el esternón es
+  medioclavicular (21,5 mm de espacio desde la decisión 71; en el tórax real, tras la clavícula; el eje de la clavícula del modelo queda ≈ 25
+  mm sobre el de la 1.ª costilla en la LMC) y el esternón es
   vertical (Gray: oblicuo hacia delante). Con la pared heredada de 28 mm la caja mide 274 × 166 mm y 350 de alto (Robinson,
   hombres: 303 × 195 × 366); con la pared torácica por región (decisión 17: 12,8 mm al lado), 303 × 182 mm, y con el tronco de
   226 mm y la pared paravertebral de sus fuentes (decisión 28), 303 × 189 (−0,4 DE de Robinson); con las costillas hasta la
   punta de la transversa de la TAC y la espalda alta (decisión 29), 303 × 192. La 1.ª costilla cae lo que la
   real (47,7 mm de su extremo posterior a su unión condrocostal) pero a lo largo de la profundidad del cilindro: 15,0° bajo el
   plano transversal frente a los 31 ± 8,2 de Robinson (la 7.ª, 31,8 frente a 29 ± 7,7).
-- **Una sola sección para todas las costillas** (`rib-section-uniform`, decisión 16): las 24 costillas y sus cartílagos
-  tienen la misma elipse de 14 mm de alto (medido en vertical, el corte longitudinal de la ecografía: la sección
-  perpendicular de una costilla oblicua es más estrecha) y 4,7 mm de grosor, de hueso homogéneo, sin cortical ni esponjosa
-  ni surco costal; la 1.ª real es plana y horizontal, y los cartílagos se afinan hacia el esternón (Gray). Las uniones
-  condrocostales de la 1.ª–3.ª y la 6.ª–10.ª, las puntas de los cartílagos del reborde, las de la 11.ª y la 12.ª y los
-  espacios altos de las axilares son supuestos (`docs/APPROXIMATIONS.md`). La caída de las costillas 10.ª–12.ª hasta su
+- **Una sola sección para todas las costillas** (`rib-section-uniform`, decisiones 16 y 71): las 24 comparten la altura (14 mm, medida en
+  vertical, el corte longitudinal de la ecografía) y el grosor (4,7 mm), de hueso homogéneo, sin cortical ni esponjosa ni surco costal; la 1.ª
+  real es plana y horizontal. El cartílago mide 9 mm de grosor en todas y no se afina hacia el esternón, como dice Gray. Los dos lados son
+  iguales: la asimetría de una TC no está. Las uniones con el cartílago de la 1.ª a la 5.ª salen de medidas; las de la 6.ª a la 10.ª, las puntas de los
+  cartílagos del reborde y los espacios altos de las axilares son supuestos (`docs/APPROXIMATIONS.md`). La caída de las costillas 10.ª–12.ª hasta su
   punta no baja tras la 9.ª como dice Gray: sigue los espacios laterales de Kim y cols.
 - **La pared torácica por región, sobre una piel fija** (`chest-wall-regional-approx`, decisión 17): el grosor de la pared
   y sus capas siguen la base por estación (16 mm en EIC2-LMC, 12,8 en EIC5 LAA/LAM, 18 en la axila alta, 16 infraescapular),
@@ -68,7 +68,7 @@ conservan su identificador (decisiones 10 y 11).
   mujer no tiene la sección costal 20–35 % menor ni la caja más pequeña de la base.
 - **La pared alta de la espalda sube de golpe y a la altura de la axila** (`chest-wall-height-transition`, decisiones 29 y 33):
   la espalda alta (32 mm junto a la columna, 20 en la infraescapular) pasa a la baja (28 y 16) con la transición en altura de
-  las capas altas de la axila, del centro del EIC5 a la 4.ª costilla de la LAM (z 41,8 a 85,8 en el avatar: 44 mm, con un
+  las capas altas de la axila, del centro del EIC5 a la 4.ª costilla de la LAM (z 44,5 a 88,5 en el avatar: 44 mm, con un
   `smoothstep`, cuya pendiente máxima es 1,5 veces la media), a la misma z en toda la vuelta. Detrás no tiene fuente: en Wada y
   cols. la pared baja 7 mm de la 5.ª a la 8.ª costilla (27 → 20 mm de piel a costilla junto al borde medial de la escápula),
   unos 70 mm de altura en la paravertebral (≈ 0,1 mm por mm). Con el modelo, 4 mm (32 frente a 28) en 44 mm dan 0,09 de media y
@@ -82,7 +82,7 @@ conservan su identificador (decisiones 10 y 11).
   serrato o el dorsal, sin el plano pectoral mayor/menor ni fascias entre ellos) y la banda intercostal como músculo; las
   texturas, retrodispersiones y rugosidades de sus caras son [ESTIMADO] de VExUS. Bajo el reborde costal, la pared de tres
   músculos del abdomen de VExUS.
-- **El corazón es el de EchoTwin, con su latido** (`heart-simplified`, decisiones 18, 49 y 53): el del caso normal de
+- **El corazón es el de EchoTwin, con su latido** (`heart-simplified`, decisiones 18, 49, 53 y 71): el del caso normal de
   EchoTwin (`echotwin-tte@c15aec7`, sus cuatro cavidades, paredes, válvulas, raíz aórtica, tronco pulmonar, venas y pericardio),
   con el eje de Engblom, su ápex donde lo pone Gray (5.º EIC, ≈ 8 cm de la línea media, por dentro de la pleura: la língula) y su
   pericardio contra la pleura en la ventana cardiaca (regla de Latham: 5 cm centrado a 47,5 mm de la línea media en el 5.º EIC),
@@ -116,7 +116,10 @@ conservan su identificador (decisiones 10 y 11).
     late cuando termina; hasta entonces, quieto.
   - **No respira**: el elipsoide con su tapón y una esfera que cubre la base (78 mm de radio, rampa de 50 mm [SUPUESTO]) no se
     mueven con el campo respiratorio; el pulmón junto a la base tampoco. La ventana no se achica al inspirar.
-  - **La cúpula de lus-sim lo corta**: ≈ 70 mL de lo que EchoTwin pone bajo el corazón (la cara inferior de los ventrículos y la
+  - **La cúpula del diafragma no se ajusta a él**: el pulmón se mete bajo el 31 % de su base (antes de la decisión 71, el 35 %), cuando en el
+    cuerpo el centro tendinoso lo toca casi entero.
+  - **Y lo corta**: ≈ 70 mL (medidos en la 49, con la cúpula de entonces) de lo que EchoTwin pone bajo el corazón (la cara inferior de los
+    ventrículos y la
     cava inferior) quedan bajo el diafragma de lus-sim y son del abdomen; la sangre llega al diafragma en esa cara (en EchoTwin el
     diafragma se ajusta al corazón, su decisión 229).
   - **La ventana es el disco de Latham**: fuera de él la lámina de la cortina (3 mm) gana al corazón, que la cara anterior del
@@ -150,13 +153,12 @@ conservan su identificador (decisiones 10 y 11).
   cardiaca. La cúpula baja a la pared en una rampa de 40 mm [SUPUESTO] y su diafragma sigue siendo la lámina de 2,5 mm de
   VExUS; bajo el borde, la ZOA es una lámina de grosor uniforme contra la pared (1,9 mm en FRC, 5 a TLC) con solo su cara
   abdominal (la pleural es la cara interna de la pared), hasta 20 mm bajo la reflexión [SUPUESTO; la longitud de la ZOA es NO
-  ENCONTRADO]: A-T15 a TLC depende de él (con los 53 mm de la inspiración profunda, la cortina dejaba la ZOA medible a ≥ 10 mm
-  de su inserción solo en el EIC 9 de la LAA, a 10,3 mm, decisión 22; con el tronco de 226 mm de la decisión 28 ese EIC queda a
-  9,8 mm y ningún EIC cumple: A-T15 a TLC pendiente, `notYetMet`, y volvería a medirse con ≥ 20,3 mm). La lámina de la
+  ENCONTRADO]: A-T15 a TLC depende de él, porque con los 53 mm de la inspiración profunda la cortina solo deja medir la ZOA a los 10 mm
+  de su inserción que pide la meta en el EIC 9 de la LAA, y justo (decisiones 22, 28 y 71). La lámina de la
   cortina, 3 mm de pulmón de punta roma, baja lo que el diafragma (la base en supino, decisión 22: 16 mm en respiración
   tranquila y 53 en la profunda), sin pasar de la reflexión (junto a la columna se detiene a 23 mm). El borde anterior se ancla en la línea
-  paraesternal (el centro del 6.º cartílago, z 1,5) y sigue igual hasta la línea media: junto al borde del esternón, donde
-  Gray lo pone en la 6.ª articulación condroesternal, queda ≈ 15 mm más bajo. Hacia arriba, desde la decisión 27, el vértice
+  paraesternal (z 3,4) y sigue igual hasta la línea media: junto al borde del esternón, donde
+  Gray lo pone en la 6.ª articulación condroesternal, queda ≈ 14 mm más bajo. Hacia arriba, desde la decisión 27, el vértice
   es la cúpula pleural (`apex-cupola-wall`).
 - **La cúpula pleural es la pared que se cierra** (`apex-cupola-wall`, decisión 27): sobre la piel fija del tronco cilíndrico,
   la normal acústica distingue techo y ladera (decisión 55), pero su selección usa distancias locales de primer orden;
@@ -184,7 +186,7 @@ conservan su identificador (decisiones 10 y 11).
   el deslizamiento es nulo (`sliding-linear-height`). Desde la decisión 27, en el vértice y en lo que se ve por la fosa supraclavicular el deslizamiento es nulo,
   como lo da la base en el ápex: Lichtenstein 2017 lo describe «discreto» o «mínimo» en el punto BLUE superior y «habitualmente
   nulo» en el ápex (`physics.md` D4 y D5a; la decisión 27 lo citó al revés). Por debajo de la clavícula el cero sale de la
-  forma de la recta, un supuesto: se apaga en z ≈ 163 en la paraesternal, 145 en la LMC y 128 en la LAM, la LAP y la paravertebral, y deja sin
+  forma de la recta, un supuesto: se apaga en z ≈ 173 en la paraesternal, 163 en la LMC, 144 en la LAM y 140 en la paravertebral, y deja sin
   deslizar el pulmón alto de detrás (el segmento posterior del lóbulo superior, que en Wang 2013 está entre los tumores más
   móviles). Lo que el modelo no tiene es el «habitualmente»: en el paciente a veces desliza algo y aquí nunca. Que el vértice no
   deslice es lo normal, no un neumotórax: un alumno no debería leerlo como tal.
@@ -200,20 +202,19 @@ conservan su identificador (decisiones 10 y 11).
   cilíndrica (`thorax-cylindrical-cage`) tampoco está la depresión de la fosa supraclavicular. Que la equivalencia TS ↔ GLSL de la
   distancia de las caras necesite la tolerancia escalada con el gradiente (`shellDistanceTolerance`) fue por la ladera de antes;
   con la ladera nueva ya no se activa: con SwiftShader el mayor |Δd| de la cáscara baja a 0,0088 mm en espiración y 0,0129 en la inspiración profunda (antes 0,025 y 0,11), todos bajo la tolerancia fija de 0,02.
-- **La forma anterior de las costillas 2.ª–5.ª** (`anterior-rib-shape`, decisión 44): en la parrilla del modelo el punto más bajo
-  de cada una está en la medioclavicular (u ≈ 96), por fuera de su unión condrocostal (u 64–84): la 2.ª baja del esternón (118,4
-  mm) a la unión (107,9) y sigue bajando hasta 98,6; la 5.ª, de 37,0 a 13,2 y a 10,9. En la anatomía el tramo óseo anterior sube
-  hacia fuera desde la unión condrocostal (Holcombe 2017: la cara lateral de la 2.ª costilla, arriba) y el cartílago va al
-  esternón horizontal (2.º) o subiendo (3.º–7.º) (Gray): lo más bajo de la costilla ósea es su extremo anterior. Por eso el BLUE
-  superior de la regla de las manos cae en el EIC1. Corregirlo mueve las costillas 2.ª–4.ª en la medioclavicular hasta ≈ 19 mm y,
-  con ellas, las vistas de medida y los puntos BLUE: va en una decisión aparte con la recalibración (hoja de ruta).
+- **Las costillas 2.ª a 4.ª siguen algo bajas por delante** (`anterior-rib-shape`, decisiones 44 y 71): en la medioclavicular están 8, 14,5 y 13,5 mm
+  por debajo de las del varón de BodyParts3D (antes de la 71, 21, 26 y 22), y 26–36, 27–34 y 21–24 por debajo de las de una TC. Subirlas más exige
+  subir también la clavícula y la cúpula pleural. El primer espacio mide 21,5 mm, y en los tres hemitórax medidos, 8–13; no hay anchura publicada.
+  El punto más bajo de cada una sigue en la medioclavicular, por fuera de su unión con el cartílago, cuando en la anatomía es el extremo anterior
+  del hueso.
 - **La fosa supraclavicular es un adelgazamiento de la pared** (`supraclavicular-fossa-model`, decisión 50): la piel sigue siendo la
   del tronco cilíndrico; la depresión de la fosa se modela adelgazando la pared por encima del borde superior de la clavícula
   (15 mm sobre el tercio medio, de 0 en el borde a su hondura en 8 mm), de modo que la pleura de la cúpula sube hacia la piel lo
   que la piel real está más honda. La hondura no tiene fuente: se elige para que la sonda en la fosa, paralela a la clavícula, vea
   la cúpula a la hondura media de Yadav y cols. (medido: 16,8 mm en el avatar frente a 16,4; delgado 12,4 frente a 13,4; obeso
   24,7 frente a 23,6; mujer 23,9 frente a 16,4, +0,9 DE; mujer obesa 36,3 frente a 23,6, +1,6 DE, igual que sin la fosa). Como la
-  hondura se elige con Yadav, A-T24 es una calibración, no una prueba independiente. La mujer queda más honda: en la columna de la fosa
+  hondura se elige con Yadav, A-T24 es una calibración, no una prueba independiente (las cifras de esta entrada son las de la decisión 50).
+  La mujer queda más honda: en la columna de la fosa
   su cúpula suma 16,1 mm frente a 14,2 en el varón (su 1.ª costilla está más baja: la cúpula empieza en z 153,6 frente a 158,0),
   y la línea central de la sonda, que se va hacia fuera, cruza la pared por donde es más gruesa. La grasa del
   triángulo posterior no pasa de la hondura del plexo (Mistry y cols.), y sobre el tercio lateral de la clavícula (el trapecio y el
@@ -251,21 +252,20 @@ conservan su identificador (decisiones 10 y 11).
   (`arms-raised-anatomy`). En los
   varones, las distancias a la línea media son de poblaciones mixtas o de mujeres (NO ENCONTRADO en varones sanos en acceso
   abierto).
-- **La columna por detrás es un arco continuo** (`spine-arch-slab`, decisión 29): las láminas y las apófisis transversas, una
-  caja de la cara posterior a 27 mm de la piel hasta 47 (VExUS), hasta 29,3 mm de la línea media (Li, TAC) en toda la altura:
-  sin transversas por nivel (en la TAC, 14 mm de hueco entre dos en T8–T10), sin articulaciones costotransversas ni cuellos
-  costales. La pared junto a la columna es la de la espalda (28 mm abajo, 32 arriba): la columna se clasifica también dentro de
-  ella, pero por fuera del arco, a partir de esa profundidad, hay pulmón (en el cadáver, la apófisis transversa queda 12–21 mm
-  por detrás de la pleura, Tan). Las apófisis espinosas, barras de 6 mm [SUPUESTO] con la punta a 11 mm de la piel en el
-  avatar (Grünwald, TAC de mayores con escoliosis; con la piel y la grasa de cada hábito) y la inclinación de la regla de los
-  tres; sin cara cortical propia (como el resto de la columna de VExUS): en la línea media la imagen es su sombra.
+- **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
+  posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
+  entre dos, y la costilla llega hasta ella. Sin articulaciones costotransversas ni cuellos costales, y sin cara cortical propia: la transversa y la
+  lámina se ven por su sombra, no por una línea brillante. La pared junto a la columna es la de la espalda (28 mm abajo, 32 arriba). Las
+  apófisis espinosas son barras de 6 mm [SUPUESTO] con la punta a 11 mm de la piel en el avatar (Grünwald, TC de mayores con escoliosis; con la
+  piel y la grasa de cada hábito) y la inclinación de la regla de los tres.
 - **La posición del paciente no cambia la anatomía** (`patient-position-anatomy`, decisión 29): sentado, la sonda alcanza la
   espalda, pero el pulmón, el diafragma, la pared y la escápula son los del supino. Sentado, la capacidad residual funcional
   sube (806 ± 293 mL más que en supino en 13 varones, Lumb y Nunn, resumen; el volumen pulmonar espiratorio, un 9,5 % más en la
   TAC sentada que en la de supino, Yamada y cols.) y el diafragma baja (en supino queda más craneal, Traser y cols., RM
   dinámica de 3 cantantes); cuánto baja el borde posterior del pulmón, NO ENCONTRADO. La pared de la espalda no cambia en
   la ecografía sentado frente a en prono (Wada y cols., 18 varones). La escápula, de pie según Cooperstein; sentado, NO
-  ENCONTRADO como comparación directa. En la interfaz la posición se elige junto al tórax o en Ajustes, y al tocar una
+  ENCONTRADO como comparación directa. Al pasar de acostado a sentado solo cambia lo que se ve en la línea escapular, y porque la sonda se
+  apoya en otro sitio de la espalda. En la interfaz la posición se elige junto al tórax o en Ajustes, y al tocar una
   zona posterior el paciente se sienta (decisión 59). Lo que sí sigue a la posición es el agua del pulmón y el líquido pleural (decisiones 63
   y 65). El cuerpo del tórax 3D no cambia de postura: sigue erguido y con los brazos arriba (`arms-raised-anatomy`), y los brazos no se
   cruzan para abrir la espalda.
@@ -277,67 +277,65 @@ conservan su identificador (decisiones 10 y 11).
   escapular). La piel y los músculos de la axila no se estiran ni adelgazan con el brazo (cuánto, sin medida en la base). **Hasta dónde
   sube la sonda depende de cómo se mueva**: tocando o arrastrando sobre el cuerpo, hasta el brazo dibujado (z 194 mm en la axilar
   anterior, 130 en la media y 93 en la posterior), lo que deja fuera de ese camino, a cada lado, el 1.er espacio de la axilar media y los
-  tres primeros de la posterior; arrastrando sobre la imagen o con el teclado, hasta z 225, donde por encima de la 1.ª costilla (z 172,8
+  tres primeros de la posterior; arrastrando sobre la imagen o con el teclado, hasta z 225, donde por encima de la 1.ª costilla (z 175,5
   en la axilar media) la sonda se apoya en la pared genérica del cilindro y en el paciente están el contenido de la axila y la cabeza del
   húmero (`thorax-cylindrical-cage`). El tope del brazo sale de la piel esculpida, no de una fuente, y no lo ha revisado un clínico.
-- **El cuerpo del tórax 3D es una ilustración** (`thorax-body-illustrative`, decisión 60): una sola complexión, que no cambia con el sexo,
+- **El cuerpo del tórax 3D es una ilustración** (`thorax-body-illustrative`, decisiones 60 y 71): una sola complexión, que no cambia con el sexo,
   la talla ni la grasa del avatar; no respira ni late, y sus órganos no son los que forman la imagen: donde discrepan, manda la imagen.
   **Un derrame, una consolidación o el agua del pulmón no se ven en él**, solo en la ecografía y en el grado de cada zona. El bazo
-  dibujado es más corto que el del modelo, las puntas de la 11.ª y la 12.ª costilla acaban antes y el borde inferior del hígado queda de 13
-  a 33 mm por encima del que se explora (su límite con el pulmón coincide). La piel, las clavículas, las escápulas y los húmeros están
+  dibujado es más corto que el del modelo, las puntas de la 11.ª y la 12.ª costilla acaban antes y el borde inferior del hígado queda
+  hasta 36 mm por encima del que se explora (su límite con el pulmón coincide). La piel, las clavículas, las escápulas y los húmeros están
   esculpidos, sin antropometría propia. El plano de corte se dibuja unos milímetros más afuera que el del modelo, lo que la piel sobresale
   de su elipse. No hay cabeza, manos ni pelvis: el cuerpo se desvanece por arriba y por abajo.
-- **El abdomen, fuera de sus órganos, es un tejido genérico** (`abdomen-generic-tissue`): desde la decisión 37 bajo el diafragma
-  están el hígado y el bazo y, desde la 43, el estómago, los riñones y el retroperitoneo de VExUS (el psoas, el cuadrado lumbar y la
-  grasa); lo demás queda en el tejido por defecto de la clasificación de VExUS, su «resto» del abdomen (`Tissue.Bowel`), sin
-  vesícula, colon, páncreas, suprarrenales, gas intestinal ni más vasos que los del hilio del bazo y de los riñones (decisión 46). En la cobertura, las dos celdas pendientes caen ahí: la axilar
-  posterior izquierda en el EIC9, donde la base pone el bazo de 4 de cada 10 adultos (Shen y cols.) y el bazo normal del modelo no
-  llega, y la escapular izquierda en el EIC10, donde Gray pone el polo posterior del bazo (la grasa retroperitoneal). La cara abdominal del diafragma
-  conserva las propiedades de su cara hepática en VExUS. En la imagen el «resto» es un moteado sin estructura: la textura del
-  «resto» de VExUS (`restTexture`) no se porta (decisión 12), ni la del retroperitoneo (`retroTexture`, sus septos), y con el
-  preajuste pulmonar queda casi negro.
-- **El hígado y el bazo son formas lisas sin estructura interna** (`liver-spleen-simplified`, decisiones 37 y 43): el hígado, la
-  envolvente de VExUS escalada a la cavidad con el borde de Gray, sin vasos (ni la cava, ni las porta, ni las suprahepáticas),
-  tríadas portales, vesícula, fisuras ni ligamentos; el bazo, el de un adulto normal (decisión 43: 11 × 6,5 × 4 cm de Chow y cols.), una
+- **El abdomen, fuera de sus órganos, es un tejido genérico** (`abdomen-generic-tissue`, decisiones 37, 43 y 68): bajo el diafragma están el
+  hígado y el bazo con sus vasos, el estómago, los dos ángulos del colon, los riñones y el retroperitoneo de VExUS. Lo demás es su «resto» del
+  abdomen (`Tissue.Bowel`), un moteado sin estructura: sin vesícula, páncreas, suprarrenales, asas de intestino ni la aorta y la cava. El colon son
+  dos tubos lisos, siempre con gas y sin haustras; su reverberación no depende de la incidencia, así que el segundo arco se dibuja entero. En la
+  cobertura, las dos celdas pendientes caen en el resto: la axilar posterior izquierda en el EIC9, donde la base pone el bazo de 4 de cada 10
+  adultos (Shen y cols.) y el bazo normal del modelo no llega, y la escapular izquierda en el EIC10, donde Gray pone el polo posterior del bazo (la
+  grasa retroperitoneal). El brillo del resto y de la grasa retroperitoneal se eligió mirando la imagen, para que el hígado y el bazo destaquen
+  sin subir.
+- **El hígado y el bazo son formas lisas sin estructura interna** (`liver-spleen-simplified`, decisiones 37, 43, 68 y 73): el hígado, la
+  envolvente de VExUS escalada a la cavidad con el borde de Gray, con las venas suprahepáticas y la porta (`hilum-vessels-blind-ends`), pero sin
+  la cava, vasos pequeños en la periferia, vesícula, fisuras ni ligamentos; el bazo, el de un adulto normal (decisión 43: 11 × 6,5 × 4 cm de
+  Chow y cols.), una
   lámina rígida de su grueso en las coordenadas de la pared, contra el diafragma, con la huella elíptica, los bordes redondeados
   [SUPUESTO] y la parte gástrica de la cara visceral hundida [SUPUESTO], sin escotaduras, sin la cresta entre la parte gástrica y
   la renal; con la arteria y la vena esplénicas entrando por el hilio (decisión 46, `hilum-vessels-blind-ends`), con la retrodispersión del
   hígado [ESTIMADO]; en el sitio de la TC (el eje en la 11.ª costilla, dentro del reborde costal), no en el de las marcas de
-  superficie de Gray. Medidos frente a la base (metas pendientes, `notYetMet`): el hígado tiene 1,76 L, por encima del peso de Gray
-  (1,4–1,6 kg en el varón: 1,33–1,52 L) y de la fórmula de Vauthey para el avatar (≈ 1,5 L) [@vauthey-volumen-2002]: llena la
-  cavidad del tronco de 226 mm (decisión 28) de delante atrás hasta el diafragma posterior, 13–17 cm, más que los 10–12,5 de Gray;
-  su alto junto a su cara derecha es de 13,4 cm (Gray: 15–17,5); su ancho (21,3 cm) y su alto en la LMC (12,9 cm, −1 DE de Kratzer
-  [@kratzer-higado-2003]) sí caen en la base. El bazo mide 10,7 × 6,9 × 4,6 cm por sus ejes principales y 161 mL (Chow:
+  superficie de Gray. Medidos frente a la base (metas pendientes, `notYetMet`): el hígado tiene 1,57 L, algo por encima del peso de Gray
+  (1,4–1,6 kg en el varón: 1,33–1,52 L) y de la fórmula de Vauthey para el avatar (≈ 1,5 L) [@vauthey-volumen-2002], porque llena la
+  cavidad del tronco de delante atrás; su alto junto a su cara derecha es de 12,5 cm (Gray: 15–17,5); su ancho (21,3 cm) y su alto en
+  la LMC (12,5 cm, −1,3 DE de Kratzer [@kratzer-higado-2003]) sí caen en la base. El bazo mide 10,7 × 6,9 × 4,6 cm por sus ejes principales y
+  161 mL (Chow:
   86–318; Gray, ≈ 184), pero no llega a las marcas de Gray: su punto más alto queda a 10 cm de la línea media y bajo T9 (Gray: a 4
   cm, en T9; `notYetMet`), porque entre esa marca y la de su punto más bajo (la axilar media en L1) hay ≈ 16 cm en el avatar. En
   el tercio inferior de su cara diafragmática (58 de 177 columnas) no tiene el diafragma por fuera sino la grasa de la pared: la
   lámina de la ZOA acaba 20 mm [SUPUESTO] bajo la reflexión pleural, por encima del reborde (Gray: el diafragma lo separa de las
   costillas 9.ª–11.ª; `notYetMet`). El
   lóbulo izquierdo acaba a 5 cm de la línea media, el extremo medial de lo que da Gray (no pocas veces llega a la línea mamilar).
-  Con el preajuste pulmonar el hígado a 7–11 cm queda cerca del negro. Los dos se mueven con el campo respiratorio (decisión 22),
+  En la axilar posterior, en espiración, quedan 22 mm entre el borde del pulmón y el bazo: la TC de la que sale su sitio es del final de una
+  inspiración tranquila. Con el preajuste pulmonar los dos se ven en gris oscuro (44–54 de 255). Los dos se mueven con el campo respiratorio
+  (decisión 22),
   cuyo peso es 0 en la pared: junto a ella bajan menos que la cúpula, sin deslizar sobre el peritoneo
   (`respiratory-field-vertical`). Sin hepatomegalia ni esplenomegalia (el tamaño variable de VExUS, `sizeFactor`, no se porta). El
-  espejo del diafragma (F-T34) deja el virtual 1,7–2,0 dB bajo el real en el nivel mostrado, no los ≥ 3 que pide la base (meta
+  espejo del diafragma (F-T34) deja el virtual 1,7–2,0 dB bajo el real en el nivel mostrado (medido en la 37), no los ≥ 3 que pide la base (meta
   pendiente).
-- **El estómago es una lente bajo el espacio de Traube** (`stomach-traube-lens`, decisión 43): medio elipsoide en las coordenadas
-  de la pared (como el bazo), con el contorno de Traube y el grueso que da el volumen en ayunas de Fidler y cols. (167 mL: 15,4 mm
-  hacia dentro en el paciente por omisión, 14,9–18,9 en los seis hábitos; medido tras el recorte del hígado y el bazo, 158 mL); sin cardias,
-  antro ni píloro, sin pliegues ni las capas de su pared (3,6 mm de Henry y cols., con el tejido del «resto»: no tiene tejido propio,
-  porque los 32 tejidos llenan las tablas de la GPU), sin la cara de la mucosa. Su gas, el del estómago en ayunas de Fidler (23 mL;
-  medido, 18), arriba de la luz por un nivel horizontal de supino que no cambia con la posición del paciente; calculado sin el
-  recorte del bazo y con la profundidad bajo la pared (no bajo el diafragma). La firma del gas (las reverberaciones y la cola sucia)
-  es la de la pasada B para el gas que no es pulmón (decisión 20), sin el eco de la propia cara del gas (`test.fail` en la e2e); con
-  el preajuste pulmonar es tenue (la sombra, 5 dB bajo lo que se vería sin gas). Bajo la cúpula, el medio elipsoide sigue al
-  diafragma hacia dentro: el fondo llega a ≈ 7 cm bajo la pared; en la LMC en el EIC6, detrás del estómago queda el lóbulo
-  izquierdo del hígado, que en el adulto está delante de él.
-- **Los vasos del hilio acaban ciegos** (`hilum-vessels-blind-ends`, decisión 46): la arteria y la vena esplénicas y las renales
-  salen del bazo y del seno renal hacia la línea media y acaban, estrechadas, a 0–2,8 cm de ella (la arteria renal derecha, en la línea media, donde la aorta empezaría): el modelo no tiene la aorta,
-  la cava, la porta ni el tronco celíaco, y el páncreas, detrás del que corre la vena esplénica, es el «resto». Sus calibres son los
-  de la fuente (la vena esplénica por ecografía; la arteria esplénica, las renales y las venas renales por TC, que da algo más), su
-  trazado medial es [SUPUESTO] (Gray: la vena por delante del riñón izquierdo, la arteria craneal y sinuosa; la vena renal
-  izquierda por delante de donde iría la aorta), sin las ramas del hilio esplénico (la arteria se divide en dos en el 95 %,
-  Moraes y cols.) ni las arterias polares, y en el modo B son anecoicos sin Doppler: la velocidad de la sangre y la pulsatilidad
-  de la vena esplénica (la congestión venosa, `docs/UNIFICATION.md`) llegan con la unión con VExUS.
+- **El estómago es una lente bajo el espacio de Traube** (`stomach-traube-lens`, decisiones 43 y 68): medio elipsoide en las coordenadas de la pared,
+  con el contorno de Traube y el volumen en ayunas de Fidler y cols. (167 mL; medido tras el recorte del hígado y el bazo, 158); sin cardias, antro
+  ni píloro. Arriba lleva el gas del ayuno (23 mL; medido, 18) y, por debajo, pared plegada, sin las capas de una pared real ni un tejido propio.
+  El líquido libre, 35 ± 7 mL en ayunas, no se modela: el estómago lleno de líquido o de comida no está. El nivel del gas es el de supino en cualquier
+  posición del paciente. Bajo la cúpula, el medio elipsoide sigue al diafragma hacia dentro: en la LMC en el EIC6, detrás del estómago queda el
+  lóbulo izquierdo del hígado, que en el adulto está delante de él.
+- **Los vasos del abdomen acaban ciegos** (`hilum-vessels-blind-ends`, decisiones 46 y 68): la arteria y la vena esplénicas, las renales, las tres venas
+  suprahepáticas y la porta con sus ramas salen de su órgano y acaban, estrechadas, antes de llegar a donde irían. El modelo no tiene la aorta, la
+  cava, la unión de la vena esplénica con la porta ni el tronco celíaco, y el páncreas es el resto del abdomen. Los calibres son los de su fuente; el
+  de las suprahepáticas es de cirróticos, porque en sanos NO SE ENCONTRÓ. El trazado es de manual [SUPUESTO], sin las variantes ni las ramas del
+  hilio esplénico (la arteria se divide en dos en el 95 %, Moraes y cols.). En el modo B son anecoicos, sin Doppler: la velocidad de la sangre y la
+  congestión venosa (`docs/UNIFICATION.md`) llegan con la unión con VExUS.
+- **Los vasos del abdomen son esquemáticos** (`abdominal-vessels-schematic`, decisión 73): los esplénicos son rectos y paralelos, y los del
+  hígado, huecos
+  casi sin pared. Cortados a lo largo parecen ranuras.
 - **El riñón y el retroperitoneo son los de VExUS** (`kidney-retroperitoneum-port`, decisión 43): el riñón de VExUS (contorno,
   seno, pirámides, pelvis, cápsula y grasa perirrenal) en el sitio de la base (Gray, Morris, Xue y cols.) con los ejes de Glodny y
   cols. y Choi y cols., con la arteria y la vena renales del hilio (decisión 46) y sin las interlobares, el uréter, la suprarrenal ni la cara de Morison (la dibuja la cápsula del hígado o del bazo que apoya
@@ -355,8 +353,8 @@ conservan su identificador (decisiones 10 y 11).
 - **El campo respiratorio es una traslación caudal con pesos** (`respiratory-field-vertical`, decisión 22): el tejido baja el
   descenso del diafragma por un peso que es 0 en la pared, la columna y el corazón con su ventana, sube en sus rampas (25, 30
   y 50 mm; la de la pared y la de la columna, [EXTRAPOLACIÓN PROPIA] de VExUS) y, por encima de la cúpula más alta, baja en
-  recta hasta 0 a 147 mm, en z 161, sobre la 1.ª costilla de la LMC [SUPUESTO: el tramo del deslizamiento llevado a la cúpula;
-  el deslizamiento se apaga más abajo, a 128–145 mm]. Por encima de z 161 el pulmón del campo no baja ni se estira, aunque el
+  recta hasta 0 en z 156, sobre la 1.ª costilla de la LMC [SUPUESTO: el tramo del deslizamiento llevado a la cúpula, con el tope del
+  vértice; el deslizamiento se apaga a su propia altura, de 140 a 173 mm]. Por encima de z 156 el pulmón del campo no baja ni se estira, aunque el
   del modelo llega a z 212 (la cúpula pleural, decisión 27). No hay movimiento anterior ni lateral (la pared del abdomen no
   sale al inspirar y la parrilla no se expande: la piel es fija) ni cizalla en la pleura: el pulmón junto a la pared baja con la
   rampa de la pared, sin deslizar (el deslizamiento de la imagen es un modelo aparte, `sliding-linear-height`). La rampa de la
@@ -375,16 +373,19 @@ conservan su identificador (decisiones 10 y 11).
   `respiratoryField.test.ts`); junto a la pared del flanco, el 66 %. La excursión es la del avatar en supino y no depende del
   hábito del abdomen; la mujer, 47 mm en la profunda y la misma tranquila. La inversa (mundo → material) es exacta a 0,0065 mm
   en el punto material (en el mundo, ≤ 0,017): una bisección de 12 pasos en la vertical (10 hasta la decisión 33).
+- **En inspiración honda con derrame, el diafragma hace un gancho junto a la pared** (`diaphragm-hook-deep-inspiration`, decisión 73): unos 20 mm.
+  Cuando hay líquido, la lámina pegada a la pared no baja con el pulmón, y la cúpula sí. Sin derrame, el diafragma se ve, pero más fino (1,3–1,9 mm;
+  3,0 donde la cúpula se inclina) y más recto que en un ecógrafo.
 - **El deslizamiento es una traslación caudal, lineal con la altura** (`sliding-linear-height`, decisión 19): el pulmón bajo
   la pleura baja lo que el borde de su columna (sin pasar de la reflexión) hasta 15,5 mm sobre él y menos hacia arriba, en la
-  recta que da el cociente de Briganti entre el EIC2 de la LMC y la base (0,42), y se apaga ≈ 147 mm sobre la base (138 en la mujer). En la
-  respiración tranquila del modelo (16 mm, decisión 22): 16 mm en la base, 8,7 en el punto BLUE inferior, 8,4 en el PLAPS y
-  6,7 en el superior, y 9,3 de media en 12 campos (antes, con 10 mm: 10, 5,4, 5,2, 4,2 y 5,8). La base de conocimiento: 8,6 ±
+  recta que da el cociente de Briganti entre el EIC2 de la LMC y la base (0,42), y se apaga ≈ 160 mm sobre la base (antes de la decisión 71, 147). En la
+  respiración tranquila del modelo (16 mm, decisión 22): 16 mm en la base, 9,5 en la vista de medida del BLUE inferior, 9,2 en la del PLAPS y
+  6,8 en la del superior; la media en 12 campos, 9,3, es de antes de la 71. La base de conocimiento: 8,6 ±
   4,3 en la base en ventilación mecánica (D1, Briganti; el modelo, +1,7 DE, porque la excursión no depende de la ventilación);
   5,4 ± 2,5 en 12 campos en sanos respirando tranquilos (D5, Costamagna; el modelo, +1,5 DE, antes +0,2); ≈ 15 ± 5 en el
   punto BLUE inferior en respiración espontánea (D4, opinión de experto; −1,3 DE, antes −1,9). El deslizamiento de la base es
   el descenso del borde, y quizá solo una fracción de él (≈ 0,6 casaría con D5 y alejaría D4). En la inspiración profunda (53,
-  28,8, 27,5 y 22,0 mm) es una extrapolación: la base solo da la respiración tranquila. No depende del modo ventilatorio (la
+  31,3, 28,0 y 22,6 mm) es una extrapolación: la base solo da la respiración tranquila. No depende del modo ventilatorio (la
   ventilación mecánica no se alcanza desde la interfaz), de la ventilación
   regional ni de la deformación (menor delante que detrás, D8), y con el latido solo se mueve el pulmón junto al corazón (decisión 32).
 
@@ -424,11 +425,17 @@ conservan su identificador (decisiones 10 y 11).
   lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
-- **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62 y 66): el broncograma avanza igual en toda la lesión, y no hay
-  broncograma líquido, vasos, necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
+- **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
+  la lesión al inspirar, y no hay
+  necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
   neumonías.
+- **El broncograma es solo aéreo** (`bronchogram-air-only`, decisión 70): las ramas llenas de exudado y los vasos no se ven. Las ramas son rectas
+  entre bifurcaciones, y los ecos de su pared y de su cola están ajustados a la vista.
+- **El velo tras una consolidación queda más oscuro que en los clips** (`consolidation-veil-low`, decisión 70): 0,53–0,99 del gris de la
+  consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
 - **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
   rota a trechos. No tiene panal, y no reduce el deslizamiento ni el volumen del pulmón.
+- **La pleura fibrosa sale demasiado lisa** (`fibrosis-pleura-too-smooth`, decisión 73): los tramos rotos se notan poco a tamaño normal.
 
 ## Sonda
 
@@ -488,26 +495,27 @@ conservan su identificador (decisiones 10 y 11).
   pulmón normal). Un cuadro sin la ganancia de la cadena (uno externo) solo tiene la guarda de la pared casi en el blanco, que en
   el gemelo salta con ≥ +40 dB en la ventana de ±12° pero no en el sector entero.
 - **El detector de consolidación, derrame y pleura irregular se deja cosas** (`solid-detector-misses`, decisión 64): una consolidación de menos de
-  15 mm o un derrame de menos de 4 no se informan; el derrame pequeño se escapa fuera de la base; la pleura irregular se marca solo en parte
-  de los sitios que la tienen, y que no la marque no la descarta. Con un derrame grande y la sonda casi paralela a las costillas puede tomar
-  una fascia por la pleura y leer una consolidación (en el banco, 1 de los 996 clips del paciente 2). No distingue la neumonía de la atelectasia ni
-  del infarto. Sus umbrales se ajustaron en parte sobre los mismos cuadros del simulador con que se midió: no hay sensibilidad ni especificidad frente a pacientes.
-- **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisión 62): que el mismo cuadro salga
-  igual dos veces se comprobó en un M4. La pasada que las dibuja está al límite de lo que esa GPU admite; en otras no se ha medido.
-- **La reverberación de cada trampa es fija** (`blines-static-ringdown`, decisión 51): su señal en la profundidad aparente se
-  sortea una vez por trampa y no cambia con el ciclo respiratorio ni con el contenido; la línea B se mueve con el pulmón, pero
-  su textura interna no parpadea, y su caída e^(−τ/L) es la misma para todas.
+  15 mm o un derrame de menos de 4 o 5 no se informan; el derrame pequeño se escapa fuera de la base; la pleura irregular se marca solo en parte de los
+  sitios que la tienen, y que no la marque no la descarta. También puede marcar lo que no hay, sobre todo con la sonda muy inclinada, casi paralela a
+  las costillas o junto a la columna. Cuánto acierta y cuánto falla está en la tabla de la decisión 64, el único sitio donde se anota. No distingue la
+  neumonía de la atelectasia ni del infarto. Sus umbrales se ajustaron en parte sobre los mismos cuadros del simulador con que se midió: no hay
+  sensibilidad ni especificidad frente a pacientes.
+- **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisiones 62 y 74): que el mismo cuadro salga
+  igual dos veces se comprobó en un M4. La pasada que las dibuja se partió en tres para que quepa también sin tarjeta gráfica; en otras tarjetas no se
+  ha medido.
+- **La reverberación de cada trampa solo cambia con la respiración** (`blines-static-ringdown`, decisiones 51 y 70): su fase gira con la deformación del
+  pulmón, y por eso titila al respirar, pero no con el latido ni con la mano del operador. La caída con la profundidad es la misma para todas las
+  trampas.
 - **La serie bajo la pleura remuestrea la pared en la misma línea** (`pleura-series-same-line`): las copias
   de la pared y las líneas A se forman con la pared del propio camino, no con la de la dirección reflejada
   por una pleura oblicua; las líneas A llevan el lóbulo de Kirchhoff una sola vez y tienen la anchura de la
   línea pleural. Así, al inclinar la sonda, las líneas A no se apagan antes que la línea pleural (F-T04). El lóbulo en cada
-  ida y vuelta se probó y quedó aplazado (decisión 38, rama `feat/lobulo-pleura`): censura M y r₂ en el BLUE inferior y su
+  ida y vuelta se probó y quedó aplazado (decisión 38): censura M y r₂ en el BLUE inferior y su
   modelo (un Λ(θ) constante por orden) no es aún el de la desviación acumulada de `physics.md` §2.3.
-- **El eco de interfaz es solo la parte coherente de una cara lisa** (`interface-echo-coherent-only`): sin
-  destellos ni parte difusa de las superficies rugosas, una cara por estructura y sin interferencia de capa
-  fina. Su nivel depende de K, una escala estimada del modelo registrada en `normalCalibration.ts`; las fuentes del
-  mecanismo no documentan su valor numérico. C3b-A usa 54 dB dentro del dominio heredado [53, 57], un ajuste preliminar
-  medido en la cadena gráfica del simulador (decisión 24), sin resolver la parte difusa ausente.
+- **El eco de interfaz es solo la parte coherente de una cara lisa** (`interface-echo-coherent-only`, decisiones 24 y 69): sin destellos ni la
+  parte difusa de las superficies rugosas, una cara por estructura y sin interferencia de capa fina. La excepción es la pleura, que desde la 69
+  devuelve difusa una parte de lo que su rugosidad quita al espejo. El nivel de todas depende de K, una escala estimada del modelo
+  (`src/ultrasound/normalCalibration.ts`, 54 dB): ninguna fuente documenta su valor.
 - **La costilla es una lente de fase fina, de hueso homogéneo** (`rib-acoustics-simplified`, decisión 20): la sombra costal
   sale de la transmisión de la pasada A con la fase que el hueso añade a cada toma de su cono (la cuerda recta de la costilla
   en la línea de la toma, de la entrada y la salida exactas de A0, por 2π·f·(1/c_músculo − 1/c_hueso), promediada en la banda
@@ -518,25 +526,12 @@ conservan su identificador (decisiones 10 y 11).
   esponjoso por separado, ni el desplazamiento por velocidad del eco que atraviesa el hueso (llegaría ≈ 2,5 mm antes). La
   fase solo es la de la primera costilla de cada línea antes del espejo, y en las miradas dirigidas, la de la línea que el
   camino cruza en su primer hueso; en armónica, el cono de emisión pierde la coherencia de p₁ al cuadrado (la fuente del
-  armónico), sin el resto de la física de la armónica a través del hueso. Las mediciones de imagen que siguen son
-  históricas de la decisión 20, con K = 55 dB, R_t = 0,3 y preajuste de ganancia −21 dB; no se atribuyen al ajuste C3b-A.
-  En la sombra completa, el eco de la pleura queda a −68,7…−86,1 dB del intercostal en el
-  núcleo (negro en la pantalla del preajuste) y la línea A de orden 2 a más de 100 dB bajo el blanco; la línea pleural se ve
-  en la penumbra, el semiancho del cono de emisión en la costilla (6,6–10,5 líneas) más el lóbulo principal de la PSF (1–3
-  líneas), por los rayos que pasan junto a la costilla o por su borde redondo, que es fino. Los lóbulos laterales de una
-  línea ven lo de al lado con la menor de las dos transmisiones (la de la mirada 0, también en las dirigidas; bajo la pleura
-  registrada, la de su fila tope, sin mirar la fracción de aire de la cortina): una aproximación del camino de la apertura de
-  la línea hasta la muestra vecina, que no sigue los rayos, y la cota más favorable. Con la transmisión de la línea donde el
-  camino recto cruza la costilla (la revisión la probó), el núcleo sube 1,4–3,8 dB y en el BLUE inferior y el PLAPS llega a
-  gris 9. La penumbra la fija la apertura de emisión de VExUS (26 mm con el foco a 16 mm, F# 0,6, `NEEDS_CALIBRATION`): la
-  pleura se ve en 5–8 mm de cada sombra de 14–17 mm. En esa medición, F-T08 se cumple con el preajuste en los tres puntos de partida y en los
-  cortes longitudinales de la LAM, del lado izquierdo y de 1,2π; en la LAM a z 20 el núcleo llega a gris 2 y en un corte
-  oblicuo de 60° (la costilla más ancha y de cuerda más plana: menos lente), a gris 6 (10 en armónica). Con más ganancia la
-  pleura del núcleo reaparece: con 0 dB, en gris 25–40; con −10, 6–18 (sin el hueso esponjoso, que dispersa, una costilla
-  real quizá la apague más). El preajuste pulmonar no satura la línea pleural (−21 dB de ganancia, decisión 20): toda la
-  imagen baja lo mismo, la pared queda gris oscura y, sin tocar la TGC, las líneas A se ven hasta ≈ 5 cm y el campo lejano
-  es negro, sin suelo de ruido; se sube con la TGC del usuario (el consenso pide ganancia creciente hacia el campo lejano sin
-  fijar la pendiente).
+  armónico), sin el resto de la física de la armónica a través del hueso. En la sombra completa la pleura queda de 68 a 72 dB bajo la de
+  los espacios (decisión 67), y en la pantalla, en un gris de 0 a 18; se ve en la penumbra, por los rayos que pasan junto a la costilla o por su
+  borde redondo, que es fino: 5–8 mm a cada lado de cada sombra de 14–17. La penumbra la fija la apertura de emisión de VExUS (26 mm con el foco a
+  16 mm, F# 0,6, `NEEDS_CALIBRATION`). Los lóbulos laterales de una línea ven lo de al lado con la menor de las dos transmisiones (la de la mirada
+  0, también en las dirigidas): una aproximación del camino de la apertura hasta la muestra vecina, que no sigue los rayos, y la cota más
+  favorable. Con más ganancia la pleura reaparece bajo el hueso; una costilla real, con su hueso esponjoso, que dispersa, quizá la apague más.
 - **Estadística del moteado sin calibración completa** (`speckle-statistics-uncalibrated`): la célula, la SNR local y la
   asimetría del moteado no tienen una calibración conjunta frente a clips reales de pulmón. Desde la decisión 21 el banco
   mide el grano de la pared (T1) en el simulador y en los clips; el ajuste preliminar del contraste no resuelve por sí solo
@@ -545,7 +540,8 @@ conservan su identificador (decisiones 10 y 11).
   16 × 8, p90 − p50 de 20·log₁₀ es 8,0–9,2 dB frente a 5,21 (menos en parches con grano) y la asimetría por cuantiles
   0,94–1,30 frente a 1,57 en el BLUE superior y el PLAPS; el músculo sin estructura sí lo es (SNR de Rayleigh,
   `e2e/imagen.spec.ts`), pero casi no tiene
-  parches en las vistas del banco. El mapa de grises de los clips no se puede estimar desde su moteado (grano lateral de
+  parches en las vistas del banco (medido antes de la pared ondulada de la 69). El mapa de grises de los clips no se puede estimar desde su
+  moteado (grano lateral de
   2,1–4,8 px, asimetría en dB 0,55–1,18 en la pared, recomprimidos), así que la comparación de la dispersión del moteado en
   dB queda pendiente.
 - **El tiempo de GPU por pasada del informe técnico no se ha validado en la GPU real** (`gpu-timer-unverified`, decisión 40):
@@ -566,49 +562,41 @@ conservan su identificador (decisiones 10 y 11).
   las de una cuerda del contorno y los bordes quedan a 7–9° (el de la decisión 21, a 12,6°). Una marca encendida pegada al borde
   en el soporte por intensidad (un cuadro suelto o un clip quieto) mueve el ápice ≈ 7 px. Con `edgeInliers` muy bajo en un
   lado (≤ 5 filas) la geometría propuesta es de poca confianza; en el banco la geometría se fija igual (decisión 21).
-- **Bajo una costilla casi en el centro de la cara, la línea pleural asoma sobre el negro** (`rib-core-leak-center`,
-  decisión 42): en el BLUE inferior clínico de la regla de las manos el punto queda sobre el borde craneal de la 5.ª costilla y,
-  en el núcleo de la sombra central, la línea pleural sale en la pantalla hasta 1,03 dB sobre el negro de 8 bits con la GPU real
-  y 1,01 con SwiftShader (la línea 84; en 6 líneas del núcleo, sobre 0,3 dB): un gris de 0–1, pero F-T08 pide el negro. En las
-  vistas de medida (las de antes de la regla), donde las costillas caen hacia los lados del sector, se cumple (la peor, 0,8 dB
-  bajo el negro). Probablemente el borde de la sombra cuando la costilla cubre el centro de la apertura (el pedestal de lóbulos
-  laterales que entra por la cara, decisión 20); sin medir la causa. Lo vigila una e2e que exige que la meta aún falle
-  (`imagen.spec.ts`).
-- **La presentación sigue en calibración preliminar** (`display-uncalibrated`, decisiones 21 y 24): el ajuste C3b-A
-  K = 54 dB, R_t = 0,3 y ganancia −20 dB mejora modestamente el gris de pared y neblina del normal convexo. Con rango
-  dinámico 70 dB y apnea a t = 60 s, la pared aumenta 1,64–2,02 niveles y la neblina 1,53–1,71 en los tres puntos de partida;
-  el recorte pleural mediano es 0 y las pruebas de sombras y líneas A pasan sin cambiar sus guardas
-  ([CI 81, 5d1b4cd](https://github.com/DanielOpazoD/lus-sim/actions/runs/36480592122)). No establece fidelidad completa ni
-  validación clínica. La comparación con sujetos reservados se documenta por separado; los agregados ya eran conocidos,
-  por lo que la partición no constituye validación independiente o ciega.
-
-  Decisión 35: con R_t 0,1 (el borde de abajo de su rango con fuente, ajustado con la exploración), M de la pared queda en
-  1,20–1,40 (exploración 0,85–1,40; el BLUE superior, en su borde), A2 r₂ en 0,35–0,40 (0,17–0,25) y se ve una línea A,
-  como en los clips; M de la neblina, 1,41–1,54 frente a 0,87–1,00: la neblina sigue 0,05–0,28 caídas por debajo de la
-  pared, y ningún σz, R_t ni K lo cambia. Falta un mecanismo de la neblina (decisión 34: no es lo difuso de la pleura).
-  Decisión 38: la neblina del simulador es el campo del deslizamiento (`SLIDING_DB`, estimado y en el tope de su rango), a
-  9–13 dB bajo la pared en la envolvente. El espejo y la réplica de la pared quedan 20–27 dB bajo ella, porque cada rebote
-  en la pleura conserva solo su parte coherente (χ); lo que falta de la reverberación entre las caras de la pared suma
-  ≤ 1,4 dB. Con una pleura lisa (σz 0,01–0,02) el espejo calza con el banco, pero la línea pleural se recorta y las líneas
-  A caen solo 20–23 dB por orden: falta una pérdida que paguen las líneas A y no el espejo.
-
-  Referencia histórica de la decisión 21, con K = 55 dB y R_t = 0,3: el rango dinámico
-  (70 dB, de VExUS), la curva de grises (c = 3,5, de EchoTwin) y la ganancia del preajuste (−21 dB, decisión 20) dejan, medido
-  con el banco de fidelidad en la imagen mostrada, la pared y la neblina subpleural a 1,6–1,9 y 1,8–2,0 caídas de línea A bajo
-  la pleura (M, sin suelo e invariante a la ganancia), frente a 0,75–1,54 y 0,85–1,32 (p10–p90) en 10 clips convexos de 6
-  sujetos del banco de referencia (con el detector de líneas A de la decisión 31); el campo profundo y el suelo de la sombra costal quedan en el gris 0 de 8 bits (la
-  envolvente, 6–7 y 39–42 dB bajo el negro de −69,7 dB), así que M del campo profundo es una cota inferior y los niveles sobre
-  el suelo (N1–N3) no son medidas: dependen de la ganancia. La línea A cae ≈ 20 dB por orden (F-T02 da 20,2–20,4), pero en gris
-  decae más despacio que en los clips (r₂ 0,48–0,56 frente a 0,16–0,30) y se ven dos; M se mide en esa caída, así que lee a la
-  vez el nivel y la reverberación. El moteado de la pared es tenue frente a la pleura (T1 σ/prominencia 0,035–0,042 frente a
-  0,11–0,31) y la pared, quieta hasta el escalón de 8 bits (σ temporal 0,004–0,16 grises; T2 1,000; en un clip real sería un
-  vídeo que repite cuadros), así que S1 es una cota (≥ 11–16 frente a 0,76–1,68). Las métricas son invariantes a lo afín en el
-  gris, que en el simulador es la ganancia pero no el rango dinámico (la curva de grises es exponencial en el nivel).
-
-  El campo profundo, el moteado (incluido T1 lateral) y la dinámica temporal siguen como limitaciones abiertas. Las réplicas de anatomía fija
-  de C3b-A no evalúan T2/S1. Un descenso de M puede reflejar su denominador de reverberación: se contrasta también con
-  niveles, prominencia de líneas A y recorte, sin deducir por sí solo que la pared se haya aclarado.
-
+- **Bajo una costilla casi en el centro de la cara, la línea pleural asoma sobre el negro** (`rib-core-leak-center`, decisiones 42 y 71): en el BLUE
+  inferior de la regla de las manos, en el núcleo de la sombra de las costillas vecinas, sale hasta 7,0 dB sobre el negro, un gris muy oscuro, y la
+  meta F-T08 pide el negro. Lo vigila una e2e que exige que la meta aún falle (`e2e/imagen.spec.ts`). En las vistas de medida se cumple el límite, un
+  gris de 18, pero con poco margen: con la del PLAPS centrada en el 6.º espacio, y no en el borde de la 6.ª costilla, la línea del borde de la
+  sombra sale a 18,6. Probablemente es el pedestal de los lóbulos laterales (decisión 20); la causa no se ha medido.
+- **La presentación sigue en calibración preliminar** (`display-uncalibrated`, decisiones 21, 24, 35 y 72): los números que fijan el nivel de la imagen
+  (K, la reflexión de la cara de la sonda, la neblina, la curva de grises y la ganancia de fábrica) son estimaciones ajustadas con pocos clips y con
+  el juicio clínico. No es una validación clínica: los agregados de los clips ya eran conocidos, así que la partición entre exploración y
+  comprobación no es independiente ni ciega. Lo que se sabe que no calza con los clips del banco:
+  - **La neblina** queda más lejos de la pleura que en los clips: M, 1,32–1,40 frente a 0,87–1,00. M de la pared, 1,22–1,30, sí cae en su rango
+    (0,85–1,40). M se define en la 21; los valores son los de la 72.
+  - **Las líneas A** caen más despacio: la de orden 2 queda en 0,30–0,32 de la pleura, y en los clips en 0,17–0,25. Falta una pérdida que paguen
+    ellas y no el espejo de la pared (decisión 38).
+  - **El gris deja de ser proporcional a la ganancia** por encima del codo del mapa (67): dos imágenes con distinta ganancia no se pueden comparar
+    en gris sin deshacerlo, como hace el banco.
+  - El moteado y el movimiento de la pared son más quietos que en un clip. Tras los cambios de la 67 a la 73 **no se ha repetido** la comparación con
+    los clips (`src/validation/fidelityReferenceBank.test.ts`), que no están en el repositorio.
+- **El mapa de grises es estimado** (`grey-map-estimated`, decisión 67): ningún fabricante publica el suyo. La curva, el codo y la ganancia se eligieron
+  por el juicio de un médico sobre la imagen, no por una medida.
+- **A 16 cm se ve el ruido del receptor en el fondo** (`receiver-noise-deep`, decisiones 67 y 69): un arco muy tenue en los últimos centímetros, casi
+  negro. Es el ruido electrónico con la compensación de profundidad al máximo.
+- **La textura de la pleura es estimada** (`pleura-texture-estimated`, decisión 69): ninguna fuente mide a qué escala cambia la rugosidad de una pleura
+  sana ni cuánto. Los valores de `src/ultrasound/pleuraTexture.ts` se eligieron mirando la imagen, dentro de los límites físicos anotados.
+- **La línea pleural sana varía menos que en los clips** (`pleura-lateral-variation-low`, decisión 69): 0,04–0,13 a lo largo, frente a
+  0,13–0,40. Con más,
+  la línea se rompe, que es un signo de enfermedad.
+- **En la pausa espiratoria la línea pleural no centellea** (`pleura-no-twinkle-at-rest`, decisión 69): sin deslizamiento nada cambia, salvo el ruido.
+- **En la segunda zona izquierda la pleura no destaca sobre la costilla** (`pleura-dimmer-than-rib`, decisiones 69 y 72): 140 de gris frente a 143 a 12
+  cm, y 110 frente a 136 a 16. La ventana es oblicua, junto al borde del corazón. En las otras once la pleura es lo más brillante.
+- **En la peor zona los planos de la pared siguen algo paralelos** (`wall-planes-still-parallel`, decisión 69): se parecen 0,41 a media hondura de la
+  pleura; en la mediana de las 12 zonas, 0,24, y en los clips, 0,07–0,30.
+- **En la pausa espiratoria la arena se queda en bandas** (`mmode-expiratory-pause-bands`, decisión 73): alrededor de 1 s por respiración, sin
+  deslizamiento, el modo M sale con franjas horizontales.
+- **Medir una zona corta la franja del modo M** (`measure-restarts-mmode`, decisión 64): el examen adelanta el reloj unos segundos para mirar varios
+  cuadros, y al volver el trazado empieza de nuevo, sin unir los dos tramos.
 - **Lóbulos laterales simplificados, sin lóbulos de rejilla ni en elevación** (`no-sidelobes`, heredada con
   `src/ultrasound/clutter.ts`, decisión 11): el núcleo lateral lleva un pedestal gaussiano con una pantalla de
   fase fija (ISLR −24 dB con los 14 mm de grasa del paciente por omisión), no el diagrama real de la apertura; la

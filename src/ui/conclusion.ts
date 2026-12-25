@@ -245,8 +245,9 @@ export class Conclusion {
         row.append(th, cell);
         const e = withExpected && this.exam.case.expected.find((x) => x.zones.includes(zone.id));
         if (e) {
-          const goal = el('td', '', range(e.grade));
-          if (e.center) goal.append(el('small', '', `centro ${range(e.center)}`));
+          const goal = el('td');
+          goal.append(el('span', 'range', range(e.grade)));
+          if (e.center) goal.append(' ', el('small', '', `centro ${range(e.center)}`));
           const how = typeof value === 'number' ? compare(value, e) : 'inside';
           if (how !== 'inside') {
             row.className = how;

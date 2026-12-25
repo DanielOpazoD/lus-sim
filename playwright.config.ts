@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { GPU, patience } from './e2e/support/software';
 
 /**
  * Pruebas de extremo a extremo sobre el build de producción (`vite preview`). En CI no hay GPU:
@@ -8,7 +9,6 @@ import { defineConfig, devices } from '@playwright/test';
  * `LUS_E2E_GPU=1` (lus-sim, decisión 21) lanza Chromium con la GPU real (Metal en macOS, como el banco de VExUS): la línea
  * base del banco de fidelidad y las medidas «con GPU real» de las decisiones. En CI nunca se pone.
  */
-const GPU = process.env.LUS_E2E_GPU === '1';
 const GL_ARGS = GPU
   ? process.platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
@@ -17,9 +17,9 @@ const GL_ARGS = GPU
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
-  // en CI la e2e se reparte en fragmentos (`--shard`, ci.yml) por prueba y no por archivo, que son dos y muy desiguales, y
+  timeout: patience(90_000),
+  expect: { timeout: patience(15_000) },
+  // en CI la e2e se reparte en fragmentos por prueba y no por archivo (`tools/ci/e2e-shards.ts`, decisión 75), y
   // cada fragmento corre con un trabajador: dos trabajadores en los 4 núcleos de un corredor se estorban con SwiftShader
   // (13,6 min la e2e entera frente a 8,5 min sumando cada prueba sola). En local, por archivo como siempre.
   fullyParallel: !!process.env.CI,

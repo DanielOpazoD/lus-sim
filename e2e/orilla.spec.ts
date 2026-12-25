@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * El modo M a la cadencia del reloj (lus-sim, decisión 54; meta F-T10): la franja registra, además de la columna de cada
@@ -30,7 +31,7 @@ test('modo M a la cadencia del reloj: 5 columnas por cuadro y la orilla de mar e
 }) => {
   // en el CI (SwiftShader, 4 núcleos) cada cuadro del banco con sus 4 columnas cuesta ≥ 7 s: 60 cuadros pasaron de 7 min; 24 cuadros
   // a 1/8 s (3 s de franja, 120 columnas) bastan para la cuenta con 1 s de retardo. La estratósfera en apnea la cubre `pulso.spec.ts`.
-  test.setTimeout(600_000);
+  test.setTimeout(patience(600_000));
   const errors = await boot(page);
   const t0 = Date.now();
   const r = await page.evaluate(() =>

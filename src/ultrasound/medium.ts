@@ -1,7 +1,7 @@
 import { BRONCHOGRAM_GLSL } from '../anatomy/organs/bronchogram';
 
 /**
- * El campo del medio de la imagen, en dos programas (GLSL). Hasta aquí iba entero dentro de la pasada B, que con las lesiones
+ * El campo del medio de la imagen, en dos programas (GLSL; decisión 74). Hasta entonces iba entero dentro de la pasada B, que con las lesiones
  * dejó de caber: el compilador pone cada llamada en línea, `classifyWith` entra tres veces (el plano central y los dos planos de
  * elevación) y el programa resultante mataba el proceso gráfico de SwiftShader en x86 y perdía muestras en la GPU de Apple
  * (lo medido, en `shaderLimits.test.ts`). El reparto sigue la única dependencia que hay, la del centro a los lados:

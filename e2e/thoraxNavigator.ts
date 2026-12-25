@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, type Page } from '@playwright/test';
+import { patience } from './support/software';
 
 /**
  * Lo común a las pruebas del tórax 3D. Los gestos recorren la interfaz real: `__lusTest` solo observa, y lo que el navegador publica con
@@ -39,11 +40,21 @@ export const pose = (page: Page) => page.evaluate(() => ({ ...window.__lusTest!.
 export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 export const stats = (page: Page) => navigator(page).evaluate((e) => ({ ...(e as HTMLElement).dataset }));
-/** Espera a que acaben los giros de la cámara y el desplazamiento de la sonda. */
+/** La imagen en vivo ya es la de donde está la sonda. El tórax dibuja la de la imagen, que sin GPU llega segundos después. */
+const imageThere = (page: Page) =>
+  page.evaluate(() => {
+    const s = window.__lusTest!.sim();
+    const shown = s.displayedAcquisition.pose;
+    return s.frozen || (Math.abs(shown.phi - s.pose.phi) < 1e-9 && Math.abs(shown.z - s.pose.z) < 1e-9);
+  });
+/** Espera a que acaben los giros de la cámara y el desplazamiento de la sonda, y a que la imagen sea la de su sitio. */
 export async function settle(page: Page): Promise<void> {
+  const still = () => expect(navigator(page)).toHaveAttribute('data-moving', 'false', { timeout: patience(30_000) });
   await twoFrames(page);
-  await expect(navigator(page)).toHaveAttribute('data-moving', 'false', { timeout: 30_000 });
+  await still();
+  await expect.poll(() => imageThere(page), { message: 'la imagen, en el sitio de la sonda', timeout: patience(30_000) }).toBe(true);
   await twoFrames(page);
+  await still();
 }
 
 type Point = [x: number, y: number];
@@ -60,7 +71,7 @@ export async function expectContact(page: Page, [x, y]: Point, why: string): Pro
     const [cx, cy] = await contact(page);
     return Math.hypot(cx - x, cy - y);
   };
-  await expect.poll(off, { message: why, timeout: 30_000 }).toBeLessThan(3);
+  await expect.poll(off, { message: why, timeout: patience(30_000) }).toBeLessThan(3);
 }
 /** Arrastra agarrando la sonda por su contacto; devuelve dónde se soltó. */
 export async function dragProbe(page: Page, dx: number, dy: number, steps = 6): Promise<Point> {

@@ -128,7 +128,7 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
       'luego ≈ 22 h (Cortellaro; τ ≈ 3,9 h y 32 h). Son de puntajes, no del agua: se calibran contra P-T21. Vuelta a medir con la ' +
       'ley postural nueva y el detector real (decisión 65): con el reparto de antes, más abierto, 180 min daban −56 % de ' +
       'líneas a las 3 h, la caída que publica Cortellaro (−54 %); con el reparto de ahora todas las regiones cruzan el umbral de ' +
-      'las trampas a la vez y 180 min dejaban −96 %. Con 500 min la curva medida vuelve a la publicada (−50 % a las 3 h, −85 % a ' +
+      'las trampas a la vez y 180 min dejaban −96 %. Con 500 min la curva medida se acerca a la publicada (−41 % a las 3 h, −85 % a ' +
       'las 6) y los vértices se siguen aclarando antes que las bases',
   },
   hydrostaticGradient: {
@@ -148,7 +148,7 @@ export const HEMODYNAMICS = defineParameters('physiology.hemodynamics', {
       'Fracción del gradiente hidrostático que llega a la presión capilar efectiva [SUPUESTO]: la perfusión regional, el ' +
       'reclutamiento vascular y la linfa se la comen en parte. Recalibrada con la GPU real y el detector (decisión 65): con ' +
       '0,45 la suma de 8 zonas del paciente 2 sentado (PCWP 26,5, FE reducida, PAD 10; un clip en el centro de cada zona, como el ' +
-      'alumno y las cohortes) es 29, dentro de la meta de Palazzuoli 2022 (32, RIC 27–38), el reparto crece del vértice a la base ' +
+      'alumno y las cohortes) es 31, dentro de la meta de Palazzuoli 2022 (32, RIC 27–38), el reparto crece del vértice a la base ' +
       'y ninguna zona satura',
   },
   dorsalTransmission: {

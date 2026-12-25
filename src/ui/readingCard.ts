@@ -65,7 +65,9 @@ export class ReadingCard {
   /** El resultado de «Medir zona»: `here` es lo que vale este espacio por sí solo; la zona se queda con el peor. */
   show(r: ExamReading, here: ZoneResult['value'], scored: boolean, action?: CardAction): void {
     const code = r.zone ? `${zoneCode(r.zone.label)} · ` : '';
-    const worse = r.status === 'measured' && r.value !== here ? `. La zona sigue en ${r.value}, su peor espacio.` : '';
+    // en los protocolos que cuentan líneas, un espacio con derrame o consolidación deja la zona sin valor: «NE» es la clave, no un texto
+    const kept = r.value === 'NE' ? 'no evaluable, por otro de sus espacios' : `en ${r.value}, su peor espacio`;
+    const worse = r.status === 'measured' && r.value !== here ? `. La zona sigue ${kept}.` : '';
     let chip: HTMLElement | undefined;
     if (r.zone) {
       chip = gradeChip(here, scored);

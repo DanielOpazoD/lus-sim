@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { patience } from './support/software';
 
 async function boot(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -24,7 +25,7 @@ async function acquired(page: Page): Promise<void> {
 }
 
 test('B + M: señal visible, B restaurado, reloj congelado y cine sin historia inventada', async ({ page }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await expect(page.locator('#mmode-pane')).toBeHidden();
   expect(await count(page)).toBe(0);
@@ -127,7 +128,7 @@ async function onPhone(browser: Browser, info: TestInfo, body: (page: Page, erro
 }
 
 test('M móvil: colocar la línea no mueve la sonda; teclado, equipo y respiración conservan sus contratos', async ({ browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await onPhone(browser, info, async (page) => {
     const pose = await page.evaluate(() => ({ ...window.__lusTest!.sim().pose }));
     // Coordenada obtenida del marco real, no de una imagen o geometría paralela.
@@ -174,7 +175,7 @@ test('M móvil: colocar la línea no mueve la sonda; teclado, equipo y respiraci
 });
 
 test('M móvil: los mandos caben de 320 a 720 px, congelar revisa B y M y apagar M vacía la franja', async ({ browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   await onPhone(browser, info, async (page) => {
     for (const width of [320, 390, 720]) {
       await page.setViewportSize({ width, height: 844 });
@@ -201,7 +202,7 @@ test('M móvil: los mandos caben de 320 a 720 px, congelar revisa B y M y apagar
 });
 
 test('M: pérdida de GPU congelada descarta la franja y recupera adquisición viva', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await page.locator('#mmode-toggle').click();
   await acquired(page);
