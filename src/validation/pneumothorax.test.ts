@@ -162,7 +162,7 @@ describe('Lo que el examen hace con ello', () => {
   });
   it('en lo alto de la axila y de la espalda, una pleura quieta no es aire, pero tampoco un 0', () => {
     const at = (region: 'anterior' | 'lateral' | 'posterior', ics: number, state: 'present' | 'absent' | 'lungPoint' | null, count = 0) =>
-      observeAt({ region, ics }, {
+      observeAt({ region, ics, rib: null, area: 'thorax' }, {
         clip: { count, confluent: false, visibleMm: 50, whiteFraction: 0.2, saturated: false },
         solid: { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 },
         sliding: state && { state, slidingMm: 0, stillMm: 40, blocks: [] },

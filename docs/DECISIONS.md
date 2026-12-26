@@ -6727,6 +6727,24 @@ veían dos o tres óvalos sueltos.
 megabyte). Quedan abiertos `fibrosis-pleura-too-smooth` y `liver-spleen-simplified`.
 
 **Verificación.** `lungLesions.test.ts` (el árbol, los trazos por ventana y que la tabla no se desborde), `abdominalTubes.test.ts` y `hilumVessels.test.ts` (las ramas van por dentro del hígado y no se cruzan, en los seis
-hábitos), `e2e/lesiones.spec.ts` (el gemelo de la GPU). Banco `e2e/peorEspacio.spec.ts`: 83 de las 84 zonas de los siete pacientes
-dan el grado esperado. La otra es I1 del paciente 4, por un clip en su esquina superior interna: el detector lee ahí la base del cuello como consolidación. Ya pasaba antes de
-este cambio, también en el adulto sano (`solid-detector-misses`), y queda abierto.
+hábitos), `e2e/lesiones.spec.ts` (el gemelo de la GPU). Banco `e2e/peorEspacio.spec.ts`, las 12 zonas de los siete pacientes: solo se salió
+I1 del paciente 4, por un falso positivo que ya estaba (87).
+
+## 87. La base del cuello no es un pulmón consolidado
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** En el borde de arriba de I1, junto al esternón, «Medir» leía una consolidación, grado 3, también en el adulto sano. El centro de la sonda está sobre la primera costilla y media imagen es la base del
+cuello: tejido con un eco brillante pegado a la sombra de la costilla, que es como el detector reconoce un broncograma. En los dos lados, los vasos subclavios se leían además como un derrame.
+
+**Medido.** En el paciente 1, 60 sitios de D1 y otros 60 de I1, sentado y acostado y con la sonda en tres giros (720 clips): 16 con un hallazgo falso, todos con la sonda a lo largo y en la primera costilla o por encima de ella.
+
+**Opciones.** (a) Subir los umbrales del tejido o de sus ecos: perdería consolidaciones de verdad en las demás zonas. (b) Usar dónde está la sonda, como ya se hace en lo alto de la axila y de la espalda (79).
+
+**Decisión.** (b), en `observeAt`. Por delante, con la sonda en la primera costilla o más arriba, no se informa consolidación ni derrame. Se lee el pulmón que haya al lado. Si no llega a lo legible, el resultado es «tejido», sin
+grado.
+
+**Consecuencias.** Una lesión del vértice que solo se vea desde ese sitio no se informa; desde el primer espacio, sí (`solid-detector-misses`). Ningún paciente la tiene.
+
+**Verificación.** `exam.test.ts` (los dos lados del borde y las demás zonas), `e2e/examen.spec.ts` (18 sitios del paciente sano con la imagen de verdad) y el banco `e2e/peorEspacio.spec.ts`: las 12 zonas
+de los siete pacientes dan el grado esperado.

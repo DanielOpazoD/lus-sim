@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { describeSite, describeUnread, Exam, worse } from '../app/exam';
-import { nearestSite } from '../app/heartFailure';
-import { spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
+import { nearestSite, observeAt } from '../app/heartFailure';
+import { locateProbe, spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
@@ -35,6 +35,48 @@ function setup(id: string, count = 4) {
   };
   return { live, guide, exam, goTo };
 }
+
+describe('La base del cuello (decisión 87)', () => {
+  const { scene } = simOf('patient-1');
+  const corner = (id: string, along: number, down: number) => {
+    const span = zoneSpan(
+      scene,
+      protocolById('lus12').zones.find((z) => z.id === id)!,
+    );
+    const theta = span.thetaMin + along * (span.thetaMax - span.thetaMin);
+    const [top, bottom] = zoneHeights(scene, span, theta);
+    return locateProbe(scene, { phi: spanPhi(span, theta), z: top + down * (bottom - top) });
+  };
+  const tissue = (place: ReturnType<typeof corner>, airMm: number, count = 0, effusion = false) =>
+    observeAt(place, {
+      clip: { count, confluent: false, visibleMm: airMm, whiteFraction: 0, saturated: false },
+      solid: { lines: [], surfaceMm: [], airMm, tissueMm: 19, fluidMm: effusion ? 5 : 0, consolidation: true, effusion },
+      sliding: { state: 'present', slidingMm: 40, stillMm: 0, blocks: [] },
+    } as unknown as Parameters<typeof observeAt>[1]);
+
+  it('en el borde superior de D1 e I1 no hay consolidación ni derrame: se lee el pulmón de al lado', () => {
+    for (const id of ['left-ant-sup', 'right-ant-sup'])
+      for (const [along, down] of [
+        [0.03, 0],
+        [0.06, 0],
+        [0.06, 0.04],
+        [0.5, 0.02],
+      ] as const) {
+        const at = corner(id, along, down);
+        expect(tissue(at, 44), `${id} ${along} ${down}`).toMatchObject({ consolidation: false, count: 0, sliding: 'present' });
+        expect(tissue(at, 44, 4).count).toBe(4);
+        expect(tissue(at, 44, 0, true)).toMatchObject({ effusion: false, consolidation: false, count: 0 });
+        // sin pulmón bastante al lado no hay un 0: solo se ve tejido
+        expect(tissue(at, 5)).toMatchObject({ consolidation: false, unread: 'tissue', count: NaN });
+      }
+  });
+  it('en el primer espacio y en las demás zonas, sí lo es', () => {
+    for (const id of ['left-ant-sup', 'right-ant-sup'])
+      expect(tissue(corner(id, 0.06, 0.2), 44, 0, true), id).toMatchObject({ consolidation: true, effusion: true });
+    for (const id of ['right-ant-inf', 'right-lat-sup', 'right-post-sup', 'right-post-bas'])
+      expect(tissue(corner(id, 0.06, 0), 44).consolidation, id).toBe(true);
+  });
+});
 
 describe('El examen de un paciente (decisión 58)', () => {
   it('el paciente 2 empieza con el agua en equilibrio; el 1, con el pulmón normal', () => {

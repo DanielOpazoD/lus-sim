@@ -511,14 +511,14 @@ conservan su identificador (decisiones 10 y 11).
   señal sola no separa la pared saturada de la pleura en el sector curvo (sin el límite, +30 dB dan líneas blancas falsas en el
   pulmón normal). Un cuadro sin la ganancia de la cadena (uno externo) solo tiene la guarda de la pared casi en el blanco, que en
   el gemelo salta con ≥ +40 dB en la ventana de ±12° pero no en el sector entero.
-- **El detector de consolidación, derrame y pleura irregular se deja cosas** (`solid-detector-misses`, decisión 64): una consolidación de menos de
+- **El detector de consolidación, derrame y pleura irregular se deja cosas** (`solid-detector-misses`, decisiones 64 y 87): una consolidación de menos de
   15 mm o un derrame de menos de 4 o 5 no se informan; el derrame pequeño se escapa fuera de la base; la pleura irregular se marca solo en parte de los
   sitios que la tienen, y que no la marque no la descarta. También puede marcar lo que no hay, sobre todo con la sonda muy inclinada, casi paralela a
   las costillas o junto a la columna. Cuánto acierta y cuánto falla está en la tabla de la decisión 64, el único sitio donde se anota. No distingue la
   neumonía de la atelectasia ni del infarto. Sus umbrales se ajustaron en parte sobre los mismos cuadros del simulador con que se midió: no hay
   sensibilidad ni especificidad frente a pacientes.
-  Y en la esquina superior interna de D1 y, sobre todo, de I1, con la sonda sobre la primera costilla, lee como consolidación el tejido de la base del
-  cuello, también en el adulto sano: en los primeros 4 mm sale en muchos de los clips, y a 1 cm, en ninguno (decisión 86).
+  Por delante, con la sonda en la primera costilla o más arriba, no se informa consolidación ni derrame, porque ahí la base del cuello los imita (decisión 87):
+  una lesión del vértice que solo se vea desde ese sitio se pierde; un espacio más abajo, no.
 - **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisiones 62 y 74): que el mismo cuadro salga
   igual dos veces se comprobó en un M4. La pasada que las dibuja se partió en tres para que quepa también sin tarjeta gráfica; en otras tarjetas no se
   ha medido.

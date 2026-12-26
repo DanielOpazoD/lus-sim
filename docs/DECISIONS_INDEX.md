@@ -90,3 +90,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [84](DECISIONS.md#L6661) | El punto pulmonar se busca en los dos lados | vigente |
 | [85](DECISIONS.md#L6676) | Lo que lee el alumno, en lenguaje médico | vigente |
 | [86](DECISIONS.md#L6698) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
+| [87](DECISIONS.md#L6733) | La base del cuello no es un pulmón consolidado | vigente |

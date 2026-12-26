@@ -110,6 +110,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 - «Medir zona» ya no ve una consolidación en un pulmón sano al girar la sonda ni bajo la escápula, ni un derrame junto al esternón (64).
 - El gas del colon y el centro del riñón ya no se leen como una consolidación (72, 73).
+- En el borde superior de D1 e I1, la base del cuello ya no se lee como consolidación ni sus vasos como derrame (87).
 - Una pleura sana que se apaga a trozos ya no se lee como irregular (72).
 - El contador de líneas B ya no toma por pleura un eco más hondo ni una fascia de la pared (69, 72).
 - Ya no da un 0 si no se ve la pleura, si falta profundidad, si el derrame tapa el pulmón, si solo hay hueso delante o si la sonda no toca la piel (59, 64).
