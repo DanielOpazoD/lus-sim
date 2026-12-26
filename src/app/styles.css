@@ -1335,6 +1335,33 @@ sub {
     min-height: 92px;
     margin: -4px;
   }
+  /* sin fila de título, el BLUE baja junto a los otros dos botones */
+  .exam {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .exam > :not(.exam-head, .cta) {
+    grid-column: 1 / -1;
+  }
+  .exam-head,
+  .cta {
+    grid-row: 2;
+  }
+  .exam-head {
+    align-items: stretch;
+    margin-top: 8px;
+  }
+  .exam-head .link {
+    margin: 0;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--soft);
+  }
+  .exam-head .link span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 /* tableta */
 @media (orientation: portrait) and (min-width: 640px) {

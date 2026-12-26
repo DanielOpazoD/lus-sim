@@ -1,4 +1,4 @@
-import { BlueExam } from '../app/blueExam';
+import { BlueExam, type SearchStep } from '../app/blueExam';
 import { skinArcOf } from '../app/blueHands';
 import type { Exam } from '../app/exam';
 import type { Simulator } from '../app/simulator';
@@ -66,6 +66,12 @@ const WHY: Record<BlueProfile, readonly [string, string]> = {
 const SIDE: Record<Side, string> = { right: 'a la derecha', left: 'a la izquierda' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
 const SPOTS = BLUE.zones.filter((p) => p.place !== 'plapsLow');
+const SEARCH: Record<SearchStep['kind'], string> = {
+  start: 'Empezar la búsqueda',
+  onward: 'Hacia la axila',
+  back: 'Volver un poco',
+  end: 'No aparece',
+};
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 
 /**
@@ -105,16 +111,7 @@ export class BluePanel {
     this.sheet.body.append(this.map.el, this.now, this.tree.el);
     const idle = (): void => undefined;
     this.act = { next: idle, other: idle };
-    this.quit = button(
-      this.sheet.body,
-      'No aparece el punto pulmonar',
-      () => {
-        this.blue.giveUp();
-        this.said = null;
-        this.render();
-      },
-      'link blue-quit',
-    );
+    this.quit = button(this.sheet.body, 'No aparece el punto pulmonar', () => this.giveUp(), 'link blue-quit');
     this.now.after(this.quit);
     this.sheet.foot.hidden = false;
     this.other = button(this.sheet.foot, '', (e) => this.act.other(e), 'sec');
@@ -140,6 +137,13 @@ export class BluePanel {
     const next = [this.blue.here()?.id, pose === this.said?.pose, pose.phi.toFixed(2), pose.yaw.toFixed(1)].join();
     if (next !== this.drawn) this.render();
     this.drawn = next;
+  }
+
+  /** Se buscó hasta donde deja la cama y el punto pulmonar no apareció. */
+  private giveUp(): void {
+    this.blue.giveUp();
+    this.said = null;
+    this.render();
   }
 
   private visit(p: BluePoint, e: MouseEvent, at: Pick<ProbePose, 'phi' | 'z' | 'yaw'> = this.blue.pose(p)): void {
@@ -200,7 +204,7 @@ export class BluePanel {
     const here = this.blue.here();
     const { pose } = this.options.getSim();
     if (this.said && this.said.pose !== pose) this.said = null;
-    const searching = state.step === 'lungPoint' && !this.blue.towardAxilla(state.still[0]).first;
+    const searching = state.step === 'lungPoint' && this.blue.searchStep(state.still[0]).kind !== 'start';
     this.map.render(
       state,
       searching ? null : here,
@@ -213,7 +217,7 @@ export class BluePanel {
     this.tree.render(state);
     this.say(state, here);
     this.offer(state, here);
-    this.quit.hidden = state.step !== 'lungPoint' || !this.said;
+    this.quit.hidden = state.step !== 'lungPoint' || !this.said || this.blue.searchStep(state.still[0]).kind === 'end';
     if (this.sheet.isOpen) this.publish(state);
   }
 
@@ -281,14 +285,15 @@ export class BluePanel {
     }
     if (state.step === 'lungPoint') {
       const side = state.still[0];
-      const step = this.blue.towardAxilla(side);
+      const step = this.blue.searchStep(side);
       const lower = BLUE.zones.find((p) => p.place === 'lower' && p.side === side)!;
       const advance = (e: MouseEvent): void => this.visit(lower, e, step.pose);
-      const label = step.first ? 'Empezar la búsqueda' : 'Hacia la axila';
-      other.hidden = step.first;
+      const label = SEARCH[step.kind];
+      const move = step.kind === 'end' ? () => this.giveUp() : advance;
+      other.hidden = step.kind === 'start';
       other.textContent = fresh ? 'Medir otra vez' : label;
-      next.textContent = step.first || fresh ? label : 'Medir aquí';
-      this.act = step.first || fresh ? { next: advance, other: measure } : { next: measure, other: advance };
+      next.textContent = step.kind === 'start' || fresh ? label : 'Medir aquí';
+      this.act = step.kind === 'start' || fresh ? { next: move, other: measure } : { next: measure, other: move };
       return;
     }
     const due = here && !state.signs.has(here.id) && !(state.step === 'front' && isBack(here));

@@ -217,3 +217,23 @@
 .blue-node[data-state='off'] {
   opacity: 0.45;
 }
+/* en vertical y ancho, el árbol al lado de los puntos; con poca altura, los puntos dejan sitio al árbol */
+@media (orientation: portrait) and (min-width: 640px) {
+  #blue .sheet-body:not([hidden]) {
+    display: grid;
+    align-content: start;
+    column-gap: 28px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .blue-tree {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    max-width: 336px;
+    justify-self: center;
+  }
+}
+@media (orientation: landscape) and (min-height: 521px) and (max-height: 800px) {
+  .blue-map {
+    max-width: 250px;
+  }
+}

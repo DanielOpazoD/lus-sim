@@ -1,6 +1,6 @@
 import { BLUE, blueSign, blueState, type BluePoint, type BluePointId, type BlueState } from '../lus/blue';
 import type { Side, SiteObservation } from '../lus/protocols';
-import type { ProbePose } from '../probe/probe';
+import { clampPose, type PatientPosition, type ProbePose } from '../probe/probe';
 import { phiAtSkinArc, skinArcOf } from './blueHands';
 import { describeSite, describeUnread, type Exam } from './exam';
 import { locateProbe, spaceCenterZ, zoneAt } from './probeLocation';
@@ -17,9 +17,17 @@ export interface BlueReading {
   readonly lungPoint?: boolean;
 }
 
+/** Adónde llevar la sonda al buscar el punto pulmonar: al punto inferior, hacia la axila, un poco atrás, o ya no queda dónde. */
+export interface SearchStep {
+  readonly kind: 'start' | 'onward' | 'back' | 'end';
+  readonly pose: Pick<ProbePose, 'phi' | 'z' | 'yaw'>;
+}
+
 const CARD: Record<BluePoint['place'], StartPointId> = { upper: 'blueUpper', lower: 'blueLower', plaps: 'plaps', plapsLow: 'plaps' };
 /** Cuánto avanza la sonda hacia la axila en cada paso al buscar el punto pulmonar (mm): media sonda, para no saltárselo. */
 const STEP_MM = 20;
+/** Con la pleura quieta y la que se desliza así de cerca, el punto cabe entero en la imagen: si no se vio, no hay dónde seguir (mm). */
+const NARROW_MM = 3;
 const ALONG = Math.PI / 2;
 
 /**
@@ -29,6 +37,8 @@ const ALONG = Math.PI / 2;
 export class BlueExam {
   private readonly points = new Map<BluePointId, SiteObservation>();
   private lungPoint: boolean | null = null;
+  /** Lo visto al buscar el punto pulmonar: en qué arco de la piel se deslizaba la pleura, con el paciente en qué posición. */
+  private trail: { side: Side; position: PatientPosition; arc: number; slides: boolean }[] = [];
 
   constructor(
     private readonly sim: () => Simulator,
@@ -38,6 +48,7 @@ export class BlueExam {
   reset(): void {
     this.points.clear();
     this.lungPoint = null;
+    this.trail = [];
   }
 
   state(): BlueState {
@@ -111,6 +122,11 @@ export class BlueExam {
   }
 
   private search(point: BluePoint | null, o: SiteObservation): BlueReading {
+    const { scene, pose, patient } = this.sim();
+    const { side } = locateProbe(scene, pose);
+    const slides = o.sliding === 'present';
+    if (side && (slides || o.unread === 'air'))
+      this.trail.push({ side, position: patient.position ?? 'supine', arc: skinArcOf(pose.phi, scene.torso), slides });
     if (o.sliding === 'lungPoint') {
       this.lungPoint = true;
       return { status: 'measured', point, lungPoint: true, ...describeUnread(o, point ?? BLUE.zones[0]) };
@@ -122,7 +138,7 @@ export class BlueExam {
         finding: 'La pleura sigue quieta',
         detail: 'Aún hay aire delante del pulmón: avanza hacia la axila.',
       };
-    if (o.sliding === 'present')
+    if (slides)
       return {
         status: 'measured',
         point,
@@ -132,19 +148,33 @@ export class BlueExam {
     return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
   }
 
-  /** La pose del siguiente paso al buscar el punto pulmonar: la sonda a lo largo del espacio, del punto inferior hacia la axila. */
-  towardAxilla(side: Side): { pose: Pick<ProbePose, 'phi' | 'z' | 'yaw'>; first: boolean } {
+  /**
+   * El siguiente paso al buscar el punto pulmonar, con la sonda a lo largo del espacio: del punto inferior hacia la axila y, si se pasó de
+   * largo, a la mitad entre la última pleura quieta y la primera que se desliza. Acaba donde la cama no deja seguir: sentar al paciente
+   * movería el aire de sitio.
+   */
+  searchStep(side: Side): SearchStep {
     const { scene, pose } = this.sim();
+    const outward = side === 'right' ? -1 : 1;
     const lower = this.pose(BLUE.zones.find((p) => p.place === 'lower' && p.side === side)!);
     const at = locateProbe(scene, pose);
     const from = skinArcOf(pose.phi, scene.torso);
     const start = skinArcOf(lower.phi, scene.torso);
     const ics = locateProbe(scene, lower).ics!;
     // aún no se está buscando: la sonda no va a lo largo del espacio, o está en otro sitio
-    const first = at.side !== side || Math.abs(Math.sin(pose.yaw)) < 0.7 || from < start - 1 || Math.abs((at.ics ?? 0) - ics) > 1;
-    if (first) return { pose: { ...lower, yaw: ALONG }, first };
-    const phi = phiAtSkinArc(from + STEP_MM, scene.torso, side === 'right' ? -1 : 1);
-    return { pose: { phi, z: spaceCenterZ(scene, ics, phi), yaw: ALONG }, first };
+    if (at.side !== side || Math.abs(Math.sin(pose.yaw)) < 0.7 || from < start - 1 || Math.abs((at.ics ?? 0) - ics) > 1)
+      return { kind: 'start', pose: { ...lower, yaw: ALONG } };
+    const to = (kind: SearchStep['kind'], arc: number): SearchStep => {
+      const phi = phiAtSkinArc(arc, scene.torso, outward);
+      return { kind, pose: { phi, z: spaceCenterZ(scene, ics, phi), yaw: ALONG } };
+    };
+    const seen = this.trail.filter((t) => t.side === side && t.position === (this.sim().patient.position ?? 'supine'));
+    const still = Math.max(start, ...seen.filter((t) => !t.slides).map((t) => t.arc));
+    const slides = Math.min(...seen.filter((t) => t.slides && t.arc > still).map((t) => t.arc));
+    if (slides - still < NARROW_MM) return to('end', from);
+    if (slides < Infinity) return to((still + slides) / 2 < from ? 'back' : 'onward', (still + slides) / 2);
+    const limit = skinArcOf(clampPose({ ...pose, phi: Math.PI / 2 - outward * Math.PI }).phi, scene.torso);
+    return from > limit - 1 ? to('end', from) : to('onward', Math.min(from + STEP_MM, limit));
   }
 
   /** Se buscó y no apareció: el árbol no concluye. */
