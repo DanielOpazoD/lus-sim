@@ -1,4 +1,4 @@
-// @tier slow
+// @tier heavy
 import { beforeAll, describe, expect, it } from 'vitest';
 import { B_LINES } from '../ultrasound/bLines';
 import { detectBLines, type BLineFrame } from '../measure/bLines';

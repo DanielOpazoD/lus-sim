@@ -17,7 +17,8 @@
     "test:slow": "VITEST_TIER=slow vitest run --testTimeout=180000",
     "test:all": "VITEST_TIER=all vitest run --testTimeout=180000",
     "test:watch": "vitest",
-    "test:coverage": "VITEST_TIER=all vitest run --coverage --testTimeout=180000",
+    "test:coverage": "VITEST_TIER=coverage vitest run --coverage --testTimeout=180000",
+    "test:heavy": "VITEST_TIER=heavy vitest run --testTimeout=180000",
     "docs:index": "tsx tools/docs/decisions-index.ts",
     "provenance": "tsx tools/provenance/drift.ts",
     "fidelity:ref": "tsx tools/fidelity/reference.ts",
@@ -25,7 +26,7 @@
     "fidelity:compare": "tsx tools/fidelity/compare.ts",
     "fidelity:db": "tsx tools/fidelity/dbTable.ts",
     "fidelity:geometry": "tsx tools/fidelity/geometry.ts",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && vite build && node --import tsx tools/ci/bundle-budget.ts",
+    "check": "tsx tools/ci/check.ts",
     "e2e": "playwright test",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },

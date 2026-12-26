@@ -18,10 +18,10 @@ describe('el reparto de la e2e del CI (decisión 75)', () => {
     expect(pack(new Map([...seconds].reverse()), 16)).toEqual(pack(seconds, 16));
   });
 
-  it('con lo medido y los fragmentos de ci.yml, ninguno pasa de 18 min de pruebas', () => {
+  it('con lo medido y los fragmentos de ci.yml, ninguno pasa de 7 min de pruebas', () => {
     const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync('.github/workflows/ci.yml', 'utf8'))![1].split(',').map(Number);
     expect(shards).toEqual(shards.map((_, i) => i + 1));
-    for (const s of pack(seconds, shards.length)) expect(total(s) / 60, s.join('\n')).toBeLessThan(18);
+    for (const s of pack(seconds, shards.length)) expect(total(s) / 60, s.join('\n')).toBeLessThan(7);
   });
 
   it('lee las duraciones del registro de Playwright: la mayor si hubo reintento, y nada de lo saltado', () => {
