@@ -62,7 +62,7 @@ describe('El aire del neumotórax', () => {
     expect(LUNG_SURFACE_GLSL).toContain('lungTouch');
   });
   it('el espesor crece con la altura sobre el borde con la pendiente del parámetro', () => {
-    const f = supine.lungFill!.fill;
+    const f = supine.lungFill.fill;
     const m: Vec3 = pleuralPoint(supine, -95, 60, 0);
     const up = pleuralAirMm(f, [m[0], m[1] + 10, m[2]], 0) - pleuralAirMm(f, m, 0);
     expect(Math.abs(up)).toBeCloseTo(10 * LUNG_FILL.params.airSlope.value, 0);
@@ -163,10 +163,10 @@ describe('Los tabiques de fibrina', () => {
     expect(share(1)).toBeGreaterThan(0.75);
   });
   it('lo que lleva el líquido llega a la tabla de la GPU, y un derrame simple no lleva nada', () => {
-    const complex = lesionScene({ effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 0.8 } }, 'sitting').lungFill!.fill;
+    const complex = lesionScene({ effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 0.8 } }, 'sitting').lungFill.fill;
     expect(contentOf(complex, -1)[0]).toBe(1);
     expect(contentOf(complex, -1)[1]).toBeCloseTo(0.8, 6);
-    expect(contentOf(lesionScene({ effusion: { rightMl: 900, leftMl: 0 } }, 'sitting').lungFill!.fill, -1)).toEqual([0, 0]);
+    expect(contentOf(lesionScene({ effusion: { rightMl: 900, leftMl: 0 } }, 'sitting').lungFill.fill, -1)).toEqual([0, 0]);
     expect(PLEURAL_FIBRIN_GLSL).toContain(`sceneTexel(${LUNG_FILL_BASE + FIBRIN_HEADER} + (m.x < 0.0 ? 0 : 1))`);
     expect(() => validateLesions({ effusion: { rightMl: 1, leftMl: 0, septation: 2 } })).toThrow();
     expect(PLEURAL_FIBRIN.params.debrisEcho.value).toBeLessThan(PLEURAL_FIBRIN.params.sheetEcho.value);

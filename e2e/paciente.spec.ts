@@ -176,7 +176,7 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
   await conclusion.getByRole('radio', { name: /Insuficiencia cardiaca/ }).check();
   await conclusion.getByRole('button', { name: 'Comprobar' }).click();
   await expect(conclusion.getByRole('status')).toContainText('Correcto');
-  // al acertar, el porqué de las otras cinco espera plegado
+  // al acertar, el porqué de las otras siete espera plegado
   const others = conclusion.locator('.why');
   await expect(others.locator('dt').first()).toBeHidden();
   await others.getByText('Por qué no las otras').click();
@@ -184,10 +184,12 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
     'Pulmón normal',
     'Neumonía bacteriana',
     'Enfermedad pulmonar intersticial',
-    'Derrame pleural aislado',
+    'Neumotórax',
+    'Derrame pleural complicado',
+    'Derrame pleural simple',
     'Atelectasia',
   ]);
-  await expect(others.locator('dd:visible')).toHaveCount(5);
+  await expect(others.locator('dd:visible')).toHaveCount(7);
   const grades = await page.locator('.zone').evaluateAll((all) => all.map((z) => Number((z as HTMLElement).dataset.value)));
   const total = grades.reduce((sum, g) => sum + g, 0);
   expect(total).toBeGreaterThan(0);
@@ -289,7 +291,7 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
   const unread = async (title: string, todo: string) => {
     await expect(reading(page)).toContainText(title);
     await expect(reading(page)).toContainText(todo);
-    await expect(reading(page).getByRole('img', { name: 'Sin leer' })).toBeVisible();
+    await expect(reading(page).getByRole('img', { name: 'Sin grado' })).toBeVisible();
     await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   };
   // la ganancia, en sus dos extremos
@@ -744,7 +746,7 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
     [844, 390],
   ] as const;
   for (const [patientName, wrong, title] of [
-    [/Paciente 2/, 'Derrame pleural aislado', 'Por qué no es derrame pleural aislado'],
+    [/Paciente 2/, 'Derrame pleural simple', 'Por qué no es derrame pleural simple'],
     [/Paciente 3/, 'Atelectasia', 'Por qué no es atelectasia'],
     [/Paciente 4/, 'Insuficiencia cardiaca con edema pulmonar', 'Por qué no es insuficiencia cardiaca con edema pulmonar'],
   ] as const) {

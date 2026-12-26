@@ -20,19 +20,20 @@ La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el có
 
 **Qué hay**
 
-- **Cuatro pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar y uno de 74
-  con falta de aire al caminar. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
+- **Seis pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74
+  con falta de aire al caminar, uno de 23 con un dolor brusco de costado y una de 47 con fiebre que no cede. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
   líneas B.
 - **La imagen** en modo B con una sonda convexa, y una línea M (`src/ultrasound/renderer.ts`). Enseña la pared, las costillas y su sombra, la línea pleural
-  que se desliza, las líneas A y B, la consolidación, el derrame, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.
+  que se desliza, las líneas A y B, la consolidación, el derrame simple y el tabicado, el neumotórax con su punto pulmonar, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.
 - **Un tórax 3D** en el que se toca o se arrastra para llevar la sonda (`src/ui/thorax/index.ts`). Es solo presentación: no cambia la imagen.
 - **El examen de 12 zonas** (`src/app/exam.ts`): un detector lee la imagen y da un grado de 0 a 3 (`src/measure/bLines.ts`, `src/measure/lungSolid.ts`), y la
   conclusión lo compara con lo esperado.
+- **El protocolo BLUE** (`src/lus/blue.ts`): seis puntos sobre el tórax y un árbol de decisión que se ilumina con lo que se mide.
 - **Los mandos del docente**: la presión de llenado y el agua del pulmón, con los protocolos de insuficiencia cardiaca (`docs/HEART_FAILURE.md`).
 
 **Qué falta**
 
-- El neumotórax y su punto pulmonar.
+- Las venas de las piernas del BLUE, y pacientes con embolia, SDRA o intubación selectiva.
 - La validación: nada de esto se ha probado con pacientes ni lo ha revisado un clínico externo. El brillo y la textura se ajustaron con unos pocos
   clips y el juicio de un médico.
 - Velocidad sin tarjeta gráfica: la imagen sale, pero va lenta y el corazón queda quieto.
@@ -56,6 +57,8 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 2. **Lleva la sonda** a cada una de las 12 zonas: arrástrala sobre el tórax o toca la zona.
 3. **Medir zona** da el grado de lo que se ve, de 0 a 3. Si no puede leerlo, dice qué hacer.
 4. **Concluir** hace la pregunta del caso y compara tu examen con lo esperado.
+
+**Protocolo BLUE** te lleva por sus seis puntos y enseña, al lado, qué rama del árbol sigue tu paciente.
 
 **M** muestra una línea de la imagen a lo largo del tiempo: arrástrala o toca donde la quieras, y mantén la sonda quieta (`docs/MMODE.md`).
 **Congelar** permite recorrer el cine, medir una distancia y guardar la imagen (`docs/REVIEW.md`). En **Ajustes** están la postura, la respiración, la

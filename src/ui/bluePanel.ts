@@ -34,7 +34,7 @@ interface Now {
   title: string;
   detail: string;
   /** Lo que conviene saber antes de creerlo, en letra pequeña. */
-  note?: string;
+  aside?: string;
 }
 
 const CAUSE: Record<BlueOutcome, string> = {
@@ -227,7 +227,7 @@ export class BluePanel {
     const now = done ? this.result(state) : (this.said?.now ?? this.instruction(state, here));
     this.now.toggleAttribute('data-done', done);
     this.now.replaceChildren(el('strong', '', now.title), el('p', '', now.detail));
-    if (now.note) this.now.append(el('p', 'fine', now.note));
+    if (now.aside) this.now.append(el('p', 'fine', now.aside));
   }
 
   private instruction(state: BlueState, here: BluePoint | null): Now {
@@ -244,7 +244,7 @@ export class BluePanel {
       return {
         title,
         detail: 'Perfil A: por delante no hay nada. Mira detrás: ¿hay consolidación o derrame?',
-        note: 'Las venas de las piernas no se exploran aquí: se dan por libres.',
+        aside: 'Las venas de las piernas no se exploran aquí: se dan por libres.',
       };
     return { title, detail: 'Mira si la pleura se desliza y si hay líneas B.' };
   }
@@ -261,7 +261,7 @@ export class BluePanel {
     return {
       title: CAUSE[outcome],
       detail: `${why} ${but}`,
-      note: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, sin las causas raras.`,
+      aside: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, sin las causas raras.`,
     };
   }
 

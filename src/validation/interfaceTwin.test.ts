@@ -238,9 +238,9 @@ describe('Gemelo B→C→D: banco abdominal histórico M1–M8 a K = 55 dB (deci
     R = Object.fromEntries(Object.entries(CASES).map(([id, spec]) => [id, runCase('echo', spec, liverMed)])) as Record<CaseId, CaseResult>;
   }, 120_000);
 
-  it('β: una cara lisa en arco con S = 1 a 80 mm y 180 mm de profundidad da un pico igual al RMS del hígado', () => {
+  it('β: una cara lisa en arco con S = 1 a 80 mm y 180 mm de profundidad da un pico igual al nivel del hígado', () => {
     const { beta } = calibrateBeta(180, 80);
-    expect(Math.abs(db(beta / IFACE_BETA))).toBeLessThan(0.3);
+    expect(Math.abs(db(beta / IFACE_BETA)), db(beta / IFACE_BETA).toFixed(3)).toBeLessThan(0.3);
   });
 
   it('el cociente eco/moteado no depende de la profundidad seleccionada ni de dónde cae la cara entre muestras', () => {
@@ -250,11 +250,13 @@ describe('Gemelo B→C→D: banco abdominal histórico M1–M8 a K = 55 dB (deci
     // rizado de pico a pico con la cara en 8 posiciones dentro de una muestra, de dos lados y de uno
     for (const depth of [180, 240]) {
       const dr = depth / 1024;
+      // a 240 mm la muestra mide 0,23 mm y las subbandas extremas (decisión 78) la notan: 0,96 dB; a 200, 0,46
+      const most = depth === 240 ? 1 : 0.8;
       const level: Record<string, number> = {};
       for (const two of [true, false]) {
         const peaks = Array.from({ length: 8 }, (_, j) => arcPeak(depth, 80 + (j / 8) * dr, 1, two, 0.01, 4));
         const pp = db(Math.max(...peaks) / Math.min(...peaks));
-        expect(pp, `${depth} mm, ${two ? 'dos lados' : 'un lado'}`).toBeLessThanOrEqual(0.8);
+        expect(pp, `${depth} mm, ${two ? 'dos lados' : 'un lado'}`).toBeLessThanOrEqual(most);
         level[String(two)] = mean(peaks);
       }
       // la cara de un lado, desplazada 2,5σh dentro de su dueño, da el mismo nivel
@@ -302,8 +304,9 @@ describe('Gemelo B→C→D: banco abdominal histórico M1–M8 a K = 55 dB (deci
   it('M3: la porta (vaina de Glisson) brilla en los tres tramos y supera a la VSH fuera de la normal', () => {
     // (1,39: el pedestal de lóbulos laterales de la decisión 76 reparte −24 dB de la energía de la vaina en las líneas
     // vecinas y el cociente cresta/hígado baja de 1,404 a 1,397 a 40°; sin pedestal vuelve a 1,40. La ganancia
-    // coherente de una cara continua no cambia: la pantalla de fase es antisimétrica, `clutter.test.ts`)
-    for (const from of [0, 20, 40] as const) expect(bin(R.portal, from).ratio, `${from}°`).toBeGreaterThanOrEqual(1.39);
+    // coherente de una cara continua no cambia: la pantalla de fase es antisimétrica, `clutter.test.ts`. Con las subbandas de la decisión 78
+    // la cresta de la vaina, que a 40° es moteado, tiene menos picos: 1,384)
+    for (const from of [0, 20, 40] as const) expect(bin(R.portal, from).ratio, `${from}°`).toBeGreaterThanOrEqual(1.38);
     expect(bin(R.portal, 20).dDb - bin(R.hv80, 20).dDb).toBeGreaterThanOrEqual(5);
     expect(bin(R.portal, 40).dDb - bin(R.hv80, 40).dDb).toBeGreaterThanOrEqual(5);
     expect(bin(R.portal, 0).dDb).toBeGreaterThanOrEqual(bin(R.hv80, 0).dDb);
@@ -390,8 +393,9 @@ describe('Gemelo B→C→D: banco abdominal histórico M1–M8 a K = 55 dB (deci
     const withEcho = snr(wall);
     const without = snr(bare);
     expect(Math.abs(withEcho - without)).toBeLessThanOrEqual(0.02);
-    expect(withEcho).toBeGreaterThan(1.8);
-    expect(withEcho).toBeLessThan(2.1);
+    // con una sola banda, 1,91 (Rayleigh); con las cuatro de la recepción (decisión 78), 2,55
+    expect(withEcho).toBeGreaterThan(2.3);
+    expect(withEcho).toBeLessThan(2.8);
   });
 
   it('la regla de antes da lo que da el moteado solo y deja la costura del espejo', () => {

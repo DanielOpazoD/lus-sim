@@ -81,3 +81,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [75](DECISIONS.md#L6360) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
 | [76](DECISIONS.md#L6429) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
 | [77](DECISIONS.md#L6457) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |
+| [78](DECISIONS.md#L6483) | La recepción en cuatro subbandas, para que el grano no sea una red negra | vigente |
+| [79](DECISIONS.md#L6511) | El neumotórax es aire que sube, y el punto pulmonar es donde se acaba | vigente |
+| [80](DECISIONS.md#L6537) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
+| [81](DECISIONS.md#L6562) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | vigente |

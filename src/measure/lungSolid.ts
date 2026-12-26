@@ -907,10 +907,12 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
     // gris hasta el fondo: el borde del pulmón sobre el corazón es una cuña gris que acaba en la sangre negra
     const levels = fluidLevels(c, k, run, l);
     const grey = median(levels) > k.floor + P.fluidFloorDb.value && median(levels.slice(-4)) > k.floor + 0.5 * P.fluidFloorDb.value;
-    // el turbio no es negro del todo: se reconoce por su grosor y por lo que se ve detrás, el espejo del pulmón o tejido bastante más claro
+    // el turbio no es negro del todo: se reconoce por su grosor, por el eco de su fondo (el corazón tras la grasa no lo da) y por lo que se
+    // ve detrás, el espejo del pulmón o tejido bastante más claro
     const turbid =
       grey &&
       run.end - start >= P.turbidMm.value &&
+      farAt(run.end) >= k.wall + P.farDb.value &&
       (farAt(run.end) >= k.strong ||
         behindAt(run.end) >= Math.max(levelTo(run.end) + P.turbidBehindDb.value, k.wall + P.farTissueDb.value));
     return lined && ((backed && black && through) || turbid)

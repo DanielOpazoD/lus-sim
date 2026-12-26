@@ -330,11 +330,15 @@ export function arcPeak(depth: number, rFace: number, beta: number, twoSided = t
   return median(peaks);
 }
 
-/** β: campo por unidad de S tal que el pico de una cara continua normal a `rFace` = S × RMS del hígado. */
-export function calibrateBeta(depth: number, rFace = 80, twoSided = true): { beta: number; peak: number; liverRms: number } {
+/**
+ * β: campo por unidad de S tal que el pico de una cara continua normal a `rFace` = S × nivel del hígado. El nivel es el RMS que tendría un
+ * moteado de Rayleigh de su misma media (media·2/√π): con una sola banda es su RMS, y con las subbandas de la decisión 78, que quitan
+ * varianza y no brillo, el RMS baja solo y movería la vara.
+ */
+export function calibrateBeta(depth: number, rFace = 80, twoSided = true): { beta: number; peak: number; liverLevel: number } {
   const peak = arcPeak(depth, rFace, 1, twoSided);
-  const liverRms = liverStats(depth, [1, 2], rFace).rms;
-  return { beta: liverRms / peak, peak, liverRms };
+  const liverLevel = (liverStats(depth, [1, 2], rFace).mean * 2) / Math.sqrt(Math.PI);
+  return { beta: liverLevel / peak, peak, liverLevel };
 }
 
 // ——— Escenas del diseño (s = pendiente rms verdadera, la tabla de `interfaces.ts`) ———

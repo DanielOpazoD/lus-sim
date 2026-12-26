@@ -74,7 +74,8 @@ Objetivos: O2, O1, O5.
 
 - Las zonas de exploración de ambos hemitórax (anteriores, laterales y posteriores, con la escápula),
   **adelantadas a la fase 1 por el requisito de cobertura de `docs/MISSION.md` (v0.2.0)**; bases con diafragma, hígado y bazo (signo de la cortina, imagen en espejo, signo de la columna).
-- Neumotórax con su geometría y el punto pulmonar; pulso pulmonar desde el reloj cardíaco.
+- Neumotórax con su geometría y el punto pulmonar; pulso pulmonar desde el reloj cardíaco. **Hecho** (decisiones 53 y 79), salvo lo que declara
+  `pneumothorax-simple`.
 - Variantes de hábito corporal (delgado, obeso).
 - Pendientes de anatomía de las decisiones 42 y 44: la cúpula como superficie propia (un casquete con su distancia y su
   normal) en lugar del techo horizontal de cada columna, que A0 dibuja como pleura rasante (`wall-cupola-transition`). Las capas del cuello
@@ -104,7 +105,8 @@ Objetivos: O4, O5.
   fase 2.
 - Hecho hasta el 25-12-2026: los protocolos y el mando (decisiones 52 y 65), el selector de pacientes con el examen de 12 zonas (58 y 59),
   la consolidación, el derrame y la fibrosis (62 y 63), su lectura sobre la señal (64) y cuatro casos: normal, insuficiencia cardiaca,
-  neumonía y fibrosis (66). Faltan los demás casos de la lista, los perfiles BLUE, el modo examen ciego y la revisión clínica.
+  neumonía y fibrosis (66); y, el mismo día, el neumotórax parcial (79), el derrame complicado (80) y el BLUE con su árbol (81). Faltan los demás casos de la
+  lista, el modo examen ciego y la revisión clínica.
 - Revisión clínica experta en ciego.
 
 ## Fase 5 — Puentes (v1.0.0)

@@ -63,16 +63,26 @@ test('el punto pulmonar: al ir hacia la axila la pleura pasa de quieta a desliza
   test.setTimeout(patience(400_000));
   const errors = await boot(page);
   await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 300, leftMl: 0 } }, 'supine'));
-  const { z } = center(1, 'right-ant-inf');
+  // en el mapa pleural, a la altura del 3.er espacio: con 300 mL el aire acaba entre 150 y 165 mm de la línea media
   const seen: (string | undefined)[] = [];
-  for (const phi of [0.7, 0.78, 0.83, 0.88, 0.93, 1, 1.05]) seen.push((await read(page, { phi: phi * Math.PI, z }, Math.PI / 2)).sliding);
-  expect(seen[0]).toBe('absent');
+  for (const u of [-130, -140, -150, -160, -170, -180]) {
+    const pose = await page.evaluate((u) => {
+      window.__lusTest!.goToPleura(u, 85, Math.PI / 2);
+      const { phi, z } = window.__lusTest!.sim().pose;
+      return { phi, z };
+    }, u);
+    seen.push((await read(page, pose, Math.PI / 2)).sliding);
+  }
+  expect(
+    seen.find((s) => s),
+    seen.join(),
+  ).toBe('absent');
   expect(seen).toContain('lungPoint');
-  expect(seen.at(-1)).toBe('present');
+  expect(seen.at(-1), seen.join()).toBe('present');
   // un solo cambio: quieta, el punto, y desde ahí se desliza
   const order = ['absent', 'lungPoint', 'present'];
   const ranks = seen.filter((s) => s).map((s) => order.indexOf(s!));
-  expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  expect(ranks, seen.join()).toEqual([...ranks].sort((a, b) => a - b));
   expect(errors).toEqual([]);
 });
 

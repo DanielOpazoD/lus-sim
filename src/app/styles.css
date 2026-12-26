@@ -507,9 +507,10 @@ sub {
   justify-content: space-between;
   min-height: 28px;
 }
+/* 40 px para el dedo, sin que la cabecera crezca */
 .exam-head .link {
-  min-height: 28px;
-  margin: 0 -8px 0 auto;
+  min-height: 40px;
+  margin: -6px -8px -6px auto;
   padding: 0 8px;
   font-size: 13px;
 }
