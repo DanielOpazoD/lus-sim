@@ -123,26 +123,22 @@ test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados
   test.setTimeout(patience(420_000));
   const errors = await choose(page, 4);
   const irregular = new Set<string>();
-  for (const code of ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6']) {
+  for (const code of GPU ? ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6'] : ['D2', 'D4', 'D6', 'I2', 'I6']) {
     const r = await examine(page, code);
     expect(r.text).not.toMatch(/consolidación|derrame/i);
     // las bases, positivas; el resto, sin exigir más que lo que el caso espera
     expect(r.grade, `${code}: ${r.text}`).toMatch(/[46]$/.test(code) ? /^[12]$/ : /^[012]$/);
     if (/pleura irregular/i.test(r.text)) irregular.add(code);
   }
-  // el examen no la marca en todos los clips (docs/LIMITATIONS.md): en el centro de D2, en 10 de 25 con ajustes distintos. Se busca como en la
-  // cama, mirando otra vez donde más asoma; en los otros tres pacientes no salió en ninguno de unos 1300 clips
-  for (const [side, codes] of [
-    ['D', ['D2', 'D3', 'D6']],
-    ['I', ['I2', 'I3', 'I6']],
-  ] as const) {
-    const seen = () => [...irregular].some((c) => c.startsWith(side));
-    for (let k = 0; k < 15 && !seen(); k++) {
-      const code = codes[k % codes.length];
-      if (/pleura irregular/i.test((await examine(page, code)).text)) irregular.add(code);
-    }
-    expect(seen(), `pleura irregular en el lado ${side}: ${[...irregular].join()}`).toBe(true);
-  }
+  // en una respiración entera, el centro de estas cuatro la enseña casi siempre (D6 falló en una de once pasadas): basta una por lado
+  for (const codes of [
+    ['D2', 'D6'],
+    ['I2', 'I6'],
+  ])
+    expect(
+      codes.some((c) => irregular.has(c)),
+      `pleura irregular en ${codes.join(' o ')}: ${[...irregular].join()}`,
+    ).toBe(true);
   await conclude(page, /intersticial/);
   expect(errors).toEqual([]);
 });

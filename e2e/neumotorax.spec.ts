@@ -44,7 +44,8 @@ async function read(page: Page, at: { phi: number; z: number }, yaw = 0): Promis
 test('con aire entre las pleuras no se desliza, no hay líneas B y la zona no lleva grado; al otro lado, todo normal', async ({ page }) => {
   test.setTimeout(patience(300_000));
   const errors = await boot(page);
-  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 300, leftMl: 0 } }, 'supine'));
+  // con 300 mL el borde del pulmón entra por abajo en la zona inferior durante parte de la respiración, y ahí sí hay punto pulmonar
+  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 500, leftMl: 0 } }, 'supine'));
   for (const zone of ['right-ant-sup', 'right-ant-inf']) {
     const o = await read(page, center(1, zone));
     expect(o.sliding, zone).toBe('absent');
