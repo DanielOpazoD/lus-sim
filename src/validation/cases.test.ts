@@ -15,6 +15,14 @@ describe('Pacientes virtuales (decisión 58)', () => {
     }
     expect(() => caseById('otro')).toThrow(/desconocido/);
   });
+  it('la pared del tórax es la del hábito que describe la historia (decisión 91)', () => {
+    for (const c of CASES) {
+      const build = c.patient().habitus.chest?.build ?? 'average';
+      expect(build, c.id).toBe(/asténico/.test(c.history.join(' ')) ? 'thin' : 'average');
+    }
+    // y no todos los pacientes tienen la misma
+    expect(new Set(CASES.map((c) => c.patient().habitus.chest?.build ?? 'average')).size).toBeGreaterThanOrEqual(2);
+  });
   it('lo que lee el alumno no nombra el diagnóstico ni lo que va a encontrar', () => {
     const spoiler =
       /insuficiencia|descompens|edema pulmonar|congesti|l[ií]neas? B|PCWP|diur[eé]tic|intersticial|neumon|fibro|consolida|derrame|atelecta|hepatiz|broncogram|antibi[oó]tic|idiop[aá]tic|pleura/i;

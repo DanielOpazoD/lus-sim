@@ -466,6 +466,8 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       heartRateBpm: P5.heartRateBpm.value,
       respiratoryRateMin: P5.respiratoryRateMin.value,
       position: 'supine',
+      // hábito asténico (1,88 m y 66 kg, IMC 18,7): la pared delgada del tórax de `chestWall.ts`
+      habitus: { ...defaultPatient().habitus, chest: { build: 'thin', sex: 'male' } },
       lesions: pneumothoraxLesions(),
     }),
     filling: null,
