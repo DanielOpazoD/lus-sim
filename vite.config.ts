@@ -9,7 +9,8 @@ import { glslMinify } from './tools/build/glslMinify';
 /**
  * Niveles de prueba (práctica de EchoTwin y VExUS): un archivo cuya PRIMERA línea es
  * `// @tier slow` queda fuera de `npm test` y entra en `test:slow` / `test:all`.
- * Así una prueba pesada no se cuela en la suite rápida por omisión.
+ * Así una prueba pesada no se cuela en la suite rápida por omisión. Con `// @tier heavy`, además, corre sin medir la cobertura, que
+ * dobla lo que tarda (`test:heavy`, decisión 88): es para la que pasa de unos minutos y recorre código que las demás ya cubren.
  */
 // Relativo a este archivo, no al cwd: el servidor puede arrancar desde otro directorio
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,8 @@ function testFilesWithMarker(marker: string, dir = SRC_DIR): string[] {
   }
   return out;
 }
-const SLOW = testFilesWithMarker('// @tier slow');
+const HEAVY = testFilesWithMarker('// @tier heavy');
+const SLOW = [...testFilesWithMarker('// @tier slow'), ...HEAVY];
 
 /** Versión y commit del build, visibles en la app. */
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
@@ -55,8 +57,9 @@ export default defineConfig({
     sourcemap: true,
   },
   test: {
-    include: tier === 'slow' ? SLOW : ['src/**/*.test.ts'],
-    exclude: tier === 'fast' ? ['node_modules/**', ...SLOW] : ['node_modules/**'],
+    // fast: sin las lentas; slow: solo ellas; heavy: solo las pesadas; coverage: todas menos las pesadas; all: todas
+    include: tier === 'slow' ? SLOW : tier === 'heavy' ? HEAVY : ['src/**/*.test.ts'],
+    exclude: ['node_modules/**', ...(tier === 'fast' ? SLOW : tier === 'coverage' ? HEAVY : [])],
     environment: 'node',
     // lus-sim (decisión 49): el corazón de EchoTwin, registrado antes de construir ninguna escena
     setupFiles: ['src/validation/support/setupHeart.ts'],
@@ -82,7 +85,7 @@ export default defineConfig({
         'src/app/session.ts', // construye el Simulator sobre un canvas WebGL: lo cubre la e2e (como en VExUS)
       ],
       reporter: ['text-summary', 'html', 'json-summary'],
-      // Umbrales: solo pueden subir. Medidos con todos los niveles.
+      // Umbrales: solo pueden subir. Medidos con todos los niveles menos el pesado.
       thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },
   },

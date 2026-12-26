@@ -1,4 +1,4 @@
 #!/bin/sh
-# Antes de empujar: tipos y pruebas rápidas. El check completo lo hace CI.
+# Antes de empujar: tipos y las pruebas rápidas que toca el cambio (tools/ci/pre-push.ts). La suite entera la corre el CI.
 # Saltar en una emergencia: git push --no-verify
-npm run typecheck --silent && npm test --silent
+npx tsx tools/ci/pre-push.ts

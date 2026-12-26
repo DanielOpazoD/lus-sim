@@ -1,8 +1,8 @@
 // El reparto de la e2e del CI en fragmentos que duran lo mismo (decisión 75). `--shard` de Playwright reparte por cuenta y en orden, sin
 // mirar cuánto dura cada prueba: cada prueba nueva movía las largas de sitio hasta juntar tres en un trabajo, y se añadía otro fragmento.
 // Aquí cada prueba va, de la más larga a la más corta, al fragmento que lleva menos; lo que dura cada una está en `e2e-seconds.json`, medido
-// en el CI. Una prueba nueva entra sola con `UNKNOWN_S`, hasta que se mida. Se corre con
-//   npx tsx tools/ci/e2e-shards.ts 3/16 > lista.txt && npm run e2e -- --test-list lista.txt
+// en las máquinas macOS del CI. Una prueba nueva entra sola con `UNKNOWN_S`, hasta que se mida. Se corre con
+//   npx tsx tools/ci/e2e-shards.ts 3/5 > lista.txt && npm run e2e -- --test-list lista.txt
 // y, sin fragmento, enseña el reparto. Con un registro de Playwright (reportero `list`) en la entrada, `--measure` actualiza las duraciones:
 //   npx tsx tools/ci/e2e-shards.ts --measure < registro.txt
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TABLE = new URL('e2e-seconds.json', import.meta.url);
 /** Una prueba sin medir cuenta como una de las largas: más vale un fragmento con sitio que uno que no acaba. */
-export const UNKNOWN_S = 240;
+export const UNKNOWN_S = 30;
 
 /** Reparte de mayor a menor, cada una donde menos se lleva (a igual peso, por nombre: el reparto no depende del orden de entrada). */
 export function pack(seconds: ReadonlyMap<string, number>, shards: number): string[][] {
@@ -75,7 +75,7 @@ function main([arg]: string[]): void {
     console.log(pack(seconds, n)[k - 1].join('\n'));
     return;
   }
-  const shards = pack(seconds, k || 16);
+  const shards = pack(seconds, k || 5);
   for (const [i, s] of shards.entries()) {
     const total = s.reduce((sum, t) => sum + seconds.get(t)!, 0);
     console.log(`${i + 1}/${shards.length}: ${(total / 60).toFixed(1)} min\n${s.map((t) => `  ${seconds.get(t)} s  ${t}`).join('\n')}`);

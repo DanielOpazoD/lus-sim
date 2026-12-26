@@ -153,7 +153,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - El banco de fidelidad mide la imagen como los clips reales, que no están en el repositorio: `npm run fidelity:ref` y `npm run fidelity:compare` (21, 31).
 - El banco del detector mide cuánto acierta «Medir zona» frente a la anatomía del simulador (64); el del peor espacio, lo que da cada paciente (66).
 - La pasada que forma el campo de la imagen se parte en tres, y una prueba avisa antes de que un programa crezca demasiado (74).
-- Las pruebas del navegador del CI se reparten en diecinueve trabajos según lo que tarda cada una, y ninguna se quitó (75).
+- Las pruebas del navegador corren en el CI en cinco máquinas con GPU, repartidas según lo que tarda cada una, y ninguna se quitó (75, 88).
+- El CI no repite lo que ya aprobó el mismo código: un cambio que solo toca documentos no vuelve a pasar las pruebas del navegador (88).
 - Lo portado de VExUS y EchoTwin, con su procedencia archivo a archivo (`docs/PROVENANCE.md`).
 - Se probaron tres explicaciones de la neblina bajo la pleura y se descartaron, con sus medidas (34, 38, 41).
 

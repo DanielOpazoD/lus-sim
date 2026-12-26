@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 import type { LineError } from '../../src/app/equivalenceSweep';
 
 /**
- * La e2e corre de dos maneras: con la GPU del equipo (`LUS_E2E_GPU=1`, un cuadro en milisegundos) y, en el CI, con SwiftShader, donde un
- * cuadro del modo B cuesta de 2 a 4 s según el corredor (decisión 75). Lo que las pruebas comprueban es lo mismo; aquí está lo único que
- * cambia: cuánto se espera y cuándo se para la imagen.
+ * La e2e corre de dos maneras: con GPU (`LUS_E2E_GPU=1`, un cuadro en milisegundos: en local y, desde la decisión 88, en las máquinas macOS del
+ * CI) y sin ella, con SwiftShader, donde un cuadro del modo B cuesta de 2 a 4 s según el corredor (decisión 75): en el CI, el arranque y los
+ * gemelos. Lo que las pruebas comprueban es lo mismo; aquí está lo único que cambia: cuánto se espera y cuándo se para la imagen.
  */
 export const GPU = process.env.LUS_E2E_GPU === '1';
 
@@ -13,8 +13,11 @@ const SLOWDOWN = 3.5;
 /** … y ninguno pasa de lo que puede durar un fragmento del CI. */
 const LONGEST_MS = 30 * 60_000;
 
+/** La GPU paravirtualizada de una máquina macOS del CI: la misma prueba tarda el triple que en una Mac de escritorio (decisión 88). */
+const CI_GPU_SLOWDOWN = 3;
+
 /** El plazo de una prueba. Solo corta la que se quedó colgada: cuánto debe durar un fragmento lo reparte `tools/ci/e2e-shards.ts`. */
-export const patience = (ms: number): number => (GPU ? ms : Math.min(SLOWDOWN * ms, LONGEST_MS));
+export const patience = (ms: number): number => (GPU ? (process.env.CI ? CI_GPU_SLOWDOWN * ms : ms) : Math.min(SLOWDOWN * ms, LONGEST_MS));
 
 /** Lo que se espera a que «Medir» acabe: lee una respiración entera, dieciséis cuadros (decisión 82). */
 export const MEASURED_MS = 240_000;

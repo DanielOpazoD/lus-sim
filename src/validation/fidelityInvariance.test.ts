@@ -1,4 +1,4 @@
-// @tier slow
+// @tier heavy
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { analyzeClip, type ClipAnalysis } from '../measure/fidelity/metrics';
