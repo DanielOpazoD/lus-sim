@@ -389,6 +389,11 @@ export function slidingAmplitude(h: number): number {
  * se decorrela, sin moverse de sitio ni cambiar de tamaño. Decisión 73: más deprisa cuanto más honda (`SLIDING_BOIL_DEPTH_MM`); al mismo
  * paso, toda la columna cruzaba a la vez los nodos de la retícula, donde el campo es más fuerte, y el modo M salía a franjas verticales.
  * Quieto no cambia nada. Sin `elevation`, solo se traslada.
+ *
+ * Decisión 93: el punto, la normal y el eje de elevación van en el marco desenrollado de la pared (arco a lo largo de la piel,
+ * profundidad, z), donde la normal es la misma en todo el tórax: en la GPU, `pU`, `nU` y `eU` de `pleuraAndSliding`. Con la posición
+ * y la normal del mundo, que gira al rodear el tórax, el término de la profundidad cancelaba la variación lateral a
+ * R·`SLIDING_AX_MM`/`SLIDING_LAT_MM` bajo la pleura (≈ 25 mm) y en los cortes transversales el grano se estiraba en arcos de lado a lado.
  */
 export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number, elevation: Vec3 = [0, 0, 0]): Vec3 {
   const a = h / SLIDING_AX_MM;
@@ -580,11 +585,17 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
-  vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
+  // decisión 93: la retícula va en el marco desenrollado de la pared (arco, profundidad, z), el de slidingLattice. Con la posición y la
+  // normal del tórax, que gira al rodearlo, la variación lateral se anulaba a R·SLIDING_AX_MM/SLIDING_LAT_MM bajo la pleura (≈ 25 mm) y
+  // en los cortes transversales la neblina salía en arcos de lado a lado
+  vec3 pU = vec3(wallArc(m), 0.0, m.z);
+  vec3 nU = vec3(0.0, 1.0, 0.0);
+  vec3 eU = vec3(dot(uElev, wallTangentXY(m)), 0.0, uElev.z);
+  vec3 q = (pU + vec3(0.0, 0.0, slide)) / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM) + eU * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
   // decisión 89: la neblina es el eco de la pared devuelto por la pleura. La parte quieta (HAZE_STILL de su energía) está anclada a la pared;
   // solo el resto se mueve con el pulmón. La suma conserva la energía. El eco difuso de la propia pleura se mueve entero con él
   vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);
-  vec2 still = aS > 0.0 ? scattererField(m / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
+  vec2 still = aS > 0.0 ? scattererField(pU / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
   // decisión 90: el brillo de la línea cambia a lo largo de la pleura (anclado al pulmón: centellea al deslizarse) y, donde la fibrosis la
   // ha roto (lungFill, z), se fragmenta más y lleva debajo una banda difusa de espesor desigual: el intersticio subpleural engrosado
   float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));

@@ -6873,3 +6873,21 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 **Consecuencias.** Las ramas de la porta se ven con un anillo brillante y las suprahepáticas, sin él, como en las imágenes publicadas. Cambia también la pared de los vasos del hilio, que usan el mismo tejido. El nivel general de la imagen no cambia.
 
 **Verificación.** `abdominalTubes.test.ts` (la pared portal, 12–14 dB sobre el hígado; la de la suprahepática, bajo él), la e2e completa y el banco de lo esperado de los pacientes con base visible.
+
+## 93. La neblina bajo la pleura no se estira en arcos en los cortes transversales
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Cuarta ola de mejoras de la imagen: lo que hace el equipo. De lo previsto, la regla de profundidad en centímetros con la marca del foco, el ruido del receptor (que solo asoma al subir la ganancia) y el transitorio del campo cercano ya estaban. Quedaba un defecto visible: con la sonda a lo largo del espacio intercostal, la neblina bajo la pleura salía en arcos finos de lado a lado, muy regulares, sobre todo en el neumotórax, donde nada se mueve.
+
+**Causa.** No eran las copias de las capas de la pared: apagarlas a tramos no cambiaba la imagen, y la descomposición de la serie (`seriesParts`) mostró que los arcos estaban en la parte de la neblina. Su retícula se calculaba con la posición y la normal del tórax, q = p/`SLIDING_LAT_MM` − n·h/`SLIDING_AX_MM`. La normal gira al rodear el tórax (radio R), y a R·`SLIDING_AX_MM`/`SLIDING_LAT_MM` bajo la pleura (unos 25 mm) el término de la profundidad cancelaba la variación lateral: todos los puntos de un arco caían en la misma celda. En los cortes longitudinales no pasaba, porque a lo largo del cuerpo la normal no gira.
+
+**Decisión.** La retícula va en el marco desenrollado de la pared: arco a lo largo de la piel, profundidad bajo la pleura y z. En ese marco la normal es la misma en todo el tórax y el grano mide lo mismo a cualquier hondura. La fórmula de `slidingLattice` no cambia; cambian las coordenadas con que la GPU la evalúa (`pU`, `nU`, `eU` en `pleuraAndSliding`), tanto en la parte que va con el pulmón como en la anclada a la pared.
+
+**Consecuencias.** En los cortes transversales la neblina es granulada, como en los longitudinales, y el neumotórax visto a lo largo del espacio ya no parece dibujado con compás. El nivel de la imagen no cambia, y el coste por cuadro tampoco (11,3 ms antes y 11,4 después, dentro de la variación de la medida). El arco tiene una costura donde da la vuelta al tórax: una celda de discontinuidad, sin efecto visible.
+
+**Lo que se probó y no queda.** Apagar a tramos las copias de las capas de la pared: no se apreciaba.
+
+**Estado: en curso, sin fusionar.** El medidor de zonas da la pleura por vista en una línea si a doble profundidad hay un eco a menos de `reverbDb` de ella. Esa profundidad cae en la banda donde el grano se estiraba (y donde, en los cortes longitudinales, los planos de elevación sumaban en fase): con el grano corregido el medidor pierde líneas. Buscar ese eco también en las líneas vecinas (`REVERB_SIDE_MM`) recupera el neumotórax y el BLUE, pero quedan tres pruebas de extremo a extremo sin pasar: el barrido de ganancia (M.wall y M.haze salen censuradas desde +3 dB), la tarjeta de la zona en el paciente 4 (una lectura sin grado) y las 12 zonas (I5 sin grado). Falta acotar esas tres y recalibrar antes de fusionar.
+
+**Verificación hecha.** `pleura.test.ts` (las líneas de la GPU y la prueba del arco), la comprobación completa con las pruebas lentas y pesadas y el banco de lo esperado de los siete pacientes (los grados no cambian) con la retícula nueva y sin el ensanche del medidor.
