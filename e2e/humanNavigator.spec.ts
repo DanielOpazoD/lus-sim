@@ -134,7 +134,7 @@ test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada
     // el hombro no se explora: la sonda se queda y se dice por qué. Gesto real, no un setter del motor.
     const before = await pose(page);
     await page.touchscreen.tap(box.x + box.width * 0.75, box.y + 70);
-    await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
+    await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
     await settle(page);
     expect(await pose(page)).toEqual(before);
     // arrastre con el dedo: el contacto se queda bajo él
@@ -230,7 +230,7 @@ test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por del
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, box.y + 30, { steps: 3 });
-  await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
+  await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
   await page.mouse.up();
   const axilla = await pose(page);
   // sobre la 3.ª costilla de la axilar media: con los brazos a los lados, el brazo tapaba desde z −63
@@ -247,7 +247,7 @@ test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por del
   await page.mouse.move(fx, fy);
   await page.mouse.down();
   await page.mouse.move(fx + 24, box.y + 88, { steps: 4 });
-  await expect(notice(page)).toHaveText('Ahí están el hombro y el brazo: la sonda no llega');
+  await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
   expect((await pose(page)).phi).toBeLessThan(0.8 * Math.PI);
   const over: [number, number] = [fx + 48, box.y + 94];
   await page.mouse.move(...over, { steps: 4 });

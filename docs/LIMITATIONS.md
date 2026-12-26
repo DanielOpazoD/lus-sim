@@ -295,9 +295,9 @@ conservan su identificador (decisiones 10 y 11).
   adultos (Shen y cols.) y el bazo normal del modelo no llega, y la escapular izquierda en el EIC10, donde Gray pone el polo posterior del bazo (la
   grasa retroperitoneal). El brillo del resto y de la grasa retroperitoneal se eligió mirando la imagen, para que el hígado y el bazo destaquen
   sin subir.
-- **El hígado y el bazo son formas lisas sin estructura interna** (`liver-spleen-simplified`, decisiones 37, 43, 68 y 73): el hígado, la
-  envolvente de VExUS escalada a la cavidad con el borde de Gray, con las venas suprahepáticas y la porta (`hilum-vessels-blind-ends`), pero sin
-  la cava, vasos pequeños en la periferia, vesícula, fisuras ni ligamentos; el bazo, el de un adulto normal (decisión 43: 11 × 6,5 × 4 cm de
+- **El hígado y el bazo son formas lisas sin estructura interna** (`liver-spleen-simplified`, decisiones 37, 43, 68, 73 y 86): el hígado, la
+  envolvente de VExUS escalada a la cavidad con el borde de Gray, con las venas suprahepáticas, la porta y sus ramas segmentarias del lóbulo derecho (`hilum-vessels-blind-ends`), pero sin
+  la cava, vasos más pequeños, ramas en el lóbulo izquierdo, vesícula, fisuras ni ligamentos; el bazo, el de un adulto normal (decisión 43: 11 × 6,5 × 4 cm de
   Chow y cols.), una
   lámina rígida de su grueso en las coordenadas de la pared, contra el diafragma, con la huella elíptica, los bordes redondeados
   [SUPUESTO] y la parte gástrica de la cara visceral hundida [SUPUESTO], sin escotaduras, sin la cresta entre la parte gástrica y
@@ -445,13 +445,14 @@ conservan su identificador (decisiones 10 y 11).
   la lesión al inspirar, y no hay
   necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
   neumonías.
-- **El broncograma es solo aéreo** (`bronchogram-air-only`, decisión 70): las ramas llenas de exudado y los vasos no se ven. Las ramas son rectas
-  entre bifurcaciones, y los ecos de su pared y de su cola están ajustados a la vista.
+- **El broncograma es solo aéreo** (`bronchogram-air-only`, decisiones 70 y 86): las ramas llenas de exudado y los vasos no se ven. La ondulación de las ramas
+  y los ecos de su pared y de su cola están ajustados a la vista.
 - **El velo tras una consolidación queda más oscuro que en los clips** (`consolidation-veil-low`, decisión 70): 0,53–0,99 del gris de la
   consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
 - **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
   rota a trechos. No tiene panal, y no reduce el deslizamiento ni el volumen del pulmón.
-- **La pleura fibrosa sale demasiado lisa** (`fibrosis-pleura-too-smooth`, decisión 73): los tramos rotos se notan poco a tamaño normal.
+- **La pleura fibrosa aún sale lisa en algunas ventanas** (`fibrosis-pleura-too-smooth`, decisiones 73 y 86): los tramos hundidos ya se ven gruesos y
+  desiguales, pero los conservados siguen siendo una línea fina y pareja, y en la fibrosis avanzada toda la línea suele estar engrosada.
 
 ## Sonda
 

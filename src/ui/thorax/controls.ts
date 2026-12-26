@@ -277,7 +277,7 @@ export class ThoraxControls {
     this.posture.innerHTML = `${icon(sitting ? 'sitting' : 'supine')}<span>${sitting ? 'Sentado' : 'Supino'}</span>`;
     const label = sitting
       ? 'Paciente sentado: pulsa para pasar a decúbito supino'
-      : 'Paciente en decúbito supino: pulsa para sentarlo y explorar la región posterior';
+      : 'Paciente en decúbito supino: pulsa para sentarlo y acceder a la región posterior';
     this.posture.setAttribute('aria-label', label);
     this.posture.title = label;
     this.posture.dataset.position = position;

@@ -6,7 +6,7 @@ import { CHEST_WALL, RESPIRATORY_WALL } from '../anatomy/organs/chestWall';
 import { HEART } from '../anatomy/organs/heart';
 import { LIVER } from '../anatomy/organs/liver';
 import { SPLEEN } from '../anatomy/organs/spleen';
-import { COLON, LIVER_VESSELS } from '../anatomy/organs/abdominalTubes';
+import { COLON, LIVER_BRANCHES, LIVER_VESSELS } from '../anatomy/organs/abdominalTubes';
 import { STOMACH } from '../anatomy/organs/stomach';
 import { HILUM_VESSELS } from '../anatomy/organs/vessels';
 import { KIDNEY } from '../anatomy/organs/kidney';
@@ -77,6 +77,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   KIDNEY,
   STOMACH,
   HILUM_VESSELS,
+  LIVER_BRANCHES,
   LIVER_VESSELS,
   COLON,
   COSTAL_CARTILAGE,

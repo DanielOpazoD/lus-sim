@@ -82,7 +82,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
   await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
   await expect(sheet).toContainText('Hallazgos pendientes');
-  await expect(sheet).toContainText('búscalo en D4 y en D6');
+  await expect(sheet).toContainText('búscala en D4 y en D6');
   // una zona sana no es un apoyo al diagnóstico
   await expect(sheet).toContainText('Mediste 1 de 12.');
   await expect(sheet).not.toContainText('con el grado esperado');
@@ -94,7 +94,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   const row = sheet.getByRole('row', { name: /^D3/ });
   await expect(row).toContainText('centro 0–1');
   await expect(row).toContainText('busca más');
-  await expect(sheet).toContainText('En D3 y D5 mediste menos de lo que hay');
+  await expect(sheet).toContainText('En D3 y D5 el grado medido es inferior al real');
   await expect(sheet).not.toContainText('revisa');
   await sheet.getByRole('button', { name: 'Cerrar conclusión' }).click();
 

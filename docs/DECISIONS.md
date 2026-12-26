@@ -6078,7 +6078,9 @@ brillante de la pleura, porque ya no es igual en todas partes.
 `receiver.test.ts`. Cada una
 falla si se quita lo que guarda.
 
-## 70. La patología: menos brillo, y formas que salen de la anatomía
+## 70. La patología: menos brillo, y formas que salen de la anatomía [Estado: sustituida en parte por 86]
+
+**Sustituida en parte (2026-12-26).** Por la 86, las ramas rectas del broncograma y su territorio, cuánto brilla el borde profundo de la consolidación y el paso de los tramos de la fibrosis.
 
 **Fecha.** 2026-12-25.
 
@@ -6670,3 +6672,59 @@ estimaciones (`adhesion-simple`). No puede haber aire y adherencia en el mismo l
 **Consecuencias.** La búsqueda acaba siempre: en el punto pulmonar o en «No aparece». Si en un lado no aparece y en el otro sí, el resultado nombra solo el lado donde se vio.
 
 **Verificación.** `blue.test.ts`: los dos lados y un tramo en que no se sabe. `e2e/blue.spec.ts`: 300 mL a la derecha y 500 a la izquierda acaban en «Neumotórax en los dos lados».
+
+## 85. Lo que lee el alumno, en lenguaje médico
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Las historias, los hallazgos, las explicaciones y los avisos estaban en lenguaje de calle: «falta de aire», «la inflamación pega las dos pleuras», «pulmón sin aire». El usuario, médico, lo
+rechazó: el simulador es para personal sanitario, y el término forma parte de lo que se aprende.
+
+**Opciones.** (a) Cambiar las frases señaladas: el resto volvería a colarse. (b) Reescribir todo lo que se lee y vigilarlo con una prueba.
+
+**Decisión.** (b).
+
+- **Los casos**: la historia dice disnea, ortopnea, trepopnea, dolor pleurítico; la exploración, acropaquia, ingurgitación yugular; los hallazgos, deslizamiento abolido, línea pleural fragmentada, hepatización,
+  signo del desgarro, líneas B coalescentes. Los datos de cada caso no cambian.
+- **Las posiciones** se dicen con el cuerpo: región anterior, lateral y posterior; sentido craneal y caudal; decúbito supino.
+- **Los avisos** dicen el problema técnico y qué hacer: «Ganancia insuficiente», «Incidencia oblicua», «Sin contacto acústico».
+- **La lista de lo que no se admite** está en `src/validation/clinicalLanguage.test.ts`, con el término que lo sustituye. Lee todos los textos del código con el analizador de TypeScript, sin los comentarios ni las notas
+  de evidencia.
+
+**Consecuencias.** La historia sigue sin nombrar el diagnóstico ni lo que se va a encontrar (`cases.test.ts`). Las entradas anteriores de este archivo conservan sus palabras. El total de JavaScript sube 3 kB y su límite, a 1310.
+
+**Verificación.** `clinicalLanguage.test.ts`, `cases.test.ts` y `exam.test.ts` (los avisos caben en la tarjeta del teléfono).
+
+## 86. Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Comparadas con las imágenes publicadas, tres se quedaban cortas. La consolidación era un gris parejo con una a tres motas o una raya recta. La línea pleural de la fibrosis era fina y lisa. Y en el hígado se
+veían dos o tres óvalos sueltos.
+
+**Opciones.** (a) Dibujar cada signo en la imagen: lo prohíbe la guía (§5). (b) Cambiar la anatomía de la que sale.
+
+**Decisión.** (b), sin tocar la ganancia ni el mapa de grises (67).
+
+1. **Broncograma.** Las ramas ondulan hasta 0,8 mm en cada eje sin despegarse de sus extremos, y el brillo del aire sube y baja un 35 % (antes, 25). El territorio de cada última rama pasa de 10 a 8 mm. El eco cae con el seno
+   del ángulo a la sexta (antes, a la octava): se ven también las ramas oblicuas. El árbol es el de la 70.
+2. **Borde profundo de la consolidación.** Brilla casi la mitad de las celdas (antes, una de cada tres).
+3. **Fibrosis.** Los tramos de la línea miden 8 mm (antes, 11). Su contorno es dentado y, donde se hunde, el gas empieza en un fragmento grueso y brillante.
+4. **Hígado.** Cuatro afluentes de las suprahepáticas y cuatro ramas segmentarias de la porta en el lóbulo derecho. Van en la tabla de vasos: ningún shader nuevo.
+5. **Barra de grises** con el rango dinámico, arriba a la izquierda, como en un equipo. Usa el mapa de la imagen. En el teléfono no cabe.
+
+**Medido.**
+
+| Medida                                                 | Antes  | Después |
+| ------------------------------------------------------ | ------ | ------- |
+| Broncograma: trazos en una ventana de 3 cm, mediana    | 2      | 3       |
+| Broncograma: largo entre ancho de los trazos (> 4 mm)  | 4,2    | 3,7     |
+| Consolidación del paciente 3 en D6, gris medio (0–255) | 15,1   | 16,2    |
+| Fibrosis del paciente 4 en D4, gris medio              | 22,3   | 23,4    |
+| Coste de un cuadro en D6 del paciente 3, GPU de Apple  | 4,1 ms | 4,3 ms  |
+
+**Consecuencias.** Los trazos salen algo más cortos que con ramas rectas, y a cambio se parten en tramos y puntos, que es como se describe el broncograma. La tabla de los bronquios crece de 12 288 a 45 056 téxeles (medio
+megabyte). Quedan abiertos `fibrosis-pleura-too-smooth` y `liver-spleen-simplified`.
+
+**Verificación.** `lungLesions.test.ts` (el árbol, los trazos por ventana y que la tabla no se desborde), `abdominalTubes.test.ts` y `hilumVessels.test.ts` (las ramas van por dentro del hígado y no se cruzan, en los seis
+hábitos), `e2e/lesiones.spec.ts` (el gemelo de la GPU) y `e2e/peorEspacio.spec.ts` (las 12 zonas de los siete pacientes conservan su grado).

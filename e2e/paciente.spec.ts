@@ -98,7 +98,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'location');
   await measure(page).click();
   await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
-  await expect(reading(page)).toContainText(/\d+ líneas B, \d+ % de la pleura/);
+  await expect(reading(page)).toContainText(/\d+ líneas B, \d+ % de la línea pleural/);
   await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   // la zona siguiente se propone con otra marca; la sonda no se mueve sola, y la marcada sigue siendo la del botón
@@ -145,8 +145,8 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   // al fallar, lo primero bajo el veredicto es por qué no es lo que se eligió, entero
   const why = conclusion.locator('.verdict + h3');
   await expect(why).toHaveText('Por qué se descarta: neumonía bacteriana');
-  await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser un foco en un lado.*no hay consolidación\.$/);
-  await expect(conclusion).toContainText('Qué sostiene el diagnóstico');
+  await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser focal y unilateral.*no hay consolidación\.$/);
+  await expect(conclusion).toContainText('Hallazgos que sustentan el diagnóstico');
   await expect(conclusion).not.toContainText('Diagnóstico diferencial');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
@@ -233,7 +233,7 @@ test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente'
   await expect(teacher).toContainText(/En equilibrio, sentado: \d+,\d mL\/kg/, { timeout: 60_000 });
   await expect(teacher).toContainText(/Derrame pleural: derecho 3\d\d mL, izquierdo 1\d\d mL/);
   await page.getByRole('button', { name: 'Esperar 10 min' }).click({ timeout: 60_000 });
-  await expect(reading(page)).toContainText('El agua del pulmón cambió');
+  await expect(reading(page)).toContainText('El agua pulmonar cambió');
   await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   await page.keyboard.press('Escape');
 

@@ -151,7 +151,7 @@ test('los mandos del equipo y congelar: el HUD dice lo que se ve, el cine recorr
   // los ajustes se pueden consultar, con maniobras y controles deshabilitados
   await page.locator('#settings-toggle').click();
   await expect(page.getByLabel('Rotar', { exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Apnea al espirar' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Apnea espiratoria' })).toBeDisabled();
   // reanudar conserva el equipo: el atajo no dejó un cambio pendiente
   await page.locator('#acquisition-settings').getByRole('button', { name: 'Reanudar' }).click();
   await expect(page.locator('#live-chip')).toHaveText('En vivo');
@@ -182,7 +182,7 @@ test('«Restablecer paciente» vuelve a la respiración de su definición y el i
   test.setTimeout(patience(240_000));
   const errors = await boot(page);
   await page.locator('#settings-toggle').click();
-  await page.getByRole('button', { name: 'Apnea al espirar' }).click();
+  await page.getByRole('button', { name: 'Apnea espiratoria' }).click();
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().patient.respiratoryPattern)).toBe('apnea-expiratory');
   await page.evaluate(() => ((window.__lusTest!.sim() as unknown as { mark?: number }).mark = 1));
   await page.getByRole('button', { name: 'Restablecer paciente' }).click();

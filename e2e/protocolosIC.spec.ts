@@ -57,7 +57,7 @@ async function openTeacher(page: Page) {
   await teacher.getByRole('combobox', { name: 'Zonas que se miden' }).selectOption('stress4');
   await teacher.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
   // el equilibrio se dice con su postura (enmienda de la decisión 59)
-  await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · \d+ min desde el cambio\s*En equilibrio, acostado: \d+,\d mL\/kg/);
+  await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · \d+ min desde el cambio\s*En equilibrio, en decúbito supino: \d+,\d mL\/kg/);
   return teacher;
 }
 /** La verdad del modelo son ocho sitios, con una respiración entera en cada uno. */

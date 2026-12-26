@@ -39,11 +39,11 @@ async function follow(page: Page, enough: (asked: readonly string[]) => boolean 
 }
 
 for (const [n, cause, profile, points] of [
-  [1, 'EPOC o asma', 'sin ella, es un pulmón normal', [8]],
+  [1, 'EPOC o asma', 'sin ella, corresponde a un pulmón normal', [8]],
   [2, 'Edema pulmonar hemodinámico', 'Perfil B', [4]],
   [3, 'Neumonía', 'Perfil A con PLAPS', [5]],
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
-  [4, 'Neumonía', 'Una fibrosis también', [4]],
+  [4, 'Neumonía', 'La fibrosis pulmonar también', [4]],
   // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
   [5, 'Neumotórax derecho', 'Perfil A′ con punto pulmonar', [4, 5]],
   // en el primer PLAPS el líquido solo asoma al final de la espiración: el clip es de una respiración entera, y lo coge
@@ -143,7 +143,7 @@ test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel 
     s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb: -60 } };
   });
   await page.locator('#blue-toggle').click();
-  const leave = panel(page).getByRole('button', { name: 'Seguir sin ver este punto' });
+  const leave = panel(page).getByRole('button', { name: 'Continuar sin valorar este punto' });
   // la sonda ya está en el primer punto
   await expect(primary(page)).toHaveText('Medir superior derecho');
   for (let k = 0; k < 2; k++) {
