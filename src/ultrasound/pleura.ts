@@ -118,6 +118,10 @@ export const PLEURA_ROUGH_SALT = 57;
 export const SLIDING_BOIL_MM = PLEURA_TEXTURE.params.slidingBoilMm.value;
 /** Hondura (mm) a la que la arena se decorrela el doble de deprisa que junto a la pleura (decisión 73): `pleuraTexture.ts`. */
 export const SLIDING_BOIL_DEPTH_MM = PLEURA_TEXTURE.params.slidingBoilDepthMm.value;
+/** Parte de la energía de la neblina que no se mueve con el pulmón: `pleuraTexture.ts` (decisión 89). */
+export const HAZE_STILL = PLEURA_TEXTURE.params.hazeStill.value;
+/** Semilla de esa parte quieta. */
+export const HAZE_STILL_SALT = 71.3;
 /**
  * La serie se suma solo mientras su término puede pasar de esto (la escala del eco hepático sin atenuar es 1): −92 dB. Era la
  * décima parte del ruido del receptor; decisión 69: con número propio, porque es una cota de cálculo (qué órdenes se suman) y
@@ -402,7 +406,7 @@ export function slidingScatter(
   return scattererField(slidingLattice(pD, outwardNormal, caudalMm, h, elevation), 1, seed + SLIDING_SALT + salt);
 }
 
-/** Campo del deslizamiento con su amplitud a h mm bajo la pleura, sin transmisión. */
+/** La arena sola (toda la energía de la neblina en la parte que va con el pulmón) con su amplitud a h mm bajo la pleura, sin transmisión. */
 export function slidingField(
   pD: Vec3,
   outwardNormal: Vec3,
@@ -415,6 +419,29 @@ export function slidingField(
   const f = slidingScatter(pD, outwardNormal, caudalMm, h, seed, salt, elevation);
   const a = slidingAmplitude(h);
   return [f[0] * a, f[1] * a];
+}
+
+/**
+ * La neblina con su amplitud a h mm bajo la pleura (decisión 89, `pleuraAndSliding` de la GPU): el eco de la pared que devuelve la pleura. Una
+ * parte de su energía (`HAZE_STILL`) está anclada a la pared y no cambia al deslizarse; el resto es la arena, que va con el pulmón. Sin
+ * correlación entre las dos, la suma conserva la energía.
+ */
+export function hazeField(
+  pD: Vec3,
+  outwardNormal: Vec3,
+  caudalMm: number,
+  h: number,
+  seed: number,
+  salt = 0,
+  elevation?: Vec3,
+  stillFraction = HAZE_STILL,
+): [number, number] {
+  const moving = slidingScatter(pD, outwardNormal, caudalMm, h, seed, salt, elevation);
+  const still = scattererField(slidingLattice(pD, outwardNormal, 0, h), 1, seed + HAZE_STILL_SALT + salt);
+  const a = slidingAmplitude(h);
+  const s = Math.sqrt(stillFraction) * a;
+  const m = Math.sqrt(1 - stillFraction) * a;
+  return [still[0] * s + moving[0] * m, still[1] * s + moving[1] * m];
 }
 
 /**
@@ -488,6 +515,7 @@ const float SLIDING_AX_MM = ${glslFloat(SLIDING_AX_MM)};
 const float SLIDING_SALT = ${glslFloat(SLIDING_SALT)};
 const float SLIDING_BOIL_MM = ${glslFloat(SLIDING_BOIL_MM)};
 const float SLIDING_BOIL_DEPTH_MM = ${glslFloat(SLIDING_BOIL_DEPTH_MM)};
+const float HAZE_STILL_SALT = ${glslFloat(HAZE_STILL_SALT)};
 const float PLEURA_ROUGH_MM = ${glslFloat(PLEURA_TEXTURE.params.roughnessScaleMm.value)};
 const float PLEURA_ROUGH_SWING = ${glslFloat(PLEURA_TEXTURE.params.roughnessSwing.value)};
 const float PLEURA_ROUGH_CENTRE = ${glslFloat(PLEURA_TEXTURE.params.roughnessCentre.value)};
@@ -526,7 +554,11 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
   vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
-  return vec2(eP * chiL / chi, 0.0) + scattererField(q, 1.0, uSeed + SLIDING_SALT + salt) * (aS + eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));
+  // decisión 89: la neblina es el eco de la pared devuelto por la pleura. La parte quieta (HAZE_STILL de su energía) está anclada a la pared;
+  // solo el resto se mueve con el pulmón. La suma conserva la energía. El eco difuso de la propia pleura se mueve entero con él
+  vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);
+  vec2 still = aS > 0.0 ? scattererField(m / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
+  return vec2(eP * chiL / chi, 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));
 }
 // La pared que copia la serie (decisión 61) en p, con el camino en dir: el prefijo de la pared de classify (piel,
 // costillas y las capas de la decisión 62, sin órganos ni tubos: la muestra está antes de la pleura), moteado

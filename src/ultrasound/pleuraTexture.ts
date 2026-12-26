@@ -60,7 +60,7 @@ export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
       'fracción de amplitud, con el grano y la semilla de la arena. Es lo que rellena los tramos rugosos y centellea al deslizar',
   },
   slidingBoilMm: {
-    value: 0.4,
+    value: 0.8,
     unit: 'mm',
     range: [0.3, 1.4],
     evidence: 'estimado',
@@ -68,11 +68,26 @@ export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
     note:
       'Deslizamiento con el que la arena deja de parecerse a sí misma además de trasladarse. Un solo dispersor pierde la correlación al ' +
       'moverse una PSF (1,4 mm, el techo; Tang 2020); en el pulmón la dispersión es múltiple (Mohanty 2017) y los caminos cambian de fase ' +
-      'con λ/2 (0,3 mm, el suelo). Sin esto, donde el pulmón se desliza 2–3 mm (zonas altas) el modo M salía en bandas, un código de ' +
+      'con λ/2 (0,3 mm, el suelo). Decisión 89: con 0,4 la imagen entera cambiaba de un cuadro al siguiente (correlación entre cuadros 0,46–0,66; ' +
+      'los clips, 0,96–0,99); con 0,8 y la parte quieta, 0,87–0,91, y la arena del modo M se conserva. Sin esto, donde el pulmón se desliza 2–3 mm (zonas altas) el modo M salía en bandas, un código de ' +
       'barras en un pulmón sano. Quieto (apnea) no cambia nada',
   },
+  hazeStill: {
+    value: 0.4,
+    unit: 'fracción',
+    range: [0.3, 0.97],
+    evidence: 'estimado',
+    sources: ['mohanty-dispersion-2017'],
+    note:
+      'Parte de la energía de la neblina que no cambia cuando el pulmón se desliza. La neblina es el eco de la pared devuelto por la pleura: sin ' +
+      'pared encima casi desaparece (de −44 a menos de −90 dB en un cálculo propio de onda completa en 2D, `tools/lungWave`). Al mover el pulmón, ' +
+      'su correlación cae en 0,2 mm y se queda en una meseta, que es lo que aporta la pared: 0,75–0,85 con alvéolos de 0,25 mm y un 62 % de ' +
+      'gas, y de 0,3 a 0,97 al cambiarlos dentro de lo fisiológico. Se toma cerca del suelo porque más arriba el modo M de un pulmón sano ' +
+      'pierde la arena y se parece al del neumotórax: índice de orilla (varianza en el tiempo sobre la total) 0,75–0,82 con 0,4, 0,59–0,65 con ' +
+      '0,85 y 0,31 en el neumotórax',
+  },
   slidingBoilDepthMm: {
-    value: 30,
+    value: 60,
     unit: 'mm',
     range: [15, 60],
     evidence: 'estimado',

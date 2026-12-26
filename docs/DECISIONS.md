@@ -6786,3 +6786,40 @@ ni las opciones de Chromium (la caja de arena de la GPU, la caché de shaders, l
 SwiftShader fuera del arranque y de los gemelos ya no se detecta. Una prueba inestable que pasó una vez no se vuelve a probar con el mismo código; para eso el flujo se puede lanzar a mano.
 
 **Verificación.** `alreadyGreen.test.ts` (qué cambia cada huella, qué marcas no valen y que `check` espera a todos los trabajos) y `e2eShards.test.ts` (el reparto).
+
+## 89. La neblina es la pared reflejada, y las caras rugosas devuelven también eco difuso
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Tres cosas delataban a la imagen frente a un examen de verdad.
+
+1. **Lo que hay bajo la pleura hervía.** Al deslizarse el pulmón, la textura entera era otra en cada cuadro: correlación entre cuadros seguidos de 0,46–0,66, y en los clips del banco, de 0,96–0,99. Es una regresión de la 69 (la arena
+   que se decorrela con 0,4 mm de deslizamiento) que ninguna prueba vigilaba.
+2. **Las fascias y las costillas salían trazadas con regla.** La rugosidad de cada cara deja coherente una parte de su eco (un 10 % de la amplitud en las fascias, un 18 % en la cortical). El resto se perdía, salvo en la pleura (69).
+3. **Facetas.** La conversión de barrido interpolaba en recto entre líneas, que a 10 cm distan 1 mm, y las líneas B enseñaban aristas verticales.
+
+**Medido.** Un cálculo de onda completa en 2D (`tools/lungWave`), con una pared sobre un pulmón de alvéolos con aire. Sin la pared, bajo la pleura casi no hay nada (−92 a −101 dB); con ella, −43 a −45 dB. Al desplazar el pulmón, la neblina deja de
+parecerse a sí misma en 0,2 mm, pero solo en parte: se queda en una meseta de 0,75–0,85, que va de 0,3 a 0,97 según el tamaño de los alvéolos y el gas. La neblina es, sobre todo, el eco de la pared que devuelve la pleura.
+
+**Opciones para la neblina.** (a) Persistencia entre cuadros: la 22 la descarta, puede ocultar un deslizamiento sutil. (b) Una arena que cambie más despacio: con 1,4 mm el modo M pierde el grano. (c) Una parte anclada a la pared y otra al pulmón.
+
+**Decisión.**
+
+1. **La neblina, en dos partes** (`HAZE_STILL`, `pleuraAndSliding`). El 40 % de su energía va con la pared y el 60 % con el pulmón, y esta se decorrela con 0,8 mm en vez de 0,4. La suma conserva la energía. El eco difuso de la propia pleura se
+   mueve entero con ella.
+2. **Parte difusa en todas las caras** (`src/ultrasound/faceTexture.ts`). La energía de cada cara se reparte entre la especular y otra difusa, anclada al tejido, según la rugosidad que ya tenía. No hay un número por cara: las fascias quedan
+   fibrilares, la cortical casi continua y las cápsulas, lisas. El eco pasa de B0 a B1 con su fase.
+3. **Interpolación cúbica entre líneas** (Catmull-Rom sobre el gris). Pasa por el valor de cada línea y no deja aristas.
+
+4. **Los detectores no toman una fascia por la pleura ni por una costilla.** Con fascias fibrilares, algún punto alcanza el brillo de la pleura, como en un equipo real, y tres instrumentos fallaban. El del examen (`lungSolid.ts`) se quedaba con el
+   primer eco fuerte: la costilla de debajo dejaba de ser hueso y se leía como pulmón con aire. Ahora, si bajo ese eco sigue la pared hasta otro con sombra, el segundo es la costilla. El del banco (`structures.ts`) partía en dos la sombra de una costilla.
+   Y en el resumen de un clip un cuadro sin valor contaba como medida válida.
+
+**Por qué el 40 % y no más.** Con un 85 %, el centro de lo calculado, el movimiento se parecía más al de los clips, pero el modo M de un pulmón sano se acercaba al del neumotórax. El índice de orilla (varianza en el tiempo sobre la total) es de
+0,31 en el neumotórax y, en cuatro zonas del adulto sano, de 0,59–0,65 con el 85 % y de 0,75–0,82 con el 40 %; antes, 0,80–0,85. Distinguirlos es lo que el alumno viene a aprender.
+
+**Consecuencias.** Correlación entre cuadros de 0,87–0,91 y el gris de la neblina y de la pared, igual (46, 48 y 46; 48, 53 y 56, a un nivel de lo anterior). El contraste del moteado de la pared sube de 0,059–0,066 a 0,066–0,075, aún por debajo de los clips
+(`wall-speckle-contrast-low`).
+
+**Verificación.** `faceTexture.test.ts` (el reparto por cara, la energía tras el pulso y el haz, y la interpolación), `pleura.test.ts` (la neblina no hierve y su energía no depende del reparto) y `e2e/fidelidad.spec.ts` (la correlación entre cuadros, en los tres
+puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobre una costilla y sobre un derrame). El neumotórax, el pulso y la orilla, en sus pruebas de siempre.

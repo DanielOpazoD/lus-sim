@@ -92,3 +92,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [86](DECISIONS.md#L6698) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
 | [87](DECISIONS.md#L6733) | La base del cuello no es un pulmón consolidado | vigente |
 | [88](DECISIONS.md#L6752) | La e2e con GPU, y sin repetir lo que ya está en verde | vigente |
+| [89](DECISIONS.md#L6790) | La neblina es la pared reflejada, y las caras rugosas devuelven también eco difuso | vigente |

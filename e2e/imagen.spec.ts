@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESENT_MIN_DB } from '../src/app/mirrorBench';
 import { GREY_CURVE, GREY_KNEE, greyOfLevel } from '../src/ultrasound/greyMap';
+import { lineWeights } from '../src/ultrasound/scanInterpolation';
 import { PLEURA_RT_RANGE } from '../src/ultrasound/pleura';
 import { displayLevelDb } from '../src/ultrasound/renderer';
 import { START_POINTS } from '../src/app/startPoints';
@@ -445,7 +446,7 @@ test('el moteado del músculo de la pared es el de cuatro subbandas: ni una red 
 });
 
 test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del negro a la línea pleural', async ({ page }) => {
-  // el gris mostrado de cada píxel frente a la envolvente interpolada en su (θ, r) con la cuenta de la CPU (`displayLevelDb` y
+  // el gris mostrado de cada píxel frente al que da la envolvente en su (θ, r) con la cuenta de la CPU (`displayLevelDb` y
   // `greyOfLevel`): la imagen, sin pasada de por medio, dice si la GLSL y el TS se separan
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
@@ -464,7 +465,7 @@ test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del
         const half = sim.transducer.halfSector;
         const at = (l: number, s: number) =>
           env.data[Math.min(env.samples - 1, Math.max(0, s)) * env.lines + Math.min(env.lines - 1, Math.max(0, l))];
-        const px: [number, number, number][] = [];
+        const px: [number[], number, number, number][] = [];
         for (let y = 2; y < shown.height; y += 5)
           for (let x = 2; x < shown.width; x += 5) {
             const b = r.pixelToBeam(x + 0.5, y + 0.5, sim.transducer, depth);
@@ -473,20 +474,24 @@ test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del
             const v = (b.r / depth) * env.samples - 0.5;
             const l = Math.floor(u);
             const s = Math.floor(v);
-            const near = at(l, s) + (at(l + 1, s) - at(l, s)) * (u - l);
-            const far = at(l, s + 1) + (at(l + 1, s + 1) - at(l, s + 1)) * (u - l);
             // el negro lo da casi cualquier mapa: solo cuentan los píxeles con señal
             const g = shown.gray[y * shown.width + x];
-            if (g > 0) px.push([near + (far - near) * (v - s), b.r, g]);
+            const line = (i: number) => at(i, s) + (at(i, s + 1) - at(i, s)) * (v - s);
+            if (g > 0) px.push([[line(l - 1), line(l), line(l + 1), line(l + 2)], b.r, g, u - l]);
           }
         return { px, bmode: sim.bmode, fMHz: sim.profile.bEffectiveMHz, knee: r.calibration.greyKnee };
       } finally {
         hooks.calibrationOverride(null);
       }
     }, greyKnee);
-    const diffs = q.px.map(([e, r, g]) => {
+    const greyAt = (e: number, r: number): number => {
       const level = 1 + displayLevelDb(20 * Math.log10(Math.max(e, 1e-7)), r, q.bmode, q.fMHz) / q.bmode.dynamicRangeDb;
-      return { g, d: Math.abs(255 * greyOfLevel(level, GREY_CURVE, q.knee) - g) };
+      return greyOfLevel(level, GREY_CURVE, q.knee);
+    };
+    const diffs = q.px.map(([lines, r, g, f]) => {
+      // entre líneas, sobre el gris (decisión 89, `scanInterpolation.ts`)
+      const grey = lineWeights(f).reduce((a, w, k) => a + w * greyAt(lines[k], r), 0);
+      return { g, d: Math.abs(255 * Math.min(1, Math.max(0, grey)) - g) };
     });
     const sorted = diffs.map((x) => x.d).sort((a, b) => a - b);
     const tag = JSON.stringify({

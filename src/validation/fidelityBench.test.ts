@@ -453,6 +453,26 @@ describe('detección de estructuras: la pleura guiada por el cuadro medio y las 
     expect(detectStructures(beam, { dPlPx: Number.NaN }).dPlPx).toBe(truth.dPlPx);
   });
 
+  it('una fascia más brillante que la cortical en unas columnas no parte la sombra de una costilla (decisión 89)', () => {
+    const [run] = truth.shadows;
+    const mid = Math.round(0.5 * (run.from + run.to));
+    // casi una penumbra: más ancho que el hueco que deja el moteado, que ya se unía
+    const half = Math.round(0.45 * FB.penumbraFraction * beam.cols);
+    const dotted = (from: number, to: number): BeamImage => {
+      const data = Float64Array.from(beam.data);
+      const row = Math.round(0.6 * run.ribTopPx);
+      for (let j = from; j <= to; j++) for (let i = row - 1; i <= row + 1; i++) data[i * beam.cols + j] = 1.2;
+      return { ...beam, data };
+    };
+    const st = detectStructures(dotted(mid - half, mid + half - 1));
+    expect(st.shadows).toHaveLength(truth.shadows.length);
+    expect(st.shadows[0]).toMatchObject({ from: run.from, to: run.to });
+    expect(Math.abs(st.shadows[0].ribTopPx - run.ribTopPx)).toBeLessThan(1);
+    // y no inventa sombra donde hay pulmón
+    const window = Math.round(0.5 * (truth.shadows[0].to + truth.shadows[1].from));
+    expect(detectStructures(dotted(window - half, window + half - 1)).shadows).toHaveLength(truth.shadows.length);
+  });
+
   it('un tramo oscuro con crestas de dos poblaciones (una costilla somera y otra honda) no es una sombra limpia', () => {
     const [f] = syntheticLus({
       ...O,
@@ -523,6 +543,11 @@ describe('recortes: la censura en el negro y en el blanco (§3.1, principio 5)',
       censoredFraction: 0.25,
     });
     expect(summarize([1, 2, 3, 4], ['upper', 'lower', 'lower', undefined])).toMatchObject({ censored: 'lower', censoredFraction: 0.75 });
+    // un cuadro sin valor no dice que la medida valga
+    expect(summarize([Number.NaN, 3, Number.NaN], [undefined, 'lower', undefined])).toMatchObject({
+      censored: 'lower',
+      censoredFraction: 1,
+    });
     expect(summarize([], [])).toMatchObject({ censored: null, censoredFraction: 0 });
   });
 });

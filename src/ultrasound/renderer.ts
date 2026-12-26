@@ -12,6 +12,7 @@ import { beamToPixel, pixelToBeam, sectorLayout, type SectorLayout } from './sec
 import { GREY_CURVE, GREY_KNEE } from './greyMap';
 import { AXIAL_SIGMA_MM } from './beamModel';
 import { ANCHOR_SALT_STEP, ElevationAnchor } from './speckleField';
+import { FACE_DIFFUSE } from './faceTexture';
 import { IFACE_K_DB, interfaceUniforms } from './interfaceEcho';
 import { INTERFACES, Interface } from '../anatomy/interfaces';
 import {
@@ -31,7 +32,7 @@ import type { HeartBakeJob } from './heartBake';
 import { GpuPassTimer, summarizeGpuTimings, type GpuFrameTimings } from './gpuTimer';
 import { RECEIVER_NOISE } from './receiver';
 import { SUB_BAND_GAIN, SUB_BANDS, subBandPhase } from './frequencyCompound';
-import { ELEV_SIGMA0_MM, PLEURA_RT } from './pleura';
+import { ELEV_SIGMA0_MM, HAZE_STILL, PLEURA_RT } from './pleura';
 import { CLUTTER, clutterParams, type ClutterParams } from './clutter';
 import { harmonicNearUniform, noiseGain, transientGain } from './harmonic';
 import { boneCoherence } from './aperture';
@@ -320,6 +321,10 @@ export interface CalibrationOverride {
   seriesParts?: readonly [number, number, number, number];
   /** Codo del mapa de grises: 1, el recorte duro (la ganancia es entonces afín en el gris, como piden las autopruebas del banco). */
   greyKnee?: number;
+  /** Parte quieta de la neblina (decisión 89). */
+  hazeStill?: number;
+  /** Parte difusa del eco de las caras (η, decisión 89); 0, las caras lisas de antes. */
+  faceDiffuse?: number;
 }
 
 export class UltrasoundRenderer {
@@ -434,6 +439,8 @@ export class UltrasoundRenderer {
   private pleuraRt = PLEURA_RT;
   /** Pesos de las partes del pulmón bajo la pleura (espejo, directa, deslizamiento, línea pleural y réplicas): 1 salvo en la descomposición de la neblina (`calibrationOverride`). */
   private seriesParts: [number, number, number, number] = [1, 1, 1, 1];
+  private hazeStill = HAZE_STILL;
+  private faceDiffuse = FACE_DIFFUSE;
   /** K, σz de la pleura y R_t vigentes (los del registro, o los del barrido de calibración): los lee el banco de fidelidad. */
   private calib = {
     kDb: IFACE_K_DB,
@@ -482,6 +489,8 @@ export class UltrasoundRenderer {
    */
   calibrationOverride(o: CalibrationOverride | null): void {
     this.seriesParts = o?.seriesParts ? [...o.seriesParts] : [1, 1, 1, 1];
+    this.hazeStill = o?.hazeStill ?? HAZE_STILL;
+    this.faceDiffuse = o?.faceDiffuse ?? FACE_DIFFUSE;
     this.ifaceUniforms = interfaceUniforms(this.ifaceK0, o?.kDb ?? IFACE_K_DB);
     if (o?.pleuraSigmaZMm !== undefined) this.ifaceUniforms[4 * Interface.PleuraWall + 1] = 2 * this.ifaceK0 * o.pleuraSigmaZMm;
     this.pleuraRt = o?.pleuraRt ?? PLEURA_RT;
@@ -1504,6 +1513,7 @@ export class UltrasoundRenderer {
     p.v3('uAnchorE1', an.b.e);
     p.v3('uAnchorP1', an.b.p);
     p.v2('uAnchorSalt', an.a.parity * ANCHOR_SALT_STEP, an.b.parity * ANCHOR_SALT_STEP);
+    p.v3('uEchoSplit', [this.faceDiffuse, Math.sqrt(this.hazeStill), Math.sqrt(1 - this.hazeStill)]);
     p.f('uAnchorW', an.w);
     p.v4v('uTissueClump4', this.clump);
     // eco de interfaz (decisión 57): tabla de caras y PSF lateral para la coherencia de curvatura

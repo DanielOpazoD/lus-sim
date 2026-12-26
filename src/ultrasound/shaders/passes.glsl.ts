@@ -27,6 +27,7 @@ import { MEDIUM_CORE_GLSL, MEDIUM_CORE_STEERED_GLSL, MEDIUM_SIDES_GLSL, MEDIUM_S
 import { M_SAMPLES } from '../mmode';
 import { SUBPLEURAL_GLSL } from '../../anatomy/organs/subpleural';
 import { B_LINES_GLSL } from '../bLines';
+import { LINE_WEIGHTS_GLSL } from '../scanInterpolation';
 
 export const VERT = /* glsl */ `#version 300 es
 precision highp float;
@@ -1287,16 +1288,20 @@ uniform float uHalfSector;
 in vec2 vUv;
 out vec4 oColor;
 ${DISPLAY_GREY_GLSL}
-void main() {
+${LINE_WEIGHTS_GLSL}void main() {
   vec2 px = vUv * uCanvas;
   vec2 d = (px - uApex) / uScale;  // mm, y hacia abajo
   float rho = length(d);
   float theta = -atan(d.x, d.y);   // marcador a la izquierda ↔ +θ
   float r = rho - uCurvR;
   if (r < 0.0 || r > uDepth || abs(theta) > uHalfSector) { oColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  vec2 uv = vec2((theta + uHalfSector) / (2.0 * uHalfSector), r / uDepth);
-  float g = displayGrey(texture(uEnv, uv).r, r);
-  oColor = vec4(vec3(g), 1.0);
+  float lines = float(textureSize(uEnv, 0).x);
+  float x = (theta + uHalfSector) / (2.0 * uHalfSector) * lines - 0.5;
+  float i = floor(x);
+  vec4 w = lineWeights(x - i); // entre líneas, sobre el gris (scanInterpolation.ts)
+  float g = 0.0;
+  for (int k = 0; k < 4; k++) g += w[k] * displayGrey(texture(uEnv, vec2((i + float(k) - 0.5) / lines, r / uDepth)).r, r);
+  oColor = vec4(vec3(clamp(g, 0.0, 1.0)), 1.0);
 }
 `;
 

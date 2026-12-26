@@ -364,7 +364,7 @@ describe('Eco de interfaz en la distancia por la normal (|∇| de la cara)', () 
     // gradiente de la cara se lleva al mundo antes del eco
     expect(echo).toContain('float gBound = (c.iface <= IF_LAST_TUBE ? length(c.n) : IFACE_GRAD_MAX) * warpBound(w);');
     expect(echo).toContain('vec3 gw = warpNormal(w, fg.xyz * fg.w); float gn = length(gw); fg = vec4(gw / max(gn, 1e-9), gn);');
-    expect(echo).toContain('return interfaceProfileEcho(c.iface, cosI, curv, c.ifd / (fg.w * cosI));');
+    expect(echo).toContain('float e = interfaceProfileEcho(c.iface, cosI, curv, c.ifd / (fg.w * cosI));');
     expect(echo).toContain('float kl = dot(lat, circ); kl = kl * kl * c.kc;');
   });
 });

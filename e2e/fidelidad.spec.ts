@@ -98,6 +98,8 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       // la pleura del detector, a ±1 mm del cruce del gemelo de A0, en todas las columnas intercostales
       expect(c.pleura.columns, tag).toBeGreaterThan(50);
       expect(c.pleura.within1mm, tag).toBe(1);
+      // la neblina no hierve (decisión 89): entre cuadros seguidos se parece a sí misma, como en los clips (0,96–0,99). Antes, 0,46–0,66
+      if (respiration === 'quiet') expect(r.stack!.T2.subPleura.median, tag).toBeGreaterThan(0.8);
       // la línea A de orden 2 se ve y cae a 2 veces la línea pleural mostrada (F-T01: ±0,5 mm o un píxel) y a ±1 mm de 2·D del
       // gemelo. Con el R_t del simulador (0,05) cada orden cae ≈ 35 dB: el 3 queda bajo el campo, como en los clips del banco (una
       // línea A visible); se comprueba abajo con R_t en el borde de arriba de su rango
@@ -337,11 +339,12 @@ test('barrido de ganancia sin el codo del mapa (−3…+9 dB): lo que se declara
     }
   for (const g of [SWEEP_GAIN_DB - 3, SWEEP_GAIN_DB + 3])
     for (const k of MUST_COMPARE) expect(compared.has(`${k}@${g}`), `${k} a ${g} dB: ${JSON.stringify(table)}`).toBe(true);
-  // con el suelo de la sombra en el gris 0, N1–N3 no son medidas en ninguna ganancia del barrido; el campo profundo, en el negro
-  // con la ganancia más baja (el 95 % de sus píxeles), da M como cota inferior, y en el centro ya se mide: la neblina subió 8 dB
-  // (`SLIDING_DB`) y dejó de estar en el negro
+  // con el suelo de la sombra en el gris 0, N1–N3 no son medidas en ninguna ganancia del barrido; el campo profundo, con la mayoría de sus
+  // píxeles en el negro 3 dB por debajo del centro, da M como cota inferior, y en el centro ya se mide: la neblina subió 8 dB (`SLIDING_DB`) y
+  // dejó de estar en el negro. A −9 dB todo él es negro y la pleura no siempre se halla: censurada, sin más
   for (const r of runs) for (const k of ['N1', 'N2', 'N3']) expect(r.metrics[k].censored, `${k} a ${r.display.gainDb} dB`).not.toBeNull();
-  expect(runs[0].metrics['M.deep'].censored).toBe('lower');
+  expect(runs[0].metrics['M.deep'].censored).not.toBeNull();
+  expect(runs[GAIN_OFFSETS_DB.indexOf(-3)].metrics['M.deep'].censored).toBe('lower');
   expect(ref['M.deep'].censored).toBeNull();
   // y la imagen que se ve, con el preajuste y su codo: nada de lo que se compara con los clips sale recortado
   const preset = await page.evaluate(() => {

@@ -562,6 +562,8 @@ const SHADOW_DB = 28;
 const DEEPEST_PLEURA_MM = 42;
 /** De la cortical de la costilla a la pleura (mm), el centro de la búsqueda; la pleura se busca de −5 a +7 mm de ahí. */
 const RIB_TO_PLEURA_MM = 6;
+/** Separación mínima (mm) entre un punto brillante de una fascia y lo que hay bajo la pared: con menos, no se ve pared en medio. */
+const FASCIA_GAP_MM = 5;
 
 /** Lo que hay tras el líquido es pulmón si supera la pared en esto (dB): la víscera más clara del gemelo no pasa de +1. */
 const LUNG_BEHIND_DB = 4;
@@ -700,6 +702,14 @@ function wallLevel(c: Cells, floor: number): number {
   return v.length < c.lines ? Number.NaN : median(v);
 }
 
+/** ¿Sigue la pared entre dos ecos de la línea l, en las celdas a y b? Lo hace bajo una fascia; bajo una costilla o ante el líquido, no. */
+function wallBetween(c: Cells, k: Scale, a: number, b: number, l: number): boolean {
+  if (b - a < FASCIA_GAP_MM) return false;
+  let wall = 0;
+  for (let j = a + 2; j < b - 1; j++) if (c.level[j * c.lines + l] > k.dark) wall++;
+  return wall >= 0.8 * (b - a - 3);
+}
+
 /** Las costillas (el primer eco fuerte, sin nada debajo) y las ventanas entre ellas, con la profundidad de su pleura (paso 1). */
 function findWindows(f: PolarFrame, c: Cells, k: Scale): Window[] {
   const { lines: L, rows, level, peak } = c;
@@ -710,12 +720,24 @@ function findWindows(f: PolarFrame, c: Cells, k: Scale): Window[] {
   const airAt: number[] = [];
   for (let l = 0; l < L; l++) {
     let first = -1;
-    for (let j = 5; j < 36 && first < 0; j++) if (peak[j * L + l] >= k.strong && peak[j * L + l] >= peak[(j + 1) * L + l]) first = j;
+    /** Bajo la celda j, nada: la sombra de un hueso. */
+    const emptyFrom = (from: number): boolean => {
+      let empty = 0;
+      for (let j = from; j < from + 10; j++) if (level[j * L + l] <= k.floor + 1.5) empty++;
+      return empty >= 8;
+    };
+    for (let j = 5; j < 36; j++) {
+      if (!(peak[j * L + l] >= k.strong && peak[j * L + l] >= peak[(j + 1) * L + l])) continue;
+      if (first < 0) first = j;
+      // el primero puede ser un punto brillante de una fascia: si bajo él sigue la pared hasta otro eco fuerte, y tras este no hay nada, el
+      // segundo es la costilla
+      else if (emptyFrom(j + 2)) {
+        if (wallBetween(c, k, first, j, l)) first = j;
+        break;
+      }
+    }
     const isPleura = pl.visible[l] && first > 0 && Math.abs(pl.mm[l] - first) < 2.5;
-    let empty = 0;
-    const from = first > 0 ? first + 2 : 14;
-    for (let j = from; j < from + 10; j++) if (level[j * L + l] <= k.floor + 1.5) empty++;
-    if (empty >= 8 && !isPleura) {
+    if (emptyFrom(first > 0 ? first + 2 : 14) && !isPleura) {
       bone[l] = 1;
       if (first > 0) boneAt.push(first);
     } else if (isPleura) airAt.push(first);
@@ -888,9 +910,8 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
   };
   /** La banda negra que empieza en `start`, sin un espejo encima: líquido si está entre dos líneas y es negra del todo; null sin ella. */
   const band = (start: number): LineReading | null => {
-    let above = -Infinity;
-    for (let j = 6; j <= start; j++) above = Math.max(above, pk(j));
-    if (above >= k.strong) return null;
+    // (un eco fuerte bajo el que sigue la pared, a más de unos milímetros de la banda, es un punto brillante de una fascia, no un espejo)
+    for (let j = 6; j <= start; j++) if (pk(j) >= k.strong && !wallBetween(c, k, j, start, l)) return null;
     const run = fluidRun(c, k, start, l);
     // entre dos líneas: la parietal justo encima; debajo, un eco o tejido
     const parietal = Math.max(pk(start), pk(start - 1), pk(start - 2), pk(start - 3));

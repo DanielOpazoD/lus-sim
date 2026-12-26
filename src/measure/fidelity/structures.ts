@@ -202,6 +202,20 @@ export function detectStructures(b: BeamImage, prior?: { dPlPx: number }): Struc
       if (last && r.from - last.to - 1 <= Math.max(2, Math.floor(0.5 * margin))) last.to = r.to;
       else merged.push({ ...r });
     }
+  // una fascia más brillante que la cortical, en unas pocas columnas, se lleva su cresta, y bajo ella queda músculo: medida desde la costilla
+  // de los dos lados, esa columna sigue a oscuras (en un espacio intercostal, la cresta es la pleura, que está más honda)
+  const side = (from: number, to: number): number => median(crest.slice(Math.max(0, from), to + 1).map((c) => c.row));
+  for (let i = merged.length - 1; i > 0; i--) {
+    const [a, z] = [merged[i - 1], merged[i]];
+    if (z.from - a.to - 1 > margin) continue;
+    const rib = Math.max(side(Math.max(a.from, a.to - margin), a.to), side(z.from, Math.min(z.to, z.from + margin)));
+    let dark = true;
+    for (let j = a.to + 1; j < z.from && dark; j++)
+      dark = crest[j].row < rib && columnMean(s, cols, rows, j, rib + Math.max(2, 0.2 * rib), 2.2 * rib) <= split.threshold;
+    if (!dark) continue;
+    for (let j = a.to + 1; j < z.from; j++) crest[j] = columnPeak(s, cols, j, Math.floor(0.8 * rib), Math.ceil(1.2 * rib));
+    merged.splice(i - 1, 2, { from: a.from, to: z.to });
+  }
   let candidates = merged.filter((r) => r.to - r.from + 1 >= minRun);
   const near = (j: number, rs: { from: number; to: number }[]): boolean => rs.some((r) => j >= r.from - margin && j <= r.to + margin);
   const edge = (j: number): boolean => j < margin || j >= cols - margin;

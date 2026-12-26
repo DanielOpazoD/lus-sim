@@ -252,7 +252,9 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
         // sobre la pleura la columna es la del pulmón normal; desde ella, la línea B: 15 dB sobre la neblina con la trampa a −8 dB
         // de la pleura, y lo mismo menos lo que ahora sea más tenue
         const over = 23 + B_LINES.params.trapSourceDb.value;
-        if (Math.abs(level(o, u, D - 3) - level(n, u, D - 3)) < 1 && level(o, u, D + 4) - level(n, u, D + 4) > over) origin++;
+        // (mediana de 2 a 8 mm bajo la pleura: en un solo punto manda el moteado de la neblina)
+        const born = median([2, 3, 4, 5, 6, 7, 8].map((t) => level(o, u, D + t) - level(n, u, D + t)));
+        if (Math.abs(level(o, u, D - 3) - level(n, u, D - 3)) < 1 && born > over) origin++;
         // paralela al haz (radial): su máximo lateral a 10 y a 80 mm bajo la pleura cae en la misma línea (±1: < 0,4°, F-T17 ±2°)
         const peakAt = (tau: number) => {
           let best = u;
