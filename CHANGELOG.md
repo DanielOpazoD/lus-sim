@@ -124,6 +124,10 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### La imagen y el tórax
 
+- Lo que hay bajo la pleura ya no hierve al respirar: se mueve con el grano de un examen real, y el modo M conserva la orilla del mar (89).
+- Las fascias, el músculo y las costillas ya no parecen trazados con regla: su eco se rompe como el de un tejido (89).
+- Las líneas B ya no enseñan aristas verticales al fondo de la imagen (89).
+- «Medir» ya no puede confundir una fascia brillante con la pleura: la costilla de debajo no se lee como pulmón con aire (89).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
 - El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden

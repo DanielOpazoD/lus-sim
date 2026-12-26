@@ -263,11 +263,11 @@ describe('Límites del shader con margen para crecer', () => {
     // recompilar), 119 y 121; con el hígado y el bazo (decisión 37: sus uniforms y la cápsula del bazo en `uIface`), 125 y
     // 127; con los pesos de la descomposición de la neblina (decisión 38: `uSeriesParts`), 126 y 128; con el estómago (decisión 43:
     // `uStomach`, con lo que no cabe en las ranuras libres de `uLiverS` y `uLiverTip`; la y de los riñones sale de `uTorso`), 127
-    // y 129, bajo el tope de 130. Si el recuento dejara de ver los arrays (62
+    // y 129; con el reparto de los ecos rugosos y de la neblina (decisión 89: `uEchoSplit`, tres valores en una ranura), 128 y 130, el tope. Si el recuento dejara de ver los arrays (62
     // ranuras de tejidos, caras y costillas) daría menos de 50
     const raw = uniformSlots(FRAG_RAWFIELD);
     const rawSteered = uniformSlots(FRAG_RAWFIELD_STEERED);
-    expect(raw.slots).toBe(127);
+    expect(raw.slots).toBe(128);
     expect(raw.arrays).toContain(`uTissueBack4[${TISSUE_VEC4}]`);
     expect(raw.arrays).toContain(`uTissueClump4[${TISSUE_VEC4}]`);
     expect(raw.arrays).toContain(`uIface[${INTERFACE_COUNT}]`);

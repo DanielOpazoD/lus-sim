@@ -163,6 +163,25 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(shadow.lines.every((k) => k === 'none')).toBe(true);
   });
 
+  it('un punto brillante de una fascia no es la pleura: la costilla de debajo sigue siendo hueso, y el líquido, líquido', () => {
+    /** Una fascia a 7 mm con tramos tan brillantes como la pleura (decisión 89), también sobre las costillas. */
+    const beaded = (f: PolarFrame): PolarFrame => ({
+      ...f,
+      level: Float32Array.from(f.level as Float32Array, (v, i) => {
+        const r = (Math.floor(i / LINES) + 0.5) * SAMPLE_MM;
+        return Math.abs(r - 7) < 0.5 && i % 25 < 14 ? WALL + 34 : v;
+      }),
+    });
+    for (const f of [frame(air), frame(fluid, { line: PARIETAL })]) {
+      const [plain, dotted] = [detectSolid(f), detectSolid(beaded(f))];
+      const changed = plain.lines.filter((kind, l) => kind !== dotted.lines[l]).length;
+      expect(changed, dotted.lines.map((x) => x[0]).join('')).toBeLessThanOrEqual(4);
+      expect(dotted.effusion).toBe(plain.effusion);
+      expect(Math.abs(dotted.airMm - plain.airMm)).toBeLessThan(2);
+      expect(Math.abs(dotted.fluidMm - plain.fluidMm)).toBeLessThan(2);
+    }
+  });
+
   it('la línea A de una pleura con la línea apagada no es un broncograma; el mismo eco a otra profundidad, sí', () => {
     const echo =
       (at: number): Under =>

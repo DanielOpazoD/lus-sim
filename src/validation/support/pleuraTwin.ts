@@ -32,9 +32,9 @@ import {
   pleuraSeriesEcho,
   pleuraTerms,
   PLEURA_SERIES_FLOOR,
+  hazeField,
   pleuraEchoSplit,
   pleuraRoughness,
-  slidingField,
   slidingScatter,
 } from '../../ultrasound/pleura';
 import { RECEIVER_NOISE } from '../../ultrasound/receiver';
@@ -403,7 +403,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
           ai += f[1] * term.gain;
         }
         if (under && parts.sliding) {
-          const s = slidingField(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
+          const s = hazeField(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
           ar += s[0] * tD;
           ai += s[1] * tD;
         }

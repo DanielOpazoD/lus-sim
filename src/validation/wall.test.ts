@@ -422,7 +422,7 @@ describe('cortical costal: solo la cara que mira a la sonda (decisión 62)', () 
     // con la regla, nada (≥ 30 dB bajo la anterior, sea cual sea la transmisión)
     expect(backLit).toBe(0);
     // gemelo GLSL de la regla, en el eco de interfaz de los dos programas que lo dibujan (B0, `medium.ts`)
-    expect(INTERFACE_ECHO_GLSL).toContain('if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return 0.0;');
+    expect(INTERFACE_ECHO_GLSL).toContain('if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);');
     for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) expect(src).toContain(INTERFACE_ECHO_GLSL);
     // el cartílago transmite: su cara profunda sí se ve
     expect(faceLitFromProbe(Interface.Perichondrium, [0, 0, 1], [0, 0, 1])).toBe(true);
@@ -567,7 +567,7 @@ describe('gemelo GLSL (organs/wall.ts y wallTexture.ts)', () => {
     expect(FRAG_MEDIUM_CORE_STEERED).toContain('vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);');
     // la textura va antes del eco de interfaz (que usa wallFaceGain) en los dos programas
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED])
-      expect(src.indexOf('float wallFaceGain(')).toBeLessThan(src.indexOf('float interfaceEcho('));
+      expect(src.indexOf('float wallFaceGain(')).toBeLessThan(src.indexOf('vec2 interfaceEcho('));
     const echo = INTERFACE_ECHO_GLSL.replace(/\s+/g, ' ');
     expect(echo).toContain('c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_PERICHONDRIUM ? tubeCurvature(');
     expect(echo).toContain('if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) curv *= wallFaceGain(m, c.iface);');

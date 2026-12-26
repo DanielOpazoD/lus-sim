@@ -1,6 +1,7 @@
 import { AXIAL_SIGMA_MM } from './beamModel';
 import { INTERFACES, INTERFACE_COUNT, Interface, interfaceReflectivity } from '../anatomy/interfaces';
 import { NORMAL_CALIBRATION } from './normalCalibration';
+import { FACE_TEXTURE_GLSL } from './faceTexture';
 
 /**
  * Eco de interfaz (decisión 57): la reflexión determinista de una cara lisa, sumada en la pasada B de
@@ -187,7 +188,7 @@ export function elevationalSpread(
  * Pasada B: eco de interfaz de una muestra (necesita `Cls`, `faceGradient` y `uElev` de la anatomía y del
  * haz, `lateralSigmaMm` de `LATERAL_PSF_GLSL` y `wallFaceGain` de `WALL_TEXTURE_GLSL`). `se` es la σ elevacional de UNA vía (`elevSigma`).
  */
-export const INTERFACE_ECHO_GLSL = /* glsl */ `
+export const INTERFACE_ECHO_GLSL = /* glsl */ `${FACE_TEXTURE_GLSL}
 uniform vec4 uIface[${INTERFACE_COUNT}]; // (A, 2·k0·σz, 1/(4s²), dos lados) — interfaceEcho.ts
 uniform float uIfaceK0;                 // 2π/λ (1/mm)
 #define IFACE_SIGMA_H ${IFACE_SIGMA_H_MM.toFixed(4)}
@@ -228,27 +229,33 @@ float tubeCurvature(Cls c, vec3 n, vec3 dir, float r, float se) {
 }
 // Eco de la cara que dibuja la muestra (material m, rayo dir, profundidad r). La normal y la norma del
 // gradiente son las del mundo: las materiales por la jacobiana de la compresión de la sonda (w, decisión 63)
-float interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
-  if (c.iface == IF_NONE) return 0.0;
+// Devuelve módulo y fase: la parte difusa de una cara rugosa no llega en fase (decisión 89, faceTexture.ts)
+vec2 interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
+  if (c.iface == IF_NONE) return vec2(0.0);
   // salida barata sin gradiente: δ = ifd/(|∇|·cosθ) ≥ ifd/|∇|; la norma de un tubo ya está en c.n, la
   // del resto se acota (IFACE_GRAD_MAX); la compresión la multiplica a lo sumo por warpBound
   float gBound = (c.iface <= IF_LAST_TUBE ? length(c.n) : IFACE_GRAD_MAX) * warpBound(w);
-  if (c.ifd > (uIface[c.iface].w > 0.5 ? IFACE_REACH : IFACE_SHIFT + IFACE_REACH) * gBound) return 0.0;
+  if (c.ifd > (uIface[c.iface].w > 0.5 ? IFACE_REACH : IFACE_SHIFT + IFACE_REACH) * gBound) return vec2(0.0);
   vec4 fg = faceGradient(c, m);
+  vec3 nm = fg.xyz;
   vec3 gw = warpNormal(w, fg.xyz * fg.w);
   float gn = length(gw);
   fg = vec4(gw / max(gn, 1e-9), gn);
   // la cara posterior de una costilla ósea solo se alcanza a través del hueso (faceLitFromProbe, decisión 62)
   // ni la del gas del tubo digestivo, a través del gas (decisión 68: sin esto, el canto de un asa dibujaba un gancho)
-  if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return 0.0;
+  if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);
   float cosI = abs(dot(fg.xyz, dir));
-  if (cosI < IFACE_MIN_COS) return 0.0;
+  if (cosI < IFACE_MIN_COS) return vec2(0.0);
   // tubos y costillas (decisión 62): cilindros con la curvatura de su sección en c.kc y su eje en c.tangent
   float curv = c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_PERICHONDRIUM ? tubeCurvature(c, fg.xyz, dir, r, se) : 1.0;
   // las caras de la pared: la variación anclada de su reflectividad a lo largo de la cara (wallTexture.ts)
   if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) curv *= wallFaceGain(m, c.iface);
   // perfil en la distancia por la normal (faceDelta): integra 1 a lo largo del rayo aunque |∇| ≠ 1
-  return interfaceProfileEcho(c.iface, cosI, curv, c.ifd / (fg.w * cosI));
+  float e = interfaceProfileEcho(c.iface, cosI, curv, c.ifd / (fg.w * cosI));
+  if (e <= 0.0) return vec2(0.0);
+  float x = uIface[c.iface].y * cosI;
+  vec2 f = faceDiffuse(c.iface, exp(-0.5 * x * x), m, nm, c.ifd);
+  return vec2(e * f.x, f.y);
 }
 // Pleura: su eco se centra en el cruce exacto del espejo de la pasada A (no sale de classify), una vez
 // por línea; el coseno sale de la reflexión (reflectionCosine). Decisión 68: en una cara inclinada fuera del plano, el grosor del

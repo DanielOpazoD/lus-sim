@@ -1,5 +1,6 @@
 import { BRONCHOGRAM_GLSL } from '../anatomy/organs/bronchogram';
 import { PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
+import { FACE_PHASE_GLSL } from './faceTexture';
 
 /**
  * El campo del medio de la imagen, en dos programas (GLSL; decisión 74). Hasta entonces iba entero dentro de la pasada B, que con las lesiones
@@ -12,7 +13,8 @@ import { PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
  *   B  lo lee con `texelFetch` en su misma muestra y le aplica la transmisión, el gas, la pleura y el pulmón.
  *
  * Entre B0 y B1 viaja un vec4 en float32, sin filtro, así que nada se redondea por el camino: el moteado central (re, im), el eco de
- * interfaz y un código entero con lo que los lados necesitan del centro (`mediumCode`).
+ * interfaz (su módulo) y un código cuya parte entera es lo que los lados necesitan del centro (`mediumCode`) y cuya parte fraccionaria es la
+ * fase de ese eco (decisión 89, `faceTexture.ts`).
  */
 
 /** El código de B0: el tejido, más esto si los lados son del mismo (el centro está lejos de toda frontera)… */
@@ -24,7 +26,7 @@ export const MEDIUM_CURTAIN = 128;
  * Funciones de B0 y B1 comunes a las dos miradas (van detrás de `classifyWith` y de `fieldFor`). `MEDIUM_NONE` marca la muestra sin
  * tejido que dibujar: la que da casi entera en el pulmón, o la que queda fuera del alcance de la mirada dirigida.
  */
-export const MEDIUM_CODE_GLSL = /* glsl */ `
+export const MEDIUM_CODE_GLSL = /* glsl */ `${FACE_PHASE_GLSL}
 const vec4 MEDIUM_NONE = vec4(0.0, 0.0, 0.0, -1.0);
 // Si el plano central está lejos de toda interfaz (bd > desplazamiento), el tejido de los lados es el suyo y se ahorra clasificarlos
 float mediumCode(Cls c, float se, bool withCurtain) {
@@ -34,11 +36,11 @@ float mediumCode(Cls c, float se, bool withCurtain) {
 
 /**
  * Lo que B1 hace igual en las dos miradas con los tres planos de elevación (¼ ½ ¼, fasor del central): los grumos (decisión 56), el
- * pulmón sin aire con los bronquios que lo cruzan (organs/bronchogram.ts) y el eco de interfaz que trae B0 (decisión 57: coherente,
- * fase 0 común a la cara, antes de la transmisión).
+ * pulmón sin aire con los bronquios que lo cruzan (organs/bronchogram.ts) y el eco de interfaz que trae B0 (decisión 57:
+ * se suma como fasor, antes de la transmisión; su parte difusa no llega en fase, decisión 89).
  */
-export const MEDIUM_JOIN_GLSL = /* glsl */ `${BRONCHOGRAM_GLSL}${PLEURAL_FIBRIN_GLSL}
-vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, float echo, vec3 m, vec3 dir, float se, int tissue) {
+export const MEDIUM_JOIN_GLSL = /* glsl */ `${BRONCHOGRAM_GLSL}${PLEURAL_FIBRIN_GLSL}${FACE_PHASE_GLSL}
+vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, vec2 echo, vec3 m, vec3 dir, float se, int tissue) {
   float sideMag = 0.5 * length(f0) + 0.25 * (length(f1) + length(f2));
   vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
   float clump = uTissueClump4[tissue / 4][tissue % 4];
@@ -47,7 +49,8 @@ vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, float echo, vec3 m, vec3 dir, float s
   if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);
   // el líquido pleural con lo que lleva dentro (organs/pleuralFibrin.ts)
   if (tissue == T_PLEURAL_FLUID) field = pleuralFluidField(field, m, dir, se);
-  return field + vec2(echo, 0.0);
+  float ph = unpackPhase(echo.y);
+  return field + echo.x * vec2(cos(ph), sin(ph));
 }
 `;
 
@@ -63,7 +66,8 @@ vec4 mediumCore(vec3 p, vec3 dir, float r, float se, bool withCurtain) {
   Warp w = warpAt(p);
   Cls c = classifyWith(m, withCurtain);
   vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);
-  return vec4(f0, interfaceEcho(c, m, dir, r, se, w), mediumCode(c, se, withCurtain));
+  vec2 echo = interfaceEcho(c, m, dir, r, se, w);
+  return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));
 }
 `;
 
@@ -84,7 +88,7 @@ vec2 mediumField(vec4 core, vec3 p, vec3 dir, float se) {
   Warp w = warpAt(p);
   vec2 f1 = sampleSide(p + uElev * se, se, tissue, same, withCurtain, w);
   vec2 f2 = sampleSide(p - uElev * se, se, tissue, same, withCurtain, w);
-  return mediumJoin(core.xy, f1, f2, core.z, toMaterial(p), dir, se, tissue);
+  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue);
 }
 `;
 
@@ -95,7 +99,8 @@ vec4 mediumCorePh(vec3 p, vec3 dir, float r, float se, bool withCurtain, float p
   Warp w = warpAt(p);
   Cls c = classifyWith(m, withCurtain);
   vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);
-  return vec4(f0, interfaceEcho(c, m, dir, r, se, w), mediumCode(c, se, withCurtain));
+  vec2 echo = interfaceEcho(c, m, dir, r, se, w);
+  return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));
 }
 `;
 
@@ -114,6 +119,6 @@ vec2 mediumFieldPh(vec4 core, vec3 p, vec3 dir, float se, float ph0, vec3 g) {
   Warp w = warpAt(p);
   vec2 f1 = sampleSidePh(p + uElev * se, se, tissue, same, ph0, g, withCurtain, w);
   vec2 f2 = sampleSidePh(p - uElev * se, se, tissue, same, ph0, g, withCurtain, w);
-  return mediumJoin(core.xy, f1, f2, core.z, toMaterial(p), dir, se, tissue);
+  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue);
 }
 `;

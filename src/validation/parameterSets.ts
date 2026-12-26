@@ -30,6 +30,7 @@ import { BLUE_UPPER_POSE, SCAN_REACH } from '../probe/probe';
 import { LUNG_PRESET, TGC_REFERENCE } from '../ultrasound/lungPreset';
 import { BONE_TRANSMISSION } from '../ultrasound/boneTransmission';
 import { NORMAL_CALIBRATION } from '../ultrasound/normalCalibration';
+import { FACE_TEXTURE } from '../ultrasound/faceTexture';
 import { PLEURA_TEXTURE } from '../ultrasound/pleuraTexture';
 import { RECEIVER } from '../ultrasound/receiver';
 import { FREQUENCY_COMPOUND } from '../ultrasound/frequencyCompound';
@@ -91,6 +92,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   BONE_TRANSMISSION,
   NORMAL_CALIBRATION,
   PLEURA_TEXTURE,
+  FACE_TEXTURE,
   RECEIVER,
   FREQUENCY_COMPOUND,
   DIAPHRAGM_EXCURSION,

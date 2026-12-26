@@ -580,11 +580,13 @@ export function flattenMetrics(m: FrameMetrics): Record<string, number> {
   return out;
 }
 
-/** Resume una métrica de varios cuadros: mediana e IQR, y censurada si la mitad o más de sus cuadros lo están. */
+/** Resume una métrica de varios cuadros: mediana e IQR, y censurada si lo está la mitad o más de los cuadros en los que se midió. */
 export function summarize(values: readonly number[], censors: readonly (Censor | undefined)[]): MetricSummary {
   const base = medianIqr(values);
   const cs = censors.filter((c): c is Censor => !!c);
-  const fraction = values.length ? cs.length / values.length : 0;
+  // un cuadro sin valor (no se halló su sombra o su pleura) no dice que la medida valga: no cuenta
+  const measured = values.filter((v, i) => Number.isFinite(v) || censors[i]).length;
+  const fraction = measured ? cs.length / measured : 0;
   let censored: Censor | null = null;
   if (fraction >= 0.5) {
     const counts = new Map<Censor, number>();

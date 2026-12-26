@@ -332,8 +332,10 @@ describe('Uniforms y GLSL del eco de interfaz', () => {
     expect(FRAG_RAWFIELD).toContain(LATERAL_PSF_GLSL);
     expect(FRAG_LATERAL).toContain(LATERAL_PSF_GLSL);
     // la muestra de la imagen (decisión 61), una vez y fuera de bucles: el eco sale de B0 y B1 lo suma al moteado (`medium.ts`)
-    expect(FRAG_MEDIUM_CORE).toContain('return vec4(f0, interfaceEcho(c, m, dir, r, se, w), mediumCode(c, se, withCurtain));');
-    expect(FRAG_MEDIUM_SIDES).toContain('return field + vec2(echo, 0.0);');
+    expect(FRAG_MEDIUM_CORE).toContain('vec2 echo = interfaceEcho(c, m, dir, r, se, w);');
+    // módulo del eco y, en la parte fraccionaria del código, su fase (decisión 89)
+    expect(FRAG_MEDIUM_CORE).toContain('return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));');
+    expect(FRAG_MEDIUM_SIDES).toContain('return field + echo.x * vec2(cos(ph), sin(ph));');
     expect(FRAG_RAWFIELD).not.toMatch(/uSpecGain|pow\(cosI, 4\.0\)/);
     // β se midió con estas pasadas C y D: si cambian, hay que re-derivarlo (interfaceTwin.test.ts). El pedestal de
     // lóbulos laterales de la decisión 76 lleva una fase antisimétrica: sobre un reflector continuo sus pares ±k se

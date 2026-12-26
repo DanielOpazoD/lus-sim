@@ -63,6 +63,7 @@ import {
   pleuraSeriesEcho,
   pleuraTerms,
   slidingAmplitude,
+  hazeField,
   pleuraEchoSplit,
   pleuraRoughness,
   slidingField,
@@ -658,6 +659,24 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     expect(Math.abs(corr(base, at(4, 1, elev)) - corr(at(4), at(4, 1)))).toBeLessThan(0.1);
   });
 
+  it('la neblina no hierve (decisión 89): se parece a sí misma de un cuadro al siguiente, y al deslizarse queda la parte de la pared', () => {
+    const elev: Vec3 = [1, 0, 0];
+    const n: Vec3 = [0, -1, 0];
+    const pts = Array.from({ length: 6000 }, (_, i): Vec3 => [0.37 * (i % 50), 100, -90 + 0.061 * i]);
+    const at = (caudal: number, still?: number) => pts.map((p) => Math.hypot(...hazeField(p, n, caudal, 3, 3.1, 0, elev, still)));
+    const base = at(4);
+    // 0,3 mm: lo que baja el pulmón entre dos cuadros a 25–30 por segundo cerca de la base (en la imagen, tras el pulso y el haz, más:
+    // `e2e/fidelidad.spec.ts`)
+    expect(corr(base, at(4.3))).toBeGreaterThan(0.65);
+    // lejos, la arena es otra y lo que queda es el eco de la pared: ni un código de barras (1) ni nada en común (0)
+    const plateau = corr(base, at(16));
+    expect(plateau).toBeGreaterThan(0.08);
+    expect(plateau).toBeLessThan(0.5);
+    // la energía no depende del reparto (±0,3 dB)
+    const energy = (v: number[]) => v.reduce((a, x) => a + x * x, 0) / v.length;
+    for (const still of [0, 1]) expect(Math.abs(10 * Math.log10(energy(at(4, still)) / energy(base)))).toBeLessThan(0.3);
+  });
+
   it('la arena no se aclara a la vez en toda la hondura (decisión 73): el modo M no sale a franjas verticales', () => {
     // el peor caso: el eje fuera del plano cae sobre un eje de la retícula (las zonas laterales). La energía media de una línea entera
     // mientras el pulmón recorre una celda del hervido, de máximo a mínimo
@@ -669,10 +688,16 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
         const caudal = 2 + (SLIDING_BOIL_MM * step) / 8;
         let sum = 0;
         for (let h = 2; h < 82; h += 0.25) {
-          const q = slidingLattice([100, 0, -90 + 3.1 * i], n, caudal, h, elev);
-          if (!deeper) q[1] -= ((caudal / SLIDING_BOIL_MM) * h) / SLIDING_BOIL_DEPTH_MM;
-          const f = scattererField(q, 1, 3.1 + SLIDING_SALT);
-          sum += f[0] ** 2 + f[1] ** 2;
+          const p: Vec3 = [100, 0, -90 + 3.1 * i];
+          if (!deeper) {
+            const q = slidingLattice(p, n, caudal, h, elev);
+            q[1] -= ((caudal / SLIDING_BOIL_MM) * h) / SLIDING_BOIL_DEPTH_MM;
+            const f = scattererField(q, 1, 3.1 + SLIDING_SALT);
+            sum += f[0] ** 2 + f[1] ** 2;
+            continue;
+          }
+          const f = hazeField(p, n, caudal, h, 3.1, 0, elev);
+          sum += (f[0] ** 2 + f[1] ** 2) / slidingAmplitude(h) ** 2;
         }
         e.push(sum);
       }
@@ -711,7 +736,8 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     for (const line of [
       'float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);',
       'float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));',
-      'return vec2(eP * chiL / chi, 0.0) + scattererField(q, 1.0, uSeed + SLIDING_SALT + salt) * (aS + eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));',
+      'vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);',
+      'return vec2(eP * chiL / chi, 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));',
     ])
       expect(PLEURA_GLSL, line).toContain(line);
   });
