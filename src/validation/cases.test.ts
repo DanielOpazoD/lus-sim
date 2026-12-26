@@ -78,7 +78,7 @@ describe('Pacientes virtuales (decisión 58)', () => {
   });
   it('el motivo cabe en el selector del teléfono; desde cuándo, lo dice la historia', () => {
     for (const c of CASES) expect(c.reason.length, c.reason).toBeLessThanOrEqual(33);
-    expect(caseById('patient-4').history.join(' ')).toContain('hace año y medio');
+    expect(caseById('patient-4').history.join(' ')).toContain('18 meses de evolución');
   });
   it('las opciones que no son la correcta tienen su porqué, y la correcta no', () => {
     for (const c of CASES) {

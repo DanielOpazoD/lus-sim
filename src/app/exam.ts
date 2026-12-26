@@ -76,20 +76,20 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   // el detector puede contar más de 10 (un pulmón blanco en el sector completo): se dice topado, como en los protocolos
   const n = Math.min(SITE_CAP, NaNsafe(o.count));
   const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
-  const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la pleura`;
+  const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la línea pleural`;
   const signs = [
-    ...(o.effusion ? [o.complexEffusion ? 'derrame complejo' : 'derrame'] : []),
-    ...(o.irregularPleura ? ['pleura irregular'] : []),
+    ...(o.effusion ? [o.complexEffusion ? 'derrame pleural complejo' : 'derrame pleural'] : []),
+    ...(o.irregularPleura ? ['línea pleural irregular'] : []),
   ];
   // sin líneas B ni consolidación, lo que manda es lo que sí se ve: el líquido o la pleura
   const [main, ...rest] = score === 0 ? signs : [];
   const finding = main
     ? main[0].toUpperCase() + main.slice(1)
-    : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B juntas', 'Consolidación'][score];
-  const slides = o.sliding === 'present' ? ['la pleura se desliza'] : o.sliding === 'absent' ? ['la pleura no se desliza'] : [];
+    : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B coalescentes', 'Consolidación'][score];
+  const slides = o.sliding === 'present' ? ['deslizamiento presente'] : o.sliding === 'absent' ? ['deslizamiento abolido'] : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
   const some = [`${lines}, ${share}`, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
-  const detail = [none, some, some, 'pulmón sin aire bajo la pleura'][score];
+  const detail = [none, some, some, 'pérdida completa de la aireación subpleural'][score];
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }
 
@@ -106,55 +106,61 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
   const leftFront = zone.side === 'left' && zone.id.includes('-ant');
   switch (o.unread) {
     case 'dark':
-      return { finding: 'Imagen casi negra', detail: 'No se distingue la pleura: sube la ganancia y mide de nuevo.' };
+      return { finding: 'Ganancia insuficiente', detail: 'No se identifica la línea pleural: aumenta la ganancia y mide de nuevo.' };
     case 'noPleura':
-      return { finding: 'No se ve la pleura', detail: 'Hay hueso delante: lleva la sonda a un espacio entre costillas.' };
+      return { finding: 'Línea pleural no visible', detail: 'Sombra acústica ósea: desplaza la sonda a un espacio intercostal.' };
     case 'oblique':
-      return { finding: 'Sonda muy inclinada', detail: 'De lado, el pulmón imita un tejido: enderézala y mide de nuevo.' };
+      return {
+        finding: 'Incidencia oblicua',
+        detail: 'El pulmón simula tejido: orienta la sonda perpendicular a la pleura y mide de nuevo.',
+      };
     case 'depth':
-      return { finding: 'Falta profundidad', detail: 'No cabe lo que hay bajo la pleura: sube la profundidad y mide de nuevo.' };
+      return {
+        finding: 'Profundidad insuficiente',
+        detail: 'El campo no abarca la región subpleural: aumenta la profundidad y mide de nuevo.',
+      };
     case 'air':
       return o.sliding === 'lungPoint'
         ? {
             finding: 'Punto pulmonar',
-            detail: 'A un lado de la imagen la pleura se desliza y al otro no: ahí se separa el pulmón de la pared.',
+            detail: 'Transición entre pleura con y sin deslizamiento en la misma imagen: límite del neumotórax.',
           }
         : {
-            finding: 'La pleura no se desliza',
-            detail: 'Líneas A quietas y ninguna línea B. Sigue hacia la axila hasta ver dónde vuelve a deslizarse.',
+            finding: 'Deslizamiento abolido',
+            detail: 'Líneas A sin líneas B. Avanza hacia la axila en busca del punto pulmonar.',
           };
     case 'still':
       return {
-        finding: 'No se sabe si se desliza',
-        detail: 'Tan arriba, el pulmón sano casi no se mueve: una pleura quieta no dice nada. Baja un espacio y mide de nuevo.',
+        finding: 'Deslizamiento no valorable',
+        detail: 'La excursión pleural apical normal es mínima. Desciende un espacio intercostal y mide de nuevo.',
       };
     case 'effusion':
       return o.complexEffusion
         ? {
-            finding: 'Derrame complejo',
+            finding: 'Derrame pleural complejo',
             detail: o.septated
-              ? 'El líquido lleva tabiques: apunta a un exudado. No deja contar las líneas B: busca otro espacio de la zona.'
-              : 'El líquido lleva ecos finos: sugiere un exudado, aunque un trasudado también puede tenerlos. No deja contar las líneas B.',
+              ? 'Tabiques: orientan a exudado. Impide contar las líneas B: busca otro espacio de la zona.'
+              : 'Ecos en suspensión: sugieren exudado, aunque un trasudado también puede tenerlos.',
           }
-        : { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
+        : { finding: 'Derrame pleural', detail: 'Colección anecoica que impide contar las líneas B: busca otro espacio de la zona.' };
     case 'tissue':
       // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
       if (organBehind(zone) && leftFront)
         return {
-          finding: 'Tejido: ¿pulmón u órgano?',
-          detail: 'Aquí asoman hígado, corazón y estómago. Lleva la sonda hacia la cabeza y mide de nuevo.',
+          finding: '¿Consolidación o víscera?',
+          detail: 'Zona contigua a hígado, corazón y estómago: desplaza la sonda en sentido craneal y mide.',
         };
       return organBehind(zone)
         ? {
-            finding: `Tejido: ¿pulmón o ${organ}?`,
-            detail: 'Sin aire dentro se ven igual. Busca el diafragma: el pulmón queda de él hacia la cabeza.',
+            finding: `¿Consolidación o ${organ}?`,
+            detail: 'Ecogenicidad similar sin broncograma aéreo. Identifica el diafragma: el pulmón es craneal a él.',
           }
         : {
-            finding: 'Tejido: ¿pulmón sin aire?',
-            detail: `Tan arriba no llega el ${organ}. Mueve un poco la sonda hasta ver aire dentro y mide de nuevo.`,
+            finding: '¿Consolidación?',
+            detail: `El ${organ} no alcanza este nivel. Busca un broncograma aéreo y mide de nuevo.`,
           };
     default:
-      return { finding: 'Imagen demasiado clara', detail: 'Así no se cuentan las líneas B: baja la ganancia y mide de nuevo.' };
+      return { finding: 'Ganancia excesiva', detail: 'La saturación impide contar las líneas B: reduce la ganancia y mide de nuevo.' };
   }
 }
 

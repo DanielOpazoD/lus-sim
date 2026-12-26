@@ -45,7 +45,7 @@ for (const [n, cause, profile, points] of [
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
   [4, 'Neumonía', 'Una fibrosis también', [4]],
   // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
-  [5, 'Neumotórax a la derecha', 'Perfil A′ con punto pulmonar', [4, 5]],
+  [5, 'Neumotórax derecho', 'Perfil A′ con punto pulmonar', [4, 5]],
   // en el primer PLAPS el líquido solo asoma al final de la espiración: el clip es de una respiración entera, y lo coge
   [6, 'Neumonía', 'Perfil A con PLAPS', [5]],
   // las pleuras pegadas del SDRA: líneas B sin deslizamiento en los cuatro puntos de delante
@@ -75,9 +75,9 @@ test('con aire en los dos lados se busca el punto pulmonar en cada uno: hacia la
   await page.locator('#blue-toggle').click();
   const asked = await follow(page);
   // a la derecha el punto pulmonar está en el punto inferior o al lado; a la izquierda, más atrás
-  expect(asked).toContain('Buscar a la izquierda');
+  expect(asked).toContain('Buscar en el lado izquierdo');
   expect(asked).toContain('Hacia la axila');
-  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax en los dos lados');
+  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax bilateral');
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position ?? 'supine')).toBe('supine');
   expect(errors).toEqual([]);
 });
@@ -91,8 +91,8 @@ test('el neumotórax completo no tiene punto pulmonar: el árbol no concluye', a
   const asked = await follow(page, (a) => !GPU && a.filter((x) => x === 'Medir aquí').length === 2);
   expect(asked).toContain('Empezar la búsqueda');
   if (GPU) {
-    expect(asked.at(-1)).toBe('No aparece');
-    await expect(panel(page).locator('.blue-now strong')).toHaveText('El árbol no concluye');
+    expect(asked.at(-1)).toBe('No identificado');
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Algoritmo no concluyente');
   } else await expect(primary(page)).toHaveText('Hacia la axila');
   expect(errors).toEqual([]);
 });
@@ -152,7 +152,7 @@ test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel 
       .getByRole('button', { name: /^Medir/ })
       .click();
     await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
-    await expect(panel(page).locator('.blue-now strong')).toHaveText('Imagen casi negra', { timeout: MEASURED_MS });
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Ganancia insuficiente', { timeout: MEASURED_MS });
   }
   await leave.click();
   await expect(primary(page)).toHaveText('Ir al inferior derecho');

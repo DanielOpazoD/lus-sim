@@ -70,7 +70,7 @@ test('paciente 3: la base derecha es pulmón sin aire; por delante y a la izquie
     expect(r.text).not.toMatch(/consolidación|irregular|derrame/i);
   }
   await conclude(page, /Neumonía/);
-  await expect(page.getByRole('dialog', { name: 'Conclusión' })).not.toContainText('Qué falta ver');
+  await expect(page.getByRole('dialog', { name: 'Conclusión' })).not.toContainText('Hallazgos pendientes');
   expect(errors).toEqual([]);
 });
 
@@ -80,8 +80,8 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   const { grade } = await examine(page, 'D1');
   expect(grade).toBe('0');
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
-  await conclude(page, /Neumonía/, 'Correcto, pero aún no lo puedes afirmar');
-  await expect(sheet).toContainText('Qué falta ver');
+  await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
+  await expect(sheet).toContainText('Hallazgos pendientes');
   await expect(sheet).toContainText('búscalo en D4 y en D6');
   // una zona sana no es un apoyo al diagnóstico
   await expect(sheet).toContainText('Mediste 1 de 12.');
@@ -90,7 +90,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
 
   // en el centro de D3 y D5 la lesión no llega; se dice que falta buscar, no que esté mal
   for (const code of ['D3', 'D5']) expect(Number((await examine(page, code)).grade)).toBeLessThan(3);
-  await conclude(page, /Neumonía/, 'Correcto, pero aún no lo puedes afirmar');
+  await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
   const row = sheet.getByRole('row', { name: /^D3/ });
   await expect(row).toContainText('centro 0–1');
   await expect(row).toContainText('busca más');
@@ -113,7 +113,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   await page.locator('#measure').click();
   await expect(page.locator('#reading')).toContainText('D5 · Consolidación', { timeout: MEASURED_MS });
   await conclude(page, /Neumonía/);
-  await expect(sheet).not.toContainText('Qué falta ver');
+  await expect(sheet).not.toContainText('Hallazgos pendientes');
   await expect(sheet.getByRole('row', { name: /^D5/ })).not.toContainText('busca más');
   await expect(row).toContainText('busca más');
   expect(errors).toEqual([]);
@@ -128,7 +128,7 @@ test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados
     expect(r.text).not.toMatch(/consolidación|derrame/i);
     // las bases, positivas; el resto, sin exigir más que lo que el caso espera
     expect(r.grade, `${code}: ${r.text}`).toMatch(/[46]$/.test(code) ? /^[12]$/ : /^[012]$/);
-    if (/pleura irregular/i.test(r.text)) irregular.add(code);
+    if (/línea pleural irregular/i.test(r.text)) irregular.add(code);
   }
   // en una respiración entera, el centro de estas cuatro la enseña casi siempre (D6 falló en una de once pasadas): basta una por lado
   for (const codes of [
@@ -161,7 +161,7 @@ test('inclinar la sonda no inventa una consolidación: se pide enderezarla', asy
       await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: MEASURED_MS });
       const text = await page.locator('#reading').innerText();
       expect(text, `${code}, ${tilt} rad`).not.toMatch(/consolidación|¿pulmón/i);
-      if (/Sonda muy inclinada/.test(text)) asked = true;
+      if (/Incidencia oblicua/.test(text)) asked = true;
     }
   expect(asked).toBe(true);
   expect(errors).toEqual([]);

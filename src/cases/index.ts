@@ -184,33 +184,39 @@ const entry = (id: string): CaseEntry => CASE_LIST.find((c) => c.id === id)!;
 const CLINICAL_CASES: readonly ClinicalCase[] = [
   {
     ...entry('patient-1'),
-    history: ['Voluntario sin síntomas ni enfermedad conocida.'],
+    history: ['Voluntario asintomático, sin antecedentes patológicos.'],
     vitals: [
       { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '98 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: '14/min' },
       { short: 'PA', name: 'Presión arterial', value: '122/76 mmHg' },
       { short: 'T', name: 'Temperatura', value: '36,5 °C' },
     ],
-    task: 'Reconoce la imagen normal en las 12 zonas: te servirá para comparar.',
-    question: QUESTION('¿Cómo es este pulmón?', 'normal'),
-    expected: [{ zones: ALL, grade: [0, 0], finding: 'Pleura fina que se desliza y líneas A; a lo sumo una línea B aislada.' }],
+    task: 'Reconoce el patrón normal en las 12 zonas: es la referencia para los demás casos.',
+    question: QUESTION('¿Cuál es el diagnóstico ecográfico?', 'normal'),
+    expected: [
+      {
+        zones: ALL,
+        grade: [0, 0],
+        finding: 'Línea pleural fina y regular, con deslizamiento presente y líneas A; a lo sumo una línea B aislada.',
+      },
+    ],
     proof: {
       needs: [{ zones: ALL, grade: 0, count: ALL.length }],
-      missing: 'Las demás zonas. Para decir que el pulmón es normal hay que medir las 12: un foco puede estar justo en la que falta.',
+      missing: 'Faltan zonas por explorar. El patrón normal exige las 12: una lesión focal puede estar justo en la que no se exploró.',
     },
     patient: defaultPatient,
     filling: null,
     answer: {
       diagnosis: 'Pulmón normal.',
-      findings: 'Deslizamiento pleural y líneas A en todas las zonas; ninguna línea B o alguna aislada.',
-      limits: 'El tórax es un cilindro liso: faltan las mamas, los pectorales y la cintura.',
+      findings: 'Deslizamiento pleural presente y líneas A en todas las zonas; ninguna línea B o alguna aislada.',
+      limits: 'el tórax se modela como un cilindro liso, sin el relieve de las mamas, los pectorales ni la cintura.',
     },
   },
   {
     ...entry('patient-2'),
     history: [
-      'Varón. Falta de aire que empeora desde hace 10 días; anoche durmió sentado y solo aguanta tumbado sobre el lado derecho.',
-      'Infarto hace 4 años. Dejó sus medicamentos hace 10 días y ha subido 6 kg.',
+      'Varón. Disnea progresiva de 10 días de evolución, con ortopnea; pasó la última noche sentado y solo tolera el decúbito lateral derecho (trepopnea).',
+      'Infarto agudo de miocardio hace 4 años. Abandono del tratamiento farmacológico hace 10 días, con aumento ponderal de 6 kg.',
     ],
     vitals: [
       { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '90 %' },
@@ -220,39 +226,38 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P2.heartRateBpm.value} lpm` },
     ],
     examination:
-      'Ingurgitación yugular a 45°, tercer ruido y pulso rápido. Crépitos húmedos en las dos bases, que no se aclaran al toser. En ' +
-      'la base derecha, matidez a la percusión y murmullo vesicular abolido. Edema con fóvea hasta las rodillas.',
-    task: 'Explora las 12 zonas y decide qué explica su falta de aire.',
-    question: QUESTION('¿Qué explica su falta de aire?', 'edema'),
+      'Ingurgitación yugular a 45°, tercer ruido (R3) y taquicardia. Crepitantes húmedos bibasales que no se modifican con la tos. En la base derecha, matidez a la percusión y abolición del murmullo vesicular. Edema con fóvea hasta las rodillas.',
+    task: 'Explora las 12 zonas y determina la causa de la disnea.',
+    question: QUESTION('¿Cuál es la causa más probable de la disnea?', 'edema'),
     expected: [
       {
         zones: ZONES('ant-sup', 'lat-sup'),
         grade: [0, 1],
-        finding: 'Pocas líneas B separadas (1–4 por campo), más hacia el borde de abajo de la zona: arriba el pulmón aún está casi seco.',
+        finding:
+          'Escasas líneas B separadas (1–4 por campo), de predominio en el margen inferior de la zona: en los campos superiores hay menos agua pulmonar extravascular.',
       },
       {
         zones: ZONES('post-sup'),
         grade: [0, 2],
-        finding: 'Arriba, pocas líneas B o ninguna. En el último espacio de la zona, ya junto a la base, son múltiples y se juntan.',
+        finding:
+          'Ninguna o escasas líneas B en los espacios superiores. En el último espacio de la zona, contiguo a la base, son múltiples y coalescentes.',
       },
       {
         zones: ZONES('ant-inf', 'lat-bas'),
         grade: [1, 2],
-        finding: 'Líneas B múltiples y separadas (3–7 por campo), en los dos lados: más abajo, más líneas.',
+        finding: 'Líneas B múltiples y separadas (3–7 por campo), bilaterales, con gradiente apicobasal.',
       },
       {
         zones: ZONES('post-bas'),
         grade: [1, 2],
         finding:
-          'Lo más mojado del tórax: líneas B múltiples, en algún espacio muy juntas, y, en la parte declive, líquido pleural —más a la ' +
-          'derecha— con el pulmón que flota dentro. Explóralas sentado.',
+          'Zona con mayor agua pulmonar extravascular: líneas B múltiples, coalescentes en algún espacio, y derrame pleural declive, mayor a la derecha, con el pulmón flotando en su interior. Explórala en sedestación.',
       },
     ],
     proof: {
       needs: DIFFUSE,
       missing:
-        'El edema da líneas B, tres o más por campo, en al menos dos zonas de cada lado, y lo que mediste aún no lo cumple. Empieza ' +
-        'por las de abajo: D2, D4, D6, I2, I4 e I6.',
+        'El edema pulmonar cursa con tres o más líneas B por campo en al menos dos zonas de cada hemitórax, criterio que tu exploración aún no cumple. Empieza por las zonas inferiores: D2, D4, D6, I2, I4 e I6.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -267,30 +272,22 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     }),
     filling: { control: { kind: 'pcwp', mmHg: P2.pcwp.value }, phenotype: 'hfref', rapMmHg: P2.rap.value },
     answer: {
-      diagnosis: 'Insuficiencia cardiaca descompensada: edema pulmonar.',
+      diagnosis: 'Insuficiencia cardiaca descompensada con edema pulmonar cardiogénico.',
       findings:
-        'Líneas B a los dos lados, más y más juntas hacia las bases, con pleura fina y deslizamiento conservado: síndrome ' +
-        'intersticial difuso (dos o más zonas positivas por lado). Con un clip por zona suelen ser positivas las de abajo, por ' +
-        'delante, de lado y por detrás; arriba, casi solo si buscas el peor espacio. En las bases posteriores hay además líquido ' +
-        'pleural, mayor a la derecha, con el pulmón flotando dentro. Apoya un origen cardiaco frente a una neumonía, que suele ' +
-        'dejar zonas sanas, pleura irregular o consolidación. Al acostarlo aparecen más líneas en unos minutos, y al sentarlo se ' +
-        'aclaran: la postura cambia lo que se ve, así que explora siempre igual. Si lo descongestionas con el mando, las líneas B ' +
-        'caen en horas y el derrame tarda días: no esperes que bajen a la vez.',
+        'Líneas B bilaterales, más numerosas y coalescentes hacia las bases, con línea pleural fina y deslizamiento conservado: síndrome intersticial difuso (dos o más zonas positivas por hemitórax). Con un clip por zona suelen ser positivas las inferiores, tanto anteriores como laterales y posteriores; en las superiores, casi solo si se busca el espacio más afectado. En las bases posteriores se añade derrame pleural, mayor a la derecha, con el pulmón flotando en su interior. El conjunto favorece el origen cardiogénico frente a la neumonía, que suele cursar con áreas respetadas, línea pleural irregular o consolidación. En decúbito las líneas B aumentan en minutos y en sedestación disminuyen: conviene explorar siempre en la misma postura. Con la descongestión (mando del docente), las líneas B se reducen en horas y el derrame tarda días en reabsorberse.',
       limits:
-        'el caso supone una fracción de eyección reducida por el infarto; las líneas B no lo dicen, hace falta un ecocardiograma. ' +
-        'El corazón y la vena cava son los de un adulto sano: no sirven para valorar la función cardiaca ni la congestión venosa. ' +
-        'El derrame no tiene tabiques ni ecos en su interior, y con este volumen el pulmón que flota dentro conserva el aire: en uno ' +
-        'de más de medio litro, la parte sumergida se colapsa. El protocolo cuenta las líneas B de esas zonas y anota el derrame aparte.',
+        'el caso asume una fracción de eyección reducida de origen isquémico; las líneas B no la determinan: se requiere un ecocardiograma. El corazón y la vena cava inferior corresponden a un adulto sano: no permiten valorar la función ventricular ni la congestión venosa. El derrame es anecoico, sin tabiques ni ecos internos, y con este volumen el pulmón que flota en él conserva la aireación: por encima de medio litro, la porción sumergida presenta atelectasia compresiva. El protocolo contabiliza las líneas B de esas zonas y consigna el derrame aparte.',
     },
   },
   {
     ...entry('patient-3'),
     history: [
-      'Varón. Hace 3 días, escalofrío intenso y fiebre de comienzo brusco.',
-      'Tos con esputo herrumbroso y dolor en el costado derecho al inspirar; desde ayer le falta el aire al caminar.',
-      'Fumador. Duerme acostado, no se le hinchan las piernas y no ha subido de peso.',
+      'Varón. Cuadro de 3 días de evolución, de inicio brusco, con escalofrío solemne y fiebre.',
+      'Tos con expectoración herrumbrosa y dolor pleurítico en el hemitórax derecho; desde ayer, disnea de esfuerzo.',
+      'Tabaquismo activo. Sin ortopnea, edema de extremidades inferiores ni aumento ponderal.',
     ],
-    examination: 'Base derecha: matidez, vibraciones vocales aumentadas, soplo tubárico y crepitantes. Sin edema ni ingurgitación yugular.',
+    examination:
+      'Base derecha: matidez, aumento de las vibraciones vocales, soplo tubárico y crepitantes. Sin edema ni ingurgitación yugular.',
     vitals: [
       { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '91 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: `${P3.respiratoryRateMin.value}/min` },
@@ -298,26 +295,26 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'T', name: 'Temperatura', value: '38,9 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P3.heartRateBpm.value} lpm` },
     ],
-    task: 'Explora las 12 zonas y decide qué explica su dolor.',
-    question: QUESTION('¿Qué explica su dolor?', 'pneumonia'),
+    task: 'Explora las 12 zonas y determina la causa del dolor pleurítico.',
+    question: QUESTION('¿Cuál es la causa más probable del dolor pleurítico?', 'pneumonia'),
     expected: [
       {
         zones: ['right-lat-bas', 'right-post-bas'],
         grade: [3, 3],
-        finding: 'Pulmón sin aire, gris como el hígado, con aire en los bronquios y el borde profundo irregular.',
+        finding:
+          'Consolidación de ecogenicidad similar a la hepática (hepatización), con broncograma aéreo y margen profundo irregular (signo del desgarro).',
       },
       {
         zones: ['right-lat-sup', 'right-post-sup'],
         grade: [3, 3],
         center: [0, 1],
         finding:
-          'Arriba y en el centro, líneas A o algunas líneas B. En los espacios más bajos de la zona asoma la lesión: pulmón sin aire, como ' +
-          'en la base. En D3 entra y sale de la imagen al respirar.',
+          'En el centro y la parte superior, líneas A o escasas líneas B. En los espacios inferiores de la zona aparece la consolidación, como en la base. En D3 entra y sale del plano con la respiración.',
       },
       {
         zones: ['right-ant-sup', 'right-ant-inf'],
         grade: [0, 1],
-        finding: 'Líneas A. En el borde de la axila, junto a la neumonía, algunas líneas B separadas.',
+        finding: 'Líneas A. En el límite axilar, contiguo a la consolidación, algunas líneas B separadas.',
       },
       {
         zones: ALL.filter((z) => z.startsWith('left-')),
@@ -328,7 +325,8 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     proof: {
       // vale cualquier zona donde se haya visto, también una de las de arriba si se llegó a su espacio más bajo
       needs: [{ zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas'], grade: 3, count: 1 }],
-      missing: 'El pulmón sin aire, que en lo que mediste no se ve. Está en la base derecha, de lado y por detrás: búscalo en D4 y en D6.',
+      missing:
+        'La consolidación, que no aparece en lo explorado. Se localiza en la base derecha, lateral y posterior: búscala en D4 y en D6.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -343,47 +341,41 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Neumonía bacteriana del lóbulo inferior derecho.',
       findings:
-        'Pulmón sin aire en la base derecha, de lado y por detrás: es gris como el hígado, pero dentro se ve el aire de los bronquios. ' +
-        'Su borde profundo es irregular y alrededor hay líneas B. El resto del pulmón es normal: es un foco de un solo lado, al revés ' +
-        'que el edema cardiaco. Por delante es casi normal: sin mirar el costado y la espalda se escapa.',
+        'Consolidación en la base derecha, lateral y posterior: ecogenicidad similar a la hepática, broncograma aéreo, margen profundo irregular y líneas B perilesionales. El resto del parénquima es normal: la afectación es focal y unilateral, a diferencia del edema cardiogénico. La región anterior es casi normal: si no se exploran la lateral y la posterior, la lesión pasa inadvertida.',
       limits:
-        'la ecografía muestra la consolidación, no el germen: el neumococo es el más probable por la historia, y lo confirman los ' +
-        'cultivos o el antígeno. Una atelectasia, un infarto pulmonar o un tumor también dan pulmón sin aire. Falta el derrame pequeño que ' +
-        'acompaña a la mitad de las neumonías, no hay Doppler y el corazón y la vena cava son los de un adulto sano.',
+        'la ecografía demuestra la consolidación, no el agente etiológico: el neumococo es el más probable por la clínica, y lo confirman los cultivos o el antígeno urinario. La atelectasia, el infarto pulmonar y la neoplasia también cursan con consolidación. No se representa el derrame paraneumónico pequeño que acompaña a la mitad de las neumonías, no hay Doppler, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
   {
     ...entry('patient-4'),
     history: [
-      'Varón, exfumador (30 paquetes-año). Desde hace año y medio le falta el aire al caminar, cada vez más, y tiene tos seca.',
-      'Lo trataron dos veces «del corazón»: orinó más y perdió 2 kg, pero siguió igual.',
-      'Duerme con una almohada. No se le hinchan las piernas.',
+      'Varón, exfumador (30 paquetes-año). Disnea de esfuerzo progresiva de 18 meses de evolución y tos seca.',
+      'Recibió dos ciclos de tratamiento por sospecha de cardiopatía: aumento de la diuresis y pérdida de 2 kg, sin mejoría de la disnea.',
+      'Sin ortopnea (duerme con una almohada) ni edema de extremidades inferiores.',
     ],
     examination:
-      'Crépitos secos y finos al final de la inspiración en las dos bases, que no cambian al toser. Dedos en palillo de tambor. Sin ' +
-      'edema ni ingurgitación yugular.',
+      'Crepitantes secos, finos y teleinspiratorios bibasales (tipo velcro), que no se modifican con la tos. Acropaquia. Sin edema ni ingurgitación yugular.',
     vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente (86 % al caminar)', value: '92 %' },
+      { short: 'SpO₂', name: 'SpO₂, aire ambiente (86 % con el esfuerzo)', value: '92 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: `${P4.respiratoryRateMin.value}/min` },
       { short: 'PA', name: 'Presión arterial', value: '128/74 mmHg' },
       { short: 'T', name: 'Temperatura', value: '36,6 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P4.heartRateBpm.value} lpm` },
     ],
-    task: 'Explora las 12 zonas y decide qué explica su falta de aire.',
-    question: QUESTION('¿Qué explica su falta de aire?', 'fibrosis'),
+    task: 'Explora las 12 zonas y determina la causa de la disnea.',
+    question: QUESTION('¿Cuál es la causa más probable de la disnea?', 'fibrosis'),
     expected: [
       {
         zones: ZONES('lat-bas', 'post-bas'),
         grade: [1, 2],
         finding:
-          'Líneas B juntas: grado 2 en el peor espacio. La línea pleural se rompe y se hunde a trechos: en algún espacio se ve lisa, así que ' +
-          'recorre la zona.',
+          'Líneas B coalescentes: grado 2 en el espacio más afectado. Línea pleural irregular, fragmentada y con retracciones; en algún espacio es lisa, por lo que hay que recorrer toda la zona.',
       },
       {
         zones: ZONES('post-sup'),
         grade: [1, 2],
         finding:
-          'Líneas B repartidas de forma desigual, con tramos de pleura normal entre ellas: separadas en unos espacios y juntas en otros.',
+          'Líneas B de distribución heterogénea, con segmentos de pleura normal interpuestos: separadas en unos espacios y coalescentes en otros.',
       },
       {
         zones: ZONES('lat-sup'),
@@ -391,25 +383,25 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         // el centro de D3 da tres líneas en unos clips y dos en otros
         center: [0, 1],
         finding:
-          'Líneas B separadas en el centro y líneas A en lo más alto; en los espacios de abajo, muchas y juntas. El reparto es desigual.',
+          'Líneas B separadas en el centro y líneas A en la parte superior; en los espacios inferiores, numerosas y coalescentes. La distribución es heterogénea.',
       },
       {
         zones: ZONES('ant-inf'),
         grade: [1, 2],
         center: [0, 1],
-        finding: 'Pocas líneas B separadas en el centro; en otros espacios de la zona, más y más juntas. La pleura ya es irregular.',
+        finding:
+          'Escasas líneas B separadas en el centro; en otros espacios de la zona, más numerosas y coalescentes. La línea pleural ya es irregular.',
       },
       {
         zones: ZONES('ant-sup'),
         grade: [0, 1],
-        finding: 'Casi normal, con líneas A: una zona respetada. En su borde de abajo empiezan las líneas B.',
+        finding: 'Patrón casi normal, con líneas A: área respetada. Las líneas B comienzan en su margen inferior.',
       },
     ],
     proof: {
       needs: DIFFUSE,
       missing:
-        'Esta fibrosis da líneas B, tres o más por campo, en al menos dos zonas de cada lado, bajo una línea pleural rota a trechos, y lo que ' +
-        'mediste aún no lo cumple. Empieza por las bases: D4, D6, I4 e I6.',
+        'Esta fibrosis cursa con tres o más líneas B por campo en al menos dos zonas de cada hemitórax, bajo una línea pleural irregular y fragmentada, criterio que tu exploración aún no cumple. Empieza por las bases: D4, D6, I4 e I6.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -422,26 +414,23 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     }),
     filling: null,
     answer: {
-      diagnosis: 'Enfermedad pulmonar intersticial fibrosante: patrón de neumonía intersticial usual, aquí fibrosis pulmonar idiopática.',
+      diagnosis:
+        'Enfermedad pulmonar intersticial fibrosante con patrón de neumonía intersticial usual; en este caso, fibrosis pulmonar idiopática.',
       findings:
-        'Líneas B en los dos lados, sobre todo en las bases y por detrás, con zonas respetadas entre ellas y arriba. La línea pleural ' +
-        'es irregular y se rompe a trechos, en los dos lados. No cambian con la postura ni con el tratamiento del corazón. El número de líneas B no la distingue del ' +
-        'edema: lo hacen la pleura, el reparto y la evolución.',
+        'Líneas B bilaterales de predominio basal y posterior, con áreas respetadas interpuestas y en los campos superiores. Línea pleural irregular y fragmentada en ambos hemitórax. Los hallazgos no se modifican con la postura ni con el tratamiento de la insuficiencia cardiaca. El número de líneas B no la distingue del edema cardiogénico: la diferencian la línea pleural, la distribución y la evolución.',
       limits:
-        'el diagnóstico no lo da la ecografía: hacen falta una tomografía de alta resolución y un equipo de varias especialidades. Las ' +
-        'fuentes no coinciden en si hay zonas respetadas; este caso las tiene. El examen solo marca «pleura irregular» en parte de las ' +
-        'zonas que la tienen, y no más en las bases: que no la marque no la descarta. El modelo no reduce el deslizamiento de la pleura en las ' +
-        'bases ni cambia las líneas B con la frecuencia de la sonda, y el corazón y la vena cava son los de un adulto sano.',
+        'la ecografía no establece el diagnóstico: se requieren una tomografía computarizada de alta resolución y la evaluación de un equipo multidisciplinario. Las fuentes discrepan sobre la presencia de áreas respetadas; este caso las incluye. El examen consigna «línea pleural irregular» solo en parte de las zonas afectadas, sin predominio basal: que no la consigne no la descarta. El modelo no reduce el deslizamiento pleural en las bases ni modifica las líneas B con la frecuencia de la sonda, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
   {
     ...entry('patient-5'),
     history: [
-      'Varón, delgado y alto (1,88 m, 66 kg). Fuma desde los 17 años.',
-      'Hace 5 horas, sentado en clase, un dolor punzante de golpe en el lado derecho; desde entonces le falta un poco el aire.',
-      'Sin fiebre, tos ni golpes. Nunca le había pasado.',
+      'Varón de hábito asténico (1,88 m, 66 kg). Tabaquismo activo desde los 17 años.',
+      'Hace 5 horas, en reposo, dolor torácico derecho punzante de inicio súbito; desde entonces, disnea leve.',
+      'Sin fiebre, tos ni traumatismo. Sin episodios previos.',
     ],
-    examination: 'Murmullo vesicular quizá más débil arriba a la derecha; percusión normal. Tráquea centrada, sin ingurgitación yugular.',
+    examination:
+      'Disminución dudosa del murmullo vesicular en el campo superior derecho; percusión normal. Tráquea centrada, sin ingurgitación yugular.',
     vitals: [
       { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '96 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: `${P5.respiratoryRateMin.value}/min` },
@@ -449,30 +438,26 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'T', name: 'Temperatura', value: '36,6 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P5.heartRateBpm.value} lpm` },
     ],
-    task: 'Está acostado. Explora por delante y de lado, y compara los dos lados.',
-    question: QUESTION('¿Qué explica su dolor?', 'pneumothorax'),
+    task: 'Paciente en decúbito supino. Explora las regiones anterior y lateral, y compara ambos hemitórax.',
+    question: QUESTION('¿Cuál es la causa más probable del dolor torácico?', 'pneumothorax'),
     expected: [
       {
         zones: ['right-ant-sup', 'right-ant-inf'],
         grade: null,
         finding:
-          'La pleura no se desliza y hay líneas A sin ninguna línea B. En modo M, franjas quietas de arriba abajo. Aquí no hay pulmón que puntuar: ' +
-          'un 0 diría que está sano. Al girar la sonda a lo largo del espacio, hacia la axila aparece el punto pulmonar.',
+          'Deslizamiento pleural abolido y líneas A, sin ninguna línea B. En modo M, signo de la estratosfera. No hay parénquima que puntuar: un 0 indicaría pulmón normal. Con la sonda paralela al espacio intercostal, en dirección a la axila aparece el punto pulmonar.',
       },
       {
         zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas', ...ALL.filter((z) => z.startsWith('left-'))],
         grade: [0, 0],
         finding:
-          'La pleura se desliza, con líneas A: aquí el pulmón toca la pared. Es así acostado: si se sienta, el aire sube al vértice, y arriba, en ' +
-          'D3, la pleura también se queda quieta.',
+          'Deslizamiento pleural presente, con líneas A: el pulmón está en contacto con la pared. Es así en decúbito supino: en sedestación el aire asciende al vértice, y en la parte superior de D3 el deslizamiento también queda abolido.',
       },
     ],
     proof: {
       needs: [{ zones: ALL.filter((z) => z.startsWith('right-')), sign: 'lungPoint', count: 1 }],
       missing:
-        'El punto pulmonar. Que la pleura no se deslice lo hace pensar, pero también pasa con adherencias, en una apnea o con el bronquio tapado: ' +
-        'lo que lo confirma es ver, en la misma imagen, dónde vuelve a deslizarse. Está en D2, junto a la línea axilar anterior: gira la sonda a ' +
-        'lo largo del espacio y avanza hacia la axila.',
+        'El punto pulmonar. La abolición del deslizamiento orienta a neumotórax, pero también ocurre con adherencias pleurales, apnea u obstrucción bronquial: lo confirma observar, en una misma imagen, la transición a pleura con deslizamiento. Se localiza en D2, junto a la línea axilar anterior: rota la sonda hasta dejarla paralela al espacio intercostal y avanza hacia la axila.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -487,24 +472,20 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Neumotórax espontáneo primario derecho, parcial.',
       findings:
-        'Por delante, a la derecha, la pleura está quieta, solo hay líneas A y falta el pulso pulmonar; en el lado izquierdo se desliza. El aire sube: ' +
-        'acostado se junta por delante. Hacia la axila está el punto pulmonar, donde el pulmón vuelve a tocar la pared en cada inspiración: ' +
-        'con él, el diagnóstico es seguro. Su lugar habla del tamaño: cuanto más atrás, mayor; aquí, en la línea axilar anterior, es parcial.',
+        'En la región anterior derecha, deslizamiento pleural abolido, líneas A y ausencia de pulso pulmonar; en el hemitórax izquierdo, deslizamiento presente. En decúbito supino el aire se acumula en la región anterior. Hacia la axila se identifica el punto pulmonar, donde el pulmón recupera el contacto con la pared en cada inspiración: es un signo específico de neumotórax. Su localización orienta sobre el tamaño: cuanto más posterior, mayor; en la línea axilar anterior corresponde a un neumotórax parcial.',
       limits:
-        'el tamaño que da el punto pulmonar es aproximado, y no decide solo el tratamiento: cuentan los síntomas. El modelo no tiene enfisema ' +
-        'subcutáneo ni bullas, que imitan o esconden este cuadro, ni un neumotórax a tensión, y el pulmón colapsado conserva todo su aire. ' +
-        'El corazón y la vena cava son los de un adulto sano.',
+        'la estimación del tamaño por el punto pulmonar es aproximada y no decide por sí sola el tratamiento, que depende también de los síntomas. El modelo no incluye enfisema subcutáneo ni bullas, que simulan o enmascaran el cuadro, ni neumotórax a tensión, y el pulmón colapsado conserva toda su aireación. El corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
   {
     ...entry('patient-6'),
     history: [
-      'Mujer con diabetes. Hace 9 días, fiebre y tos: la radiografía mostró una mancha en la base derecha.',
-      'Lleva una semana de tratamiento, bien tomado, y la fiebre vuelve cada tarde, con sudores y dolor en el costado derecho.',
-      'Come poco y ha perdido 3 kg.',
+      'Mujer con diabetes mellitus. Hace 9 días, fiebre y tos; la radiografía de tórax mostró una opacidad basal derecha.',
+      'Tras 7 días de tratamiento con buena adherencia, persisten la fiebre vespertina, la diaforesis y el dolor pleurítico derecho.',
+      'Hiporexia y pérdida ponderal de 3 kg.',
     ],
     examination:
-      'Base derecha: matidez y murmullo abolido; por encima, un soplo. Dientes en mal estado. Sin edema ni ingurgitación yugular.',
+      'Base derecha: matidez y abolición del murmullo vesicular, con soplo pleurítico en el límite superior. Mal estado dentario. Sin edema ni ingurgitación yugular.',
     vitals: [
       { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '93 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: `${P6.respiratoryRateMin.value}/min` },
@@ -512,39 +493,37 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       { short: 'T', name: 'Temperatura', value: '38,6 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P6.heartRateBpm.value} lpm` },
     ],
-    task: 'Explora las 12 zonas y decide por qué sigue con fiebre.',
-    question: QUESTION('¿Por qué sigue con fiebre?', 'empyema'),
+    task: 'Explora las 12 zonas y determina la causa de la fiebre persistente.',
+    question: QUESTION('¿Cuál es la causa más probable de la fiebre persistente?', 'empyema'),
     expected: [
       {
         zones: ['right-post-bas'],
         grade: [3, 3],
         center: [0, 3],
         finding:
-          'Una banda oscura entre la pared y el pulmón que no es negra del todo: lleva ecos finos, y tabiques que la cruzan y se mueven al respirar. ' +
-          'El pulmón de debajo, comprimido, ha perdido el aire. Gira la sonda a lo largo del espacio: se ven mejor las celdas.',
+          'Derrame pleural no anecoico, con ecos internos en suspensión y tabiques de fibrina que se desplazan con la respiración. El pulmón subyacente presenta atelectasia compresiva. Con la sonda paralela al espacio intercostal se definen mejor los lóculos.',
       },
       {
         zones: ['right-lat-bas'],
         grade: [0, 1],
         finding:
-          'En los espacios de abajo, el borde del mismo derrame, con sus tabiques y sus ecos finos. El pulmón que asoma aquí aún tiene aire.',
+          'En los espacios inferiores, el margen del mismo derrame, con tabiques y ecos internos. El pulmón visible en esta zona conserva la aireación.',
       },
       {
         zones: ['right-post-sup'],
         grade: [0, 3],
-        finding: 'Arriba, líneas A. En los espacios más bajos llega el borde de arriba del líquido.',
+        finding: 'En los espacios superiores, líneas A. En los inferiores se alcanza el límite superior del derrame.',
       },
       {
         zones: ['right-ant-sup', 'right-ant-inf', 'right-lat-sup', ...ALL.filter((z) => z.startsWith('left-'))],
         grade: [0, 0],
-        finding: 'La pleura se desliza, con líneas A.',
+        finding: 'Deslizamiento pleural presente, con líneas A.',
       },
     ],
     proof: {
       needs: [{ zones: ['right-lat-bas', 'right-post-sup', 'right-post-bas'], sign: 'complexEffusion', count: 1 }],
       missing:
-        'Lo que lleva dentro el líquido. En D6 y en D4 hay un derrame: míralo a lo largo del espacio, con la sonda girada, hasta ver los tabiques ' +
-        'o los ecos finos. Son los que dicen que no es un derrame simple.',
+        'La caracterización del derrame, visible en D6 y en D4. Explóralo con la sonda paralela al espacio intercostal hasta identificar los tabiques o los ecos internos, que lo diferencian de un derrame simple.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -559,68 +538,60 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Derrame paraneumónico complicado, probable empiema.',
       findings:
-        'En la base derecha, de lado y por detrás, un derrame con tabiques de fibrina y ecos en suspensión, y debajo el pulmón comprimido, sin aire. ' +
-        'Son los tabiques los que dicen exudado: un trasudado, como el de la insuficiencia cardiaca, puede llevar ecos finos, pero no tabiques. Con fiebre que no cede, hay que ' +
-        'puncionarlo ya y casi siempre drenarlo: el antibiótico solo no basta. El resto del pulmón es normal.',
+        'Derrame pleural en la base derecha, lateral y posterior, con tabiques de fibrina y ecos en suspensión, y atelectasia compresiva del pulmón subyacente. Los tabiques indican exudado: un trasudado, como el de la insuficiencia cardiaca, puede contener ecos finos, pero no tabiques. Con fiebre persistente están indicados la toracocentesis precoz y, casi siempre, el drenaje pleural: el tratamiento antibiótico aislado es insuficiente. El resto del parénquima es normal.',
       limits:
-        'la ecografía dice que el derrame es complejo, no que tenga pus: eso lo dicen la punción, el pH y el cultivo. Que un derrame sea negro tampoco ' +
-        'asegura que sea simple. El modelo no engrosa la pleura, no reparte el líquido en bolsas separadas lejos de la base ni le quita el movimiento al pulmón, ' +
-        'y la consolidación de la neumonía se confunde aquí con el pulmón comprimido. El corazón y la vena cava son los de un adulto sano.',
+        'la ecografía demuestra un derrame complejo, no su carácter purulento, que establecen la toracocentesis, el pH y el cultivo. Un derrame anecoico tampoco garantiza que sea simple. El modelo no representa engrosamiento pleural, colecciones loculadas a distancia de la base ni restricción del movimiento pulmonar, y la consolidación neumónica se confunde aquí con la atelectasia compresiva. El corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
   {
     ...entry('patient-7'),
     history: [
-      'Mujer. Ingresó hace 2 días por una infección del riñón que pasó a la sangre; la presión bajó y necesitó suero.',
-      'La fiebre va cediendo, pero desde anoche le falta el aire, cada vez más, aunque está quieta en la cama.',
-      'Antes estaba sana: sin problemas de corazón ni de pulmón, y nunca ha fumado.',
+      'Mujer. Ingresada hace 2 días por pielonefritis aguda con bacteriemia; presentó hipotensión y requirió reanimación con cristaloides.',
+      'Fiebre en descenso; desde anoche, disnea progresiva en reposo.',
+      'Previamente sana: sin antecedentes cardiopulmonares ni tabaquismo.',
     ],
     examination:
-      'Usa los músculos del cuello para respirar. Crepitantes en los dos lados. Sin edema en las piernas ni ingurgitación yugular. ' +
-      'Ecocardiograma de hoy: el corazón se contrae bien y sus presiones de llenado son normales.',
+      'Uso de musculatura accesoria. Crepitantes bilaterales. Sin edema de extremidades inferiores ni ingurgitación yugular. Ecocardiograma de hoy: función sistólica conservada y presiones de llenado normales.',
     vitals: [
-      { short: 'SpO₂', name: 'SpO₂, con oxígeno de alto flujo al 60 %', value: '91 %' },
+      { short: 'SpO₂', name: 'SpO₂, cánula nasal de alto flujo (FiO₂ 0,6)', value: '91 %' },
       { short: 'FR', name: 'Frecuencia respiratoria', value: `${P7.respiratoryRateMin.value}/min` },
       { short: 'PA', name: 'Presión arterial', value: '104/60 mmHg' },
       { short: 'T', name: 'Temperatura', value: '37,9 °C' },
       { short: 'FC', name: 'Frecuencia cardiaca', value: `${P7.heartRateBpm.value} lpm` },
     ],
-    task: 'Está acostada. Explora las 12 zonas y decide qué explica su falta de aire.',
-    question: QUESTION('¿Qué explica su falta de aire?', 'ards'),
+    task: 'Paciente en decúbito supino. Explora las 12 zonas y determina la causa de la disnea.',
+    question: QUESTION('¿Cuál es la causa más probable de la disnea?', 'ards'),
     expected: [
       {
         zones: ZONES('ant-sup', 'ant-inf', 'lat-sup'),
         grade: [1, 2],
         finding:
-          'Tres o más líneas B, separadas, y entre ellas trechos de pulmón con aire: van a parches. La pleura es fina, pero no se desliza: ' +
-          'la inflamación la ha pegado.',
+          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural fina, con el deslizamiento abolido por adherencias inflamatorias.',
       },
       {
         zones: ZONES('lat-bas'),
         grade: [2, 3],
         center: [1, 2],
         finding:
-          'En el centro, líneas B y la pleura quieta. Hacia la espalda se juntan, la línea pleural se rompe a trechos y, a la derecha, asoma ' +
-          'pulmón sin aire.',
+          'En el centro, líneas B y deslizamiento abolido. En sentido posterior son coalescentes, la línea pleural se fragmenta y, en el lado derecho, aparece consolidación.',
       },
       {
         zones: ZONES('post-sup'),
         grade: [3, 3],
         center: [1, 2],
-        finding: 'Líneas B que se juntan y la pleura rota a trechos. En el último espacio asoma el pulmón sin aire de la base.',
+        finding: 'Líneas B coalescentes y línea pleural fragmentada. En el último espacio se alcanza la consolidación basal.',
       },
       {
         zones: ZONES('post-bas'),
         grade: [3, 3],
         finding:
-          'Pulmón sin aire, gris como el hígado, en los dos lados: con el paciente acostado, es la parte que más pesa y más se cierra.',
+          'Consolidación bilateral, de ecogenicidad similar a la hepática: en decúbito supino es la región declive, donde predomina la pérdida de aireación.',
       },
     ],
     proof: {
       needs: [...DIFFUSE, { zones: ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas'), sign: 'noSliding', count: 1 }],
       missing:
-        'Líneas B, tres o más por campo, en al menos dos zonas de cada lado, y además que la pleura esté quieta: es lo que lo separa del edema ' +
-        'del corazón. Mira por delante, en D1, D2, I1 e I2, y fíjate en si la pleura se desliza.',
+        'Tres o más líneas B por campo en al menos dos zonas de cada hemitórax, junto con la abolición del deslizamiento pleural, que lo diferencia del edema cardiogénico. Explora la región anterior, en D1, D2, I1 e I2, y valora el deslizamiento.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -633,16 +604,11 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     }),
     filling: null,
     answer: {
-      diagnosis: 'Síndrome de dificultad respiratoria aguda (SDRA) por una sepsis de origen urinario.',
+      diagnosis: 'Síndrome de dificultad respiratoria aguda (SDRA) secundario a sepsis de origen urinario.',
       findings:
-        'Líneas B en los dos lados, a parches, con tramos respetados entre ellas; por delante la pleura no se desliza, y en las dos bases hay pulmón ' +
-        'sin aire. El edema del corazón también da líneas B en los dos lados, pero su pleura se desliza y suele ser fina. Las líneas B descartan el ' +
-        'neumotórax donde se ven: si la pleura está quieta, es que la inflamación la ha pegado. En el BLUE es el perfil B′, que apunta a ' +
-        'neumonía: ese árbol no tiene una rama para el SDRA, y es la historia la que dice de dónde viene.',
+        'Líneas B bilaterales de distribución parcheada, con áreas respetadas; deslizamiento pleural abolido en la región anterior y consolidación en ambas bases. El edema cardiogénico también cursa con líneas B bilaterales, pero conserva el deslizamiento y una línea pleural habitualmente fina. Las líneas B descartan neumotórax donde están presentes: aquí la abolición del deslizamiento se debe a adherencias pleurales inflamatorias. En el protocolo BLUE corresponde al perfil B′, que orienta a neumonía: el algoritmo no incluye una rama para el SDRA, y la etiología la establece el contexto clínico.',
       limits:
-        'la ecografía no pone el nombre sola: hacen falta el comienzo en menos de una semana, una causa, el oxígeno que necesita y que no lo explique el ' +
-        'corazón. El modelo pega las pleuras en un área fija de cada lado y deja lisa la de delante; en la mayoría de los pacientes también está rota ' +
-        'allí. No hay derrame, que acompaña a dos de cada tres, y el corazón y la vena cava son los de un adulto sano.',
+        'la ecografía no establece el diagnóstico por sí sola: se requieren un inicio en menos de una semana, un factor desencadenante, el grado de hipoxemia y descartar el origen cardiaco. El modelo aplica las adherencias a un área fija de cada hemitórax y mantiene lisa la línea pleural anterior, que en la mayoría de los pacientes también es irregular. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
 ];

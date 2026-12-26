@@ -82,7 +82,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   const history = page.getByRole('dialog', { name: 'Historia' });
   await expect(history).toBeVisible({ timeout: 60_000 });
   await expect(history).toContainText('105/65 mmHg');
-  await expect(history).toContainText('Tu tarea');
+  await expect(history).toContainText('Objetivo');
   await expect(history).not.toContainText(/insuficiencia|edema pulmonar|congesti/i);
   await expect(page.locator('#hud-tl')).toContainText('Paciente 2');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'sitting', wet: true });
@@ -135,19 +135,19 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await page.locator('#conclude').click();
   const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
   await expect(conclusion).toContainText('Llevas 1 de 12 zonas');
-  await expect(conclusion).not.toContainText(/Qué sostiene el diagnóstico|Por qué no/);
+  await expect(conclusion).not.toContainText(/Hallazgos que sustentan el diagnóstico|Por qué se descarta|Diagnóstico diferencial/);
   const check = conclusion.getByRole('button', { name: 'Comprobar' });
   await expect(check).toBeDisabled();
   await conclusion.getByRole('radio', { name: /Neumonía/ }).check();
   await check.click();
-  await expect(conclusion.getByRole('status')).toContainText('No es lo más probable');
+  await expect(conclusion.getByRole('status')).toContainText('No es el diagnóstico más probable');
   await expect(conclusion).toContainText('Insuficiencia cardiaca descompensada');
   // al fallar, lo primero bajo el veredicto es por qué no es lo que se eligió, entero
   const why = conclusion.locator('.verdict + h3');
-  await expect(why).toHaveText('Por qué no es neumonía bacteriana');
+  await expect(why).toHaveText('Por qué se descarta: neumonía bacteriana');
   await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser un foco en un lado.*no hay consolidación\.$/);
   await expect(conclusion).toContainText('Qué sostiene el diagnóstico');
-  await expect(conclusion).not.toContainText('Por qué no las otras');
+  await expect(conclusion).not.toContainText('Diagnóstico diferencial');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
   await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
@@ -179,7 +179,7 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
   // al acertar, el porqué de las otras ocho espera plegado
   const others = conclusion.locator('.why');
   await expect(others.locator('dt').first()).toBeHidden();
-  await others.getByText('Por qué no las otras').click();
+  await others.getByText('Diagnóstico diferencial').click();
   await expect(others.locator('dt:visible')).toHaveText([
     'Pulmón normal',
     'Neumonía bacteriana',
@@ -231,7 +231,7 @@ test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente'
   // el equilibrio es el de una postura, y el derrame se da por lado
   const teacher = page.getByRole('dialog', { name: 'Docente' });
   await expect(teacher).toContainText(/En equilibrio, sentado: \d+,\d mL\/kg/, { timeout: 60_000 });
-  await expect(teacher).toContainText(/Derrame: derecho 3\d\d mL, izquierdo 1\d\d mL/);
+  await expect(teacher).toContainText(/Derrame pleural: derecho 3\d\d mL, izquierdo 1\d\d mL/);
   await page.getByRole('button', { name: 'Esperar 10 min' }).click({ timeout: 60_000 });
   await expect(reading(page)).toContainText('El agua del pulmón cambió');
   await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
@@ -246,7 +246,7 @@ test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente'
   await page.locator('#settings-toggle').click();
   await settings.getByRole('button', { name: /^Docente/ }).click();
   await expect(teacher).toContainText('sin mando aplicado');
-  await expect(teacher).not.toContainText('Derrame:');
+  await expect(teacher).not.toContainText('Derrame pleural:');
   expect(errors).toEqual([]);
 });
 
@@ -259,7 +259,7 @@ test('ningún grado sin imagen: con la GPU perdida o la sonda al aire se dice, y
   await move(page, { lift: 5 });
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.meanCoupling()), { timeout: 60_000 }).toBeLessThan(0.05);
   await measured(page);
-  await expect(reading(page)).toContainText('La sonda no apoya');
+  await expect(reading(page)).toContainText('Sin contacto acústico');
   await expect(zone(page, 'D4')).toHaveAccessibleName(/sin medir$/);
   await reading(page).getByRole('button', { name: 'Apoyar' }).click();
   await expect(reading(page)).toBeEmpty();
@@ -297,8 +297,8 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
   };
   // la ganancia, en sus dos extremos
   for (const [end, title, todo] of [
-    ['min', 'Imagen casi negra', 'sube la ganancia'],
-    ['max', 'Imagen demasiado clara', 'baja la ganancia'],
+    ['min', 'Ganancia insuficiente', 'aumenta la ganancia'],
+    ['max', 'Ganancia excesiva', 'reduce la ganancia'],
   ] as const) {
     await gain.fill((await gain.getAttribute(end))!);
     await measured(page);
@@ -308,7 +308,7 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
   // muy inclinada: el botón la endereza
   await move(page, { tilt: 0.6 });
   await measured(page);
-  await unread('D4 · Sonda muy inclinada', 'enderézala');
+  await unread('D4 · Incidencia oblicua', 'perpendicular a la pleura');
   await reading(page).getByRole('button', { name: 'Enderezar' }).click();
   await expect(reading(page)).toBeEmpty();
   expect(await page.evaluate(() => window.__lusTest!.sim().pose.tilt)).toBe(0);
@@ -321,11 +321,11 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
     await move(page, { z: z + dz, yaw: Math.PI / 2 });
     await expect(measure(page)).toHaveText('Medir zona D5');
     await measured(page);
-    bone = (await reading(page).innerText()).includes('No se ve la pleura');
+    bone = (await reading(page).innerText()).includes('Línea pleural no visible');
     if (bone) break;
   }
   expect(bone, 'ninguna pose dio hueso delante').toBe(true);
-  await unread('D5 · No se ve la pleura', 'entre costillas');
+  await unread('D5 · Línea pleural no visible', 'espacio intercostal');
   expect(errors).toEqual([]);
 });
 
@@ -415,7 +415,7 @@ test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta',
     worst = value;
     await expect(reading(page).getByRole('img', { name: `Grado ${here}` })).toBeVisible();
     if (here < value) {
-      await expect(reading(page)).toContainText(`La zona sigue en ${value}, su peor espacio`);
+      await expect(reading(page)).toContainText(`La zona sigue en ${value}, su espacio más afectado`);
       lower = true;
       break;
     }
@@ -747,9 +747,9 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
     [844, 390],
   ] as const;
   for (const [patientName, wrong, title] of [
-    [/Paciente 2/, 'Derrame pleural simple', 'Por qué no es derrame pleural simple'],
-    [/Paciente 3/, 'Atelectasia', 'Por qué no es atelectasia'],
-    [/Paciente 4/, 'Insuficiencia cardiaca con edema pulmonar', 'Por qué no es insuficiencia cardiaca con edema pulmonar'],
+    [/Paciente 2/, 'Derrame pleural simple', 'Por qué se descarta: derrame pleural simple'],
+    [/Paciente 3/, 'Atelectasia', 'Por qué se descarta: atelectasia'],
+    [/Paciente 4/, 'Insuficiencia cardiaca con edema pulmonar', 'Por qué se descarta: insuficiencia cardiaca con edema pulmonar'],
   ] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await choosePatient(page, patientName);

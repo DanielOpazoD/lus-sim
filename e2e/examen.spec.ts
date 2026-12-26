@@ -170,7 +170,7 @@ test('sin sitio para ver bajo la pleura no hay un 0: pide más profundidad', asy
   await expect(page.locator('#measure')).toHaveText('Medir zona I5');
   await page.getByLabel('Profundidad', { exact: true }).fill('60');
   await page.locator('#measure').click();
-  await expect(page.locator('#reading')).toContainText('Falta profundidad', { timeout: MEASURED_MS });
+  await expect(page.locator('#reading')).toContainText('Profundidad insuficiente', { timeout: MEASURED_MS });
   await expect(page.locator('.zone', { hasText: 'I5' })).not.toHaveAttribute('aria-label', /grado/);
   expect(errors).toEqual([]);
 });
