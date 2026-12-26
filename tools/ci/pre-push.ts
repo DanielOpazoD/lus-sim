@@ -29,6 +29,11 @@ function selection(): string[] {
   }
 }
 
+// git cuenta por la entrada qué empuja, `<ref local> <commit> <ref remota> <commit>` por renglón: borrar una rama remota (commit todo ceros) no
+// tiene nada que probar
+const pushed = process.stdin.isTTY ? [] : readFileSync(0, 'utf8').split('\n').filter(Boolean);
+if (pushed.length && pushed.every((l) => /^0+$/.test(l.split(' ')[1]))) process.exit(0);
+
 const run = (...args: string[]): Promise<boolean> =>
   new Promise((resolve) => {
     spawn('npx', args, { stdio: 'inherit' }).on('close', (code) => resolve(code === 0));
