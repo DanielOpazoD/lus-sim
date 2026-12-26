@@ -99,4 +99,63 @@ export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
       'retícula, la columna entera se aclaraba y se oscurecía a la vez y el modo M salía a franjas verticales. Quieto (apnea) no cambia ' +
       'nada [ESTIMACIÓN PROPIA]',
   },
+  lineGrainMm: {
+    value: 7,
+    unit: 'mm',
+    range: [5, 12],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023'],
+    note:
+      'Distancia a lo largo de la pleura en la que cambia el brillo de la línea (decisión 90). Mayor que la PSF lateral en la pleura: más ' +
+      'fina, el haz la promedia y no se ve [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  lineGrainDb: {
+    value: 12,
+    unit: 'dB',
+    range: [0, 14],
+    evidence: 'estimado',
+    sources: ['mento-rugosidad-2023'],
+    note:
+      'Cuánto se apaga el eco especular de la línea en sus tramos más tenues: hasta dos tercios de esto (8 dB); unos dos tercios de ' +
+      'la línea conservan todo su brillo. Solo apaga: un tramo más brillante que la pleura de la decisión 69 se recortaba en el ' +
+      'blanco con 3 dB más de ganancia. El grano va con el pulmón: se desplaza al deslizarse y queda fijo en el neumotórax ' +
+      '[ESTIMACIÓN PROPIA, a la vista]',
+  },
+  scarGrainDb: {
+    value: 20,
+    unit: 'dB',
+    range: [6, 26],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018', 'rotondo-esclerosis-2025'],
+    note:
+      'Variación añadida del eco de la línea donde la fibrosis la ha roto del todo: fragmentada, a tramos brillantes y perdidos ' +
+      '(Manolescu 2018; Rotondo 2025), sin cifra publicada [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  scarGrainMm: {
+    value: 5,
+    unit: 'mm',
+    range: [3, 8],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018'],
+    note: 'Distancia a lo largo de la pleura de esos fragmentos [ESTIMACIÓN PROPIA]',
+  },
+  scarBandDb: {
+    value: 30,
+    unit: 'dB',
+    range: [12, 34],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018', 'buda-frecuencia-2021'],
+    note:
+      'Eco difuso del intersticio subpleural engrosado de la fibrosis, sobre la neblina que hay justo bajo la pleura: la línea se ve ' +
+      'gruesa y de borde profundo borroso (Buda 2021: engrosada por encima de 3 mm con sonda lineal). Ha de superar el campo de las ' +
+      'líneas B para verse y quedar bajo la línea pleural. Sin cifra del nivel [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  scarBandMm: {
+    value: 2.2,
+    unit: 'mm',
+    range: [0.8, 3],
+    evidence: 'estimado',
+    sources: ['buda-frecuencia-2021'],
+    note: 'Hondura en la que esa banda cae a 1/e; cambia de 0,35 a 1,65 veces esto de un tramo a otro (espesor desigual) [ESTIMACIÓN PROPIA]',
+  },
 });

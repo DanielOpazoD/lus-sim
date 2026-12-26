@@ -84,6 +84,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'haze-coherence-below-clips',
   'face-texture-estimated',
   'wall-speckle-contrast-low',
+  'pleura-line-grain-estimated',
   'pleura-no-twinkle-at-rest',
   'pleura-dimmer-than-rib',
   'wall-planes-still-parallel',

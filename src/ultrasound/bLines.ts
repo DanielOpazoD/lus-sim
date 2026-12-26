@@ -55,6 +55,19 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
       'D1_1.1) perdiendo brillo, como en los clips (gris del fondo, 0,5–0,66 del de arriba; tres mediciones). Con 35 mm la ' +
       'compensación la anulaba y salía una regla de luz de brillo constante',
   },
+  ringDownSpread: {
+    value: 0.3,
+    unit: 'fracción',
+    range: [0, 0.4],
+    evidence: 'estimado',
+    sources: ['kameda-mecanismos-2022', 'kameda-modelos-2021'],
+    note:
+      'Dispersión de la longitud de la caída entre trampas: cada una va de (1 − esto) a 1 vez `ringDownEfoldMm` (uniforme). La ' +
+      'longitud del artefacto depende del acceso frente al volumen de cada trampa (Kameda 2021, B17), que no es igual en todas: ' +
+      'unas líneas B llegan al fondo con todo su brillo y otras se apagan antes. Con todas iguales salían como barras idénticas. ' +
+      'Ninguna es más larga que antes: con longitudes mayores, el pulmón con un 45 % de aire pasaba de un cuarto a la mitad de la ' +
+      'ventana en blanco (F-T27). Sin cifra de la dispersión [ESTIMACIÓN PROPIA, a la vista]',
+  },
   trapSourceDb: {
     value: -14,
     unit: 'dB',
@@ -219,6 +232,8 @@ export const MIN_CHART_DET = 0.05;
 /** Sales de la reirradiación de las trampas y del campo difuso. */
 export const RING_SALT = 0x2b1e5;
 export const DIFFUSE_SALT = 0x6a09e;
+/** Sal de la longitud de la caída de cada trampa (decisión 90). */
+export const REACH_SALT = 0x3c6ef372;
 /**
  * Gemelo GLSL (pasada B de la mirada 0 y consulta de puntos). Usa `SUBPLEURAL_GLSL`, `sceneTexel`, `wallArc`, `lungGlideMm`,
  * `elevSigma`, `lateralSigmaMm` (con sus uniforms del haz) y los de la geometría (`uElev`, `uCurvR`, `uHalfSector`,
@@ -234,6 +249,7 @@ const float BL_ONSET = ${glslFloat(Math.max(TP.septalOnsetGas.value, TP.alveolar
 const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
 const float BL_WIDTH = ${glslFloat(BP.ringWidthMm.value)};
 const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
+const float BL_SPREAD = ${glslFloat(BP.ringDownSpread.value)};
 const float BL_STRAIN = ${glslFloat(BP.breathStrainPerMm.value)};
 const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
 const vec2 BL_DIFFUSE_W = vec2(${DIFFUSE_WEIGHTS.map(glslFloat).join(', ')});
@@ -264,6 +280,10 @@ vec2 ringGrain(uint h, float x, float dl) {
 vec2 ringDown(uint h, float tau, float s, float dl) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
   return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringGrain(h, tau / BL_RING, dl);
+}
+// decisión 90: cada trampa cae con su longitud, de (1 − BL_SPREAD) a 1 vez la mayor: el factor sobre la caída común
+float ringReach(uint h, float tau) {
+  return exp(tau / BL_PARAMS.x * (1.0 - 1.0 / (1.0 - BL_SPREAD * u24(pcgHash(h ^ ${REACH_SALT}u)))));
 }
 vec2 diffuseNode(int i, int j, int k, uint seedU) {
   return gaussNode(pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(k) + ${DIFFUSE_SALT}u)))));
@@ -340,7 +360,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
         float kw = kappa0 * c.w * w;
         eta += kw;
         traps += 1.0;
-        if (tau >= 0.0) f += kw * ringDown(h, tr, slide, dl);
+        if (tau >= 0.0) f += kw * ringReach(h, tau) * ringDown(h, tr, slide, dl);
       }
     }
   }

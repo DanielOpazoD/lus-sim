@@ -9,6 +9,7 @@ import {
   ETA_MAX,
   MIN_CHART_DET,
   MIN_TRAP_WEIGHT,
+  REACH_SALT,
   RING_COHERENCE_MM,
   RING_LATTICE_MM,
   RING_SALT,
@@ -70,6 +71,15 @@ function ringGrain(h: number, x: number, dl: number): [number, number] {
   const a = ringScale((h ^ pcgHash(j + RING_SALT + 7)) >>> 0, x);
   const b = ringScale((h ^ pcgHash(j + RING_SALT + 8)) >>> 0, x);
   return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb];
+}
+
+/**
+ * Factor de la caída propia de la trampa `h` sobre la caída común e^(−τ/L) (decisión 90): su longitud va de (1 − `ringDownSpread`) a
+ * 1 vez L. Gemelo de `ringReach` (GLSL).
+ */
+export function ringReach(h: number, tau: number): number {
+  const k = 1 - BP.ringDownSpread.value * u24(pcgHash((h ^ REACH_SALT) >>> 0));
+  return Math.exp((tau / BP.ringDownEfoldMm.value) * (1 - 1 / k));
 }
 
 /**
@@ -231,8 +241,9 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
         traps++;
         if (tau >= 0) {
           const s = ringDown(c.hash, stretched, slideMm, dl);
-          re += kw * s[0];
-          im += kw * s[1];
+          const reach = ringReach(c.hash, tau);
+          re += kw * reach * s[0];
+          im += kw * reach * s[1];
         }
       }
   }

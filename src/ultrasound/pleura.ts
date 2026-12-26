@@ -122,6 +122,17 @@ export const SLIDING_BOIL_DEPTH_MM = PLEURA_TEXTURE.params.slidingBoilDepthMm.va
 export const HAZE_STILL = PLEURA_TEXTURE.params.hazeStill.value;
 /** Semilla de esa parte quieta. */
 export const HAZE_STILL_SALT = 71.3;
+/** Sal del grano de la línea pleural (decisión 90). */
+export const PLEURA_GRAIN_SALT = 91.7;
+/** Hondura bajo la pleura hasta la que se calcula la banda subpleural de la fibrosis (mm): más allá vale menos de e^−4. */
+export const SCAR_BAND_REACH_MM = 12;
+/**
+ * Sesgo del grano de la línea (en fracción de `lineGrainDb`): con 1/3, unos dos tercios de la línea conservan todo su brillo y el resto
+ * se apaga hasta 2/3 de `lineGrainDb` [ESTIMACIÓN PROPIA].
+ */
+export const LINE_GRAIN_BIAS = 1 / 3;
+/** De dB de amplitud a neperios. */
+const DB_TO_NEPER = Math.LN10 / 20;
 /**
  * La serie se suma solo mientras su término puede pasar de esto (la escala del eco hepático sin atenuar es 1): −92 dB. Era la
  * décima parte del ruido del receptor; decisión 69: con número propio, porque es una cota de cálculo (qué órdenes se suman) y
@@ -456,6 +467,18 @@ export function pleuraRoughness(pD: Vec3, caudalMm: number, seed: number): numbe
 }
 
 /**
+ * Grano de la línea pleural en el punto material pD (decisión 90): el factor de amplitud de su parte especular, entre
+ * 10^(−(1 − `LINE_GRAIN_BIAS`)·`lineGrainDb`/20) y 1. Solo apaga: ningún tramo brilla más que la pleura de la decisión 69. Anclado al pulmón,
+ * como la rugosidad: baja con él.
+ */
+export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number): number {
+  const P = PLEURA_TEXTURE.params;
+  const L = P.lineGrainMm.value;
+  const n = valueNoise([pD[0] / L, pD[1] / L, (pD[2] + caudalMm) / L], seed + PLEURA_GRAIN_SALT);
+  return Math.min(Math.exp(P.lineGrainDb.value * DB_TO_NEPER * (2 * n - 1 + LINE_GRAIN_BIAS)), 1);
+}
+
+/**
  * Reparto del eco pleural (y de sus réplicas) entre su parte especular y la difusa con la rugosidad local q: Ament da la
  * coherencia local χ_l = χ^q; la especular, sobre la de la rugosidad de la tabla, es χ_l/χ (< 1/χ, la del espejo), y la difusa se
  * lleva lo que falta de la energía, √(1 − χ_l²), por la fracción que recoge la sonda.
@@ -523,6 +546,10 @@ const float PLEURA_ROUGH_FLOOR = ${glslFloat(PLEURA_TEXTURE.params.roughnessFloo
 const float PLEURA_ROUGH_SALT = ${glslFloat(PLEURA_ROUGH_SALT)};
 const float PLEURA_DIFFUSE = ${glslFloat(PLEURA_TEXTURE.params.diffuseAmplitude.value)};
 const float PLEURA_SERIES_FLOOR = ${glslFloat(PLEURA_SERIES_FLOOR)};
+const vec3 PLEURA_GRAIN = vec3(${glslFloat(PLEURA_TEXTURE.params.lineGrainMm.value)}, ${glslFloat(PLEURA_TEXTURE.params.lineGrainDb.value * DB_TO_NEPER)}, ${glslFloat(PLEURA_GRAIN_SALT)});
+const vec4 PLEURA_SCAR = vec4(${glslFloat(PLEURA_TEXTURE.params.scarGrainDb.value * DB_TO_NEPER)}, ${glslFloat(PLEURA_TEXTURE.params.scarGrainMm.value)}, ${glslFloat(10 ** (PLEURA_TEXTURE.params.scarBandDb.value / 20))}, ${glslFloat(PLEURA_TEXTURE.params.scarBandMm.value)});
+const float LINE_GRAIN_BIAS = ${glslFloat(LINE_GRAIN_BIAS)};
+const float PLEURA_SCAR_REACH_MM = ${glslFloat(SCAR_BAND_REACH_MM)};
 const float PLEURA_WALL_FIELD_BOUND = ${glslFloat(PLEURA_WALL_FIELD_BOUND)};
 const float WALL_COPY_FACE_GAIN = ${glslFloat(WALL_COPY_FACE_GAIN)};
 ${PLEURA_CAP_GLSL}// χ de Ament de la pleura parietal: la parte coherente de su reflexión especular
@@ -558,7 +585,20 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   // solo el resto se mueve con el pulmón. La suma conserva la energía. El eco difuso de la propia pleura se mueve entero con él
   vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);
   vec2 still = aS > 0.0 ? scattererField(m / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
-  return vec2(eP * chiL / chi, 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));
+  // decisión 90: el brillo de la línea cambia a lo largo de la pleura (anclado al pulmón: centellea al deslizarse) y, donde la fibrosis la
+  // ha roto (lungFill, z), se fragmenta más y lleva debajo una banda difusa de espesor desigual: el intersticio subpleural engrosado
+  float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));
+  float band = 0.0;
+  if (LF_MAX_ROUGH > 0.0 && touch > 0.0) {
+    float rough = clamp(lungFillTexel(wallArc(m), lungMapZ(m, 0.0)).z, 0.0, 1.0);
+    if (rough > 0.0) {
+      grain *= exp(rough * PLEURA_SCAR.x * (2.0 * valueNoise(l / PLEURA_SCAR.y, uSeed + PLEURA_GRAIN.z + 3.0) - 1.0));
+      if (aS > 0.0 && h < PLEURA_SCAR_REACH_MM)
+        band = rough * PLEURA_SCAR.z * aS * exp(h / SLIDING_EFOLD_MM - h / (PLEURA_SCAR.w * (0.35 + 1.3 * valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_GRAIN.z + 7.0))));
+    }
+  }
+  // el grano solo apaga: ningún tramo brilla más que la pleura de la decisión 69
+  return vec2(eP * chiL / chi * min(grain, 1.0), 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL) + band);
 }
 // La pared que copia la serie (decisión 61) en p, con el camino en dir: el prefijo de la pared de classify (piel,
 // costillas y las capas de la decisión 62, sin órganos ni tubos: la muestra está antes de la pleura), moteado
