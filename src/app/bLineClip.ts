@@ -18,7 +18,7 @@ export interface BLineClip {
   clip: BLineFrame;
   /** Lo que no es aire bajo la pared: consolidación, derrame, pleura irregular. */
   solid: SolidFrame;
-  /** Si la pleura se desliza (decisión 79); null si el clip no se pidió con respiración (`sliding: false`). */
+  /** Si la pleura se desliza (decisión 79); null si no se siguió mirando una respiración. */
   sliding: PleuralSliding | null;
   counts: number[];
   /** Posiciones (línea) de las líneas B de cada cuadro. */
@@ -34,8 +34,8 @@ export interface ClipOptions {
   pose?: ProbePose;
   frames?: number;
   intervalS?: number;
-  /** Seguir mirando una respiración para ver si la pleura se desliza (3 s más de reloj). */
-  sliding?: boolean;
+  /** Seguir mirando hasta completar una respiración, para ver si la pleura se desliza (3 s en total): siempre, o según lo que ya se vio. */
+  sliding?: boolean | ((seen: Pick<BLineClip, 'clip' | 'solid'>) => boolean);
 }
 
 /**
@@ -62,6 +62,7 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   const dt = opts.intervalS ?? 0.5;
   const frames: BLineFrame[] = [];
   const solids: SolidFrame[] = [];
+  const polar: PolarFrame[] = [];
   const grab = (dt: number): PolarFrame => {
     sim.advance(dt);
     sim.render();
@@ -78,6 +79,7 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   for (let k = 0; k < n; k++) {
     const frame = grab(dt);
     const solid = detectSolid(frame);
+    polar.push(frame);
     solids.push(solid);
     frames.push(detectBLines(frame, solid.surfaceMm));
   }
@@ -94,22 +96,27 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
     } else if (D > 0) extra++;
   });
   // el deslizamiento necesita una respiración, no el peor cuadro: se sigue mirando después, y lo de antes no cambia
+  const seen = { clip: clipBLines(frames), solid: clipSolid(solids) };
   let sliding: PleuralSliding | null = null;
-  if (opts.sliding) {
+  if (typeof opts.sliding === 'function' ? opts.sliding(seen) : opts.sliding) {
     const S = PLEURAL_SLIDING.params;
     // solo la pleura con aire detrás, y en cada cuadro: una costilla también es una línea que brilla, está siempre quieta, y la que entra en
     // el plano al respirar cambia con su sombra lo que hay debajo sin que el pulmón se mueva
     const air = solids[solids.length - 1].lines.map((kind) => kind === 'air');
-    const breath = Array.from({ length: S.frames.value }, (): SlidingFrame => {
-      const frame = grab(S.intervalS.value);
-      const now = detectSolid(frame).lines;
-      return { frame, pleuraMm: detectBLines(frame).pleuraMm.map((mm, l) => (air[l] && now[l] === 'air' ? mm : 0)) };
+    const pleura = (frame: PolarFrame, now: SolidFrame['lines']): SlidingFrame => ({
+      frame,
+      pleuraMm: detectBLines(frame).pleuraMm.map((mm, l) => (air[l] && now[l] === 'air' ? mm : 0)),
     });
+    // los cuadros ya medidos son parte de la respiración, si no van más seguidos que los suyos
+    const breath = dt < S.intervalS.value ? [] : polar.map((frame, k) => pleura(frame, solids[k].lines)).slice(-S.frames.value);
+    while (breath.length < S.frames.value) {
+      const frame = grab(S.intervalS.value);
+      breath.push(pleura(frame, detectSolid(frame).lines));
+    }
     sliding = pleuralSliding(breath);
   }
   return {
-    clip: clipBLines(frames),
-    solid: clipSolid(solids),
+    ...seen,
     sliding,
     counts: frames.map((f) => f.count),
     positions: frames.map((f) => f.positions),

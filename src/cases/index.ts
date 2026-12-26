@@ -453,7 +453,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas', ...ALL.filter((z) => z.startsWith('left-'))],
         grade: [0, 0],
-        finding: 'La pleura se desliza, con líneas A: aquí el pulmón toca la pared.',
+        finding:
+          'La pleura se desliza, con líneas A: aquí el pulmón toca la pared. Es así acostado: si se sienta, el aire sube al vértice, y arriba, en ' +
+          'D3, la pleura también se queda quieta.',
       },
     ],
     proof: {
@@ -505,12 +507,18 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     question: QUESTION('¿Por qué sigue con fiebre?', 'empyema'),
     expected: [
       {
-        zones: ['right-post-bas', 'right-lat-bas'],
+        zones: ['right-post-bas'],
         grade: [3, 3],
         center: [0, 3],
         finding:
           'Una banda oscura entre la pared y el pulmón que no es negra del todo: lleva ecos finos, y tabiques que la cruzan y se mueven al respirar. ' +
           'El pulmón de debajo, comprimido, ha perdido el aire. Gira la sonda a lo largo del espacio: se ven mejor las celdas.',
+      },
+      {
+        zones: ['right-lat-bas'],
+        grade: [0, 1],
+        finding:
+          'En los espacios de abajo, el borde del mismo derrame, con sus tabiques y sus ecos finos. El pulmón que asoma aquí aún tiene aire.',
       },
       {
         zones: ['right-post-sup'],
@@ -542,8 +550,8 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Derrame paraneumónico complicado, probable empiema.',
       findings:
-        'En la base derecha, de lado y por detrás, un derrame con tabiques de fibrina y ecos en suspensión, y debajo el pulmón comprimido, sin aire. Un ' +
-        'líquido así es un exudado: un trasudado, como el de la insuficiencia cardiaca, es negro y sin tabiques. Con fiebre que no cede, hay que ' +
+        'En la base derecha, de lado y por detrás, un derrame con tabiques de fibrina y ecos en suspensión, y debajo el pulmón comprimido, sin aire. ' +
+        'Son los tabiques los que dicen exudado: un trasudado, como el de la insuficiencia cardiaca, puede llevar ecos finos, pero no tabiques. Con fiebre que no cede, hay que ' +
         'puncionarlo ya y casi siempre drenarlo: el antibiótico solo no basta. El resto del pulmón es normal.',
       limits:
         'la ecografía dice que el derrame es complejo, no que tenga pus: eso lo dicen la punción, el pH y el cultivo. Que un derrame sea negro tampoco ' +

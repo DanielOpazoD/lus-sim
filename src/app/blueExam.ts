@@ -1,5 +1,5 @@
-import { BLUE, blueSign, blueState, type BluePoint, type BluePointId, type BlueState } from '../lus/blue';
-import type { Side, SiteObservation } from '../lus/protocols';
+import { BLUE, blueSign, blueState, isBack, type BluePoint, type BluePointId, type BlueState } from '../lus/blue';
+import { sitePositive, type Side, type SiteObservation } from '../lus/protocols';
 import { clampPose, type PatientPosition, type ProbePose } from '../probe/probe';
 import { phiAtSkinArc, skinArcOf } from './blueHands';
 import { describeSite, describeUnread, type Exam } from './exam';
@@ -29,6 +29,9 @@ const STEP_MM = 20;
 /** Con la pleura quieta y la que se desliza así de cerca, el punto cabe entero en la imagen: si no se vio, no hay dónde seguir (mm). */
 const NARROW_MM = 3;
 const ALONG = Math.PI / 2;
+/** Las veces que un punto no se deja leer antes de ofrecer dejarlo. */
+const TRIES = 2;
+const UNSEEN = { finding: 'No se vio si se desliza', detail: 'Pon la pleura en el centro y mide de nuevo.' };
 
 /**
  * El BLUE sobre un paciente (decisión 81), sin DOM: lo medido en cada punto y la búsqueda del punto pulmonar. Cada clip se mide como en el
@@ -37,6 +40,9 @@ const ALONG = Math.PI / 2;
 export class BlueExam {
   private readonly points = new Map<BluePointId, SiteObservation>();
   private lungPoint: boolean | null = null;
+  /** Las veces que cada punto no se pudo leer, y los que se dejaron por imposibles. */
+  private readonly misses = new Map<BluePointId, number>();
+  private readonly skipped = new Set<BluePointId>();
   /** Lo visto al buscar el punto pulmonar: en qué arco de la piel se deslizaba la pleura, con el paciente en qué posición. */
   private trail: { side: Side; position: PatientPosition; arc: number; slides: boolean }[] = [];
 
@@ -47,12 +53,14 @@ export class BlueExam {
 
   reset(): void {
     this.points.clear();
+    this.misses.clear();
+    this.skipped.clear();
     this.lungPoint = null;
     this.trail = [];
   }
 
   state(): BlueState {
-    return blueState({ points: this.points, lungPoint: this.lungPoint });
+    return blueState({ points: this.points, lungPoint: this.lungPoint, skipped: this.skipped });
   }
 
   observation(id: BluePointId): SiteObservation | undefined {
@@ -81,11 +89,27 @@ export class BlueExam {
     if (searching) return this.search(point, o);
     const p = point!;
     if (!blueSign(p.place, o)) {
-      const unseen = { finding: 'No se vio si se desliza', detail: 'Pon la pleura en el centro y mide de nuevo.' };
-      return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, p) : unseen) };
+      this.misses.set(p.id, (this.misses.get(p.id) ?? 0) + 1);
+      return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, p) : UNSEEN) };
     }
     this.points.set(p.id, o);
-    return { status: 'measured', point, lungPoint: o.sliding === 'lungPoint', ...this.describe(p, o) };
+    this.skipped.delete(p.id);
+    // detrás se busca líquido o consolidación: una pleura quieta allí no contesta la pregunta de delante
+    return { status: 'measured', point, lungPoint: o.sliding === 'lungPoint' && !isBack(p), ...this.describe(p, o) };
+  }
+
+  /** Los puntos sin leer de aquí: detrás, los dos espacios del lado, porque el panel lleva de uno a otro. */
+  private pending(p: BluePoint): BluePoint[] {
+    const here = BLUE.zones.filter((x) => (isBack(p) ? isBack(x) && x.side === p.side : x === p));
+    return here.filter((x) => !this.points.has(x.id));
+  }
+  /** Ya se intentó y no se deja ver: hueso, tejido u otra cosa delante. */
+  stuck(p: BluePoint): boolean {
+    return this.pending(p).reduce((n, x) => n + (this.misses.get(x.id) ?? 0), 0) >= TRIES;
+  }
+  /** Se deja sin ver: el árbol sigue, y si le hacía falta, no concluye. */
+  skip(p: BluePoint): void {
+    for (const x of this.pending(p)) this.skipped.add(x.id);
   }
 
   /** Lo medido en un punto, en palabras. */
@@ -124,7 +148,8 @@ export class BlueExam {
   private search(point: BluePoint | null, o: SiteObservation): BlueReading {
     const { scene, pose, patient } = this.sim();
     const { side } = locateProbe(scene, pose);
-    const slides = o.sliding === 'present';
+    // unas líneas B o un pulmón sin aire también dicen que toca la pared: con aire delante no se verían
+    const slides = o.sliding === 'present' || sitePositive(o) || !!o.consolidation;
     if (side && (slides || o.unread === 'air'))
       this.trail.push({ side, position: patient.position ?? 'supine', arc: skinArcOf(pose.phi, scene.torso), slides });
     if (o.sliding === 'lungPoint') {
@@ -142,10 +167,10 @@ export class BlueExam {
       return {
         status: 'measured',
         point,
-        finding: 'Aquí ya se desliza',
+        finding: o.sliding === 'present' ? 'Aquí ya se desliza' : 'Aquí el pulmón toca la pared',
         detail: 'El punto pulmonar quedó atrás: vuelve un poco hacia delante.',
       };
-    return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
+    return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, point ?? BLUE.zones[0]) : UNSEEN) };
   }
 
   /**

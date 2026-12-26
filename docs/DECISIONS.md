@@ -6501,7 +6501,9 @@ sombras y las líneas A, que aquí son el dato. (c) Lo que hace cualquier convex
 - **El grano de la línea B cambia a lo ancho** cada 0,6 mm (`ringWidthMm`): la trampa mide milímetros y cada línea del haz recibe otra mezcla.
 
 **Consecuencias.** La relación señal-ruido del moteado del hígado pasa de 1,86 a 2,2–2,4 con la GPU real. El brillo no cambia: ±0,6 dB en la pared, el hígado, la pleura y
-las sombras. Cada cuadro cuesta un 5 % más. El RMS del hígado baja sin que baje su brillo, así que la calibración de las interfaces se compara ahora con su media. El
+las sombras. Cada cuadro cuesta un 5 % más. El pico de un eco pequeño baja unos 3 dB frente al tejido: el detector descartaba uno de cada cinco cuadros
+del broncograma en el centro de D4 del paciente 3, y su corte del eco tenue pasa de 20 a 18 dB (`focusDimDb`). De paso, el ancho desde el que un borde liso es una cápsula pasa de 18 a 20 mm
+(`capsuleMm`): el borde hondo de esa lesión, en D6, mide 18. En los cuadros sin lesión que se barrieron no salió ningún falso nuevo. El RMS del hígado baja sin que baje su brillo, así que la calibración de las interfaces se compara ahora con su media. El
 gemelo de la composición espacial (`support/compoundTwin.ts`) sigue con una banda: mide cuánto se parecen dos miradas, no el grano. La separación de las subbandas es una
 estimación, sin un equipo concreto detrás (`speckle-statistics-uncalibrated`).
 
@@ -6525,9 +6527,11 @@ motivo al lado: la señal-ruido (2,3–2,8, antes 1,8–2,1), el rizado a 240 mm
 - **El deslizamiento se mide en la imagen** (`src/measure/pleuralSliding.ts`): nueve cuadros en 3 s, y se compara lo que hay bajo cada tramo de pleura. Un tramo quieto
   junto a otro que se desliza es el punto pulmonar. No lee el modelo. Un tramo cuenta solo en los cuadros en que tiene aire detrás: la costilla que entra en el plano al respirar cambia lo que hay bajo la línea sin que el pulmón se mueva.
 - **Sin pulmón no hay puntaje.** Una zona con aire no lleva un 0, que diría «sano»: queda «–» y se dice por qué.
+- **En lo alto de la axila y de la espalda no se sabe.** Ahí el pulmón sano casi no se desliza: sentado, en el 1.º y 2.º espacio de la espalda sale quieto en todos los clips,
+  igual que con aire. Una pleura quieta no es un hallazgo, y tampoco vale un 0: se dice que no se sabe y que hay que bajar un espacio.
 - **El paciente 5** tiene 300 mL a la derecha. Afirmar el neumotórax pide haber visto el punto pulmonar; sin él, la conclusión es «Correcto, pero aún no lo puedes afirmar».
 
-**Consecuencias.** Medir una zona guarda ahora nueve cuadros más, unos 0,3 s. El aire y el líquido en el mismo lado se rechazan: no hay hidroneumotórax, ni adherencias, ni
+**Consecuencias.** Medir una zona mira ahora nueve cuadros en vez de tres, salvo donde el deslizamiento no diría nada: con líquido, con tejido o sin pleura. El aire y el líquido en el mismo lado se rechazan: no hay hidroneumotórax, ni adherencias, ni
 neumotórax a tensión (`pneumothorax-simple`). La pendiente del borde y su retroceso son estimaciones. Ningún clínico ha revisado el caso.
 
 **Verificación.** `src/validation/pneumothorax.test.ts`: dónde queda el aire, que no pasa al otro lado, que el borde retrocede al inspirar y las medidas sobre cuadros
@@ -6552,6 +6556,8 @@ cuerpo.
   cualquiera de los dos dice «derrame complejo».
 - **El detector de líquido admite el gris** solo si es grueso (10 mm), sigue gris hasta el fondo y tiene pulmón o un órgano claro detrás.
 - **El paciente 6** tiene 900 mL tabicados a la derecha. Afirmar que es complicado pide haber visto tabiques o ecos finos.
+- **Los tabiques y los ecos no pesan igual.** Los tabiques apuntan a un exudado. Los ecos finos solos lo sugieren: de 127 trasudados, el 55 % los tenía y ninguno llevaba
+  tabiques [@chen-trasudado-2008]. El texto dice una cosa u otra según lo que se vio.
 
 **Consecuencias.** Un derrame limpio se dibuja igual que antes. El tamaño de las celdas, el grosor de las láminas y su brillo se eligieron a la vista: ninguna fuente de la
 base los mide. La ecografía sospecha un empiema; no lo confirma. El caso lo dice.
@@ -6580,6 +6586,8 @@ de un punto al siguiente y enciende el árbol con lo que se mide.
   «EPOC o asma».
 - **La cautela, junto a la causa.** Perfil A sin PLAPS solo es EPOC o asma si hay insuficiencia respiratoria: en el adulto sano sale igual. La fibrosis del paciente 4
   acaba en «Neumonía», porque el BLUE no la distingue, y el texto lo avisa.
+- **Lo que no se vio se dice.** Con líneas B y sin haber visto la pleura moverse, el resultado avisa de que podría ser un perfil B′. Un punto que no se deja leer dos
+  veces se puede dejar: el árbol sigue y, si le hacía falta, no elige una causa.
 
 **Consecuencias.** Tres supuestos propios (`blue-assumptions`): las venas de las piernas se dan por libres, así que nunca sale «Embolia»; el perfil de cada pulmón es el peor de
 sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C. El orden de los puntos lo pone el simulador. La exactitud que se enseña es la del estudio

@@ -63,6 +63,11 @@ const WHY: Record<BlueProfile, readonly [string, string]> = {
   ],
   A: ['', ''],
 };
+/** El perfil B cuando en algún punto no se vio moverse la pleura: la imagen no dice cuál de los dos es. */
+const B_UNSEEN: readonly [string, string] = [
+  'Líneas B por delante en los dos pulmones; no se vio bien si la pleura se desliza.',
+  'Si no se deslizara, sería el perfil B′, que apunta a neumonía. Una fibrosis también las da: mira si la pleura es irregular.',
+];
 const SIDE: Record<Side, string> = { right: 'a la derecha', left: 'a la izquierda' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
 const SPOTS = BLUE.zones.filter((p) => p.place !== 'plapsLow');
@@ -72,6 +77,8 @@ const SEARCH: Record<SearchStep['kind'], string> = {
   back: 'Volver un poco',
   end: 'No aparece',
 };
+/** Falta por medir, y no se ha dejado por imposible. */
+const pending = ({ signs, unseen }: BlueState, p: BluePoint): boolean => !signs.has(p.id) && !unseen.includes(p);
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 
 /**
@@ -111,7 +118,7 @@ export class BluePanel {
     this.sheet.body.append(this.map.el, this.now, this.tree.el);
     const idle = (): void => undefined;
     this.act = { next: idle, other: idle };
-    this.quit = button(this.sheet.body, 'No aparece el punto pulmonar', () => this.giveUp(), 'link blue-quit');
+    this.quit = button(this.sheet.body, 'No aparece el punto pulmonar', () => this.leave(), 'link blue-quit');
     this.now.after(this.quit);
     this.sheet.foot.hidden = false;
     this.other = button(this.sheet.foot, '', (e) => this.act.other(e), 'sec');
@@ -142,6 +149,15 @@ export class BluePanel {
   /** Se buscó hasta donde deja la cama y el punto pulmonar no apareció. */
   private giveUp(): void {
     this.blue.giveUp();
+    this.said = null;
+    this.render();
+  }
+
+  /** El enlace bajo el resultado: dejar la búsqueda, o el punto que no se deja ver. */
+  private leave(): void {
+    const here = this.blue.here();
+    if (this.blue.state().step === 'lungPoint' || !here) return this.giveUp();
+    this.blue.skip(here);
     this.said = null;
     this.render();
   }
@@ -217,7 +233,12 @@ export class BluePanel {
     this.tree.render(state);
     this.say(state, here);
     this.offer(state, here);
-    this.quit.hidden = state.step !== 'lungPoint' || !this.said || this.blue.searchStep(state.still[0]).kind === 'end';
+    const search = state.step === 'lungPoint';
+    this.quit.textContent = search ? 'No aparece el punto pulmonar' : 'Seguir sin ver este punto';
+    this.quit.hidden =
+      !this.said ||
+      state.step === 'done' ||
+      (search ? this.blue.searchStep(state.still[0]).kind === 'end' : !here || !pending(state, here) || !this.blue.stuck(here));
     if (this.sheet.isOpen) this.publish(state);
   }
 
@@ -236,7 +257,7 @@ export class BluePanel {
         title: 'Busca el punto pulmonar',
         detail: `Perfil A′ ${SIDE[state.still[0]]}: líneas A y la pleura quieta. Avanza hacia la axila hasta ver dónde vuelve a deslizarse.`,
       };
-    const p = here && !state.signs.has(here.id) ? here : state.next!;
+    const p = here && pending(state, here) ? here : state.next!;
     const spot = SPOTS.findIndex((s) => s === p || (isBack(s) && isBack(p) && s.side === p.side));
     const title = `${spot + 1} · ${capital(p.name)}`;
     if (p.place === 'plapsLow') return { title, detail: 'Un espacio más abajo, sobre el diafragma: ¿hay líquido o consolidación?' };
@@ -249,15 +270,24 @@ export class BluePanel {
     return { title, detail: 'Mira si la pleura se desliza y si hay líneas B.' };
   }
 
-  private result({ outcome, profile }: BlueState): Now {
-    if (!outcome || !profile)
+  private result({ outcome, profile, still, signs, slidingUnseen, unseen }: BlueState): Now {
+    if (!outcome || !profile) {
+      const title = 'El árbol no concluye';
+      if (!still.length) {
+        const names = [...new Set(unseen.map((p) => p.name))].join(', ');
+        return { title, detail: `Faltó ver: ${names}. Sin eso no se elige una causa: busca otro espacio u otra prueba.` };
+      }
+      // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
+      const partial = BLUE.zones.some((p) => p.side === still[0] && ['A', 'B'].includes(signs.get(p.id) ?? ''));
       return {
-        title: 'El árbol no concluye',
-        detail:
-          'Perfil A′ sin punto pulmonar: puede ser un neumotórax completo, u otra causa de que la pleura no se deslice. Hace falta otra prueba.',
+        title,
+        detail: partial
+          ? 'Perfil A′ sin punto pulmonar. En ese mismo lado la pleura se desliza en otro punto: un neumotórax completo no es. Repite el punto quieto.'
+          : 'Perfil A′ sin punto pulmonar: puede ser un neumotórax completo, u otra causa de que la pleura no se deslice. Hace falta otra prueba.',
       };
+    }
     const { sensitivity, specificity } = blueAccuracy(outcome);
-    const [why, but] = WHY[profile];
+    const [why, but] = profile === 'B' && slidingUnseen ? B_UNSEEN : WHY[profile];
     return {
       title: CAUSE[outcome],
       detail: `${why} ${but}`,
@@ -296,7 +326,7 @@ export class BluePanel {
       this.act = step.kind === 'start' || fresh ? { next: move, other: measure } : { next: measure, other: move };
       return;
     }
-    const due = here && !state.signs.has(here.id) && !(state.step === 'front' && isBack(here));
+    const due = here && pending(state, here) && !(state.step === 'front' && isBack(here));
     if (due && here.place === 'plaps' && fresh && this.unread) {
       const low = BLUE.zones.find((p) => p.side === here.side && p.place === 'plapsLow')!;
       other.textContent = 'Medir otra vez';
@@ -311,7 +341,7 @@ export class BluePanel {
       return;
     }
     const target = state.next!;
-    other.hidden = !here || !state.signs.has(here.id);
+    other.hidden = !here || pending(state, here);
     other.textContent = 'Medir otra vez';
     next.textContent =
       target.place === 'plapsLow' && here?.side === target.side && isBack(here) ? 'Un espacio más abajo' : `Ir al ${target.name}`;

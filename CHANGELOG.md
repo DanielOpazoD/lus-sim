@@ -18,7 +18,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - Cuando no puede leer no pone un 0: dice por qué y qué hacer (59, 64).
 - El protocolo BLUE: seis puntos sobre el tórax y, al lado de la imagen, el árbol de decisión, que se ilumina con lo que mides. Un botón lleva
   siempre al paso que sigue, y al final dice la causa y con qué cautela tomarla (81).
-- Donde hay aire delante del pulmón la zona queda «–», sin grado: un 0 diría que está sano (79).
+- Donde hay aire delante del pulmón la zona queda «–», sin grado: un 0 diría que está sano. En lo alto de la axila y de la espalda, donde el pulmón
+  sano casi no se desliza, dice que no se sabe (79).
 - La conclusión: la pregunta del caso, el diagnóstico, lo que lo sostiene y lo medido frente a lo esperado en cada zona (59).
 - Lo esperado es el peor espacio de cada zona. Si mediste bien uno más leve, dice «busca más», no «revisa» (66).
 - Si aciertas sin haber medido lo que sostiene el diagnóstico, dice «Correcto, pero aún no lo puedes afirmar» y qué falta ver (59).

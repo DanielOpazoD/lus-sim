@@ -47,9 +47,10 @@ export interface SiteObservation {
    * Por qué no se leyó: la ganancia satura (`bright`) o no llega (`dark`), no se ve la pleura (`noPleura`: hueso o mal apoyo) o se ve
    * pero no cabe lo que hay debajo (`depth`), solo hay tejido sin aire dentro (`tissue`), que puede ser pulmón, hígado o bazo, la sonda
    * está muy inclinada (`oblique`), el derrame no deja pulmón donde contar (`effusion`) o la pleura está quieta y sin líneas B
-   * (`air`): puede haber aire delante del pulmón, y un 0 diría que está sano.
+   * (`air`): puede haber aire delante del pulmón, y un 0 diría que está sano. En lo alto de la axila y de la espalda (`still`) tampoco se
+   * sabe: ahí el pulmón sano casi no se desliza.
    */
-  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion' | 'air';
+  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion' | 'air' | 'still';
   confluent: boolean;
   /** Fracción de la pleura visible ocupada por líneas B, separadas o juntas (0–1): separa el grado 1 del 2 (consenso de 2026). */
   coverage?: number;
@@ -61,6 +62,8 @@ export interface SiteObservation {
   effusion?: boolean;
   /** El derrame lleva tabiques o ecos finos (decisión 80). */
   complexEffusion?: boolean;
+  /** Y son tabiques, no solo ecos finos: un trasudado puede tener ecos, pero no tabiques. */
+  septated?: boolean;
   /** ¿Se desliza la pleura? `lungPoint`: a un lado sí y al otro no, en la misma imagen. Sin él, no se pudo saber. */
   sliding?: 'present' | 'absent' | 'lungPoint';
 }

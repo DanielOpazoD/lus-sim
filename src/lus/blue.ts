@@ -102,6 +102,8 @@ export interface BlueFindings {
   readonly points: ReadonlyMap<BluePointId, SiteObservation>;
   /** El punto pulmonar: se vio, se buscó y no apareció, o aún no se ha buscado (null). */
   readonly lungPoint: boolean | null;
+  /** Los puntos que se dieron por imposibles de ver. */
+  readonly skipped?: ReadonlySet<BluePointId>;
 }
 
 export interface BlueState {
@@ -116,15 +118,19 @@ export interface BlueState {
   backs: Record<Side, 'plaps' | 'clear' | null>;
   /** Los pulmones sin deslizamiento ni líneas B: ahí se busca el punto pulmonar. */
   still: Side[];
+  /** Hay líneas B y en alguno de sus puntos no se vio si la pleura se desliza: si no lo hiciera, sería el perfil B′. */
+  slidingUnseen: boolean;
+  /** Los puntos que se dejaron sin ver. */
+  unseen: BluePoint[];
   profile: BlueProfile | null;
-  /** La causa que sugiere; null mientras no se sabe, y también al acabar sin punto pulmonar: entonces el árbol no concluye. */
+  /** La causa que sugiere; null mientras no se sabe, y también al acabar sin punto pulmonar o sin ver algún punto: el árbol no concluye. */
   outcome: BlueOutcome | null;
   /** Lo recorrido del árbol, en orden, y la pregunta en la que está. */
   path: BlueNode[];
   question: BlueNode | null;
 }
 
-export function blueState({ points, lungPoint }: BlueFindings): BlueState {
+export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindings): BlueState {
   const signs = new Map<BluePointId, BlueSign>();
   for (const p of BLUE.zones) {
     const o = points.get(p.id);
@@ -141,7 +147,7 @@ export function blueState({ points, lungPoint }: BlueFindings): BlueState {
     return own.includes('plaps') ? 'plaps' : own.every((s) => s) ? 'clear' : null;
   };
   const backs = { right: back('right'), left: back('left') };
-  const missing = (list: readonly BluePoint[]): BluePoint | null => list.find((p) => !signs.has(p.id)) ?? null;
+  const missing = (list: readonly BluePoint[]): BluePoint | null => list.find((p) => !signs.has(p.id) && !skipped.has(p.id)) ?? null;
   const still = (['right', 'left'] as const).filter((side) => FRONT.some((p) => p.side === side && signs.get(p.id) === 'A′'));
   const seen = [...points.values()].some((o) => o.sliding === 'lungPoint');
   const at = (rest: Pick<BlueState, 'step' | 'path'> & Partial<BlueState>): BlueState => ({
@@ -153,6 +159,8 @@ export function blueState({ points, lungPoint }: BlueFindings): BlueState {
     lungs,
     backs,
     still,
+    slidingUnseen: FRONT.some((p) => signs.get(p.id) === 'B' && points.get(p.id)!.sliding !== 'present'),
+    unseen: BLUE.zones.filter((p) => skipped.has(p.id) && !signs.has(p.id)),
     ...rest,
   });
 
@@ -169,6 +177,8 @@ export function blueState({ points, lungPoint }: BlueFindings): BlueState {
     if (lungPoint === false) return at({ step: 'done', profile: 'A′', path: [...path, 'lungPoint'] });
     return at({ step: 'lungPoint', profile: 'A′', path, question: 'lungPoint' });
   }
+  const blind = (list: readonly BluePoint[]): boolean => list.some((p) => !signs.has(p.id));
+  if (blind(FRONT)) return at({ step: 'done', path: ['sliding'] });
   const both = [lungs.right!, lungs.left!];
   const mixed: BlueProfile | null = both.includes('C') ? 'C' : both.includes('B′') ? 'B′' : both[0] !== both[1] ? 'A/B' : null;
   const path: BlueNode[] = ['sliding', 'front'];
@@ -179,6 +189,7 @@ export function blueState({ points, lungPoint }: BlueFindings): BlueState {
     return at({ step: 'done', profile: 'A-V-PLAPS', outcome: 'pneumonia', path: [...path, 'plaps', 'pneumonia'] });
   const behind = missing(BACK);
   if (behind) return at({ step: 'plaps', next: behind, profile: 'A', path, question: 'plaps' });
+  if (blind(BACK)) return at({ step: 'done', profile: 'A', path: [...path, 'plaps'] });
   return at({ step: 'done', profile: 'nude', outcome: 'obstructive', path: [...path, 'plaps', 'obstructive'] });
 }
 

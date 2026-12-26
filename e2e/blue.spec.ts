@@ -124,3 +124,27 @@ test('el panel: seis puntos con nombre, el foco vuelve a su botón, y cabe en cu
   });
   expect(errors).toEqual([]);
 });
+
+test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel pasa al siguiente', async ({ page }) => {
+  test.setTimeout(patience(200_000));
+  const errors = await open(page, 1);
+  await page.evaluate(() => {
+    const s = window.__lusTest!.sim();
+    s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb: -60 } };
+  });
+  await page.locator('#blue-toggle').click();
+  const leave = panel(page).getByRole('button', { name: 'Seguir sin ver este punto' });
+  // la sonda ya está en el primer punto
+  await expect(primary(page)).toHaveText('Medir superior derecho');
+  for (let k = 0; k < 2; k++) {
+    await expect(leave).toBeHidden();
+    await panel(page)
+      .getByRole('button', { name: /^Medir/ })
+      .click();
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 120_000 });
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Imagen casi negra', { timeout: 120_000 });
+  }
+  await leave.click();
+  await expect(primary(page)).toHaveText('Ir al inferior derecho');
+  expect(errors).toEqual([]);
+});

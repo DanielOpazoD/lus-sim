@@ -425,14 +425,16 @@ conservan su identificador (decisiones 10 y 11).
   tensión, y el mediastino no se mueve. El borde del aire es un plano inclinado, así que el punto pulmonar es una línea lisa; en un paciente es
   irregular y puede haber dos. Los mililitros sirven para comparar, no son los que daría una TC.
 - **El deslizamiento no se ha medido en clips reales** (`sliding-measure-uncalibrated`, decisión 79): el corte entre «se desliza» y «quieta» sale
-  del simulador. En un paciente también dejan la pleura quieta una apnea, una adherencia o una intubación selectiva; el simulador no trae esos casos.
+  del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. En un
+  paciente también dejan la pleura quieta una apnea, una adherencia o una intubación selectiva; el simulador no trae esos casos.
 - **El BLUE lleva supuestos propios** (`blue-assumptions`, decisión 81): las venas de las piernas se dan por libres, así que el árbol nunca acaba
   en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C, así que
-  una fibrosis acaba en «Neumonía». Ningún paciente enseña el perfil B′ ni el A/B. La sensibilidad y la especificidad son las del estudio original,
+  una fibrosis acaba en «Neumonía». Ningún paciente enseña el perfil B′ ni el A/B, y el B′ tampoco sale de la medida: con
+  tres líneas B o más, una pleura que parece quieta no se da por quieta, y se avisa. El punto pulmonar se busca en un solo lado. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
 - **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63 y 80): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
-  con los días. Los tabiques no se mueven con la respiración, no hay signo del plancton, cámaras separadas ni engrosamiento de la pleura, y la
-  lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+  con los días. Los tabiques siguen a lo que los rodea, quietos junto a la pared y más móviles cerca del pulmón, pero no ondean. No hay signo del
+  plancton, cámaras separadas ni engrosamiento de la pleura, y la lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda

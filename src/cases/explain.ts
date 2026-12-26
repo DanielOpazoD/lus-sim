@@ -61,12 +61,12 @@ export const EXPLAIN: Readonly<Record<string, Readonly<Record<string, string>>>>
   },
   'patient-6': {
     normal: 'En la base derecha hay líquido, de lado y por detrás. Por delante todo es normal.',
-    edema: 'Su líquido es negro, suele estar en los dos lados y lo acompañan líneas B. Aquí es de un lado y lleva tabiques.',
+    edema: 'Su líquido no lleva tabiques, suele estar en los dos lados y lo acompañan líneas B. Aquí es de un lado y los lleva.',
     pneumonia:
       'Fue el comienzo, pero no explica que siga la fiebre con el tratamiento correcto. Eso lo explica el líquido, que hay que sacar: quedarse en «neumonía» lo retrasa.',
     fibrosis: 'No da fiebre ni líquido, y es de los dos lados.',
     pneumothorax: 'Donde hay líquido se ve algo detrás de la pared: con aire no se vería nada. Y por delante la pleura se desliza.',
-    effusion: 'Un derrame simple es negro del todo. Este lleva tabiques y ecos finos: es un exudado, y no se trata igual.',
+    effusion: 'Un derrame simple no lleva tabiques. Este sí: es un exudado, y no se trata igual.',
     atelectasis:
       'El pulmón de debajo del líquido ha perdido el aire, sí, pero porque el derrame lo comprime: es la consecuencia, no la causa.',
   },

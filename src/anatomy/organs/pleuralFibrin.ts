@@ -4,7 +4,8 @@ import { LUNG_FILL_BASE, type LungFill } from './lungFill';
 
 /**
  * Lo que lleva dentro un derrame complejo (decisión 80): **tabiques de fibrina** y **ecos finos**. En un exudado la fibrina forma láminas
- * finas que van de una pleura a la otra y parten el líquido en celdas; las células y el detrito lo enturbian. Un trasudado no los tiene.
+ * finas que van de una pleura a la otra y parten el líquido en celdas; las células y el detrito lo enturbian. Un trasudado no tiene
+ * tabiques; ecos finos, a menudo (más de la mitad de 127, en `chen-trasudado-2008`).
  *
  * Son anatomía, no un dibujo sobre la imagen: las láminas son el cero de una suma de ondas en el espacio del cuerpo, así que tienen
  * profundidad, se ven distintas al girar la sonda, se interrumpen donde el líquido aún no se ha organizado y se mueven con lo que las

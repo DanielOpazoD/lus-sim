@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { AnatomyScene } from '../src/anatomy/scene';
-import { observe } from '../src/app/heartFailure';
-import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../src/app/probeLocation';
+import { observeAt } from '../src/app/heartFailure';
+import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan, type ProbeLocation } from '../src/app/probeLocation';
 import { caseById, CASES, type GradeRange } from '../src/cases';
 import { protocolById, siteReadable, siteScore, type SiteObservation, type Zone } from '../src/lus/protocols';
 import { defaultPatient } from '../src/physiology/patientState';
@@ -29,18 +29,22 @@ interface Spot {
   /** «centro», donde deja la sonda tocar la zona, o la anchura, la altura y el espacio. */
   at: string;
   pose: { phi: number; z: number; lift: number; yaw: number; rock: number; tilt: number };
+  /** Dónde cae: en lo alto de la axila y de la espalda, una pleura quieta no dice nada. */
+  place: ProbeLocation;
 }
 
 function spots(scene: AnatomyScene, zone: Zone): Spot[] {
   const span = zoneSpan(scene, zone);
   const still = { lift: 0, yaw: 0, rock: 0, tilt: 0 };
-  const out: Spot[] = [{ at: 'centro', pose: { ...zoneCenter(scene, span), ...still } }];
+  const center = { ...zoneCenter(scene, span), ...still };
+  const out: Spot[] = [{ at: 'centro', pose: center, place: locateProbe(scene, center) }];
   for (const w of WIDTHS) {
     const theta = span.thetaMin + w * (span.thetaMax - span.thetaMin);
     const [top, bottom] = zoneHeights(scene, span, theta);
     for (const h of HEIGHTS) {
       const pose = { phi: spanPhi(span, theta), z: top + h * (bottom - top), ...still };
-      out.push({ at: `${w}/${h} (${locateProbe(scene, pose).ics}.º)`, pose });
+      const place = locateProbe(scene, pose);
+      out.push({ at: `${w}/${h} (${place.ics}.º)`, pose, place });
     }
   }
   return out;
@@ -79,7 +83,7 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
     part.forEach((s, k) =>
       out.set(
         s,
-        clips[k].map((c) => observe(c)),
+        clips[k].map((c) => observeAt(s.place, c)),
       ),
     );
   }

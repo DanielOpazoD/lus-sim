@@ -24,6 +24,7 @@ import {
   evaluateProtocol,
   protocolSites,
   siteKey,
+  siteReadable,
   type Protocol,
   type ProtocolResult,
   type Site,
@@ -31,8 +32,8 @@ import {
 } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
 import { LUNG_SOLID } from '../measure/lungSolid';
-import { bLineClip, type BLineClip } from './bLineClip';
-import { locateProbe, zoneAt } from './probeLocation';
+import { bLineClip, type BLineClip, type ClipOptions } from './bLineClip';
+import { locateProbe, zoneAt, type ProbeLocation } from './probeLocation';
 import type { Simulator } from './simulator';
 
 /** Cuánto tiene que cambiar el derrame (mL, los dos lados) para volver a hornear la escena. */
@@ -237,24 +238,29 @@ const LEGIBLE_MM = LUNG_SOLID.params.windowMm.value;
 /** Cuánto de lo que se mira puede tapar un derrame sin que un 0 deje de valer. */
 const COVERED_SHARE = LUNG_SOLID.params.coveredShare.value;
 
+type Seen = Pick<BLineClip, 'clip' | 'solid'>;
+/** Sin tejido ni las tres líneas B que hacen un hallazgo. */
+const isZero = ({ clip, solid }: Seen): boolean => !solid.consolidation && clip.count < 3 && !clip.confluent;
+/**
+ * ¿Dice algo que la pleura se deslice? Se mira en la del pulmón aireado: con líquido o tejido delante, lo que se mueve o no es otra cosa; sin
+ * pleura, o con la sonda demasiado inclinada, no hay qué mirar. Donde no dice nada tampoco se espera a una respiración.
+ */
+const slidingTells = ({ solid }: Seen): boolean =>
+  !(solid.effusion || solid.consolidation || solid.tissueOnly || solid.unreadable || solid.noPleura || solid.oblique);
+
 /**
  * Lo que un clip dice de su sitio, todo medido en la imagen. Sin pleura con aire a la vista (hueso, solo tejido, la ganancia fuera de
  * rango) el conteo es NaN, con el motivo: un 0 diría que el pulmón está bien. El 0 se pide con más cuidado que lo demás: tres líneas B en una
  * ventana estrecha son un hallazgo, pero ninguna en menos de `LEGIBLE_MM` de pleura no es una pleura sin líneas B. Tampoco si el líquido
  * tapa más de `COVERED_SHARE`: del pulmón de detrás asoma muy poco.
  */
-export function observe({
-  clip,
-  solid,
-  sliding = null,
-}: Pick<BLineClip, 'clip' | 'solid'> & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
-  const zero = !solid.consolidation && clip.count < 3 && !clip.confluent;
+export function observe({ clip, solid, sliding = null }: Seen & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
+  const zero = isZero({ clip, solid });
   // con líquido o tejido llenando la ventana, esa pleura ha de tener aire: un tejido cuya línea no convence no es pulmón sano
   const filled = solid.effusion || solid.tissueMm >= LEGIBLE_MM;
   const covered = solid.effusion && solid.fluidMm > COVERED_SHARE * (solid.fluidMm + clip.visibleMm);
   const blind = zero && (clip.visibleMm < LEGIBLE_MM || (filled && solid.airMm < LEGIBLE_MM) || covered);
-  // el deslizamiento se mira en la pleura del pulmón aireado: con líquido o tejido delante, lo que se mueve o no es otra cosa
-  const seen = solid.effusion || solid.consolidation || solid.tissueOnly || solid.unreadable ? null : (sliding?.state ?? null);
+  const seen = slidingTells({ clip, solid }) ? (sliding?.state ?? null) : null;
   // y una línea B nace de la pleura del pulmón: donde la hay no hay aire delante, por quieta que parezca una pleura muy blanca
   const slides = zero || seen === 'present' ? seen : null;
   const unread: SiteObservation['unread'] =
@@ -287,6 +293,7 @@ export function observe({
     irregularPleura: solid.irregularPleura,
     effusion: solid.effusion,
     complexEffusion: solid.complexEffusion,
+    ...(solid.complexEffusion && solid.septa >= 1 ? { septated: true } : {}),
     ...(slides ? { sliding: slides } : {}),
     ...(unread ? { unread } : {}),
   };
@@ -307,7 +314,7 @@ export interface SiteMeasurement {
 export function measureProtocol(
   sim: Simulator,
   protocol: Protocol,
-  opts: { frames?: number; intervalS?: number } = {},
+  opts: Pick<ClipOptions, 'frames' | 'intervalS'> = {},
 ): { result: ProtocolResult; sites: SiteMeasurement[] } {
   const pose0 = { ...sim.pose };
   const obs = new Map<string, SiteObservation>();
@@ -315,7 +322,8 @@ export function measureProtocol(
   try {
     for (const s of protocolSites(protocol)) {
       sim.setPose(sitePose(sim, s, protocol.orientation));
-      const { observation: o, counts } = measureClip(sim, opts);
+      // con líneas B, el grado ya está: que además se deslice no lo cambia, y mirarlo cuesta una respiración por sitio
+      const { observation: o, counts } = measureClip(sim, { ...opts, sliding: (seen) => isZero(seen) && slidingTells(seen) });
       obs.set(siteKey(s), o);
       sites.push({ site: s, observation: o, counts });
     }
@@ -353,13 +361,28 @@ export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Sit
   return best;
 }
 
+/**
+ * Lo que un clip dice allí donde está la sonda. En lo alto de la axila y de la espalda el pulmón sano casi no se desliza: sentado, en la espalda
+ * sale tan quieto como un neumotórax. Ahí una pleura quieta no es un hallazgo, pero tampoco vale un 0: sin verla deslizarse, no se sabe.
+ */
+export function observeAt(
+  { region, ics }: Pick<ProbeLocation, 'region' | 'ics'>,
+  c: Seen & Partial<Pick<BLineClip, 'sliding'>>,
+): SiteObservation {
+  const o = observe(c);
+  const apex = region !== 'anterior' && (ics ?? 1) <= (region === 'lateral' ? 2 : 3);
+  const clean = siteReadable(o) && isZero(c) && !o.effusion && !o.irregularPleura;
+  if (!apex || o.sliding === 'present' || !(clean || o.unread === 'air')) return o;
+  return { ...observe({ ...c, sliding: null }), count: Number.NaN, coverage: Number.NaN, unread: 'still' };
+}
+
 /** Un clip en la pose actual, medido con el detector. */
-export function measureClip(sim: Simulator, { frames = 3, intervalS = 0.4 } = {}): Omit<SiteMeasurement, 'site'> {
-  const c = bLineClip(sim, { frames, intervalS, sliding: true });
-  // en lo alto de la axila y de la espalda el pulmón sano casi no se desliza: ahí una pleura quieta no dice nada
-  const at = locateProbe(sim.scene, sim.pose);
-  const apex = at.region !== 'anterior' && (at.ics ?? 1) <= (at.region === 'lateral' ? 2 : 3);
-  return { observation: observe(apex && c.sliding?.state !== 'present' ? { ...c, sliding: null } : c), counts: c.counts };
+export function measureClip(
+  sim: Simulator,
+  { frames = 3, intervalS = 0.4, sliding = slidingTells }: Omit<ClipOptions, 'pose'> = {},
+): Omit<SiteMeasurement, 'site'> {
+  const c = bLineClip(sim, { frames, intervalS, sliding });
+  return { observation: observeAt(locateProbe(sim.scene, sim.pose), c), counts: c.counts };
 }
 
 /** Lo que adquirió el alumno en el sitio bajo la sonda. */

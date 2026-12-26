@@ -44,6 +44,10 @@ const NaNsafe = (n: number | undefined): number => (n !== undefined && Number.is
  */
 export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteObservation {
   if (!a) return b;
+  // una pleura quieta no la borra otro clip en que no se supo si se movía: ese 0 no dice que el pulmón toque la pared
+  const [air, other] = a.unread === 'air' ? [a, b] : [b, a];
+  if (air.unread === 'air' && siteReadable(other) && siteScore(other) === 0 && other.sliding !== 'present')
+    return { ...air, irregularPleura: !!a.irregularPleura || !!b.irregularPleura, ...worseSliding(a.sliding, b.sliding) };
   const read = Number.isFinite(a.count) || Number.isFinite(b.count);
   const [ga, gb] = [siteScore(a), siteScore(b)];
   return {
@@ -55,6 +59,7 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
     complexEffusion: !!a.complexEffusion || !!b.complexEffusion,
+    ...(a.septated || b.septated ? { septated: true } : {}),
     ...worseSliding(a.sliding, b.sliding),
   };
 }
@@ -117,12 +122,18 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
             finding: 'La pleura no se desliza',
             detail: 'Líneas A quietas y ninguna línea B. Sigue hacia la axila hasta ver dónde vuelve a deslizarse.',
           };
+    case 'still':
+      return {
+        finding: 'No se sabe si se desliza',
+        detail: 'Tan arriba, el pulmón sano casi no se mueve: una pleura quieta no dice nada. Baja un espacio y mide de nuevo.',
+      };
     case 'effusion':
       return o.complexEffusion
         ? {
             finding: 'Derrame complejo',
-            detail:
-              'El líquido lleva tabiques o ecos: no es un trasudado. Tampoco deja contar las líneas B: busca otro espacio de la zona.',
+            detail: o.septated
+              ? 'El líquido lleva tabiques: apunta a un exudado. No deja contar las líneas B: busca otro espacio de la zona.'
+              : 'El líquido lleva ecos finos: sugiere un exudado, aunque un trasudado también puede tenerlos. No deja contar las líneas B.',
           }
         : { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':

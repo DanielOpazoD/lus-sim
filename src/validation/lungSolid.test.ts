@@ -120,7 +120,7 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
       (behind: number): Under =>
       (r, l, n) => {
         const beam = [20, 96, 168].some((c) => Math.abs(l - c) * LINE_MM < 2.5);
-        if (beam && Math.abs(r - (D + 12)) < 2) return WALL - 7 + 18;
+        if (beam && Math.abs(r - (D + 12)) < 2) return WALL - 7 + 16;
         return beam && r > D + 14 ? WALL + behind + n / 2 : tissue(r, l, n);
       };
     expect(detectSolid(frame(dim(-11), { line: TISSUE_LINE })).consolidation).toBe(false);

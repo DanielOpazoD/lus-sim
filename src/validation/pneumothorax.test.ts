@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
 import { FIBRIN_HEADER, fibrinAt, fluidContent as contentOf, PLEURAL_FIBRIN, PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
 import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
-import { observe } from '../app/heartFailure';
+import { describeUnread, worse } from '../app/exam';
+import { observe, observeAt } from '../app/heartFailure';
 import type { Vec3 } from '../core/vec3';
 import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation } from '../lus/protocols';
 import type { PolarFrame } from '../measure/bLines';
@@ -138,6 +139,40 @@ describe('Lo que el examen hace con ello', () => {
     expect(seen(0)).toMatchObject({ unread: 'air', sliding: 'absent' });
     expect(seen(4).unread).toBeUndefined();
     expect(seen(4).sliding).toBeUndefined();
+  });
+  it('en lo alto de la axila y de la espalda, una pleura quieta no es aire, pero tampoco un 0', () => {
+    const at = (region: 'anterior' | 'lateral' | 'posterior', ics: number, state: 'present' | 'absent' | 'lungPoint' | null, count = 0) =>
+      observeAt({ region, ics }, {
+        clip: { count, confluent: false, visibleMm: 50, whiteFraction: 0.2, saturated: false },
+        solid: { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 },
+        sliding: state && { state, slidingMm: 0, stillMm: 40, blocks: [] },
+      } as unknown as Parameters<typeof observeAt>[1]);
+    for (const [region, ics] of [
+      ['lateral', 2],
+      ['posterior', 3],
+    ] as const) {
+      for (const state of ['absent', 'lungPoint', null] as const) {
+        expect(at(region, ics, state)).toMatchObject({ unread: 'still', count: NaN });
+        expect(siteSigns(at(region, ics, state))).toEqual([]);
+      }
+      expect(at(region, ics, 'present')).toMatchObject({ count: 0, sliding: 'present' });
+      expect(at(region, ics, null, 4).count).toBe(4);
+      // un espacio más abajo, y por delante, la pleura quieta sí es un hallazgo
+      expect(at(region, ics + 1, 'absent').unread).toBe('air');
+    }
+    expect(at('anterior', 1, 'absent').unread).toBe('air');
+  });
+  it('en el mismo sitio, un clip en que no se vio si se desliza no borra la pleura quieta; uno en que se desliza, sí', () => {
+    const zero: SiteObservation = { count: 0, confluent: false };
+    for (const o of [worse(quiet, zero), worse(zero, quiet), worse(worse(quiet, zero), quiet)])
+      expect(o).toMatchObject({ unread: 'air', sliding: 'absent', count: NaN });
+    expect(worse(quiet, { ...zero, sliding: 'present' }).count).toBe(0);
+    expect(worse(quiet, { count: 5, confluent: false }).count).toBe(5);
+  });
+  it('los tabiques apuntan a un exudado; los ecos finos solos, no lo aseguran', () => {
+    const fluid: SiteObservation = { count: NaN, confluent: false, unread: 'effusion', effusion: true, complexEffusion: true };
+    expect(describeUnread({ ...fluid, septated: true }, D1).detail).toContain('tabiques: apunta a un exudado');
+    expect(describeUnread(fluid, D1).detail).toContain('un trasudado también puede tenerlos');
   });
 });
 

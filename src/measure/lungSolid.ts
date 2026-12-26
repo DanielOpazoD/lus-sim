@@ -209,12 +209,15 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
       '−21 dB y las lesiones, −14 o más arriba en el 95 % de sus ecos (114 de 114 cuadros siguen leyéndose)',
   },
   focusDimDb: {
-    value: 20,
+    value: 18,
     unit: 'dB',
-    range: [18, 21],
+    range: [16, 21],
     evidence: 'estimado',
     sources: ['lichtenstein-broncograma-2009'],
-    note: 'Por debajo de este pico el eco es tenue: si además deja oscuro detrás (`focusDimShadowDb`), no es aire',
+    note:
+      'Por debajo de este pico el eco es tenue: si además deja oscuro detrás (`focusDimShadowDb`), no es aire. Con las cuatro subbandas de la ' +
+      'decisión 78 el pico de un eco baja unos 3 dB frente al tejido: con los 20 de antes, en el centro de D4 del paciente 3 uno de cada ' +
+      'cinco cuadros no veía sus bronquios. En 400 cuadros junto a la clavícula, sin lesión, da los mismos falsos que 20',
   },
   focusDimShadowDb: {
     value: 8.5,
@@ -271,12 +274,14 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
       'riñón queda de −4 a −6 dB',
   },
   capsuleMm: {
-    value: 18,
+    value: 20,
     unit: 'mm',
     range: [15, 22],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
-    note: 'Una línea de este ancho o más que no llega a quebrada (`capsuleRoughMm`) es una cápsula: la del riñón mide 22–27 mm',
+    note:
+      'Una línea de este ancho o más que no llega a quebrada (`capsuleRoughMm`) es una cápsula: la del riñón mide 22–27 mm. El borde hondo de la ' +
+      'neumonía del paciente 3 mide 18,0–18,5 en D6 en plena inspiración: con 18, uno de cada cinco cuadros lo tomaba por una cápsula',
   },
   capsuleRoughMm: {
     value: 1.1,
