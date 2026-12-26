@@ -21,6 +21,7 @@ import {
   lungMayOpen,
   nodeWeights,
   ringDown,
+  ringReach,
   trapGeometry,
   trapOffset,
   trapScan,
@@ -192,7 +193,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     };
     expect(e(3) / e(40)).toBeGreaterThan(0.8);
     expect(e(3) / e(40)).toBeLessThan(1.25);
-    // una línea con trampas: |campo| a 2L frente a L, de media e^−1
+    // una línea con trampas: |campo| a 2L frente a L, de media…
     let num = 0;
     let den = 0;
     for (let u = 0; u < 2400; u += 400)
@@ -202,7 +203,16 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
         den += a.re ** 2 + a.im ** 2;
         num += b.re ** 2 + b.im ** 2;
       }
-    expect(Math.sqrt(num / den)).toBeCloseTo(Math.exp(-1), 1);
+    // …la de la mezcla de longitudes de la decisión 90: de (1 − ringDownSpread) a 1 vez L, uniforme (con una sola, e^−1)
+    let mixNum = 0;
+    let mixDen = 0;
+    for (let i = 0; i < 1000; i++) {
+      const k = 1 - (B_LINES.params.ringDownSpread.value * (i + 0.5)) / 1000;
+      mixDen += Math.exp(-2 / k);
+      mixNum += Math.exp(-4 / k);
+    }
+    expect(Math.sqrt(mixNum / mixDen)).toBeLessThan(Math.exp(-1));
+    expect(Math.sqrt(num / den)).toBeCloseTo(Math.sqrt(mixNum / mixDen), 1);
   });
 
   it('la línea B titila con la respiración: la suma de sus caminos cambia al bajar el pulmón, y con el pulmón quieto no', () => {
@@ -230,6 +240,14 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     expect(step).toBeLessThan(0.25);
     // la misma trampa con el pulmón en el mismo sitio, la misma señal; y la energía no depende de la fase
     expect(ringDown(77, 30, 5)).toEqual(ringDown(77, 30, 5));
+    // decisión 90: cada trampa cae con su longitud, de (1 − ringDownSpread) a 1 vez la de antes, nunca más larga; en la pleura, igual
+    const L0 = B_LINES.params.ringDownEfoldMm.value;
+    const spread = B_LINES.params.ringDownSpread.value;
+    const lengths = Array.from({ length: 2000 }, (_, k) => 1 / (1 / L0 - Math.log(ringReach((k * 2654435761) >>> 0, 40)) / 40));
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(L0 * (1 - spread) - 1e-9);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(L0 + 1e-9);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeGreaterThan(0.9 * spread * L0);
+    expect(ringReach(77, 0)).toBe(1);
     let e0 = 0;
     let e1 = 0;
     for (let k = 0; k < 3000; k++) {
@@ -356,7 +374,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float slide = lungGlideMm(m);',
       'float zc = m.z + slide;',
       'float tr = tau * (1.0 + BL_STRAIN * slide);',
-      'if (tau >= 0.0) f += kw * ringDown(h, tr, slide, dl);',
+      'if (tau >= 0.0) f += kw * ringReach(h, tau) * ringDown(h, tr, slide, dl);',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
       'f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);',

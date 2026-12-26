@@ -607,11 +607,13 @@ conservan su identificador (decisiones 10 y 11).
   sana ni cuánto. Los valores de `src/ultrasound/pleuraTexture.ts` se eligieron mirando la imagen, dentro de los límites físicos anotados.
 - **La línea pleural sana varía menos que en los clips** (`pleura-lateral-variation-low`, decisión 69): 0,04–0,13 a lo largo, frente a
   0,13–0,40. Con más,
-  la línea se rompe, que es un signo de enfermedad.
+  la línea se rompe, que es un signo de enfermedad. La decisión 90 la sube algo (de 0,056 a 0,086 en una misma ventana) con tramos de 7 mm.
 - **La neblina bajo la pleura cambia algo más deprisa que en los clips** (`haze-coherence-below-clips`, decisión 89): correlación entre cuadros de 0,87–0,91 frente a 0,96–0,99. Más quieta, el modo M de un pulmón sano se
   confundiría con el de un neumotórax. La parte anclada a la pared es una estimación apoyada en un cálculo en dos dimensiones.
 - **La parte difusa de las caras es estimada** (`face-texture-estimated`, decisión 89): ninguna fuente mide cuánto eco difuso de una fascia o una cortical recoge la sonda. Se eligió con la imagen.
 - **El moteado de la pared tiene menos contraste que en los clips** (`wall-speckle-contrast-low`, decisión 89): 0,066–0,075 de la prominencia de la pleura, frente a 0,11–0,31.
+- **Los tramos de la línea pleural y la banda de la fibrosis son estimados** (`pleura-line-grain-estimated`, decisión 90): ninguna fuente mide cada cuánto cambia el brillo de la línea, ni el nivel del eco del intersticio
+  engrosado, ni cuánto difiere la longitud de una línea B de la de otra. Se eligieron con la imagen.
 - **En la pausa espiratoria la línea pleural no centellea** (`pleura-no-twinkle-at-rest`, decisión 69): sin deslizamiento nada cambia, salvo el ruido.
 - **En la segunda zona izquierda la pleura no destaca sobre la costilla** (`pleura-dimmer-than-rib`, decisiones 69 y 72): 140 de gris frente a 143 a 12
   cm, y 110 frente a 136 a 16. La ventana es oblicua, junto al borde del corazón. En las otras once la pleura es lo más brillante.

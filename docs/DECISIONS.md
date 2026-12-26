@@ -6823,3 +6823,23 @@ parecerse a sí misma en 0,2 mm, pero solo en parte: se queda en una meseta de 0
 
 **Verificación.** `faceTexture.test.ts` (el reparto por cara, la energía tras el pulso y el haz, y la interpolación), `pleura.test.ts` (la neblina no hierve y su energía no depende del reparto) y `e2e/fidelidad.spec.ts` (la correlación entre cuadros, en los tres
 puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobre una costilla y sobre un derrame). El neumotórax, el pulso y la orilla, en sus pruebas de siempre.
+
+## 90. Las líneas B no son todas iguales, y la línea pleural tiene tramos
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Primera de cuatro olas de mejoras de la imagen que se distinguen a simple vista. Tres cosas se veían artificiales en lo que más mira quien aprende.
+
+1. **Las líneas B eran barras idénticas.** Todas caían con la misma longitud: llegaban al fondo con el mismo perfil de brillo.
+2. **La línea pleural era una banda de brillo uniforme.** Su variación a lo largo era de 0,04–0,13 y en los clips, de 0,13–0,40 (`pleura-lateral-variation-low`). La rugosidad de la decisión 69 cambia cada 4 mm, menos que lo que el haz promedia a lo ancho: una prueba con la línea apagada a tramos de 4 mm apenas se notaba en la imagen.
+3. **La pleura de la fibrosis era fina y recta.** Los tramos perdidos dejaban una línea más tenue, no una línea gruesa, irregular y de borde borroso.
+
+**Decisión.**
+
+1. **Cada trampa cae con su longitud** (`ultrasound.bLines.ringDownSpread`): de 0,7 a 1 vez la de antes, sorteada por trampa. La longitud del artefacto depende del acceso frente al volumen de la trampa (Kameda 2021), que no es igual en todas. Unas líneas llegan al fondo con todo su brillo y otras se apagan antes. Ninguna es más larga que antes: con longitudes mayores, el pulmón con un 45 % de aire pasaba de un cuarto a la mitad de la ventana en blanco (F-T27).
+2. **El eco especular de la línea se apaga por tramos** (`lineGrainMm`, `lineGrainDb`): cada 7 mm, más que la anchura del haz. Unos dos tercios de la línea conservan todo su brillo y el resto baja hasta 8 dB. Solo apaga: con tramos más brillantes que antes, la pleura se recortaba en el blanco con 3 dB más de ganancia. El dibujo va con el pulmón: se desplaza al deslizarse y queda fijo en el neumotórax.
+3. **Donde la fibrosis ha roto la línea**, el eco cambia más y en tramos más cortos (`scarGrainDb`, `scarGrainMm`) y debajo hay una banda difusa de espesor desigual (`scarBandDb`, `scarBandMm`): el intersticio subpleural engrosado. Usa el mismo mapa de tramos perdidos de la decisión 74; con el aire de un neumotórax delante no se dibuja.
+
+**Consecuencias.** La variación de la línea sana en la ventana medida sube de 0,056 a 0,086: sigue por debajo de los clips, a propósito, porque una línea que se rompe es un signo de enfermedad. Los valores nuevos son estimaciones elegidas con la imagen (`pleura-line-grain-estimated`). El grado de cada zona de los siete pacientes no cambia.
+
+**Verificación.** `bLines.test.ts` y `bLinesTwin.test.ts` (las líneas B siguen naciendo en la pleura y llegando al fondo), `pleura.test.ts` y el gemelo de la pleura (el grano entra en la GPU y en TypeScript con la misma fórmula) y el banco de lo esperado de los siete pacientes.

@@ -34,6 +34,7 @@ import {
   PLEURA_SERIES_FLOOR,
   hazeField,
   pleuraEchoSplit,
+  pleuraLineGrain,
   pleuraRoughness,
   slidingScatter,
 } from '../../ultrasound/pleura';
@@ -389,7 +390,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
             const chi = pleuraCoherence(c, K0);
             const split = pleuraEchoSplit(chi, pleuraRoughness(pD, caudal, salt));
             const s = slidingScatter(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
-            ar += echo * (split.specular + split.diffuse * s[0]);
+            ar += echo * (split.specular * pleuraLineGrain(pD, caudal, salt) + split.diffuse * s[0]);
             ai += echo * split.diffuse * s[1];
             continue;
           }

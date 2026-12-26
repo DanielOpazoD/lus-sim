@@ -1,3 +1,4 @@
+import { PLEURA_TEXTURE } from '../ultrasound/pleuraTexture';
 import { describe, expect, it } from 'vitest';
 import {
   FIRST_WALL_INTERFACE,
@@ -65,6 +66,8 @@ import {
   slidingAmplitude,
   hazeField,
   pleuraEchoSplit,
+  LINE_GRAIN_BIAS,
+  pleuraLineGrain,
   pleuraRoughness,
   slidingField,
   slidingLattice,
@@ -733,11 +736,23 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     expect(pleuraEchoSplit(chi, 0)).toEqual({ specular: 1 / chi, diffuse: 0 });
     // baja con el pulmón: el punto que ha bajado c es el que estaba c más arriba
     expect(pleuraRoughness([-80, 60, 12], 5, 3.1)).toBe(pleuraRoughness([-80, 60, 17], 0, 3.1));
+    // decisión 90: los tramos de brillo de la línea, también anclados al pulmón. Solo apagan: la mayor parte de la línea conserva su brillo
+    expect(pleuraLineGrain([-80, 60, 12], 5, 3.1)).toBe(pleuraLineGrain([-80, 60, 17], 0, 3.1));
+    const grainDb = Array.from({ length: 4000 }, (_, i) => 20 * Math.log10(pleuraLineGrain([0.31 * i, 100, 0.017 * i], 0, 3.1)));
+    const swing = PLEURA_TEXTURE.params.lineGrainDb.value;
+    expect(Math.max(...grainDb)).toBe(0);
+    expect(Math.min(...grainDb)).toBeGreaterThanOrEqual(-(1 - LINE_GRAIN_BIAS) * swing - 1e-9);
+    expect(Math.min(...grainDb)).toBeLessThan(-0.3 * swing);
+    const full = grainDb.filter((x) => x === 0).length / grainDb.length;
+    expect(full).toBeGreaterThan(0.5);
+    expect(full).toBeLessThan(0.9);
     for (const line of [
       'float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);',
       'float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));',
+      'float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));',
+      'if (LF_MAX_ROUGH > 0.0 && touch > 0.0) {',
       'vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);',
-      'return vec2(eP * chiL / chi, 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL));',
+      'return vec2(eP * chiL / chi * min(grain, 1.0), 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL) + band);',
     ])
       expect(PLEURA_GLSL, line).toContain(line);
   });
