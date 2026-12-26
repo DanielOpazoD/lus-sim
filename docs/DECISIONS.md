@@ -6843,3 +6843,21 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 **Consecuencias.** La variación de la línea sana en la ventana medida sube de 0,056 a 0,086: sigue por debajo de los clips, a propósito, porque una línea que se rompe es un signo de enfermedad. Los valores nuevos son estimaciones elegidas con la imagen (`pleura-line-grain-estimated`). El grado de cada zona de los siete pacientes no cambia.
 
 **Verificación.** `bLines.test.ts` y `bLinesTwin.test.ts` (las líneas B siguen naciendo en la pleura y llegando al fondo), `pleura.test.ts` y el gemelo de la pleura (el grano entra en la GPU y en TypeScript con la misma fórmula) y el banco de lo esperado de los siete pacientes.
+
+## 91. La pared del tórax es la del hábito que describe la historia
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Segunda ola de mejoras de la imagen. Los siete pacientes tenían la misma pared, la de un varón de complexión media, y la pleura quedaba a la misma profundidad en todos. La historia del paciente 5 dice «hábito asténico (1,88 m, 66 kg)» y la imagen no lo reflejaba.
+
+**Decisión.** El paciente 5 tiene la pared delgada que `chestWall.ts` ya sabía hacer (decisión 17). No se inventa ningún dato: los pacientes cuya historia no describe el hábito conservan la pared media.
+
+**Lo que se probó y no queda.**
+
+- La pared femenina en las pacientes 6 y 7 (la mama por delante y espacios intercostales más estrechos). La parrilla cambia de sitio respecto a las lesiones y dos zonas dejaban de dar lo esperado: en la paciente 6, una esquina de D2 veía el derrame; en la 7, el centro de I2 caía en pulmón respetado. Hay que recolocar las lesiones con la parrilla femenina antes de activarla (`cases-female-wall-pending`).
+- Grumos en el moteado del músculo, y estrías más finas y tenues, para distinguir mejor el músculo de la grasa: el contraste del moteado de la pared apenas cambiaba (de 0,071 a 0,076) y la diferencia no se apreciaba con el nivel de imagen elegido. Las estrías finas bajaban además 2,3 dB la energía media del músculo.
+- Reverberación dentro de la sombra costal: la meta F-T08 pide que bajo la costilla no haya línea pleural ni líneas A, y la sombra ya tiene la penumbra de la apertura (decisión 20). No se toca.
+
+**Consecuencias.** En el paciente asténico la pleura queda más superficial y las líneas A, más juntas. Las capas de la pared siguen pareciéndose entre sí (`wall-speckle-contrast-low`).
+
+**Verificación.** `cases.test.ts` (la pared de cada caso corresponde al hábito de su historia) y el banco de lo esperado del paciente 5: los grados no cambian.

@@ -130,6 +130,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - «Medir» ya no puede confundir una fascia brillante con la pleura: la costilla de debajo no se lee como pulmón con aire (89).
 - Las líneas B ya no son barras idénticas: unas llegan al fondo con todo su brillo y otras se apagan antes (90).
 - La línea pleural tiene tramos más y menos brillantes que se desplazan con el pulmón, y en la fibrosis se ve gruesa, irregular y de borde borroso (90).
+- El paciente de hábito asténico tiene la pared del tórax delgada: la pleura queda más superficial (91).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
 - El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden
