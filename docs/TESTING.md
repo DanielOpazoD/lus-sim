@@ -21,8 +21,9 @@ la salida actual no protege nada.
   `tools/ci/e2e-shards.ts` dice qué pruebas corre cada uno: las reparte de la más larga a la más corta, cada una al fragmento que menos lleva,
   por lo que tarda en el CI (`tools/ci/e2e-seconds.json`). Una prueba nueva entra sola, contada como de 4 min hasta que se mida: no hay que
   tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 26`; para poner al día las duraciones, el
-  registro de una tanda del CI por la entrada: `gh run view <tanda> --log | npx tsx tools/ci/e2e-shards.ts --measure`. Una prueba vitest
-  exige que ningún fragmento pase de 18 min de pruebas con lo medido; el plazo del trabajo es de 30, para que quepa un reintento.
+  registro de una tanda del CI por la entrada, trabajo a trabajo (`gh` no baja de una vez el de tantos): `gh run view --job <trabajo> --log`, todos seguidos, a
+  `npx tsx tools/ci/e2e-shards.ts --measure`. Un corredor va hasta 2,3 veces más lento que otro: mejor la media de dos tandas. Una prueba vitest exige que ningún
+  fragmento pase de 18 min de pruebas con lo medido; el plazo del trabajo es de 45, para el corredor lento o un reintento.
   Antes, `--shard` repartía por cuenta y en orden: se pasó de cinco a nueve fragmentos (decisiones 20, 30, 33 y 37), con las ventanas del
   banco de fidelidad en trabajos aparte, y cada prueba nueva volvía a juntar tres de las largas. El agregador `check` exige que toda la matriz
   apruebe, además de `verificar`.

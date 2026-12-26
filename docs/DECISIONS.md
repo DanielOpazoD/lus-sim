@@ -6626,6 +6626,8 @@ asoma un octavo de la respiración nunca es mayoría. (c) Una respiración enter
 **Consecuencias.** En el primer PLAPS del paciente 6 el líquido sale en 50 de 50 medidas. Las ocho zonas del paciente 2 suman 28 líneas (26–30 en 18 rondas; antes, 31 y 28–36). La consolidación que en D3
 del paciente 3 entra y sale de la imagen ya no depende de cuándo se mida.
 Con la tarjeta gráfica no se nota; sin ella, medir cuesta casi un minuto. Los números de cuadros salen del simulador, no de clips reales.
+En el CI, la e2e pasa a 26 fragmentos de unos 14 min, con 45 de límite: el mismo fragmento tarda hasta 2,3 veces más según el corredor. Las pruebas de más medidas recorren ahí
+solo una parte (`GPU ? … : …`); con la tarjeta gráfica, todo.
 
 **Verificación.** `lungSolid.test.ts`, `bLineDetector.test.ts` y `pneumothorax.test.ts`: lo que se sostiene y lo que no, sobre cuadros sintéticos. `e2e/peorEspacio.spec.ts`, las 12 zonas de los siete
 pacientes. Con aire delante del pulmón, ninguno de 252 clips dijo que la pleura se deslizaba.

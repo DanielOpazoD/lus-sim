@@ -86,5 +86,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [80](DECISIONS.md#L6547) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
 | [81](DECISIONS.md#L6574) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83 y 84 |
 | [82](DECISIONS.md#L6607) | «Medir» lee una respiración entera | vigente |
-| [83](DECISIONS.md#L6633) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
-| [84](DECISIONS.md#L6657) | El punto pulmonar se busca en los dos lados | vigente |
+| [83](DECISIONS.md#L6635) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
+| [84](DECISIONS.md#L6659) | El punto pulmonar se busca en los dos lados | vigente |
