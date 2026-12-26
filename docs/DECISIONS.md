@@ -6397,7 +6397,8 @@ fragmentos se llenen por minutos.
 | Ventanas del banco  | 9,3, 9,5 y 13,4, cada una en su trabajo | en el reparto                 |
 | `verificar`         | 18 de 20                                | 14,4 · 14,1 · 19,0, de 30     |
 
-Las tres eran de dieciocho fragmentos. El de 24,6 cayó en un corredor lento, y por eso ahora son diecinueve.
+Las tres eran de dieciocho fragmentos. El de 24,6 cayó en un corredor lento, y por eso pasaron a diecinueve. Con las pruebas del neumotórax y del BLUE, un corredor lento llevó dos
+fragmentos a 29 min y un tercero al plazo: desde el 26-12-2026 son veintidós.
 
 | Prueba (min)                                      | Antes       | Ahora, según el corredor        |
 | ------------------------------------------------- | ----------- | ------------------------------- |
@@ -6526,6 +6527,8 @@ motivo al lado: la señal-ruido (2,3–2,8, antes 1,8–2,1), el rizado a 240 mm
 - **La línea acaba en la pleura parietal** si hay aire. Refleja como el pulmón sano y de ahí salen las líneas A; lo de debajo no puede dar líneas B, deslizar ni latir.
 - **El deslizamiento se mide en la imagen** (`src/measure/pleuralSliding.ts`): nueve cuadros en 3 s, y se compara lo que hay bajo cada tramo de pleura. Un tramo quieto
   junto a otro que se desliza es el punto pulmonar. No lee el modelo. Un tramo cuenta solo en los cuadros en que tiene aire detrás: la costilla que entra en el plano al respirar cambia lo que hay bajo la línea sin que el pulmón se mueva.
+  Su sombra puede ensuciar aun así el tramo de al lado, y por eso «se desliza», que es lo que descarta el neumotórax, pide 10 mm que cambien y que lo quieto no pase de un
+  cuarto de lo que se ve; si no, no se dice nada. Con la sonda muy girada sobre el aire, una de cada veinte lecturas decía que se deslizaba.
 - **Sin pulmón no hay puntaje.** Una zona con aire no lleva un 0, que diría «sano»: queda «–» y se dice por qué.
 - **En lo alto de la axila y de la espalda no se sabe.** Ahí el pulmón sano casi no se desliza: sentado, en el 1.º y 2.º espacio de la espalda sale quieto en todos los clips,
   igual que con aire. Una pleura quieta no es un hallazgo, y tampoco vale un 0: se dice que no se sabe y que hay que bajar un espacio.

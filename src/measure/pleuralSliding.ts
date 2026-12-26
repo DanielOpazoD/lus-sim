@@ -46,6 +46,16 @@ export const PLEURAL_SLIDING = defineParameters('measure.pleuralSliding', {
     sources: [],
     note: 'Alto de la banda: acaba antes de la primera línea A, que está quieta se deslice o no el pulmón',
   },
+  strayShare: {
+    value: 0.25,
+    unit: '1',
+    range: [0.15, 0.33],
+    evidence: 'estimado',
+    sources: [],
+    note:
+      'Parte de la pleura vista que puede salir quieta, por el azar del moteado, y aun así decir que se desliza. Entre dos costillas caben tres ' +
+      'tramos: con uno quieto ya no se dice [ESTIMACIÓN PROPIA]',
+  },
   stillCorrelation: {
     value: 0.7,
     unit: '1',
@@ -62,7 +72,9 @@ export const PLEURAL_SLIDING = defineParameters('measure.pleuralSliding', {
     range: [8, 20],
     evidence: 'estimado',
     sources: [],
-    note: 'Pleura quieta que hace falta para decir que no se desliza, y para que cuente un lado del punto pulmonar (dos tramos seguidos)',
+    note:
+      'Pleura que hace falta para decir que se desliza o que está quieta, y para que cuente un lado del punto pulmonar (dos tramos seguidos). ' +
+      'Con menos no se dice nada',
   },
 });
 
@@ -178,7 +190,9 @@ export function pleuralSliding(clip: readonly SlidingFrame[]): PleuralSliding {
   let run = 0;
   let longest = 0;
   blocks.forEach((b, i) => (longest = Math.max(longest, (run = still[i] ? run + b.mm : 0))));
-  const state =
-    slidingMm + stillMm < need ? null : slidingMm < need && stillMm >= need ? 'absent' : longest < need ? 'present' : 'lungPoint';
+  // cada respuesta pide su pleura. «Se desliza» es la que descarta el neumotórax, y pide además que casi toda se mueva: con aire, el borde de la
+  // sombra de una costilla entra y sale al respirar y cambia el tramo de al lado, pero no el resto
+  const mixed = stillMm > P.strayShare.value * (slidingMm + stillMm);
+  const state = slidingMm < need ? (stillMm < need ? null : 'absent') : longest >= need ? 'lungPoint' : mixed ? null : 'present';
   return { state, slidingMm, stillMm, blocks: blocks.map(({ line, likeness: k }) => ({ line, likeness: k })) };
 }

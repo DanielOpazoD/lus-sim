@@ -44,7 +44,8 @@ for (const [n, cause, profile, points] of [
   [3, 'Neumonía', 'Perfil A con PLAPS', [5]],
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
   [4, 'Neumonía', 'Una fibrosis también', [4]],
-  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', [4]],
+  // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
+  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', [4, 5]],
   // en el primer PLAPS el líquido asoma al final de la espiración: si el clip no lo pilla, está un espacio más abajo
   [6, 'Neumonía', 'Perfil A con PLAPS', [5, 6]],
 ] as const)
@@ -56,7 +57,8 @@ for (const [n, cause, profile, points] of [
     const asked = await follow(page);
     await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
     await expect(panel(page).locator('.blue-now')).toContainText(profile);
-    expect(points, asked.join(' → ')).toContain(asked.filter((a) => a.startsWith('Medir')).length);
+    // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
+    expect(points, asked.join(' → ')).toContain(new Set(asked.filter((a) => a.startsWith('Medir'))).size);
     // lo medido cuenta también para las 12 zonas
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();

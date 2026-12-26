@@ -425,7 +425,8 @@ conservan su identificador (decisiones 10 y 11).
   tensión, y el mediastino no se mueve. El borde del aire es un plano inclinado, así que el punto pulmonar es una línea lisa; en un paciente es
   irregular y puede haber dos. Los mililitros sirven para comparar, no son los que daría una TC.
 - **El deslizamiento no se ha medido en clips reales** (`sliding-measure-uncalibrated`, decisión 79): el corte entre «se desliza» y «quieta» sale
-  del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. En un
+  del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. Si entre dos costillas se ve tan poca pleura que no se sabe si se desliza, «Medir zona» puntúa igual y no dice que se deslice; el
+  BLUE pide medir otra vez. En un
   paciente también dejan la pleura quieta una apnea, una adherencia o una intubación selectiva; el simulador no trae esos casos.
 - **El BLUE lleva supuestos propios** (`blue-assumptions`, decisión 81): las venas de las piernas se dan por libres, así que el árbol nunca acaba
   en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C, así que

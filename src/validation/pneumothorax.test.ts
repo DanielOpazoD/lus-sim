@@ -99,6 +99,18 @@ describe('El deslizamiento, medido en la imagen', () => {
     const blind = clip((k) => k).map((f) => ({ ...f, pleuraMm: f.pleuraMm.map(() => 0) }));
     expect(pleuralSliding(blind).state).toBeNull();
   });
+  it('entre dos costillas, un tramo quieto basta para no decir que se desliza: con aire, lo que cambia es la sombra de la costilla', () => {
+    // tramos de 13 líneas (6 mm): entran `n` desde la 51, y el quieto es el que acaba en la 64
+    const window = (n: number, seed: (k: number, l: number) => number) =>
+      pleuralSliding(clip(seed).map((f) => ({ ...f, pleuraMm: f.pleuraMm.map((mm, l) => (l >= 51 && l < 51 + 13 * n ? mm : 0)) })));
+    const oneStill = (k: number, l: number): number => (l < 64 ? 3 : k);
+    for (const n of [2, 3]) {
+      const { state, slidingMm, stillMm } = window(n, oneStill);
+      expect([slidingMm > 0, stillMm > 0], `${n} tramos`).toEqual([true, true]);
+      expect(state, `${n} tramos`).toBeNull();
+      expect(window(n, (k) => k).state, `${n} tramos`).toBe('present');
+    }
+  });
   it('se desliza aunque el pulmón se pare en parte del clip: la pausa del final de la espiración no es un neumotórax', () => {
     expect(pleuralSliding(clip((k) => Math.max(0, k - 4))).state).toBe('present');
   });
