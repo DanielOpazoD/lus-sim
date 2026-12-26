@@ -9,7 +9,7 @@ import {
   type HilumVessel,
 } from '../anatomy/organs/vessels';
 import { Interface } from '../anatomy/interfaces';
-import { Tissue } from '../anatomy/tissues';
+import { Tissue, TISSUES } from '../anatomy/tissues';
 import { tubeQuery } from '../anatomy/primitives';
 import type { Vec3 } from '../core/vec3';
 import { defaultPatient } from '../physiology/patientState';
@@ -81,6 +81,12 @@ describe('Los vasos del hígado y el colon (decisión 68)', () => {
     }
   });
 
+  it('la pared de la porta es ecogénica y la de la suprahepática no (decisión 92): 12–14 dB sobre el hígado, y bajo él', () => {
+    const dB = (t: Tissue): number => 20 * Math.log10(TISSUES[t].backscatter / TISSUES[Tissue.Liver].backscatter);
+    expect(dB(Tissue.VesselWallPortal)).toBeGreaterThanOrEqual(12);
+    expect(dB(Tissue.VesselWallPortal)).toBeLessThanOrEqual(14);
+    expect(dB(Tissue.VesselWallThin)).toBeLessThan(0);
+  });
   it('los calibres son los de la fuente: la derecha, 8,7 mm junto a la cava y 4,4 en la periferia; el tronco de la porta, 11,2', () => {
     const s = HABITS[0].scene;
     const right = byId(s, 'hepaticVeinRight').tube.nodes;

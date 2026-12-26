@@ -6861,3 +6861,15 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 **Consecuencias.** En el paciente asténico la pleura queda más superficial y las líneas A, más juntas. Las capas de la pared siguen pareciéndose entre sí (`wall-speckle-contrast-low`).
 
 **Verificación.** `cases.test.ts` (la pared de cada caso corresponde al hábito de su historia) y el banco de lo esperado del paciente 5: los grados no cambian.
+
+## 92. La pared de las ramas portales se ve ecogénica
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Tercera ola de mejoras de la imagen: las bases y el abdomen alto. Las bases ya tenían la imagen en espejo y el signo de la cortina (decisión 37), los vasos del hígado con sus ramas (decisiones 68 y 86), el diafragma ecogénico (decisión 73) y la sinusoide del derrame. Lo que no se apreciaba era la diferencia entre una rama de la porta y una vena suprahepática: las dos se veían como un hueco negro en el hígado.
+
+**Decisión.** La retrodispersión de la pared portal pasa de 2,6 a 4,5 veces la del hígado (13 dB) [ESTIMADO]. La pared mide de 0,8 a 1,2 mm y el haz la promedia con el hígado vecino: con 2,6 el anillo quedaba casi en el gris del parénquima.
+
+**Consecuencias.** Las ramas de la porta se ven con un anillo brillante y las suprahepáticas, sin él, como en las imágenes publicadas. Cambia también la pared de los vasos del hilio, que usan el mismo tejido. El nivel general de la imagen no cambia.
+
+**Verificación.** `abdominalTubes.test.ts` (la pared portal, 12–14 dB sobre el hígado; la de la suprahepática, bajo él), la e2e completa y el banco de lo esperado de los pacientes con base visible.
