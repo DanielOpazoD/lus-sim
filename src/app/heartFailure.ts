@@ -242,12 +242,14 @@ const COVERED_SHARE = LUNG_SOLID.params.coveredShare.value;
  * ventana estrecha son un hallazgo, pero ninguna en menos de `LEGIBLE_MM` de pleura no es una pleura sin líneas B. Tampoco si el líquido
  * tapa más de `COVERED_SHARE`: del pulmón de detrás asoma muy poco.
  */
-export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): SiteObservation {
+export function observe({ clip, solid, sliding = null }: Pick<BLineClip, 'clip' | 'solid'> & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
   const zero = !solid.consolidation && clip.count < 3 && !clip.confluent;
   // con líquido o tejido llenando la ventana, esa pleura ha de tener aire: un tejido cuya línea no convence no es pulmón sano
   const filled = solid.effusion || solid.tissueMm >= LEGIBLE_MM;
   const covered = solid.effusion && solid.fluidMm > COVERED_SHARE * (solid.fluidMm + clip.visibleMm);
   const blind = zero && (clip.visibleMm < LEGIBLE_MM || (filled && solid.airMm < LEGIBLE_MM) || covered);
+  // el deslizamiento se mira en la pleura del pulmón aireado: con líquido o tejido delante, lo que se mueve o no es otra cosa
+  const slides = solid.effusion || solid.consolidation || solid.tissueOnly || solid.unreadable ? null : (sliding?.state ?? null);
   const unread: SiteObservation['unread'] =
     clip.saturated || solid.unreadable === 'bright'
       ? 'bright'
@@ -267,7 +269,9 @@ export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): Sit
                     : solid.shallow
                       ? 'depth'
                       : 'noPleura'
-                  : undefined;
+                  : zero && slides !== null && slides !== 'present'
+                    ? 'air'
+                    : undefined;
   return {
     count: unread ? Number.NaN : clip.count,
     confluent: clip.confluent && !unread,
@@ -275,6 +279,7 @@ export function observe({ clip, solid }: Pick<BLineClip, 'clip' | 'solid'>): Sit
     consolidation: solid.consolidation,
     irregularPleura: solid.irregularPleura,
     effusion: solid.effusion,
+    ...(slides ? { sliding: slides } : {}),
     ...(unread ? { unread } : {}),
   };
 }
@@ -305,6 +310,7 @@ export function measureProtocol(
         pose: sitePose(sim, s, protocol.orientation),
         frames: opts.frames ?? 3,
         intervalS: opts.intervalS ?? 0.4,
+        sliding: true,
       });
       const o = observe(c);
       obs.set(siteKey(s), o);
@@ -348,7 +354,7 @@ export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Sit
 export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement | null {
   const s = nearestSite(sim, protocol);
   if (!s) return null;
-  const c = bLineClip(sim, { frames: 3, intervalS: 0.4 });
+  const c = bLineClip(sim, { frames: 3, intervalS: 0.4, sliding: true });
   return {
     site: s,
     observation: observe(c),

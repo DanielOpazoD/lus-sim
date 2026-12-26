@@ -1,4 +1,5 @@
 import { BRONCHOGRAM_GLSL } from '../anatomy/organs/bronchogram';
+import { PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
 
 /**
  * El campo del medio de la imagen, en dos programas (GLSL; decisión 74). Hasta entonces iba entero dentro de la pasada B, que con las lesiones
@@ -36,7 +37,7 @@ float mediumCode(Cls c, float se, bool withCurtain) {
  * pulmón sin aire con los bronquios que lo cruzan (organs/bronchogram.ts) y el eco de interfaz que trae B0 (decisión 57: coherente,
  * fase 0 común a la cara, antes de la transmisión).
  */
-export const MEDIUM_JOIN_GLSL = /* glsl */ `${BRONCHOGRAM_GLSL}
+export const MEDIUM_JOIN_GLSL = /* glsl */ `${BRONCHOGRAM_GLSL}${PLEURAL_FIBRIN_GLSL}
 vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, float echo, vec3 m, vec3 dir, float se, int tissue) {
   float sideMag = 0.5 * length(f0) + 0.25 * (length(f1) + length(f2));
   vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
@@ -44,6 +45,8 @@ vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, float echo, vec3 m, vec3 dir, float s
   if (clump > 0.0) field *= anchoredClump(m, se, clump, float(tissue) * TISSUE_SALT_STEP);
   // el pulmón sin aire y los bronquios con aire que lo cruzan (organs/bronchogram.ts), anclados al pulmón
   if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);
+  // el líquido pleural con lo que lleva dentro (organs/pleuralFibrin.ts)
+  if (tissue == T_PLEURAL_FLUID) field = pleuralFluidField(field, m, dir, se);
   return field + vec2(echo, 0.0);
 }
 `;

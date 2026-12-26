@@ -1,5 +1,6 @@
 import { lungLesionRuntime } from '../anatomy/organs/lungLesionRuntime';
 import { clipBLines, detectBLines, type BLineFrame, type PolarFrame } from '../measure/bLines';
+import { PLEURAL_SLIDING, pleuralSliding, type PleuralSliding, type SlidingFrame } from '../measure/pleuralSliding';
 import { clipSolid, detectSolid, type SolidFrame } from '../measure/lungSolid';
 import { hasLesions } from '../physiology/lungLesions';
 import type { ProbePose } from '../probe/probe';
@@ -17,6 +18,8 @@ export interface BLineClip {
   clip: BLineFrame;
   /** Lo que no es aire bajo la pared: consolidación, derrame, pleura irregular. */
   solid: SolidFrame;
+  /** Si la pleura se desliza (decisión 79); null si el clip no se pidió con respiración (`sliding: false`). */
+  sliding: PleuralSliding | null;
   counts: number[];
   /** Posiciones (línea) de las líneas B de cada cuadro. */
   positions: number[][];
@@ -27,11 +30,19 @@ export interface BLineClip {
   pleura: { both: number; within: number; extra: number };
 }
 
+export interface ClipOptions {
+  pose?: ProbePose;
+  frames?: number;
+  intervalS?: number;
+  /** Seguir mirando una respiración para ver si la pleura se desliza (3 s más de reloj). */
+  sliding?: boolean;
+}
+
 /**
  * Un clip de `frames` cuadros cada `intervalS` s en `pose` (o la actual), medido en la mirada 0. Sin imagen (el contexto de WebGL
  * perdido) o con las lesiones del paciente aún por llegar no mide: un cuadro vacío se leería como un pulmón sin nada.
  */
-export function bLineClip(sim: Simulator, opts: { pose?: ProbePose; frames?: number; intervalS?: number }): BLineClip {
+export function bLineClip(sim: Simulator, opts: ClipOptions): BLineClip {
   if (hasLesions(sim.patient.lesions) && !lungLesionRuntime())
     throw new Error('El pulmón de este paciente todavía se está cargando. Vuelve a medir en un momento.');
   // se mide la mirada 0, esté como esté el interruptor de la composición: es un ajuste de cómo se ve, y vuelve a donde estaba
@@ -44,25 +55,28 @@ export function bLineClip(sim: Simulator, opts: { pose?: ProbePose; frames?: num
   }
 }
 
-function readClip(sim: Simulator, opts: { pose?: ProbePose; frames?: number; intervalS?: number }): BLineClip {
+function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   if (opts.pose) sim.setPose(opts.pose);
   sim.advance(0.5);
   const n = opts.frames ?? 6;
   const dt = opts.intervalS ?? 0.5;
   const frames: BLineFrame[] = [];
   const solids: SolidFrame[] = [];
-  for (let k = 0; k < n; k++) {
+  const grab = (dt: number): PolarFrame => {
     sim.advance(dt);
     sim.render();
     const env = sim.renderer.readEnvelope();
     if (sim.renderer.gl.isContextLost()) throw new Error('La tarjeta gráfica soltó la imagen: no hay nada que medir.');
     const tr = sim.transducer;
-    const frame = polarFrame(env, sim.bmode, {
+    return polarFrame(env, sim.bmode, {
       fMHz: sim.profile.bEffectiveMHz,
       apexMm: tr.curvatureRadius,
       lineStepRad: (2 * tr.halfSector) / (tr.lines - 1),
       tiltRad: sim.pose.tilt,
     });
+  };
+  for (let k = 0; k < n; k++) {
+    const frame = grab(dt);
     const solid = detectSolid(frame);
     solids.push(solid);
     frames.push(detectBLines(frame, solid.surfaceMm));
@@ -79,9 +93,20 @@ function readClip(sim: Simulator, opts: { pose?: ProbePose; frames?: number; int
       if (Math.abs(D - m) <= 1.5) within++;
     } else if (D > 0) extra++;
   });
+  // el deslizamiento necesita una respiración, no el peor cuadro: se sigue mirando después, y lo de antes no cambia
+  let sliding: PleuralSliding | null = null;
+  if (opts.sliding) {
+    const S = PLEURAL_SLIDING.params;
+    const breath = Array.from({ length: S.frames.value }, (): SlidingFrame => {
+      const frame = grab(S.intervalS.value);
+      return { frame, pleuraMm: detectBLines(frame).pleuraMm };
+    });
+    sliding = pleuralSliding(breath);
+  }
   return {
     clip: clipBLines(frames),
     solid: clipSolid(solids),
+    sliding,
     counts: frames.map((f) => f.count),
     positions: frames.map((f) => f.positions),
     pleura: { both, within, extra },

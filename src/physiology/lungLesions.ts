@@ -43,6 +43,10 @@ export interface Consolidation {
 export interface PleuralEffusion {
   rightMl: number;
   leftMl: number;
+  /** Tabiques de fibrina (0–1): 0, ninguno, como en un trasudado; 1, todo el líquido partido en celdas. */
+  septation?: number;
+  /** Células y detrito en suspensión (0–1): el líquido turbio. */
+  debris?: number;
 }
 
 /**
@@ -105,6 +109,8 @@ export function validateLesions(l: LungLesions): void {
   if (l.effusion) {
     inRange(l.effusion.rightMl, 0, 3000, 'effusion.rightMl');
     inRange(l.effusion.leftMl, 0, 3000, 'effusion.leftMl');
+    inRange(l.effusion.septation ?? 0, 0, 1, 'effusion.septation');
+    inRange(l.effusion.debris ?? 0, 0, 1, 'effusion.debris');
   }
   if (l.pneumothorax) {
     inRange(l.pneumothorax.rightMl, 0, 3000, 'pneumothorax.rightMl');

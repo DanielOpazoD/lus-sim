@@ -110,8 +110,8 @@ export const BRONCHI_TEXELS = 12288;
 
 /** El bloque en la textura de escena, detrás de la tabla de la aireación: cabecera, celdas, segmentos y tabla fina. */
 export const LUNG_FILL_BASE = SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS;
-/** Dos texeles por lo que llena la pleura: el líquido (derecha, izquierda) y el aire (derecha, izquierda). */
-export const LUNG_FILL_HEADER = 4;
+/** Dos texeles (derecha, izquierda) por el nivel del líquido, dos por el del aire y dos por lo que lleva el líquido (`pleuralFibrin.ts`). */
+export const LUNG_FILL_HEADER = 6;
 export const BRONCHI_CELLS_BASE = LUNG_FILL_HEADER;
 export const BRONCHI_BASE = BRONCHI_CELLS_BASE + BRONCHI_GRID.NU * BRONCHI_GRID.NZ;
 export const LUNG_FILL_TABLE = BRONCHI_BASE + BRONCHI_TEXELS;

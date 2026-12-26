@@ -2,6 +2,7 @@ import { defineParameters } from '../../core/evidence';
 import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
 import { composeAeration, lobeWeight, LUNG_LESIONS } from '../../physiology/lesionAeration';
 import { hasLesions, type Consolidation, type FibrosisRegion, type LungLesions } from '../../physiology/lungLesions';
+import { FIBRIN_HEADER } from './pleuralFibrin';
 import { bodyUp } from '../../physiology/posture';
 import { BRONCHI_PER_CELL, BRONCHUS_REACH_MM } from './bronchogram';
 import {
@@ -600,6 +601,8 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
   // el líquido primero: el pulmón de debajo depende de su espesor
   const e = lesions.effusion;
   if (e) {
+    // lo que lleva dentro es del derrame, no de un lado: un exudado lo es en todo su volumen
+    for (const k of [0, 1]) T.set([e.septation ?? 0, e.debris ?? 0, 0, 0], (FIBRIN_HEADER + k) * 4);
     for (const [k, side, ml] of [
       [0, -1, e.rightMl],
       [1, 1, e.leftMl],

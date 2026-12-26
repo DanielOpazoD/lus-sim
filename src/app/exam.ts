@@ -52,7 +52,14 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
     consolidation: !!a.consolidation || !!b.consolidation,
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
+    ...worseSliding(a.sliding, b.sliding),
   };
+}
+
+/** Un punto pulmonar visto una vez es un hallazgo; y una pleura quieta pesa más que otra vez en que se movió. */
+function worseSliding(a: SiteObservation['sliding'], b: SiteObservation['sliding']): Pick<SiteObservation, 'sliding'> {
+  const sliding = (['lungPoint', 'absent', 'present'] as const).find((s) => s === a || s === b);
+  return sliding ? { sliding } : {};
 }
 
 /** Lo medido en un espacio, en palabras: el hallazgo y lo que lo sostiene. */
@@ -68,7 +75,8 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   const finding = main
     ? main[0].toUpperCase() + main.slice(1)
     : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B juntas', 'Consolidación'][score];
-  const none = n === 0 ? 'ninguna línea B' : lines;
+  const slides = o.sliding === 'present' ? ['la pleura se desliza'] : [];
+  const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
   const detail = [none, `${lines}, ${share}`, `${lines}, ${share}`, 'pulmón sin aire bajo la pleura'][score];
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }
@@ -93,6 +101,16 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
       return { finding: 'Sonda muy inclinada', detail: 'De lado, el pulmón imita un tejido: enderézala y mide de nuevo.' };
     case 'depth':
       return { finding: 'Falta profundidad', detail: 'No cabe lo que hay bajo la pleura: sube la profundidad y mide de nuevo.' };
+    case 'air':
+      return o.sliding === 'lungPoint'
+        ? {
+            finding: 'Punto pulmonar',
+            detail: 'A un lado de la imagen la pleura se desliza y al otro no: ahí se separa el pulmón de la pared.',
+          }
+        : {
+            finding: 'La pleura no se desliza',
+            detail: 'Líneas A quietas y ninguna línea B. Sigue hacia la axila hasta ver dónde vuelve a deslizarse.',
+          };
     case 'effusion':
       return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':
@@ -211,13 +229,14 @@ export class Exam {
     const unread = !observation.consolidation && !siteReadable(observation);
     const counts = this.protocol.value !== 'score';
     // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
-    if (unread && !(counts && observation.effusion)) {
+    // y una pleura quieta es un hallazgo en todos: la zona queda medida, sin grado
+    if (unread && observation.unread !== 'air' && !(counts && observation.effusion)) {
       this.publish(zone.id);
       return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
     this.student.set(key, worse(this.student.get(key), observation));
-    const twelve = unread ? null : nearestSite(this.sim(), LUS12);
+    const twelve = unread && observation.unread !== 'air' ? null : nearestSite(this.sim(), LUS12);
     if (twelve) this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
