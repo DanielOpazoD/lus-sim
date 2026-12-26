@@ -27,7 +27,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:6709',
-    trace: 'retain-on-failure',
+    // grabar la traza de cada prueba alarga la e2e del CI un 19 % (decisión 88): allí, solo la del reintento de la que falla
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     // el Chromium entero: el recortado que Playwright usa sin ventana (`headless-shell`) no trae Metal
     channel: GPU ? 'chromium' : undefined,
     launchOptions: { args: GL_ARGS },
