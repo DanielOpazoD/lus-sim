@@ -6,16 +6,16 @@ import type { Box } from './zones';
 /** Lo que se ve del cuerpo: la piel entera, la piel abierta alrededor de la sonda o la piel de vidrio con el esqueleto y las vísceras. */
 export type LayerMode = 'piel' | 'ventana' | 'capas';
 const LAYERS: [LayerMode, string, string][] = [
-  ['piel', 'Piel', 'El cuerpo por fuera'],
+  ['piel', 'Piel', 'Superficie corporal'],
   ['ventana', 'Ventana', 'Costillas y pulmón bajo la sonda'],
   ['capas', 'Transparente', 'Esqueleto y órganos'],
 ];
 /** Las vistas, por el acimut de la cámara (rad). Derecho e izquierdo son los del paciente. */
 const VIEWS = [
-  { id: 'front', label: 'Frente', short: 'Frente', azimuth: Math.PI / 2 },
+  { id: 'front', label: 'Anterior', short: 'Ant.', azimuth: Math.PI / 2 },
   { id: 'right', label: 'Derecho', short: 'Der.', azimuth: Math.PI },
   { id: 'left', label: 'Izquierdo', short: 'Izq.', azimuth: 0 },
-  { id: 'back', label: 'Espalda', short: 'Espalda', azimuth: -Math.PI / 2 },
+  { id: 'back', label: 'Posterior', short: 'Post.', azimuth: -Math.PI / 2 },
 ] as const;
 const LICENSE: [string, string] = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'];
 /** El crédito que piden las licencias de las mallas: texto, y enlaces como [rótulo, dirección]. */
@@ -216,10 +216,10 @@ export class ThoraxControls {
       const b = button(pad, `tx-icon tx-${name}`, label, icon(name), () => actions.nudge(around, cranial));
       this.moving.push(b);
     };
-    step('up', 'Hacia la cabeza', 0, 5);
+    step('up', 'En sentido craneal', 0, 5);
     step('left', 'A la izquierda de la pantalla', 5, 0);
     step('right', 'A la derecha de la pantalla', -5, 0);
-    step('down', 'Hacia los pies', 0, -5);
+    step('down', 'En sentido caudal', 0, -5);
     const levels = el(fine, 'div', 'tx-levels');
     const slider = (key: Slider['key'], name: string, min: number, max: number) => {
       const label = el(levels, 'label', '');
@@ -274,8 +274,10 @@ export class ThoraxControls {
   show({ position, frozen, pose }: ControlState): void {
     this.position = position;
     const sitting = position === 'sitting';
-    this.posture.innerHTML = `${icon(sitting ? 'sitting' : 'supine')}<span>${sitting ? 'Sentado' : 'Acostado'}</span>`;
-    const label = sitting ? 'Paciente sentado: pulsa para acostarlo' : 'Paciente acostado: pulsa para sentarlo y llegar a la espalda';
+    this.posture.innerHTML = `${icon(sitting ? 'sitting' : 'supine')}<span>${sitting ? 'Sentado' : 'Supino'}</span>`;
+    const label = sitting
+      ? 'Paciente sentado: pulsa para pasar a decúbito supino'
+      : 'Paciente en decúbito supino: pulsa para sentarlo y acceder a la región posterior';
     this.posture.setAttribute('aria-label', label);
     this.posture.title = label;
     this.posture.dataset.position = position;

@@ -71,6 +71,44 @@ export const LIVER_VESSELS = defineParameters('anatomy.liverVessels', {
   },
 });
 
+/** Las ramas de segundo orden, las que se ven en la periferia del lóbulo derecho por una ventana intercostal (decisión 86). */
+export const LIVER_BRANCHES = defineParameters('anatomy.liverBranches', {
+  veinRadiusMm: {
+    value: 1.9,
+    unit: 'mm',
+    range: [1.4, 2.4],
+    evidence: 'estimado',
+    sources: ['rossle-suprahepaticas-2016'],
+    note:
+      'Una afluente donde llega a su suprahepática: menos que la suprahepática en la periferia (2,2 mm, Rössle) por la ley del cubo de Murray ' +
+      '[ESTIMACIÓN PROPIA]',
+  },
+  portalRadiusMm: {
+    value: 1.8,
+    unit: 'mm',
+    range: [1.3, 2.4],
+    evidence: 'estimado',
+    sources: ['bilic-porta-2014'],
+    note: 'Una rama segmentaria de la porta en su origen: la de su rama (3,6 mm) entre dos divisiones más, ÷ 2^(2/3) y algo más fina [ESTIMACIÓN PROPIA]',
+  },
+  taper: {
+    value: 0.62,
+    unit: 'fracción',
+    range: [0.5, 0.8],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Calibre de la punta respecto al del origen: donde acaba, el modelo ya no resuelve la rama [ESTIMACIÓN PROPIA]',
+  },
+  portalWallMm: {
+    value: 0.8,
+    unit: 'mm',
+    range: [0.5, 1.2],
+    evidence: 'estimado',
+    sources: [],
+    note: 'La vaina de Glisson de una rama segmentaria, más fina que la del tronco: aún se ve ecogénica [ESTIMACIÓN PROPIA]',
+  },
+});
+
 /** El colon de los dos ángulos: solo el tramo que asoma bajo el hígado y el bazo. */
 export const COLON = defineParameters('anatomy.colon', {
   radiusMm: {
@@ -94,7 +132,8 @@ export const COLON = defineParameters('anatomy.colon', {
 });
 
 export type LiverVesselId =
-  'hepaticVeinRight' | 'hepaticVeinMiddle' | 'hepaticVeinLeft' | 'portalPosterior' | 'portalAnterior' | 'portalLeft';
+  'hepaticVeinRight' | 'hepaticVeinMiddle' | 'hepaticVeinLeft' | 'portalPosterior' | 'portalAnterior' | 'portalLeft' | LiverBranchId;
+export type LiverBranchId = 'veinVII' | 'veinVI' | 'veinVIII' | 'veinV' | 'portalVII' | 'portalVI' | 'portalVIII' | 'portalV';
 export type GutTubeId = 'colonRight' | 'colonLeft';
 type Node = readonly [x: number, y: number, z: number];
 
@@ -122,12 +161,30 @@ const PORTAL_POSTERIOR: readonly Node[] = [PORTAL_RIGHT, [-66, -10, -45], [-86, 
 const PORTAL_ANTERIOR: readonly Node[] = [PORTAL_RIGHT, [-60, 17, -38], [-74, 30, -47], [-84, 37, -64]];
 const PORTAL_LEFT: readonly Node[] = [PORTAL_TRUNK[2], [-10, 20, -34], [4, 34, -30], [12, 44, -37]];
 
+/**
+ * Las afluentes de las suprahepáticas y las ramas segmentarias de la porta del lóbulo derecho [SUPUESTO, con la segmentación de Couinaud]:
+ * cada una nace en un nodo de su tronco y va a la periferia de su segmento.
+ */
+const VEIN_BRANCHES: ReadonlyArray<readonly [LiverBranchId, readonly Node[]]> = [
+  ['veinVII', [RIGHT_VEIN[2], [-82, -24, -22], [-95, -31, -34]]],
+  ['veinVI', [RIGHT_VEIN[4], [-105, -17, -64], [-106, -26, -76]]],
+  ['veinVIII', [MIDDLE_VEIN[2], [-58, 25, -17], [-76, 25, -24]]],
+  ['veinV', [RIGHT_VEIN[3], [-97, 10, -45], [-104, 21, -60]]],
+];
+const PORTAL_BRANCHES: ReadonlyArray<readonly [LiverBranchId, readonly Node[]]> = [
+  ['portalVII', [PORTAL_POSTERIOR[1], [-82, -25, -42], [-96, -30, -48]]],
+  ['portalVI', [PORTAL_POSTERIOR[2], [-98, -10, -68], [-104, -6, -80]]],
+  ['portalVIII', [PORTAL_ANTERIOR[1], [-76, 12, -30], [-92, 9, -29]]],
+  ['portalV', [PORTAL_ANTERIOR[2], [-88, 23, -53], [-97, 17, -67]]],
+];
+
 const lerpRadii = (nodes: readonly Node[], s: LiverShape, r0: number, r1: number): Array<{ p: Vec3; r: number }> =>
   nodes.map((n, i) => ({ p: at(n, s), r: r0 + ((r1 - r0) * i) / (nodes.length - 1) }));
 
 /** Las suprahepáticas (pared fina) y la porta y sus ramas (pared ecogénica), dentro del hígado de la escena. */
 export function buildLiverVessels(s: LiverShape): Array<HilumVessel & { id: LiverVesselId }> {
   const P = LIVER_VESSELS.params;
+  const N = LIVER_BRANCHES.params;
   const rc = P.hepaticVeinCentralRadiusMm.value;
   const rp = P.hepaticVeinPeripheralRadiusMm.value;
   const vein = (id: LiverVesselId, nodes: Array<{ p: Vec3; r: number }>): HilumVessel & { id: LiverVesselId } => ({
@@ -155,6 +212,11 @@ export function buildLiverVessels(s: LiverShape): Array<HilumVessel & { id: Live
     portal('portalPosterior', [...trunk, ...lerpRadii(PORTAL_POSTERIOR, s, rb + 0.5, tip)]),
     portal('portalAnterior', lerpRadii(PORTAL_ANTERIOR, s, rb, tip)),
     portal('portalLeft', lerpRadii(PORTAL_LEFT, s, rb, tip)),
+    ...VEIN_BRANCHES.map(([id, n]) => vein(id, lerpRadii(n, s, N.veinRadiusMm.value, N.taper.value * N.veinRadiusMm.value))),
+    ...PORTAL_BRANCHES.map(([id, n]) => ({
+      ...portal(id, lerpRadii(n, s, N.portalRadiusMm.value, N.taper.value * N.portalRadiusMm.value)),
+      wallMm: N.portalWallMm.value,
+    })),
   ];
 }
 

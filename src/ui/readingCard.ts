@@ -20,7 +20,7 @@ export interface CardAction {
 }
 
 /** La GPU se perdió y se está recuperando: medir ahora daría un pulmón sin líneas B. */
-export const NO_IMAGE = 'No hay imagen que medir: espera a que vuelva la tarjeta gráfica.';
+export const NO_IMAGE = 'No hay imagen que medir: espera a que se recupere la tarjeta gráfica.';
 
 /** La tarjeta de cristal sobre la imagen: lo que dice el examen. Una cada vez, y no recibe los gestos de la sonda. */
 export class ReadingCard {
@@ -66,7 +66,7 @@ export class ReadingCard {
   show(r: ExamReading, here: ZoneResult['value'], scored: boolean, action?: CardAction): void {
     const code = r.zone ? `${zoneCode(r.zone.label)} · ` : '';
     // en los protocolos que cuentan líneas, un espacio con derrame o consolidación deja la zona sin valor: «NE» es la clave, no un texto
-    const kept = r.value === 'NE' ? 'no evaluable, por otro de sus espacios' : `en ${r.value}, su peor espacio`;
+    const kept = r.value === 'NE' ? 'no evaluable, por otro de sus espacios' : `en ${r.value}, su espacio más afectado`;
     const worse = r.status === 'measured' && r.value !== here ? `. La zona sigue ${kept}.` : '';
     let chip: HTMLElement | undefined;
     if (r.zone) {

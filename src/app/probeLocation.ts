@@ -297,7 +297,7 @@ export function spaceLabel(l: ProbeLocation): string {
 export function offsetText(o: ZoneOffset): string {
   const cm = (mm: number) => `${(Math.abs(mm) / 10).toFixed(1).replace('.', ',')} cm`;
   const parts: string[] = [];
-  if (Math.abs(o.cranialMm) >= 1) parts.push(`${cm(o.cranialMm)} hacia ${o.cranialMm > 0 ? 'la cabeza' : 'los pies'}`);
-  if (Math.abs(o.dorsalMm) >= 1) parts.push(`${cm(o.dorsalMm)} hacia ${o.dorsalMm > 0 ? 'la espalda' : 'delante'}`);
+  if (Math.abs(o.cranialMm) >= 1) parts.push(`${cm(o.cranialMm)} en sentido ${o.cranialMm > 0 ? 'craneal' : 'caudal'}`);
+  if (Math.abs(o.dorsalMm) >= 1) parts.push(`${cm(o.dorsalMm)} en sentido ${o.dorsalMm > 0 ? 'posterior' : 'anterior'}`);
   return parts.join(' y ') || 'menos de 1 mm';
 }

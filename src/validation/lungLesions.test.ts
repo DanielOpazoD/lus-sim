@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRONCHI_PER_CELL, BRONCHOGRAM, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
+import { BRONCHI_PER_CELL, BRONCHOGRAM, branchAxis, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
 import {
   BRONCHI_BASE,
   BRONCHI_CELLS_BASE,
@@ -454,7 +454,7 @@ describe('la consolidación', () => {
     }
   });
 
-  it('en la imagen salen ramas largas, no trozos: 1–6 por ventana de 3 cm, y las longitudinales, > 4 veces más largas que anchas', () => {
+  it('en la imagen salen ramas largas, no trozos: 1–6 por ventana de 3 cm, y las longitudinales, > 3,5 veces más largas que anchas', () => {
     // el eco en una rejilla de 0,5 mm con la PSF de la sonda (σ 1 mm de través y 0,4 a lo largo), y sus manchas
     const NX = 60;
     const NY = 80;
@@ -526,13 +526,16 @@ describe('la consolidación', () => {
     expect(median(count)).toBeGreaterThanOrEqual(1);
     expect(median(count)).toBeLessThanOrEqual(6);
     expect(aspect.length).toBeGreaterThan(10);
-    expect(median(aspect)).toBeGreaterThan(4);
+    // decisión 86: la rama ondula y su brillo se corta, así que el trazo es algo más corto que con ramas rectas (4,2)
+    expect(median(aspect)).toBeGreaterThan(3.5);
   });
 
   it('la cara de una rama brilla de frente al haz; la que corre con él queda en su pared, más tenue', () => {
     const b = branchesOf(f).find((x) => x[7] < 0 && Math.hypot(x[4] - x[0], x[5] - x[1], x[6] - x[2]) > 12)!;
     const L = Math.hypot(b[4] - b[0], b[5] - b[1], b[6] - b[2]);
-    const e: Vec3 = [(b[4] - b[0]) / L, (b[5] - b[1]) / L, (b[6] - b[2]) / L];
+    const chord: Vec3 = [(b[4] - b[0]) / L, (b[5] - b[1]) / L, (b[6] - b[2]) / L];
+    // la rama ondula: se mira donde está su eje, y los ángulos son con él
+    const { off: mid, dir: e } = branchAxis(chord, 0.5 * L, L, b[2]);
     const side: Vec3 = [-e[1] / Math.hypot(e[0], e[1]), e[0] / Math.hypot(e[0], e[1]), 0];
     const elev: Vec3 = [side[1] * e[2] - side[2] * e[1], side[2] * e[0] - side[0] * e[2], side[0] * e[1] - side[1] * e[0]];
     const one = alone(b);
@@ -542,17 +545,18 @@ describe('la consolidación', () => {
       const d: Vec3 = [e[0] * c + side[0] * s, e[1] * c + side[1] * s, e[2] * c + side[2] * s];
       const most: Vec3 = [0, 0, 0];
       for (let t = -3; t <= 3; t += 0.1) {
-        const q: Vec3 = [0, 1, 2].map((a) => b[a] + 0.5 * L * e[a] + t * side[a]) as Vec3;
+        const q: Vec3 = [0, 1, 2].map((a) => b[a] + 0.5 * L * chord[a] + mid[a] + t * side[a]) as Vec3;
         const g = bronchogramAt(one, q, wallArc(q, scene.torso), d, elev, 0);
         for (let a = 0; a < 3; a++) most[a] = Math.max(most[a], g[a]);
       }
       return most;
     };
     const [front, oblique, along] = [90, 45, 5].map(peak);
-    expect(front[0]).toBeGreaterThan(0.6);
+    // en el medio de la rama el brillo del aire sube y baja ± 35 %
+    expect(front[0]).toBeGreaterThan(0.45);
     expect(oblique[0]).toBeLessThan(0.15 * front[0]);
     expect(along[0]).toBeLessThan(0.01);
-    expect(along[1]).toBeGreaterThan(0.6);
+    expect(along[1]).toBeGreaterThan(0.4);
     expect(front[2]).toBeGreaterThan(0.5);
     expect(along[2]).toBeLessThan(0.01);
     expect(P.wallFaceEcho.value).toBeLessThan(P.specularEcho.value);
@@ -574,7 +578,8 @@ describe('la consolidación', () => {
       const one = alone(b);
       const front = (caudal: number): number => {
         for (let s = 0; s < L; s += 0.1) {
-          const q: Vec3 = [0, 1, 2].map((a) => b[a] + s * e[a] - 0.5 * b[3] * side[a]) as Vec3;
+          const { off } = branchAxis(e, s, L, b[2]);
+          const q: Vec3 = [0, 1, 2].map((a) => b[a] + s * e[a] + off[a] - 0.5 * b[3] * side[a]) as Vec3;
           if (bronchogramAt(one, q, wallArc(q, scene.torso), side, elev, caudal)[1] > 0.45) return s;
         }
         return NaN;

@@ -35,17 +35,17 @@ export function windowLabel(contact: readonly number[], center: WindowCenter): s
     center.content === 'bone'
       ? 'hueso en el centro'
       : center.pleuraMm !== null
-        ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ' al inspirar' : ''}`
+        ? `pleura a ${(center.pleuraMm / 10).toFixed(1).replace('.', ',')} cm${center.inspiration ? ' en inspiración' : ''}`
         : 'sin pleura en el centro';
   return `${contactText} · ${centerText}`;
 }
 
-/** Cómo llegar a la zona propuesta, en pocas palabras: «5 cm atrás y 1 cm abajo». El camino mayor, primero. */
+/** Cómo llegar a la zona propuesta, en pocas palabras: «5 cm dorsal y 1 cm caudal». El camino mayor, primero. */
 export function wayText({ dorsalMm, cranialMm }: ZoneOffset): string {
   const cm = (mm: number) => (Math.abs(mm) < 10 ? '1 cm' : `${Math.round(Math.abs(mm) / 10)} cm`);
   const steps: [number, string][] = [
-    [dorsalMm, dorsalMm > 0 ? 'atrás' : 'adelante'],
-    [cranialMm, cranialMm > 0 ? 'arriba' : 'abajo'],
+    [dorsalMm, dorsalMm > 0 ? 'dorsal' : 'ventral'],
+    [cranialMm, cranialMm > 0 ? 'craneal' : 'caudal'],
   ];
   const parts = steps.filter(([mm]) => Math.abs(mm) >= 3).sort(([a], [b]) => Math.abs(b) - Math.abs(a));
   return parts.map(([mm, where]) => `${cm(mm)} ${where}`).join(' y ') || 'en el borde';

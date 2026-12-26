@@ -155,14 +155,14 @@ describe('Lo que el examen hace con ello', () => {
       expect(seen(n).unread, `${n}`).toBeUndefined();
       expect(siteSigns(seen(n))).toEqual(['noSliding']);
     }
-    expect(describeSite(seen(4)).detail).toContain('la pleura no se desliza');
+    expect(describeSite(seen(4)).detail).toContain('deslizamiento abolido');
     // quieta en parte y en parte no: con aire a un lado es el punto pulmonar, y con líneas B no dice nada
     expect(seen(0, 'lungPoint')).toMatchObject({ unread: 'air', sliding: 'lungPoint' });
     expect(seen(4, 'lungPoint').sliding).toBeUndefined();
   });
   it('en lo alto de la axila y de la espalda, una pleura quieta no es aire, pero tampoco un 0', () => {
     const at = (region: 'anterior' | 'lateral' | 'posterior', ics: number, state: 'present' | 'absent' | 'lungPoint' | null, count = 0) =>
-      observeAt({ region, ics }, {
+      observeAt({ region, ics, rib: null, area: 'thorax' }, {
         clip: { count, confluent: false, visibleMm: 50, whiteFraction: 0.2, saturated: false },
         solid: { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 },
         sliding: state && { state, slidingMm: 0, stillMm: 40, blocks: [] },
@@ -194,7 +194,7 @@ describe('Lo que el examen hace con ello', () => {
   });
   it('los tabiques apuntan a un exudado; los ecos finos solos, no lo aseguran', () => {
     const fluid: SiteObservation = { count: NaN, confluent: false, unread: 'effusion', effusion: true, complexEffusion: true };
-    expect(describeUnread({ ...fluid, septated: true }, D1).detail).toContain('tabiques: apunta a un exudado');
+    expect(describeUnread({ ...fluid, septated: true }, D1).detail).toContain('Tabiques: orientan a exudado');
     expect(describeUnread(fluid, D1).detail).toContain('un trasudado también puede tenerlos');
   });
 });

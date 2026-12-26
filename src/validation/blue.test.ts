@@ -234,7 +234,7 @@ describe('El examen BLUE', () => {
     go({ phi: 0.5 * Math.PI, z: -60 });
     expect(blue.measure().status).toBe('outside');
     go(blue.pose(point('right-upper')));
-    expect(blue.measure().finding).toContain('No se desliza');
+    expect(blue.measure().finding).toContain('Deslizamiento abolido');
     seen = A;
     blue.measure();
     expect(blue.state().signs.get('right-upper')).toBe('A');
@@ -352,9 +352,9 @@ describe('El examen BLUE', () => {
     }
     go(blue.searchStep('right').pose);
     seen = B;
-    expect(blue.measure().finding).toContain('toca la pared');
+    expect(blue.measure().finding).toContain('en contacto con la pared');
     seen = { count: 0, confluent: false };
-    expect(blue.measure()).toMatchObject({ status: 'unreadable', finding: 'No se vio si se desliza' });
+    expect(blue.measure()).toMatchObject({ status: 'unreadable', finding: 'Deslizamiento no valorable' });
   });
   it('si no aparece, el árbol no concluye', () => {
     const { blue, go } = setup((pose) => (Math.cos(pose.phi) > 0 ? A : STILL));

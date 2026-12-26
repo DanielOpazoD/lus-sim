@@ -73,18 +73,21 @@ Generado por `npm run docs:index` — no editar a mano.
 | [67](DECISIONS.md#L5906) | El mapa de grises comprime los brillos en lugar de recortarlos, y la neblina es un espejo de la pared | vigente |
 | [68](DECISIONS.md#L5966) | Los límites del pulmón con el hígado y con el bazo se pueden recorrer | vigente |
 | [69](DECISIONS.md#L6023) | La pared no es paralela, la pleura no es igual en todas partes y la arena cambia al deslizarse | vigente |
-| [70](DECISIONS.md#L6081) | La patología: menos brillo, y formas que salen de la anatomía | vigente |
-| [71](DECISIONS.md#L6133) | La parrilla costal, a su altura y con sus cartílagos | vigente |
-| [72](DECISIONS.md#L6180) | Todo junto: el nivel no sube y los detectores se vuelven a medir | vigente |
-| [73](DECISIONS.md#L6246) | Usarlo como un residente: el diafragma se ve, la arena tiene grano y el gas de canto no brilla | vigente |
-| [74](DECISIONS.md#L6305) | La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica | vigente |
-| [75](DECISIONS.md#L6360) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
-| [76](DECISIONS.md#L6430) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
-| [77](DECISIONS.md#L6458) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |
-| [78](DECISIONS.md#L6484) | La recepción en cuatro subbandas, para que el grano no sea una red negra | vigente |
-| [79](DECISIONS.md#L6514) | El neumotórax es aire que sube, y el punto pulmonar es donde se acaba | sustituida en parte por 82 y 83 |
-| [80](DECISIONS.md#L6547) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
-| [81](DECISIONS.md#L6574) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83 y 84 |
-| [82](DECISIONS.md#L6607) | «Medir» lee una respiración entera | vigente |
-| [83](DECISIONS.md#L6635) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
-| [84](DECISIONS.md#L6659) | El punto pulmonar se busca en los dos lados | vigente |
+| [70](DECISIONS.md#L6081) | La patología: menos brillo, y formas que salen de la anatomía | sustituida en parte por 86 |
+| [71](DECISIONS.md#L6135) | La parrilla costal, a su altura y con sus cartílagos | vigente |
+| [72](DECISIONS.md#L6182) | Todo junto: el nivel no sube y los detectores se vuelven a medir | vigente |
+| [73](DECISIONS.md#L6248) | Usarlo como un residente: el diafragma se ve, la arena tiene grano y el gas de canto no brilla | vigente |
+| [74](DECISIONS.md#L6307) | La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica | vigente |
+| [75](DECISIONS.md#L6362) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
+| [76](DECISIONS.md#L6432) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
+| [77](DECISIONS.md#L6460) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |
+| [78](DECISIONS.md#L6486) | La recepción en cuatro subbandas, para que el grano no sea una red negra | vigente |
+| [79](DECISIONS.md#L6516) | El neumotórax es aire que sube, y el punto pulmonar es donde se acaba | sustituida en parte por 82 y 83 |
+| [80](DECISIONS.md#L6549) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
+| [81](DECISIONS.md#L6576) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83 y 84 |
+| [82](DECISIONS.md#L6609) | «Medir» lee una respiración entera | vigente |
+| [83](DECISIONS.md#L6637) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
+| [84](DECISIONS.md#L6661) | El punto pulmonar se busca en los dos lados | vigente |
+| [85](DECISIONS.md#L6676) | Lo que lee el alumno, en lenguaje médico | vigente |
+| [86](DECISIONS.md#L6698) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
+| [87](DECISIONS.md#L6733) | La base del cuello no es un pulmón consolidado | vigente |

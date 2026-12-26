@@ -126,7 +126,7 @@ export const LUNG_FILL_GRID = Object.freeze({ U0: -420, D: 2.5, NU: 337, Z0: -22
 /** Celdas del mapa para los bronquios: cada una lista los segmentos que la cruzan. */
 export const BRONCHI_GRID = Object.freeze({ U0: -420, D: 8, NU: 105, Z0: -220, NZ: 60 });
 /** Texeles de los segmentos bronquiales (dos por segmento). */
-export const BRONCHI_TEXELS = 12288;
+export const BRONCHI_TEXELS = 45056;
 
 /** El bloque en la textura de escena, detrás de la tabla de la aireación: cabecera, celdas, segmentos y tabla fina. */
 export const LUNG_FILL_BASE = SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS;

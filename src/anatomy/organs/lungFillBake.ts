@@ -84,14 +84,15 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       '[ESTIMACIÓN PROPIA]',
   },
   bronchusSpacingMm: {
-    value: 10,
+    value: 8,
     unit: 'mm',
     range: [8, 20],
     evidence: 'estimado',
     sources: ['montesantos-arbolbronquial-2016', 'muellermang-lobulillo-2017'],
     note:
       'Un territorio con su última rama visible por cubo de este lado: un lobulillo o dos (1–2,5 cm), y el orden de las vías de ≥ 1 mm ' +
-      'de un pulmón (unas 500 en 2 L: una por cada 4 mL) [ESTIMACIÓN PROPIA]',
+      'de un pulmón (unas 500 en 2 L: una por cada 4 mL). Queda en el borde bajo, más denso que eso: a la vista, para que una ventana de 3 cm ' +
+      'enseñe unos tres trazos (decisión 86) [ESTIMACIÓN PROPIA]',
   },
   terminalRadiusMm: {
     value: 0.6,
@@ -135,7 +136,7 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       'región sigue siendo su `gas` [ESTIMACIÓN PROPIA]',
   },
   fibrosisSegmentMm: {
-    value: 11,
+    value: 8,
     unit: 'mm',
     range: [5, 20],
     evidence: 'estimado',
@@ -252,10 +253,10 @@ function consolidationAt(c: Consolidation, u: number, z: number): [number, numbe
   const shard = B.shardDepthMm.value * valueNoise(u, z, 3, 103);
   const h = (dome + (step + shard) * Math.min(1, dome / (1.5 * A + 1e-6))) * lobeWeight(c.lobe, u, z);
   if (h < 1.5) return [0, 0];
-  // el brillo: una celda de cada tres devuelve un foco intenso, una de cada cuatro algo, el resto casi nada; y se corta entre acinos
+  // el brillo: casi la mitad de las celdas devuelve un foco intenso, una de cada tres algo, el resto poco; y se corta entre acinos
   const s = u24(pcgHash(big.h));
-  const base = s < 0.36 ? 1.1 + 1.1 * s : s < 0.66 ? 0.5 : 0.05;
-  const cut = 0.25 + 0.75 * smoothstep(0.15, 1.1, small.edge) * (u24(pcgHash(small.h)) < 0.72 ? 1 : 0.25);
+  const base = s < 0.45 ? 1.2 + 1.1 * s : s < 0.8 ? 0.7 : 0.15;
+  const cut = 0.35 + 0.65 * smoothstep(0.15, 1.1, small.edge) * (u24(pcgHash(small.h)) < 0.72 ? 1 : 0.25);
   return [h, base * cut];
 }
 
@@ -272,7 +273,9 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   // el contorno irregular (0–3 mm) y, en una de cada tres celdas, una consolidación subpleural pequeña y separada de las demás
   // (cuánto se pierde de la línea, por la gravedad: con 1, la mitad de cada región; con 0,5, una cuarta parte)
   const at = 0.36 - 0.4 * f.severity;
-  let h = Math.min(7 * w * f.severity * Math.max(0, n - at), B.fibrosisDepthMm.value);
+  // el borde es dentado: a la escala del acino, cada tramo se hunde más o menos
+  const teeth = 1 + 0.6 * valueNoise(u, z, 4, 207);
+  let h = Math.min(7 * w * f.severity * Math.max(0, n - at) * teeth, B.fibrosisDepthMm.value);
   const nod = lobuleAt(u, z, 15, 205);
   if (u24(nod.h) < 0.34 * f.severity) {
     const r = 2.5 + 3 * u24(pcgHash(nod.h));
@@ -282,7 +285,9 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   if (h < 0.5) h = 0;
   const loss = w * smoothstep(at - 0.1, at + 0.1, n);
   // el gas de la región, repartido: el de alrededor en lo respetado y menos donde el tabique retrae la pleura; la media no cambia
-  return [h, 0.5 + 0.5 * u24(nod.h), loss, spared - B.scarGasShift.value * loss];
+  // bajo el tramo hundido, el gas empieza de golpe: un fragmento grueso y brillante, más o menos según el sitio
+  const shine = 1.15 + 0.75 * valueNoise(u, z, 5, 208);
+  return [h, shine, loss, spared - B.scarGasShift.value * loss];
 }
 
 /**

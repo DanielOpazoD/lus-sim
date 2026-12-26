@@ -3,8 +3,8 @@ import './sheets.css';
 
 const STEPS: ReadonlyArray<{ at: string; title: string; text: string }> = [
   { at: '.three', title: 'Apoya la sonda', text: 'Arrástrala sobre el tórax, o toca una zona para llevarla allí.' },
-  { at: '#measure', title: 'Mide cada zona', text: 'Busca el peor espacio y mide: la zona toma su color y su grado.' },
-  { at: '#conclude', title: 'Concluye', text: 'Con lo que viste, responde qué tiene el paciente.' },
+  { at: '#measure', title: 'Mide cada zona', text: 'Localiza el espacio más afectado y mide: la zona toma su color y su grado.' },
+  { at: '#conclude', title: 'Concluye', text: 'Integra los hallazgos y selecciona el diagnóstico más probable.' },
 ];
 const GAP = 12;
 
