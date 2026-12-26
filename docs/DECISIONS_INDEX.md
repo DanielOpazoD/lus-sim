@@ -95,3 +95,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [89](DECISIONS.md#L6790) | La neblina es la pared reflejada, y las caras rugosas devuelven también eco difuso | vigente |
 | [90](DECISIONS.md#L6827) | Las líneas B no son todas iguales, y la línea pleural tiene tramos | vigente |
 | [91](DECISIONS.md#L6847) | La pared del tórax es la del hábito que describe la historia | vigente |
+| [92](DECISIONS.md#L6865) | La pared de las ramas portales se ve ecogénica | vigente |

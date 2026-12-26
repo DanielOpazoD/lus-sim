@@ -251,7 +251,10 @@ export const TISSUES: TissueProps[] = [
   { name: 'hígado', c: 1586, rho: 1079, alpha1: 0.601, b: 1, backscatter: 1.0, gas: false, bone: false },
   { name: 'cápsula hepática', c: 1586, rho: 1079, alpha1: 0.601, b: 1, backscatter: 1.3, gas: false, bone: false },
   { name: 'sangre', c: 1578, rho: 1050, alpha1: 0.206, b: 1.05, backscatter: 0.008, gas: false, bone: false },
-  { name: 'pared portal (periportal)', c: 1586, rho: 1079, alpha1: 0.7, b: 1, backscatter: 2.6, gas: false, bone: false },
+  // Pared portal: la vaina de Glisson, tejido fibroso y graso, es lo que distingue en la imagen una rama de la porta de una
+  // suprahepática. lus-sim (decisión 92): 4,5, 13 dB sobre el hígado [ESTIMADO, sin medida en la base]; con 2,6 la pared, de
+  // 0,8 a 1,2 mm, se promediaba con el hígado dentro del haz y el anillo apenas se distinguía
+  { name: 'pared portal (periportal)', c: 1586, rho: 1079, alpha1: 0.7, b: 1, backscatter: 4.5, gas: false, bone: false },
   { name: 'pared venosa fina', c: 1586, rho: 1079, alpha1: 0.6, b: 1, backscatter: 0.7, gas: false, bone: false },
   // Diafragma: c, ρ y atenuación, las del músculo (IT'IS). Su retrodispersión no es la del músculo solo: la lámina de 2,5 mm reúne la
   // pleura diafragmática, el músculo fino o el tendón central y el peritoneo, que a 3,5 MHz no se separan, y se ve ecogénica con
