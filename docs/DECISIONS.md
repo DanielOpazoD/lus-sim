@@ -6523,7 +6523,7 @@ motivo al lado: la señal-ruido (2,3–2,8, antes 1,8–2,1), el rizado a 240 mm
   inspirar se adelgaza y el borde retrocede: el punto pulmonar se mueve sin que nadie lo mueva.
 - **La línea acaba en la pleura parietal** si hay aire. Refleja como el pulmón sano y de ahí salen las líneas A; lo de debajo no puede dar líneas B, deslizar ni latir.
 - **El deslizamiento se mide en la imagen** (`src/measure/pleuralSliding.ts`): nueve cuadros en 3 s, y se compara lo que hay bajo cada tramo de pleura. Un tramo quieto
-  junto a otro que se desliza es el punto pulmonar. No lee el modelo.
+  junto a otro que se desliza es el punto pulmonar. No lee el modelo. Un tramo cuenta solo en los cuadros en que tiene aire detrás: la costilla que entra en el plano al respirar cambia lo que hay bajo la línea sin que el pulmón se mueva.
 - **Sin pulmón no hay puntaje.** Una zona con aire no lleva un 0, que diría «sano»: queda «–» y se dice por qué.
 - **El paciente 5** tiene 300 mL a la derecha. Afirmar el neumotórax pide haber visto el punto pulmonar; sin él, la conclusión es «Correcto, pero aún no lo puedes afirmar».
 

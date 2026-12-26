@@ -97,11 +97,13 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   let sliding: PleuralSliding | null = null;
   if (opts.sliding) {
     const S = PLEURAL_SLIDING.params;
-    // solo la pleura con aire detrás: una costilla también es una línea que brilla, y está siempre quieta
+    // solo la pleura con aire detrás, y en cada cuadro: una costilla también es una línea que brilla, está siempre quieta, y la que entra en
+    // el plano al respirar cambia con su sombra lo que hay debajo sin que el pulmón se mueva
     const air = solids[solids.length - 1].lines.map((kind) => kind === 'air');
     const breath = Array.from({ length: S.frames.value }, (): SlidingFrame => {
       const frame = grab(S.intervalS.value);
-      return { frame, pleuraMm: detectBLines(frame).pleuraMm.map((mm, l) => (air[l] ? mm : 0)) };
+      const now = detectSolid(frame).lines;
+      return { frame, pleuraMm: detectBLines(frame).pleuraMm.map((mm, l) => (air[l] && now[l] === 'air' ? mm : 0)) };
     });
     sliding = pleuralSliding(breath);
   }
