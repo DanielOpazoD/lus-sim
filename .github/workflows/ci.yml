@@ -27,8 +27,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       todo: ${{ steps.plan.outputs.todo }}
+      codigo: ${{ steps.plan.outputs.codigo }}
       e2e: ${{ steps.plan.outputs.e2e }}
       marca_todo: ${{ steps.plan.outputs.marca_todo }}
+      marca_codigo: ${{ steps.plan.outputs.marca_codigo }}
       marca_e2e: ${{ steps.plan.outputs.marca_e2e }}
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +44,7 @@ jobs:
         run: node tools/ci/already-green.ts
 
   estatico:
-    name: formato · lint · tipos · build
+    name: formato · lint · tipos · build · documentos
     needs: antes
     if: needs.antes.outputs.todo == 'si'
     runs-on: ubuntu-latest
@@ -63,6 +65,8 @@ jobs:
           git diff --exit-code
       - run: npm run lint
       - run: npm run build
+      - name: Las pruebas que leen los documentos, también cuando no cambia nada más
+        run: npx vitest run $(npx tsx tools/ci/disk-tests.ts)
       - name: Auditoría de dependencias de producción
         run: npm audit --omit=dev --audit-level=high
       - name: Índice de decisiones al día
@@ -72,7 +76,7 @@ jobs:
   pruebas:
     name: ${{ matrix.nombre }}
     needs: antes
-    if: needs.antes.outputs.todo == 'si'
+    if: needs.antes.outputs.codigo == 'si'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -183,11 +187,13 @@ jobs:
         env:
           ANTES: ${{ needs.antes.result }}
           FALTA_TODO: ${{ needs.antes.outputs.todo }}
+          FALTA_CODIGO: ${{ needs.antes.outputs.codigo }}
           FALTA_E2E: ${{ needs.antes.outputs.e2e }}
-          TODO: ${{ needs.estatico.result }} ${{ needs.pruebas.result }}
+          TODO: ${{ needs.estatico.result }}
+          CODIGO: ${{ needs.pruebas.result }}
           E2E: ${{ needs.e2e.result }} ${{ needs.sin-gpu.result }}
         run: |
-          echo "antes: $ANTES · falta todo: $FALTA_TODO ($TODO) · falta la e2e: $FALTA_E2E ($E2E)"
+          echo "antes: $ANTES · falta todo: $FALTA_TODO ($TODO) · falta el código: $FALTA_CODIGO ($CODIGO) · falta la e2e: $FALTA_E2E ($E2E)"
           [ "$ANTES" = success ]
           exige() { # <si|no> <resultados…>: si faltaba, todos en verde; si no, saltados
             case "$1" in si) quiero=success ;; no) quiero=skipped ;; *) exit 1 ;; esac
@@ -195,6 +201,7 @@ jobs:
             for r in "$@"; do [ "$r" = "$quiero" ] || exit 1; done
           }
           exige "$FALTA_TODO" $TODO
+          exige "$FALTA_CODIGO" $CODIGO
           exige "$FALTA_E2E" $E2E
           echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > verde.txt
       - name: 'Marca: este código ya está en verde'
@@ -202,6 +209,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.antes.outputs.marca_todo }}
+          path: verde.txt
+          overwrite: true
+      - name: 'Marca: el código, sin los documentos, ya está en verde'
+        if: needs.antes.outputs.codigo == 'si'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.antes.outputs.marca_codigo }}
           path: verde.txt
           overwrite: true
       - name: 'Marca: lo que ve la e2e ya está en verde'

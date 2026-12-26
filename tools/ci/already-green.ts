@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/** `todo`: el repositorio entero. `e2e`: lo que cambia lo que hace la e2e. */
-export const SCOPES = ['todo', 'e2e'] as const;
+/** `todo`: el repositorio entero. `codigo`: sin los documentos, que solo leen unas pocas pruebas (`disk-tests.ts`). `e2e`: lo que ve la e2e. */
+export const SCOPES = ['todo', 'codigo', 'e2e'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 /**
@@ -18,7 +18,8 @@ export type Scope = (typeof SCOPES)[number];
  * Se escribe lo que se aparta, y no lo que cuenta: un archivo nuevo, del tipo que sea, hace correr la e2e.
  */
 const NOT_E2E = [/^docs\/(?!reference-bank\/)/, /^[^/]+\.md$/, /^src\/.+\.test\.ts$/, /^\.githooks\//, /^LICENSE$/];
-export const inScope = (scope: Scope, path: string): boolean => scope === 'todo' || !NOT_E2E.some((r) => r.test(path));
+const OUT: Record<Scope, RegExp[]> = { todo: [], codigo: [/\.md$/], e2e: NOT_E2E };
+export const inScope = (scope: Scope, path: string): boolean => !OUT[scope].some((r) => r.test(path));
 
 /** La huella de un ámbito, de la salida de `git ls-tree -r HEAD`: modo, tipo, contenido y ruta de cada archivo que cuenta. */
 export function fingerprint(scope: Scope, tree: string): string {

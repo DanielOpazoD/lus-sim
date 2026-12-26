@@ -6763,8 +6763,8 @@ y no cuestan nada en un repositorio público.
 
 1. **La e2e, en cinco máquinas macOS** (`macos-15`), con las muestras completas que en Linux se recortaban. Una prueba a la vez: con dos se pierde el contexto WebGL.
 2. **Sin GPU quedan dos trabajos** en Linux: el arranque y los gemelos con cada lesión. Son otro compilador de GLSL y otro redondeo.
-3. **Marcas** (`tools/ci/already-green.ts`). Una tanda en verde deja un artefacto con la huella del código que probó, y otra tanda del mismo código no lo repite. Hay una del repositorio entero y otra de lo que ve la e2e: todo menos
-   los documentos y las pruebas unitarias. No valen las marcas que vengan de una copia del repositorio. Ante la duda, se comprueba.
+3. **Marcas** (`tools/ci/already-green.ts`). Una tanda en verde deja un artefacto con la huella del código que probó, y otra tanda del mismo código no lo repite. Hay tres: el repositorio entero, el código sin los
+   documentos y lo que ve la e2e, que tampoco cuenta las pruebas unitarias. Las pruebas que leen los documentos corren siempre (`tools/ci/disk-tests.ts`). No valen las marcas que vengan de una copia del repositorio. Ante la duda, se comprueba.
 4. **Nivel `// @tier heavy`**: esos dos archivos corren enteros, aparte y sin cobertura. Los umbrales no cambian; sin ellos se cubre el 92 % de las sentencias y el 86 % de las ramas.
 5. **En local**, `npm run check` lanza todo a la vez y el pre-push corre las pruebas rápidas que toca el cambio, más las que leen archivos del disco.
 

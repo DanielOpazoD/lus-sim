@@ -22,8 +22,8 @@ la salida actual no protege nada.
 - **Y un poco sin ella** (`sin-gpu`). El arranque (`e2e/smoke.spec.ts`) y los gemelos con cada lesión corren además en Linux con SwiftShader: otro
   compilador de GLSL y otro redondeo.
 - **Lo que ya está en verde no se repite** (`tools/ci/already-green.ts`). Una tanda en verde deja como artefacto una marca con la huella del código que probó.
-  Si la siguiente prueba lo mismo, se salta: `main` tras fusionar un PR que estaba al día, o la e2e cuando solo cambian documentos o pruebas
-  unitarias. Para repetirlo todo, el flujo se lanza a mano (`gh workflow run ci.yml --ref <rama>`).
+  Si la siguiente prueba lo mismo, se salta: todo en `main` tras fusionar un PR que estaba al día; la e2e si solo cambian documentos o pruebas
+  unitarias; y la suite entera si solo cambian documentos, menos las pruebas que los leen (`tools/ci/disk-tests.ts`). Para repetirlo todo, el flujo se lanza a mano (`gh workflow run ci.yml --ref <rama>`).
 - **Fragmentos que duran lo mismo** (decisión 75). `tools/ci/e2e-shards.ts` dice qué pruebas corre cada máquina: las reparte de la más larga a la
   más corta, cada una a la que menos lleva, por lo que tarda en el CI (`tools/ci/e2e-seconds.json`). Una prueba nueva entra sola, contada como de
   30 s hasta que se mida. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 5`; para poner al día las duraciones, el registro de los cinco
