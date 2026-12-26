@@ -62,15 +62,26 @@ function ringScale(h: number, x: number): [number, number] {
   return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb];
 }
 
+/** La parte granulada, que además cambia a lo ancho del haz (`dl`, mm; gemelo de `ringGrain`). */
+function ringGrain(h: number, x: number, dl: number): [number, number] {
+  const y = dl / BP.ringWidthMm.value + 64;
+  const j = Math.floor(y);
+  const [wa, wb] = nodeWeights(y - j);
+  const a = ringScale((h ^ pcgHash(j + RING_SALT + 7)) >>> 0, x);
+  const b = ringScale((h ^ pcgHash(j + RING_SALT + 8)) >>> 0, x);
+  return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb];
+}
+
 /**
  * La reirradiación de la trampa de hash `h` a la profundidad aparente τ ≥ 0 (sin la caída), de energía media 2 (1 por componente): el tono de su
  * resonancia (amplitud constante y fase propia), una parte lenta de paso `ringCoherenceMm` y el resto con el grano del moteado
  * (`RING_LATTICE_MM`; luego, el de la pasada C). `slideMm`, lo que ha bajado el pulmón: la fase del tono gira con él (`ringBeatMm`).
+ * `dl`, la distancia de la línea a la trampa a lo ancho: el grano cambia con ella (`ringWidthMm`).
  */
-export function ringDown(h: number, tau: number, slideMm = 0): [number, number] {
+export function ringDown(h: number, tau: number, slideMm = 0, dl = 0): [number, number] {
   const a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
   const s = ringScale((h ^ COHERENT_SALT) >>> 0, tau / RING_COHERENCE_MM);
-  const g = ringScale(h, tau / RING_LATTICE_MM);
+  const g = ringGrain(h, tau / RING_LATTICE_MM, dl);
   const [w0, w1, w2] = RING_WEIGHTS;
   return [w0 * Math.cos(a) + w1 * s[0] + w2 * g[0], w0 * Math.sin(a) + w1 * s[1] + w2 * g[1]];
 }
@@ -219,7 +230,7 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
         eta += kw;
         traps++;
         if (tau >= 0) {
-          const s = ringDown(c.hash, stretched, slideMm);
+          const s = ringDown(c.hash, stretched, slideMm, dl);
           re += kw * s[0];
           im += kw * s[1];
         }

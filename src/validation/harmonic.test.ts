@@ -16,6 +16,7 @@ import {
 } from '../ultrasound/harmonic';
 import { ELEV_RAYLEIGH_MM, ELEV_SIGMA0_MM, elevSigmaMm } from '../ultrasound/pleura';
 import { RECEIVER_GLSL, RECEIVER_NOISE } from '../ultrasound/receiver';
+import { SUB_BAND_GAIN } from '../ultrasound/frequencyCompound';
 import {
   FRAG_AXIAL,
   FRAG_COMPOUND,
@@ -191,7 +192,7 @@ describe('Armónica tisular en el renderizador (WebGL falso)', () => {
     expect(f.raw.uElevHarmonic).toEqual([0]);
     expect(f.k.uElevHarmonic).toEqual([0]);
     expect(f.raw.uTransientGain).toEqual([1]);
-    expect(f.raw.uNoise).toEqual([RECEIVER_NOISE]);
+    expect(f.raw.uNoise).toEqual([RECEIVER_NOISE / SUB_BAND_GAIN]);
     expect(f.raw.uHarmonicNear).toEqual([0, 0]);
     expect(f.lateral.uHarmonicNear).toBeUndefined();
     // armónica
@@ -204,7 +205,7 @@ describe('Armónica tisular en el renderizador (WebGL falso)', () => {
     expect(h.raw.uElevHarmonic).toEqual([1]);
     expect(h.k.uElevHarmonic).toEqual([1]);
     expect(db(h.raw.uTransientGain[0])).toBeCloseTo(HARMONIC.fundamentalRejectionDb, 9);
-    expect(db(h.raw.uNoise[0] / RECEIVER_NOISE)).toBeCloseTo(HARMONIC.noiseDb, 9);
+    expect(db((h.raw.uNoise[0] * SUB_BAND_GAIN) / RECEIVER_NOISE)).toBeCloseTo(HARMONIC.noiseDb, 9);
     expect(h.raw.uHarmonicNear).toEqual([HARMONIC.buildUpMm, HARMONIC.buildUpRefMm]);
     // ecos parásitos (decisión 76): pedestal y réplicas bajan lo mismo; el desplazamiento no cambia
     expect(10 * Math.log10(f.lateral.uSidelobe[0] / h.lateral.uSidelobe[0])).toBeCloseTo(CLUTTER.harmonicReductionDb, 9);

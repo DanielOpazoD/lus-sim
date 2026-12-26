@@ -282,7 +282,7 @@ function rail(): Promise<ExamRail> {
           resume,
           setPose: setPoseManual,
           setPosition: setPatientPosition,
-          goTo: (id) => navigator3D?.goTo(id) ?? false,
+          goTo: (id, at) => navigator3D?.goTo(id, at) ?? false,
           loadPatient: (make) => {
             replaced = 'Paciente nuevo';
             const error = session.loadPatient(make);

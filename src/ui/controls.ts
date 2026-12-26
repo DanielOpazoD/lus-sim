@@ -47,6 +47,15 @@ export const $ = <T extends HTMLElement>(id: string): T => {
 /** Deja pintar un cuadro: antes de lo que ocupa el hilo, para que se vea que se está haciendo. */
 export const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 
+/** Espera a que algo deje de cambiar de un cuadro al siguiente: se mide donde la sonda acaba, no por donde pasa. */
+export async function atRest<T>(read: () => T): Promise<void> {
+  let from: T;
+  do {
+    from = read();
+    await nextFrame();
+  } while (read() !== from);
+}
+
 /** Un elemento con su clase y su texto. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);

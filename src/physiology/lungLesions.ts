@@ -1,6 +1,6 @@
 /**
  * Lo que ocupa el sitio del aire en el tórax (lus-sim, decisión 62): la parte del estado del paciente que describe
- * consolidaciones, derrame pleural y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
+ * consolidaciones, derrame pleural, neumotórax y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
  * no de la imagen: regiones sin aire, un volumen de líquido y regiones fibrosas, nunca un signo, un puntaje ni un hallazgo por
  * zona (guía §5). Lo que se ve (el tejido gris, el borde en jirones, el broncograma, la pleura rota, las líneas B del halo) sale
  * de la física que las lee (`anatomy/organs/lungFill.ts` y las pasadas A0 y B).
@@ -43,6 +43,19 @@ export interface Consolidation {
 export interface PleuralEffusion {
   rightMl: number;
   leftMl: number;
+  /** Tabiques de fibrina (0–1): 0, ninguno, como en un trasudado; 1, todo el líquido partido en celdas. */
+  septation?: number;
+  /** Células y detrito en suspensión (0–1): el líquido turbio. */
+  debris?: number;
+}
+
+/**
+ * Neumotórax: el aire libre entre las pleuras de cada lado (mL). Dónde se acumula lo decide la gravedad, al revés que el líquido: arriba, así
+ * que en decúbito va delante. Donde hay aire el pulmón no toca la pared; donde acaba, está el punto pulmonar.
+ */
+export interface Pneumothorax {
+  rightMl: number;
+  leftMl: number;
 }
 
 /** Fibrosis subpleural de una región: la pleura visceral irregular y su propio gas, que ni la postura ni el agua cambian. */
@@ -60,13 +73,15 @@ export interface FibrosisRegion {
 export interface LungLesions {
   consolidations?: Consolidation[];
   effusion?: PleuralEffusion;
+  pneumothorax?: Pneumothorax;
   fibrosis?: FibrosisRegion[];
 }
 
 /** ¿Hay algo que ocupe el sitio del aire? */
 export function hasLesions(l: LungLesions | undefined): l is LungLesions {
   if (!l) return false;
-  return !!l.consolidations?.length || !!l.fibrosis?.length || (l.effusion ? l.effusion.rightMl + l.effusion.leftMl > 0 : false);
+  const some = (v: PleuralEffusion | Pneumothorax | undefined): boolean => !!v && v.rightMl + v.leftMl > 0;
+  return !!l.consolidations?.length || !!l.fibrosis?.length || some(l.effusion) || some(l.pneumothorax);
 }
 
 /** Comprueba dominios; lanza con el motivo. */
@@ -94,5 +109,15 @@ export function validateLesions(l: LungLesions): void {
   if (l.effusion) {
     inRange(l.effusion.rightMl, 0, 3000, 'effusion.rightMl');
     inRange(l.effusion.leftMl, 0, 3000, 'effusion.leftMl');
+    inRange(l.effusion.septation ?? 0, 0, 1, 'effusion.septation');
+    inRange(l.effusion.debris ?? 0, 0, 1, 'effusion.debris');
+  }
+  if (l.pneumothorax) {
+    inRange(l.pneumothorax.rightMl, 0, 3000, 'pneumothorax.rightMl');
+    inRange(l.pneumothorax.leftMl, 0, 3000, 'pneumothorax.leftMl');
+    // el nivel entre aire y líquido de un hidroneumotórax no está en el modelo: mejor no dibujarlo que dibujarlo mal
+    for (const side of ['rightMl', 'leftMl'] as const)
+      if (l.pneumothorax[side] > 0 && (l.effusion?.[side] ?? 0) > 0)
+        throw new Error(`LungLesions: neumotórax y derrame en el mismo lado (${side}): el hidroneumotórax no está modelado`);
   }
 }

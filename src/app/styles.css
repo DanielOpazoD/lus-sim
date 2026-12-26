@@ -501,14 +501,25 @@ sub {
   padding: 12px var(--pad) var(--pad);
   background: #fff;
 }
-.exam h2 {
+.exam-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  min-height: 28px;
+}
+/* 40 px para el dedo, sin que la cabecera crezca */
+.exam-head .link {
+  min-height: 40px;
+  margin: -6px -8px -6px auto;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.exam h2 {
   font-size: 14px;
   font-weight: 650;
 }
 .exam h2 span {
+  margin-left: 6px;
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 400;
@@ -1058,6 +1069,10 @@ sub {
     border-left: 1px solid var(--line);
     animation-name: fade;
   }
+  /* con el BLUE abierto, los botones del examen están en su cajón y el tórax ocupa el carril */
+  .exam:has(#blue-toggle[aria-expanded='true']) {
+    display: none;
+  }
 }
 
 /* --- Teléfono: cabecera en una fila ----------------------------------------------------------- */
@@ -1320,6 +1335,33 @@ sub {
     max-height: 92px;
     min-height: 92px;
     margin: -4px;
+  }
+  /* sin fila de título, el BLUE baja junto a los otros dos botones */
+  .exam {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .exam > :not(.exam-head, .cta) {
+    grid-column: 1 / -1;
+  }
+  .exam-head,
+  .cta {
+    grid-row: 2;
+  }
+  .exam-head {
+    align-items: stretch;
+    margin-top: 8px;
+  }
+  .exam-head .link {
+    margin: 0;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--soft);
+  }
+  .exam-head .link span {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 /* tableta */

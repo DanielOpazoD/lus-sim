@@ -7,14 +7,16 @@ import {
   sitePositive,
   siteReadable,
   siteScore,
+  siteSigns,
   type Protocol,
   type ProtocolId,
   type ProtocolResult,
   type SiteObservation,
+  type SiteSign,
   type Zone,
   type ZoneResult,
 } from '../lus/protocols';
-import { HeartFailureModel, measureHere, measureProtocol, nearestSite } from './heartFailure';
+import { HeartFailureModel, measureClip, measureHere, measureProtocol, nearestSite } from './heartFailure';
 import { nearestZone, offsetText } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
@@ -42,6 +44,10 @@ const NaNsafe = (n: number | undefined): number => (n !== undefined && Number.is
  */
 export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteObservation {
   if (!a) return b;
+  // una pleura quieta no la borra otro clip en que no se supo si se movía: ese 0 no dice que el pulmón toque la pared
+  const [air, other] = a.unread === 'air' ? [a, b] : [b, a];
+  if (air.unread === 'air' && siteReadable(other) && siteScore(other) === 0 && other.sliding !== 'present')
+    return { ...air, irregularPleura: !!a.irregularPleura || !!b.irregularPleura, ...worseSliding(a.sliding, b.sliding) };
   const read = Number.isFinite(a.count) || Number.isFinite(b.count);
   const [ga, gb] = [siteScore(a), siteScore(b)];
   return {
@@ -52,7 +58,16 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
     consolidation: !!a.consolidation || !!b.consolidation,
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
+    complexEffusion: !!a.complexEffusion || !!b.complexEffusion,
+    ...(a.septated || b.septated ? { septated: true } : {}),
+    ...worseSliding(a.sliding, b.sliding),
   };
+}
+
+/** Un punto pulmonar visto una vez es un hallazgo; y una pleura quieta pesa más que otra vez en que se movió. */
+function worseSliding(a: SiteObservation['sliding'], b: SiteObservation['sliding']): Pick<SiteObservation, 'sliding'> {
+  const sliding = (['lungPoint', 'absent', 'present'] as const).find((s) => s === a || s === b);
+  return sliding ? { sliding } : {};
 }
 
 /** Lo medido en un espacio, en palabras: el hallazgo y lo que lo sostiene. */
@@ -62,13 +77,17 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   const n = Math.min(SITE_CAP, NaNsafe(o.count));
   const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
   const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la pleura`;
-  const signs = [...(o.effusion ? ['derrame'] : []), ...(o.irregularPleura ? ['pleura irregular'] : [])];
+  const signs = [
+    ...(o.effusion ? [o.complexEffusion ? 'derrame complejo' : 'derrame'] : []),
+    ...(o.irregularPleura ? ['pleura irregular'] : []),
+  ];
   // sin líneas B ni consolidación, lo que manda es lo que sí se ve: el líquido o la pleura
   const [main, ...rest] = score === 0 ? signs : [];
   const finding = main
     ? main[0].toUpperCase() + main.slice(1)
     : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B juntas', 'Consolidación'][score];
-  const none = n === 0 ? 'ninguna línea B' : lines;
+  const slides = o.sliding === 'present' ? ['la pleura se desliza'] : [];
+  const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
   const detail = [none, `${lines}, ${share}`, `${lines}, ${share}`, 'pulmón sin aire bajo la pleura'][score];
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }
@@ -93,8 +112,30 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
       return { finding: 'Sonda muy inclinada', detail: 'De lado, el pulmón imita un tejido: enderézala y mide de nuevo.' };
     case 'depth':
       return { finding: 'Falta profundidad', detail: 'No cabe lo que hay bajo la pleura: sube la profundidad y mide de nuevo.' };
+    case 'air':
+      return o.sliding === 'lungPoint'
+        ? {
+            finding: 'Punto pulmonar',
+            detail: 'A un lado de la imagen la pleura se desliza y al otro no: ahí se separa el pulmón de la pared.',
+          }
+        : {
+            finding: 'La pleura no se desliza',
+            detail: 'Líneas A quietas y ninguna línea B. Sigue hacia la axila hasta ver dónde vuelve a deslizarse.',
+          };
+    case 'still':
+      return {
+        finding: 'No se sabe si se desliza',
+        detail: 'Tan arriba, el pulmón sano casi no se mueve: una pleura quieta no dice nada. Baja un espacio y mide de nuevo.',
+      };
     case 'effusion':
-      return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
+      return o.complexEffusion
+        ? {
+            finding: 'Derrame complejo',
+            detail: o.septated
+              ? 'El líquido lleva tabiques: apunta a un exudado. No deja contar las líneas B: busca otro espacio de la zona.'
+              : 'El líquido lleva ecos finos: sugiere un exudado, aunque un trasudado también puede tenerlos. No deja contar las líneas B.',
+          }
+        : { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':
       // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
       if (organBehind(zone) && leftFront)
@@ -130,6 +171,8 @@ export class Exam {
    * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
    */
   private readonly onTwelve = new Map<string, SiteObservation>();
+  /** Lo que se vio en cada una de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
+  private readonly seen = new Map<string, Set<SiteSign>>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
 
@@ -167,6 +210,7 @@ export class Exam {
   clear(): void {
     this.student.clear();
     this.onTwelve.clear();
+    this.seen.clear();
     this.truth = null;
     this.publish(null);
   }
@@ -190,6 +234,11 @@ export class Exam {
     return evaluateProtocol(LUS12, this.onTwelve);
   }
 
+  /** Los signos vistos en una de las 12 zonas. */
+  signs(zoneId: string): ReadonlySet<SiteSign> {
+    return this.seen.get(zoneId) ?? new Set();
+  }
+
   truthResult(): ProtocolResult | null {
     return this.truth ? evaluateProtocol(this.protocol, this.truth) : null;
   }
@@ -210,15 +259,15 @@ export class Exam {
     const reading = { zone, observation, value: null, next: null };
     const unread = !observation.consolidation && !siteReadable(observation);
     const counts = this.protocol.value !== 'score';
+    this.keep(observation);
     // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
-    if (unread && !(counts && observation.effusion)) {
+    // y una pleura quieta es un hallazgo en todos: la zona queda medida, sin grado
+    if (unread && observation.unread !== 'air' && !(counts && observation.effusion)) {
       this.publish(zone.id);
       return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
     this.student.set(key, worse(this.student.get(key), observation));
-    const twelve = unread ? null : nearestSite(this.sim(), LUS12);
-    if (twelve) this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
@@ -232,6 +281,32 @@ export class Exam {
       finding,
       detail: uncounted ? `${detail} · este protocolo no cuenta la consolidación` : detail,
     };
+  }
+
+  /**
+   * Un clip en la pose actual, sin zona elegida: lo pide el BLUE, que mira sus propios puntos. Cuenta también para las 12 zonas: lo que se vio
+   * con un protocolo está visto.
+   */
+  look(): SiteObservation {
+    const m = this.clip(this.sim(), LUS12);
+    if (!m) return measureClip(this.sim()).observation;
+    this.keep(m.observation);
+    const readable = m.observation.consolidation || siteReadable(m.observation) || m.observation.unread === 'air';
+    if (readable && this.protocol === LUS12) {
+      const key = siteKey(m.site);
+      this.student.set(key, worse(this.student.get(key), m.observation));
+    }
+    return m.observation;
+  }
+
+  /** Lleva un clip a la zona de las 12 donde está la sonda: sus signos, siempre; su grado, si se pudo leer. */
+  private keep(o: SiteObservation): void {
+    const site = nearestSite(this.sim(), LUS12);
+    if (!site) return;
+    const key = siteKey(site);
+    const zone = LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
+    this.seen.set(zone.id, new Set([...this.signs(zone.id), ...siteSigns(o)]));
+    if (o.consolidation || siteReadable(o) || o.unread === 'air') this.onTwelve.set(key, worse(this.onTwelve.get(key), o));
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */

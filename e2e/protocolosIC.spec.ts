@@ -20,31 +20,38 @@ async function boot(page: Page): Promise<string[]> {
   return errors;
 }
 
-test('protocolos de IC: la presión de llenado mueve el puntaje medido sobre la señal; el panel dibuja el mapa', async ({ page }) => {
-  // 15 min: 6,2–6,6 min en los corredores habituales del CI y 9,9–10 en uno 1,6 veces más lento, que agotaba los 10 de antes
-  test.setTimeout(patience(900_000));
-  const errors = await boot(page);
-  const r = await page.evaluate(() => {
-    const t = window.__lusTest!;
-    const out: Record<string, { evlwi: number; total: number; flags: string[] }> = {};
-    for (const [k, mmHg, ph] of [
-      ['bajo la bisagra', 12, 'hfpef'],
-      ['sobre la bisagra', 30, 'hfref'],
-    ] as const) {
-      const ev = t.setHeartFailure({ control: { kind: 'pcwp', mmHg }, phenotype: ph, rapMmHg: 8 });
-      const z = t.protocolSweep('zones8count', { frames: 2 });
-      out[k] = { evlwi: ev.now, total: z.total, flags: z.flags };
-    }
-    t.setHeartFailure(null);
-    return out;
+// ocho sitios cada una, y los que no tienen líneas B se siguen mirando una respiración: por separado, para que quepan en un corredor lento
+for (const [where, mmHg, ph, said, ok] of [
+  ['bajo', 12, 'hfpef', '0 o 1', (total: number) => total <= 1],
+  ['sobre', 30, 'hfref', '6 o más', (total: number) => total >= 6],
+] as const)
+  test(`protocolos de IC: con la presión de llenado ${where} la bisagra, el puntaje medido sobre la señal es ${said}`, async ({ page }) => {
+    test.setTimeout(patience(600_000));
+    const errors = await boot(page);
+    const r = await page.evaluate(
+      ([mmHg, ph]) => {
+        const t = window.__lusTest!;
+        const water = (mmHg: number, phenotype: 'hfpef' | 'hfref') =>
+          t.setHeartFailure({ control: { kind: 'pcwp', mmHg }, phenotype, rapMmHg: 8 }).now;
+        const evlwi = { bajo: water(12, 'hfpef'), sobre: water(30, 'hfref') };
+        water(mmHg, ph);
+        const { total, flags } = t.protocolSweep('zones8count', { frames: 2 });
+        t.setHeartFailure(null);
+        return { evlwi, total, flags };
+      },
+      [mmHg, ph] as const,
+    );
+    const tag = JSON.stringify(r);
+    console.log(`PROTOCOLOS IC, ${where} la bisagra: ${tag}`);
+    expect(ok(r.total), tag).toBe(true);
+    expect(r.evlwi.sobre, tag).toBeGreaterThan(r.evlwi.bajo);
+    expect(errors).toEqual([]);
   });
-  const tag = JSON.stringify(r);
-  console.log(`PROTOCOLOS IC: ${tag}`);
-  expect(r['bajo la bisagra'].total, tag).toBeLessThanOrEqual(1);
-  expect(r['sobre la bisagra'].total, tag).toBeGreaterThanOrEqual(6);
-  expect(r['sobre la bisagra'].evlwi, tag).toBeGreaterThan(r['bajo la bisagra'].evlwi);
 
-  // el cajón: se carga al abrirlo, aplica el mando y mide la verdad del modelo del protocolo de 4 sitios de estrés
+test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja el mapa', async ({ page }) => {
+  test.setTimeout(patience(600_000));
+  const errors = await boot(page);
+  // se carga al abrirlo, y mide el protocolo de 4 sitios de estrés
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
   const teacher = page.getByRole('dialog', { name: 'Docente' });

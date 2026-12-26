@@ -120,7 +120,7 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
       (behind: number): Under =>
       (r, l, n) => {
         const beam = [20, 96, 168].some((c) => Math.abs(l - c) * LINE_MM < 2.5);
-        if (beam && Math.abs(r - (D + 12)) < 2) return WALL - 7 + 18;
+        if (beam && Math.abs(r - (D + 12)) < 2) return WALL - 7 + 16;
         return beam && r > D + 14 ? WALL + behind + n / 2 : tissue(r, l, n);
       };
     expect(detectSolid(frame(dim(-11), { line: TISSUE_LINE })).consolidation).toBe(false);
@@ -441,10 +441,14 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
   });
 
   it('una cuña gris bajo la línea (el borde del pulmón sobre el corazón) no es líquido: la banda del derrame es negra', () => {
+    // la cuña no llega a 10 mm: más gruesa y gris hasta el fondo, con el pulmón detrás, es un derrame turbio (decisión 80)
     const band =
-      (db: number): Under =>
-      (r, l, n) =>
-        r < D + 12.5 ? db : fluid(r, l, n);
+      (db: number, mm = 8): Under =>
+      (r, _l, n) =>
+        r < D + mm + 0.5 ? db : r < D + mm + 1.5 ? -20 : WALL + n;
+    const turbid = detectSolid(frame(band(-65, 12), { line: PARIETAL }));
+    expect([turbid.effusion, turbid.complexEffusion]).toEqual([true, true]);
+    expect(detectSolid(frame(band(-69, 12), { line: PARIETAL })).complexEffusion).toBe(false);
     expect(detectSolid(frame(band(-69), { line: PARIETAL })).effusion).toBe(true);
     expect(detectSolid(frame(band(-65), { line: PARIETAL })).effusion).toBe(false);
     // con menos ganancia, la señal sigue bajo el negro de la pantalla y se distinguen igual

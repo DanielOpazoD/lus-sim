@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+import { patience, withoutImage } from './support/software';
+
+/**
+ * El protocolo BLUE (decisión 81) de punta a punta, con la imagen y el detector de verdad: el panel lleva de un punto al siguiente, cada
+ * «Medir» lee el clip bajo la sonda y el árbol acaba en la causa de cada paciente. Las reglas, en `src/validation/blue.test.ts`.
+ */
+async function open(page: Page, n: number, size = { width: 1440, height: 900 }): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+  await page.setViewportSize(size);
+  await page.goto('/?e2e=1&corazon=0');
+  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 120_000 });
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+  if (n > 1) {
+    await page.locator('#patient-button').click();
+    await page.getByRole('option', { name: new RegExp(`Paciente ${n}`) }).click();
+    await page.getByRole('dialog', { name: 'Historia' }).getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
+  }
+  return errors;
+}
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Protocolo BLUE' });
+const primary = (page: Page) => panel(page).locator('.sheet-foot .pri');
+
+/** Pulsa siempre el botón lleno hasta que el árbol acaba; devuelve lo que pidió cada vez. */
+async function follow(page: Page, limit = 40): Promise<string[]> {
+  const asked: string[] = [];
+  for (let k = 0; k < limit; k++) {
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 120_000 });
+    const label = (await primary(page).innerText()).trim();
+    if (label === 'Concluir') return asked;
+    asked.push(label);
+    await primary(page).click();
+    if (label.startsWith('Medir')) await expect(primary(page)).not.toHaveText(label, { timeout: 120_000 });
+    else await expect(primary(page)).toHaveText(/^Medir|Concluir/, { timeout: 60_000 });
+  }
+  throw new Error(`el árbol no acaba: ${asked.join(' → ')}`);
+}
+
+for (const [n, cause, profile, points] of [
+  [1, 'EPOC o asma', 'sin ella, es un pulmón normal', [8]],
+  [2, 'Edema pulmonar hemodinámico', 'Perfil B', [4]],
+  [3, 'Neumonía', 'Perfil A con PLAPS', [5]],
+  // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
+  [4, 'Neumonía', 'Una fibrosis también', [4]],
+  // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
+  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', [4, 5]],
+  // en el primer PLAPS el líquido asoma al final de la espiración: si el clip no lo pilla, está un espacio más abajo
+  [6, 'Neumonía', 'Perfil A con PLAPS', [5, 6]],
+] as const)
+  test(`paciente ${n}: el BLUE acaba en «${cause}»`, async ({ page }) => {
+    test.setTimeout(patience(300_000));
+    const errors = await open(page, n);
+    await page.locator('#blue-toggle').click();
+    await expect(panel(page)).toBeVisible();
+    const asked = await follow(page);
+    await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
+    await expect(panel(page).locator('.blue-now')).toContainText(profile);
+    // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
+    expect(points, asked.join(' → ')).toContain(new Set(asked.filter((a) => a.startsWith('Medir'))).size);
+    // lo medido cuenta también para las 12 zonas
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.locator('#exam-progress')).not.toHaveText('0 de 12 zonas');
+    expect(errors).toEqual([]);
+  });
+
+test('con más aire hay que buscar el punto pulmonar: del punto inferior hacia la axila, acostado, hasta verlo', async ({ page }) => {
+  test.setTimeout(patience(400_000));
+  const errors = await open(page, 5);
+  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 900, leftMl: 0 } }));
+  await page.locator('#blue-toggle').click();
+  const asked = await follow(page);
+  expect(asked).toContain('Empezar la búsqueda');
+  expect(asked).toContain('Hacia la axila');
+  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax');
+  expect(await page.evaluate(() => window.__lusTest!.sim().patient.position ?? 'supine')).toBe('supine');
+  expect(errors).toEqual([]);
+});
+
+test('el neumotórax completo no tiene punto pulmonar: el árbol no concluye', async ({ page }) => {
+  test.setTimeout(patience(400_000));
+  const errors = await open(page, 5);
+  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 2900, leftMl: 0 } }));
+  await page.locator('#blue-toggle').click();
+  const asked = await follow(page);
+  expect(asked.at(-1)).toBe('No aparece');
+  await expect(panel(page).locator('.blue-now strong')).toHaveText('El árbol no concluye');
+  expect(errors).toEqual([]);
+});
+
+test('el panel: seis puntos con nombre, el foco vuelve a su botón, y cabe en cualquier pantalla', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await open(page, 1);
+  await withoutImage(page, async () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 680],
+      [820, 1180],
+      [390, 844],
+      [390, 640],
+      [844, 390],
+      [667, 375],
+    ]) {
+      const at = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.locator('#blue-toggle').click();
+      await expect(panel(page), at).toBeVisible();
+      const points = panel(page).locator('.blue-point');
+      await expect(points).toHaveCount(6);
+      await expect(points.first()).toHaveAccessibleName(/superior derecho/i);
+      // los dos botones, enteros dentro de la pantalla en cuanto acaba de entrar, y nada se desborda de lado
+      await expect(async () => {
+        for (const b of await panel(page).locator('.sheet-foot button:visible').all()) {
+          const box = (await b.boundingBox())!;
+          expect(box.x, at).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, at).toBeLessThanOrEqual(width + 0.5);
+          expect(box.y + box.height, at).toBeLessThanOrEqual(height + 0.5);
+        }
+      }).toPass({ timeout: 10_000 });
+      expect(await panel(page).evaluate((d) => d.scrollWidth - d.clientWidth), at).toBeLessThanOrEqual(0);
+      await page.keyboard.press('Escape');
+      await expect(panel(page), at).toBeHidden();
+      await expect(page.locator('#blue-toggle'), at).toBeFocused();
+    }
+  });
+  expect(errors).toEqual([]);
+});
+
+test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel pasa al siguiente', async ({ page }) => {
+  test.setTimeout(patience(200_000));
+  const errors = await open(page, 1);
+  await page.evaluate(() => {
+    const s = window.__lusTest!.sim();
+    s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb: -60 } };
+  });
+  await page.locator('#blue-toggle').click();
+  const leave = panel(page).getByRole('button', { name: 'Seguir sin ver este punto' });
+  // la sonda ya está en el primer punto
+  await expect(primary(page)).toHaveText('Medir superior derecho');
+  for (let k = 0; k < 2; k++) {
+    await expect(leave).toBeHidden();
+    await panel(page)
+      .getByRole('button', { name: /^Medir/ })
+      .click();
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 120_000 });
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Imagen casi negra', { timeout: 120_000 });
+  }
+  await leave.click();
+  await expect(primary(page)).toHaveText('Ir al inferior derecho');
+  expect(errors).toEqual([]);
+});

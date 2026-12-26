@@ -3,7 +3,7 @@ import { wallArc } from '../anatomy/organs/wall';
 import { torsoSkinPoint } from '../anatomy/primitives';
 import type { AnatomyScene } from '../anatomy/scene';
 import { THORAX_LINE_NAMES, thoraxLinePhi, type ThoraxLine } from '../anatomy/thoraxLines';
-import type { Protocol, Side, SiteLine, Zone } from '../lus/protocols';
+import type { Side, SiteLine, Zone } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
 
 /**
@@ -117,6 +117,12 @@ export function locateProbe(scene: AnatomyScene, pose: Pick<ProbePose, 'phi' | '
   return { ...at, area: 'below' };
 }
 
+/** Lo que se busca con la sonda: las zonas de un protocolo o los puntos del BLUE. */
+export interface ZoneSet {
+  readonly id: string;
+  readonly zones: readonly Zone[];
+}
+
 /** El sector de piel de una zona: entre dos ángulos y entre las líneas medias de la costilla de arriba y la de abajo. */
 export interface ZoneSpan {
   side: Side;
@@ -189,6 +195,12 @@ export function zoneCenter(scene: AnatomyScene, span: ZoneSpan): { phi: number; 
   return { phi: phiOf(theta, span.side), z };
 }
 
+/** El centro (z, mm) de un espacio intercostal en φ: a media altura entre sus dos costillas, que bajan hacia delante. */
+export function spaceCenterZ(scene: AnatomyScene, ics: number, phi: number): number {
+  const [theta, side] = [thetaOf(phi), sideOf(phi)];
+  return (ribHeight(scene, ics, theta, side).z + ribHeight(scene, ics + 1, theta, side).z) / 2;
+}
+
 /** Un punto de la piel por su θ y su altura. */
 export const spanPhi = (span: ZoneSpan, theta: number): number => phiOf(theta, span.side);
 
@@ -218,7 +230,7 @@ function offsetTo(scene: AnatomyScene, zone: Zone, pose: Pick<ProbePose, 'phi' |
 }
 
 /** La zona del protocolo que contiene el centro de la sonda (`mm` 0) o, fuera de todas, la más próxima y cuánto falta. */
-export function nearestZone(scene: AnatomyScene, protocol: Protocol, pose: Pick<ProbePose, 'phi' | 'z'>): ZoneOffset | null {
+export function nearestZone(scene: AnatomyScene, protocol: Pick<ZoneSet, 'zones'>, pose: Pick<ProbePose, 'phi' | 'z'>): ZoneOffset | null {
   let best: ZoneOffset | null = null;
   for (const zone of protocol.zones) {
     const o = offsetTo(scene, zone, pose);
@@ -231,7 +243,7 @@ export function nearestZone(scene: AnatomyScene, protocol: Protocol, pose: Pick<
 const lowEdge = (scene: AnatomyScene, z: Zone): number => zoneSpan(scene, z).thetaMin;
 
 /** La zona que contiene el centro de la sonda, o null. */
-export function zoneAt(scene: AnatomyScene, protocol: Protocol, pose: Pick<ProbePose, 'phi' | 'z'>): Zone | null {
+export function zoneAt(scene: AnatomyScene, protocol: Pick<ZoneSet, 'zones'>, pose: Pick<ProbePose, 'phi' | 'z'>): Zone | null {
   const z = nearestZone(scene, protocol, pose);
   return z && z.mm <= 1e-6 ? z.zone : null;
 }

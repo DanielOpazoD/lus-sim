@@ -255,7 +255,7 @@ const SAMPLERS: Record<PassId, { srcs: readonly string[]; samplers: Record<strin
   },
   axial: { srcs: [FRAG_AXIAL], samplers: { uField: 'raw', uTrans: 'trans' } },
   // (lus-sim, decisión 20: y la transmisión dibujada de A, que atenúa el pedestal en sombra)
-  lateral: { srcs: [FRAG_LATERAL], samplers: { uField: 'axial', uTransDrawn: 'trans' } },
+  lateral: { srcs: [FRAG_LATERAL], samplers: { uInner: 'axial', uOuter: 'axial', uTransDrawn: 'trans' } },
   // y la pleura de A0 (la cortina de la mirada 0, decisión 61)
   compound: { srcs: [FRAG_COMPOUND], samplers: { uLook0: 'envLooks', uLook1: 'envLooks', uLook2: 'envLooks', uHits2: 'transHits' } },
   scanConvert: { srcs: [FRAG_SCANCONVERT], samplers: { uEnv: 'env' } },

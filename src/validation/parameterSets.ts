@@ -32,17 +32,22 @@ import { BONE_TRANSMISSION } from '../ultrasound/boneTransmission';
 import { NORMAL_CALIBRATION } from '../ultrasound/normalCalibration';
 import { PLEURA_TEXTURE } from '../ultrasound/pleuraTexture';
 import { RECEIVER } from '../ultrasound/receiver';
+import { FREQUENCY_COMPOUND } from '../ultrasound/frequencyCompound';
 import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 import { FIDELITY_BENCH } from '../measure/fidelity/parameters';
 import { SUBPLEURAL_AERATION } from '../physiology/lungAeration';
 import { HEMODYNAMICS } from '../physiology/hemodynamics';
 import { TRUNK_POSTURE } from '../physiology/posture';
 import { DYSPNEA_66 } from '../cases';
-import { FIBROSIS_74, PNEUMONIA_58 } from '../cases/lesions';
+import { EMPYEMA_47, FIBROSIS_74, PNEUMONIA_58, PNEUMOTHORAX_23 } from '../cases/lesions';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { B_LINES } from '../ultrasound/bLines';
 import { B_LINE_DETECTOR } from '../measure/bLines';
 import { LUNG_SOLID } from '../measure/lungSolid';
+import { FLUID_CONTENT } from '../measure/fluidContent';
+import { PLEURAL_SLIDING } from '../measure/pleuralSliding';
+import { PLEURAL_FIBRIN } from '../anatomy/organs/pleuralFibrin';
+import { BLUE_ACCURACY } from '../lus/blue';
 
 /**
  * Todos los conjuntos de parámetros del modelo (decisión 4). `evidence.test.ts` comprueba sobre esta
@@ -85,6 +90,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   NORMAL_CALIBRATION,
   PLEURA_TEXTURE,
   RECEIVER,
+  FREQUENCY_COMPOUND,
   DIAPHRAGM_EXCURSION,
   RESPIRATORY_WALL,
   FIDELITY_BENCH,
@@ -95,6 +101,10 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   B_LINES,
   B_LINE_DETECTOR,
   LUNG_SOLID,
+  FLUID_CONTENT,
+  PLEURAL_SLIDING,
+  PLEURAL_FIBRIN,
+  BLUE_ACCURACY,
   LUNG_LESIONS,
   LUNG_FILL,
   LUNG_FILL_BAKE,
@@ -107,4 +117,6 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   DYSPNEA_66,
   PNEUMONIA_58,
   FIBROSIS_74,
+  PNEUMOTHORAX_23,
+  EMPYEMA_47,
 ];

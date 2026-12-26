@@ -6,9 +6,9 @@ import { icon } from './icons';
 /** «D4 lateral basal» → «D4»; los sitios de otros protocolos («D MC 2»), enteros. */
 export const zoneCode = (label: string): string => /^[DI]\d\b/.exec(label)?.[0] ?? label;
 
-/** El grado de una zona, con color y cifra; «?» si no se pudo leer. En los protocolos que cuentan, la cifra va sin color. */
+/** El grado de una zona, con color y cifra; «–» si no hay pulmón que puntuar o no se pudo leer. En los protocolos que cuentan, la cifra va sin color. */
 export function gradeChip(value: ZoneResult['value'], scored = true): HTMLElement {
-  const chip = el('b', 'grade', value === null ? '' : value === 'NE' ? '?' : String(value));
+  const chip = el('b', 'grade', value === null ? '' : value === 'NE' ? '–' : String(value));
   if (scored && typeof value === 'number') chip.classList.add(`g${value}`);
   if (value === null) chip.classList.add('none');
   return chip;
@@ -72,7 +72,7 @@ export class ReadingCard {
     if (r.zone) {
       chip = gradeChip(here, scored);
       chip.setAttribute('role', 'img');
-      chip.setAttribute('aria-label', here === 'NE' ? 'Sin leer' : `${scored ? 'Grado' : 'Valor'} ${here}`);
+      chip.setAttribute('aria-label', here === 'NE' ? 'Sin grado' : `${scored ? 'Grado' : 'Valor'} ${here}`);
     }
     this.say(code + r.finding, r.detail + worse, action, chip);
   }

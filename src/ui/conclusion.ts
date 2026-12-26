@@ -1,6 +1,6 @@
 import type { Exam } from '../app/exam';
 import type { ExpectedFinding, GradeRange, Proof } from '../cases';
-import type { ProtocolResult, Side, ZoneResult } from '../lus/protocols';
+import type { ProtocolResult, Side, SiteSign, ZoneResult } from '../lus/protocols';
 import { button, el } from './controls';
 import { icon } from './icons';
 import { gradeChip, zoneCode } from './readingCard';
@@ -14,18 +14,38 @@ const inWords = ([min, max]: GradeRange): string => (min === max ? `${min}` : `$
 /** «D3 y D5», «D2, D4 y D6». */
 const list = (codes: readonly string[]): string => [codes.slice(0, -1).join(', '), codes.at(-1)].filter(Boolean).join(' y ');
 
+/** Lo que se vio en una zona y no entra en su grado, del más concreto al más vago. */
+const SIGN_TEXT: Readonly<Record<SiteSign, string>> = {
+  lungPoint: 'punto pulmonar',
+  noSliding: 'sin deslizar',
+  complexEffusion: 'derrame complejo',
+  effusion: 'derrame',
+};
+const signText = (signs: ReadonlySet<SiteSign>): string => {
+  const first = (Object.keys(SIGN_TEXT) as SiteSign[]).find((s) => signs.has(s));
+  return first ? SIGN_TEXT[first] : '';
+};
+
 /** ¿Basta lo medido para afirmar el diagnóstico? */
-export function proven(proof: Proof, zones: readonly ZoneResult[]): boolean {
-  return proof.needs.every(
-    (n) => zones.filter((z) => n.zones.includes(z.zone.id) && typeof z.value === 'number' && z.value >= n.grade).length >= n.count,
-  );
+export function proven(
+  proof: Proof,
+  zones: readonly ZoneResult[],
+  signs: (zone: string) => ReadonlySet<SiteSign> = () => new Set(),
+): boolean {
+  return proof.needs.every((n) => {
+    const has = (z: ZoneResult): boolean =>
+      'sign' in n ? signs(z.zone.id).has(n.sign) : typeof z.value === 'number' && z.value >= n.grade;
+    return zones.filter((z) => n.zones.includes(z.zone.id) && has(z)).length >= n.count;
+  });
 }
 
 /**
  * Lo medido en una zona frente a lo esperado: `inside`, su peor espacio; `less`, lo que se ve en el centro cuando el peor espacio es otro
- * —bien medido, pero falta buscar—; `off`, ni una cosa ni la otra.
+ * —bien medido, pero falta buscar—; `off`, ni una cosa ni la otra. Donde no hay pulmón que puntuar, lo correcto es no darle grado.
  */
-export function compare(value: number, e: Pick<ExpectedFinding, 'grade' | 'center'>): 'inside' | 'less' | 'off' {
+export function compare(value: number | 'NE', e: Pick<ExpectedFinding, 'grade' | 'center'>): 'inside' | 'less' | 'off' {
+  if (e.grade === null) return value === 'NE' ? 'inside' : 'off';
+  if (value === 'NE') return 'off';
   if (value >= e.grade[0] && value <= e.grade[1]) return 'inside';
   return e.center && value < e.grade[0] && value >= e.center[0] ? 'less' : 'off';
 }
@@ -115,7 +135,7 @@ export class Conclusion {
     const { question, answer, expected, proof, explain = {} } = this.exam.case;
     const r = this.result();
     const right = this.choice === question.correct;
-    const enough = proven(proof, r.zones);
+    const enough = proven(proof, r.zones, (id) => this.exam.signs(id));
     const verdict = el('div', `verdict ${right ? 'right' : 'wrong'}`);
     verdict.tabIndex = -1;
     verdict.setAttribute('role', 'status');
@@ -138,8 +158,11 @@ export class Conclusion {
       if (explain[chosen.id]) why.push(el('h3', '', `Por qué no es ${inline(chosen.label)}`), el('p', '', explain[chosen.id]));
     }
 
+    const measured = r.zones.filter((z) => typeof z.value === 'number' || (z.value === 'NE' && !z.partial));
+    // con una zona sin grado no hay suma: no se compara con la de otro examen
+    const summed = r.complete && r.zones.every((z) => typeof z.value === 'number');
     const total = el('div', 'total');
-    if (r.complete) {
+    if (summed) {
       const meter = el('div', 'meter');
       meter.style.setProperty('--p', `${(100 * r.total) / r.protocol.max}%`);
       const figure = el('p');
@@ -148,11 +171,10 @@ export class Conclusion {
     }
 
     const codesOf = (zones: readonly ZoneResult[]) => zones.map((z) => zoneCode(z.zone.label));
-    const measured = r.zones.filter((z) => typeof z.value === 'number');
     const as = (which: ReturnType<typeof compare>) =>
       measured.filter((z) => {
         const e = expected.find((x) => x.zones.includes(z.zone.id));
-        return e && compare(z.value as number, e) === which;
+        return e && compare(z.value!, e) === which;
       });
     const less = as('less');
     const left = r.zones.length - measured.length;
@@ -160,7 +182,9 @@ export class Conclusion {
     for (const e of expected) {
       const item = el('li');
       const codes = codesOf(r.zones.filter((z) => e.zones.includes(z.zone.id)));
-      const grade = `Grado ${inWords(e.grade)}${e.center ? ` en su peor espacio y ${inWords(e.center)} en el centro` : ''}`;
+      const grade = e.grade
+        ? `Grado ${inWords(e.grade)}${e.center ? ` en su peor espacio y ${inWords(e.center)} en el centro` : ''}`
+        : 'Sin grado';
       item.append(
         el('strong', '', codes.length === r.zones.length ? 'Las 12 zonas' : codes.join(', ')),
         el('span', '', `${grade}. ${e.finding}`),
@@ -177,14 +201,14 @@ export class Conclusion {
       el('h3', '', 'Qué sostiene el diagnóstico'),
       el('p', '', answer.findings),
       ...(right ? why : []),
-      ...(r.complete ? [total] : []),
+      ...(summed ? [total] : []),
       el('h3', '', 'Tus zonas'),
       el(
         'p',
         '',
         // sin base para el diagnóstico, «1 de 1 con el grado esperado» se leería como un apoyo
         enough
-          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `; faltan ${left} para la suma LUS` : ''}.`
+          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `; faltan ${left}` : ''}.`
           : `Mediste ${measured.length} de ${r.zones.length}.`,
       ),
       this.table(r.zones, true),
@@ -242,13 +266,15 @@ export class Conclusion {
         const cell = el('td');
         cell.append(gradeChip(value));
         if (value === null) cell.append(el('span', 'sr', 'Sin medir'));
+        const sign = signText(this.exam.signs(zone.id));
+        if (sign) cell.append(' ', el('small', '', sign));
         row.append(th, cell);
         const e = withExpected && this.exam.case.expected.find((x) => x.zones.includes(zone.id));
         if (e) {
           const goal = el('td');
-          goal.append(el('span', 'range', range(e.grade)));
+          goal.append(el('span', 'range', e.grade ? range(e.grade) : 'sin grado'));
           if (e.center) goal.append(' ', el('small', '', `centro ${range(e.center)}`));
-          const how = typeof value === 'number' ? compare(value, e) : 'inside';
+          const how = value === null || (value === 'NE' && e.grade) ? 'inside' : compare(value, e);
           if (how !== 'inside') {
             row.className = how;
             row.title = how === 'off' ? 'Fuera de lo esperado' : 'Es lo que se ve en el centro: falta el peor espacio';

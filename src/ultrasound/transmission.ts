@@ -87,6 +87,8 @@ export interface HitsLineQuery {
    * (`AnatomyScene.lungEdgeFilled`). Sin ella, nunca.
    */
   edgeFilled?: (p: Vec3, dz: number) => boolean;
+  /** Espesor del aire de un neumotórax en ese punto de la pared (`AnatomyScene.pleuralAirMm`). Sin ella, 0. */
+  pleuralAir?: (p: Vec3) => number;
 }
 
 /**
@@ -116,9 +118,10 @@ export interface HitsLine {
    * a la lámina: aire con aire, sin pleura entre los dos); null sin ella. En h2.w van juntos: tipo + 4·(último + 1). Donde el
    * líquido o el pulmón sin aire (`organs/lungFill.ts`) apartan el aire de la pared, D es su superficie: tipo 2, el pulmón aireado
    * bajo el líquido (lisa, es la pleura visceral); 1, la frontera del pulmón sin aire (en jirones); en las dos, dz = 1e3 (el
-   * borde de la cortina no llega ahí).
+   * borde de la cortina no llega ahí). `airMm`: el aire de un neumotórax entre las dos pleuras (0, el pulmón la toca); detrás de él no
+   * se ve nada, así que la línea es de tipo 3 haya lo que haya en el pulmón.
    */
-  pleura: { D: number; dz: number; kind: number; curtainLast: number } | null;
+  pleura: { D: number; dz: number; kind: number; curtainLast: number; airMm: number } | null;
 }
 
 /**
@@ -181,7 +184,8 @@ export function transmissionHitsLine(q: HitsLineQuery, origin: Vec3, dir0: Vec3,
   let gasKind = 0;
   // la pleura parietal: su cruce va antes que cualquier espejo (misma marcha que la de A0)
   const crossing = pleuraCrossingLine(q.insideWall, q.curtainEdge, origin, dir0, depthMm, coarseN);
-  let pleura: HitsLine['pleura'] = crossing ? { ...crossing, kind: CURTAIN_GAS_KIND, curtainLast: -1 } : null;
+  const airMm = crossing ? (q.pleuralAir?.(at(origin, dir0, crossing.D)) ?? 0) : 0;
+  let pleura: HitsLine['pleura'] = crossing ? { ...crossing, kind: CURTAIN_GAS_KIND, curtainLast: -1, airMm } : null;
   let curtainLast = -1;
   let curtainRun = false;
   let entered = false;
@@ -227,9 +231,9 @@ export function transmissionHitsLine(q: HitsLineQuery, origin: Vec3, dir0: Vec3,
       // la superficie del aire tras líquido o pulmón sin aire: la «pleura» de la línea, no un espejo. El líquido que no toca la
       // pared (el subpulmonar, visto desde el abdomen) sigue siendo el espejo de la base
       if (c.tissue === Tissue.Lung && mirrorSeg < 0 && (prevFill === 1 || (prevFill === 2 && fillAtWall))) {
-        if (curtainLast < 0) {
+        if (curtainLast < 0 && airMm <= 0) {
           const D = mirrorCrossing((x) => q.at(at(origin, dir0, x)).tissue === Tissue.Lung, r, step);
-          pleura = { D, dz: SURFACE_EDGE_MM, kind: prevFill, curtainLast: -1 };
+          pleura = { D, dz: SURFACE_EDGE_MM, kind: prevFill, curtainLast: -1, airMm: 0 };
         }
         curtainRun = true;
         curtainLast = s;
@@ -269,7 +273,7 @@ export function transmissionHitsLine(q: HitsLineQuery, origin: Vec3, dir0: Vec3,
     prevFill = mirrorSeg < 0 ? fill : 0;
   }
   // lo que llena la pleura sin aire detrás es tejido, y la rodaja que asoma a un borde del pulmón lleno tampoco ve aire
-  if (pleura && curtainLast < 0 && (anyFill || q.edgeFilled?.(at(origin, dir0, pleura.D), pleura.dz))) pleura = null;
+  if (pleura && airMm <= 0 && curtainLast < 0 && (anyFill || q.edgeFilled?.(at(origin, dir0, pleura.D), pleura.dz))) pleura = null;
   if (pleura) {
     pleura.curtainLast = curtainLast;
   }

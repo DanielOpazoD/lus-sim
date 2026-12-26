@@ -464,7 +464,7 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
       // con los pesos de la descomposición de la neblina (decisión 38: 1 salvo en la medida)
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
       'float T = (curtain && !under ? steeredT(phiK, a, min(s, sCap)) : texture(uTrans3, vUv).x) * coupling;',
-      'air += pleuraAndSliding(lungPulseInverse(toMaterial(pD)), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt);',
+      'air += pleuraAndSliding(touch > 0.0 ? lungPulseInverse(toMaterial(pD)) : toMaterial(pD), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt, touch);',
     ])
       expect(STEERED_FIELD_GLSL, line).toContain(line);
   });

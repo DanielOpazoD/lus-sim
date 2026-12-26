@@ -46,9 +46,11 @@ export interface SiteObservation {
   /**
    * Por qué no se leyó: la ganancia satura (`bright`) o no llega (`dark`), no se ve la pleura (`noPleura`: hueso o mal apoyo) o se ve
    * pero no cabe lo que hay debajo (`depth`), solo hay tejido sin aire dentro (`tissue`), que puede ser pulmón, hígado o bazo, la sonda
-   * está muy inclinada (`oblique`) o el derrame no deja pulmón donde contar (`effusion`).
+   * está muy inclinada (`oblique`), el derrame no deja pulmón donde contar (`effusion`) o la pleura está quieta y sin líneas B
+   * (`air`): puede haber aire delante del pulmón, y un 0 diría que está sano. En lo alto de la axila y de la espalda (`still`) tampoco se
+   * sabe: ahí el pulmón sano casi no se desliza.
    */
-  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion';
+  unread?: 'bright' | 'dark' | 'noPleura' | 'depth' | 'tissue' | 'oblique' | 'effusion' | 'air' | 'still';
   confluent: boolean;
   /** Fracción de la pleura visible ocupada por líneas B, separadas o juntas (0–1): separa el grado 1 del 2 (consenso de 2026). */
   coverage?: number;
@@ -58,6 +60,12 @@ export interface SiteObservation {
   irregularPleura?: boolean;
   /** Derrame en el sitio. En los protocolos de líneas B la zona no es evaluable (EACVI); el puntaje LUS mira el pulmón visible y lo informa aparte. */
   effusion?: boolean;
+  /** El derrame lleva tabiques o ecos finos (decisión 80). */
+  complexEffusion?: boolean;
+  /** Y son tabiques, no solo ecos finos: un trasudado puede tener ecos, pero no tabiques. */
+  septated?: boolean;
+  /** ¿Se desliza la pleura? `lungPoint`: a un lado sí y al otro no, en la misma imagen. Sin él, no se pudo saber. */
+  sliding?: 'present' | 'absent' | 'lungPoint';
 }
 
 export type ProtocolId = 'lus12' | 'blue28' | 'zones8score' | 'zones8count' | 'zones6' | 'zones4platz' | 'stress4';
@@ -381,6 +389,14 @@ export function protocolSites(p: Protocol): Site[] {
 /** ¿Se pudo leer el sitio? (un clip saturado da NaN). */
 export const siteReadable = (o: SiteObservation): boolean => Number.isFinite(o.count);
 export const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
+/** Lo que un sitio enseña y ningún puntaje de líneas B dice: con ellos se afirman el neumotórax y el derrame. */
+export type SiteSign = 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusion';
+export const siteSigns = (o: SiteObservation): SiteSign[] => [
+  ...(o.unread === 'air' ? (['noSliding'] as const) : []),
+  ...(o.unread === 'air' && o.sliding === 'lungPoint' ? (['lungPoint'] as const) : []),
+  ...(o.effusion ? (['effusion'] as const) : []),
+  ...(o.complexEffusion ? (['complexEffusion'] as const) : []),
+];
 /** El grado LUS de un sitio, con la proporción de pleura del consenso de 2026 para separar el 1 del 2. */
 export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
   if (o.consolidation) return 3;
@@ -394,9 +410,11 @@ function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservatio
   if (seen.length === 0) return { zone: z, value: null, measured: 0, partial: false };
   if (p.value === 'score') {
     const known = seen.filter((o) => o.consolidation || siteReadable(o));
-    if (known.length === 0) return { zone: z, value: 'NE', measured: seen.length, partial: true };
+    // con aire delante no hay pulmón que puntuar: la zona queda medida y sin grado, no a medias
+    if (known.length === 0) return { zone: z, value: 'NE', measured: seen.length, partial: !seen.some((o) => o.unread === 'air') };
     const value = Math.max(...known.map(siteScore));
-    return { zone: z, value, measured: seen.length, partial: value < 3 && known.length < seen.length };
+    const blind = seen.filter((o) => !known.includes(o) && o.unread !== 'air');
+    return { zone: z, value, measured: seen.length, partial: value < 3 && blind.length > 0 };
   }
   if (seen.some((o) => o.effusion)) return { zone: z, value: 'NE', measured: seen.length, partial: false };
   // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona. Ni un pulmón sin aire en el que no se cuentan tres

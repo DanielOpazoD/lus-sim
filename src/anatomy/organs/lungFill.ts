@@ -17,6 +17,10 @@ import { zoaThicknessMm } from './lungBorder';
  *    brillo de cada tramo de esa frontera y la parte de la línea pleural que se pierde donde hay fibrosis.
  *  - **Los bronquios con aire** dentro de él (`bronchogram.ts`): segmentos en el espacio, indexados por celdas del mapa.
  *
+ *  - **El aire del neumotórax**, analítico y al revés que el líquido: su espesor en la cara interna de la pared es pendiente · (altura −
+ *    nivel), así que se acumula arriba. No cambia ningún tejido (aire por aire): A0 lo mira en el cruce de la pleura de cada línea y la
+ *    pasada B deja esa línea sin deslizamiento, sin pulso y sin trampas (`ultrasound/lungSurface.ts`).
+ *
  * `classify` cambia el tejido solo donde había pulmón (y, con líquido, junto a la pared bajo el borde del pulmón). La superficie
  * del aire que hay detrás la busca A0, y desde ella siguen la línea pleural, las líneas A y las líneas B de siempre.
  */
@@ -52,6 +56,27 @@ export const LUNG_FILL = defineParameters('anatomy.lungFill', {
       'capa fina desaparece al inspirar. Con 16 mm de diafragma da 8 mm; sin cifra publicada, en las imágenes en modo M se ven de ' +
       '5 a 12 [ESTIMACIÓN PROPIA]',
   },
+  airSlope: {
+    value: 0.36,
+    unit: 'mm/mm',
+    range: [0.2, 0.6],
+    evidence: 'estimado',
+    sources: ['volpicelli-neumotorax-2013', 'lichtenstein-puntopulmonar-2000'],
+    note:
+      'Lo que engruesa la capa de aire de un neumotórax por mm de altura sobre su borde: la misma que la del líquido, porque la pone la ' +
+      'misma elasticidad del pulmón. Con ella, el punto pulmonar en la línea axilar anterior es un neumotórax pequeño, como en los ' +
+      'estudios que lo sitúan por delante de la axilar media con un colapso menor del 15 % [ESTIMACIÓN PROPIA]',
+  },
+  airRetreatPerMm: {
+    value: 0.25,
+    unit: 'mm/mm',
+    range: [0.1, 0.5],
+    evidence: 'estimado',
+    sources: ['lichtenstein-puntopulmonar-2000'],
+    note:
+      'Cuánto adelgaza la capa de aire por mm de descenso del diafragma: al inspirar, el pulmón se expande y vuelve a tocar la pared en el ' +
+      'borde del neumotórax, y el punto pulmonar avanza sobre él. Con 16 mm de diafragma se mueve unos 11 mm [ESTIMACIÓN PROPIA]',
+  },
   sulcusSlope: {
     value: 0.9,
     unit: 'mm/mm',
@@ -85,7 +110,8 @@ export const BRONCHI_TEXELS = 12288;
 
 /** El bloque en la textura de escena, detrás de la tabla de la aireación: cabecera, celdas, segmentos y tabla fina. */
 export const LUNG_FILL_BASE = SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS;
-export const LUNG_FILL_HEADER = 2;
+/** Dos texeles (derecha, izquierda) por el nivel del líquido, dos por el del aire y dos por lo que lleva el líquido (`pleuralFibrin.ts`). */
+export const LUNG_FILL_HEADER = 6;
 export const BRONCHI_CELLS_BASE = LUNG_FILL_HEADER;
 export const BRONCHI_BASE = BRONCHI_CELLS_BASE + BRONCHI_GRID.NU * BRONCHI_GRID.NZ;
 export const LUNG_FILL_TABLE = BRONCHI_BASE + BRONCHI_TEXELS;
@@ -156,6 +182,14 @@ export function pleuralFluidMm(f: LungFill, m: Vec3, caudalMm: number): number {
   if (T[o + 3] <= 0) return 0;
   const still = Math.min(T[o] - T[o + 1] * m[1] - T[o + 2] * m[2], P.maxFluidMm.value);
   return Math.max(0, still - P.sinusoidPerMm.value * Math.max(caudalMm, 0));
+}
+
+/** Espesor de la capa de aire del neumotórax (mm) en el punto m de la pared, con el diafragma bajado `caudalMm` (gemelo GLSL). */
+export function pleuralAirMm(f: LungFill, m: Vec3, caudalMm: number): number {
+  const o = m[0] < 0 ? 8 : 12;
+  const T = f.data;
+  if (T[o + 3] <= 0) return 0;
+  return Math.max(0, T[o + 1] * m[1] + T[o + 2] * m[2] - T[o] - P.airRetreatPerMm.value * Math.max(caudalMm, 0));
 }
 
 /** El gradiente (mm/mm) del espesor de `pleuralFluidMm`: la superficie del pulmón bajo el líquido se inclina con él (gemelo GLSL). */
@@ -249,6 +283,7 @@ const float LF_FLUID_LIP = ${f4(LUNG_FLUID_LIP)};
 const float LF_FLUID_CAP = ${f4(P.maxFluidMm.value)};
 const float LF_SINUSOID = ${f4(P.sinusoidPerMm.value)};
 const float LF_SULCUS = ${f4(P.sulcusSlope.value)};
+const float LF_AIR_RETREAT = ${f4(P.airRetreatPerMm.value)};
 const float LF_COMPRESSED = ${f4(P.compressionFromMm.value)};
 // (espesor sin aire, brillo de la frontera, línea pleural perdida, reparto del gas de la fibrosis)
 vec4 lungFillTexel(float u, float z) {
@@ -268,6 +303,11 @@ float pleuralFluidMm(vec3 m) {
   vec4 t = sceneTexel(LF_BASE + (m.x < 0.0 ? 0 : 1));
   if (t.w <= 0.0) return 0.0;
   return max(0.0, min(t.x - t.y * m.y - t.z * m.z, LF_FLUID_CAP) - LF_SINUSOID * max(uResp.x, 0.0));
+}
+// el aire del neumotórax entre las pleuras, en el punto m de la cara interna de la pared
+float pleuralAirMm(vec3 m) {
+  vec4 t = sceneTexel(LF_BASE + (m.x < 0.0 ? 2 : 3));
+  return t.w > 0.0 ? max(0.0, t.y * m.y + t.z * m.z - t.x - LF_AIR_RETREAT * max(uResp.x, 0.0)) : 0.0;
 }
 // el gradiente del espesor del líquido
 vec3 pleuralFluidSlope(vec3 m) {

@@ -49,7 +49,7 @@ async function examine(page: Page, code: string): Promise<{ text: string; grade:
 async function conclude(page: Page, option: RegExp, verdict: string | RegExp = 'Correcto'): Promise<void> {
   await page.locator('#conclude').click();
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
-  await expect(sheet.getByRole('radio')).toHaveCount(6);
+  await expect(sheet.getByRole('radio')).toHaveCount(8);
   await sheet.getByRole('radio', { name: option }).check();
   await sheet.getByRole('button', { name: 'Comprobar' }).click();
   // el veredicto y el diagnóstico, en el mismo renglón de estado

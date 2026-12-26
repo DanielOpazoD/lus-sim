@@ -1,5 +1,6 @@
 import { defineParameters } from '../core/evidence';
 import { findPleura, outOfGainRange, type PolarFrame } from './bLines';
+import { fluidContent, fluidLevels, fluidRun, isComplexFluid, type FluidRun } from './fluidContent';
 
 /**
  * Lo que no es aire bajo la pared, medido sobre la señal (lus-sim, decisión 64): tejido, líquido y la rotura de la línea pleural,
@@ -208,12 +209,15 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
       '−21 dB y las lesiones, −14 o más arriba en el 95 % de sus ecos (114 de 114 cuadros siguen leyéndose)',
   },
   focusDimDb: {
-    value: 20,
+    value: 18,
     unit: 'dB',
-    range: [18, 21],
+    range: [16, 21],
     evidence: 'estimado',
     sources: ['lichtenstein-broncograma-2009'],
-    note: 'Por debajo de este pico el eco es tenue: si además deja oscuro detrás (`focusDimShadowDb`), no es aire',
+    note:
+      'Por debajo de este pico el eco es tenue: si además deja oscuro detrás (`focusDimShadowDb`), no es aire. Con las cuatro subbandas de la ' +
+      'decisión 78 el pico de un eco baja unos 3 dB frente al tejido: con los 20 de antes, en el centro de D4 del paciente 3 uno de cada ' +
+      'cinco cuadros no veía sus bronquios. En 400 cuadros junto a la clavícula, sin lesión, da los mismos falsos que 20',
   },
   focusDimShadowDb: {
     value: 8.5,
@@ -270,12 +274,14 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
       'riñón queda de −4 a −6 dB',
   },
   capsuleMm: {
-    value: 18,
+    value: 20,
     unit: 'mm',
     range: [15, 22],
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
-    note: 'Una línea de este ancho o más que no llega a quebrada (`capsuleRoughMm`) es una cápsula: la del riñón mide 22–27 mm',
+    note:
+      'Una línea de este ancho o más que no llega a quebrada (`capsuleRoughMm`) es una cápsula: la del riñón mide 22–27 mm. El borde hondo de la ' +
+      'neumonía del paciente 3 mide 18,0–18,5 en D6 en plena inspiración: con 18, uno de cada cinco cuadros lo tomaba por una cápsula',
   },
   capsuleRoughMm: {
     value: 1.1,
@@ -354,6 +360,26 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     evidence: 'estimado',
     sources: ['balik-derrame-2006'],
     note: 'Tejido tras la banda, frente a la pared: el líquido no atenúa y el órgano de detrás se ve más claro',
+  },
+  turbidMm: {
+    value: 10,
+    unit: 'mm',
+    range: [8, 14],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note:
+      'Grosor desde el que un líquido que no es negro del todo cuenta como derrame turbio: junto al esternón, la grasa de delante del ' +
+      'corazón da bandas grises de 6–7 mm (decisión 80) [ESTIMACIÓN PROPIA, medida con el gemelo]',
+  },
+  turbidBehindDb: {
+    value: 10,
+    unit: 'dB',
+    range: [8, 16],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note:
+      'Un derrame turbio lleva ecos finos: si no es negro del todo, lo que hay detrás ha de ser más claro que él por esto (decisión 80) ' +
+      '[ESTIMACIÓN PROPIA, medida con el gemelo]',
   },
   fluidFloorDb: {
     value: 2,
@@ -561,6 +587,9 @@ export interface SolidFrame {
   inclusions: number;
   /** Grosor del derrame (mm; mediana de sus líneas; 0 sin él). */
   fluidDepthMm: number;
+  /** Láminas que cruzan el derrame y cuánto más claro que el negro es (dB): `fluidContent.ts`, decisión 80. */
+  septa: number;
+  fluidEchoDb: number;
   /** Largo de pleura mirado y largo hundido (mm). */
   pleuraMm: number;
   brokenMm: number;
@@ -572,6 +601,8 @@ export interface SolidFrame {
   /** La sonda pasa de `maxTiltRad`, se lea o no el cuadro. */
   tilted: boolean;
   effusion: boolean;
+  /** El derrame lleva tabiques o ecos finos. */
+  complexEffusion: boolean;
   irregularPleura: boolean;
   /** No se ve la pleura ni lo que hay bajo ella: hueso o mal contacto. */
   noPleura: boolean;
@@ -830,6 +861,8 @@ interface LineReading {
   top: number;
   end: number;
   fluidMm: number;
+  /** El líquido, si lo es, con las láminas que lo cruzan (`fluidContent.ts`). */
+  run?: FluidRun;
 }
 
 /**
@@ -857,24 +890,39 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
     let above = -Infinity;
     for (let j = 6; j <= start; j++) above = Math.max(above, pk(j));
     if (above >= k.strong) return null;
-    let end = start;
-    while (end < rows && lv(end) <= k.dark) end++;
+    const run = fluidRun(c, k, start, l);
+    // entre dos líneas: la parietal justo encima; debajo, un eco o tejido
+    const parietal = Math.max(pk(start), pk(start - 1), pk(start - 2), pk(start - 3));
+    const farAt = (end: number): number => Math.max(pk(end - 1), pk(end), pk(end + 1), pk(end + 2));
+    const behindAt = (end: number): number => {
+      const v: number[] = [];
+      for (let j = end + 3; j < Math.min(rows, end + 13); j++) v.push(lv(j));
+      return median(v);
+    };
+    const levelTo = (end: number): number => median(fluidLevels(c, k, { ...run, end }, l));
+    const end = run.first;
     const thick = end - start;
     if (end >= rows - 6) return out('none');
     if (thick < P.fluidMm.value) return out('unclear', start, end);
-    // entre dos líneas: la parietal justo encima; debajo, un eco o tejido
-    const parietal = Math.max(pk(start), pk(start - 1), pk(start - 2), pk(start - 3));
-    const far = Math.max(pk(end - 1), pk(end), pk(end + 1), pk(end + 2));
-    const behind: number[] = [];
-    for (let j = end + 3; j < Math.min(rows, end + 13); j++) behind.push(lv(j));
-    const inside: number[] = [];
-    for (let j = start + 1; j < end - 1; j++) inside.push(lv(j));
     const lined = parietal >= k.wall + P.parietalDb.value;
-    const backed = far >= k.wall + P.farDb.value || median(behind) >= k.wall + P.farTissueDb.value;
-    const black = median(inside) <= k.floor + P.fluidFloorDb.value;
+    const backed = farAt(end) >= k.wall + P.farDb.value || behindAt(end) >= k.wall + P.farTissueDb.value;
+    const black = levelTo(end) <= k.floor + P.fluidFloorDb.value;
     // tras una lámina fina ha de verse algo: el borde de la sombra de un hueso también tiene una rendija negra y un eco debajo
-    const through = thick >= P.fluidSureMm.value || median(behind) > k.dark;
-    return lined && backed && black && through ? out('fluid', start, end, thick) : out('unclear', start, end);
+    const through = thick >= P.fluidSureMm.value || behindAt(end) > k.dark;
+    // gris hasta el fondo: el borde del pulmón sobre el corazón es una cuña gris que acaba en la sangre negra
+    const levels = fluidLevels(c, k, run, l);
+    const grey = median(levels) > k.floor + P.fluidFloorDb.value && median(levels.slice(-4)) > k.floor + 0.5 * P.fluidFloorDb.value;
+    // el turbio no es negro del todo: se reconoce por su grosor, por el eco de su fondo (el corazón tras la grasa no lo da) y por lo que se
+    // ve detrás, el espejo del pulmón o tejido bastante más claro
+    const turbid =
+      grey &&
+      run.end - start >= P.turbidMm.value &&
+      farAt(run.end) >= k.wall + P.farDb.value &&
+      (farAt(run.end) >= k.strong ||
+        behindAt(run.end) >= Math.max(levelTo(run.end) + P.turbidBehindDb.value, k.wall + P.farTissueDb.value));
+    return lined && ((backed && black && through) || turbid)
+      ? { ...out('fluid', start, run.end, run.end - start), run }
+      : out('unclear', start, end);
   };
   // la línea que se siguió puede ser la superficie del pulmón, con el derrame encima
   for (let j = Math.max(8, D - P.fluidAboveMm.value); j < D - 4; j++) {
@@ -1188,6 +1236,8 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     fluidMm: 0,
     inclusions: 0,
     fluidDepthMm: 0,
+    septa: 0,
+    fluidEchoDb: 0,
     pleuraMm: 0,
     brokenMm: 0,
     consolidation: false,
@@ -1195,6 +1245,7 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     oblique: false,
     tilted: false,
     effusion: false,
+    complexEffusion: false,
     irregularPleura: false,
     noPleura: false,
     shallow: false,
@@ -1271,12 +1322,23 @@ export function detectSolid(f: PolarFrame): SolidFrame {
   const consolidation = inclusions > 0 && !tilted;
   const noPleura = airMm + tissueMm + fluidMm < P.windowMm.value;
   const breaks = pleuraBreaks(f, windows, k, pitch, read);
+  const content = effusion
+    ? fluidContent(
+        c,
+        k,
+        read.map((r) => (r.kind === 'fluid' ? (r.run ?? null) : null)),
+        read.map((_, l) => windows.some((w) => l >= w.a && l < w.b)),
+        pitch,
+      )
+    : { septa: 0, echoDb: 0 };
   return {
     airMm,
     tissueMm,
     fluidMm,
     inclusions,
     fluidDepthMm: effusion ? median(read.flatMap((r) => (r.kind === 'fluid' ? [r.fluidMm] : []))) : 0,
+    septa: content.septa,
+    fluidEchoDb: content.echoDb,
     pleuraMm: breaks.seen,
     brokenMm: breaks.broken,
     consolidation,
@@ -1284,6 +1346,7 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     oblique: tilted && !effusion && (hasTissue || noPleura),
     tilted,
     effusion,
+    complexEffusion: effusion && isComplexFluid(content),
     // donde empieza el líquido la línea pleural se dobla y se aparta: eso no es una rotura
     irregularPleura: breaks.broken >= P.brokenMm.value && !tilted && !effusion,
     noPleura,
@@ -1312,10 +1375,13 @@ export function clipSolid(frames: readonly SolidFrame[]): SolidFrame {
     fluidMm: mid((x) => x.fluidMm),
     inclusions: mid((x) => x.inclusions),
     fluidDepthMm: effusion ? mid((x) => x.fluidDepthMm) : 0,
+    septa: effusion ? mid((x) => x.septa) : 0,
+    fluidEchoDb: effusion ? mid((x) => x.fluidEchoDb) : 0,
     pleuraMm: mid((x) => x.pleuraMm),
     brokenMm: mid((x) => x.brokenMm),
     consolidation,
     effusion,
+    complexEffusion: effusion && most((x) => x.complexEffusion),
     tissueOnly: !consolidation && !effusion && most((x) => x.tissueOnly || x.consolidation),
     oblique: most((x) => x.oblique),
     tilted: most((x) => x.tilted),

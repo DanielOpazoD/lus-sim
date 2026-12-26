@@ -908,9 +908,12 @@ describe('lo que A0 publica y B lee', () => {
       3.25 + 4 * 160,
     ]);
     expect(readSurfaceHit(h2, 0)).toBeNull();
-    expect(readSurfaceHit(h2, 1)).toEqual({ D: 30.5, kind: 1, glow: 1.25, inside: 14.5, normal: [0, 0], loss: 0 });
-    expect(readSurfaceHit(h2, 2)).toEqual({ D: 22, kind: 2, glow: 0, inside: 0, normal: [-0.9375, 0.25], loss: 0 });
-    expect(readSurfaceHit(h2, 3)).toEqual({ D: 18, kind: 3, glow: 0, inside: 0, normal: [0, 0], loss: 0.5 });
+    expect(readSurfaceHit(h2, 1)).toEqual({ D: 30.5, kind: 1, glow: 1.25, inside: 14.5, normal: [0, 0], loss: 0, airMm: 0 });
+    expect(readSurfaceHit(h2, 2)).toEqual({ D: 22, kind: 2, glow: 0, inside: 0, normal: [-0.9375, 0.25], loss: 0, airMm: 0 });
+    expect(readSurfaceHit(h2, 3)).toEqual({ D: 18, kind: 3, glow: 0, inside: 0, normal: [0, 0], loss: 0.5, airMm: 0 });
+    // con neumotórax, el espesor del aire va donde el pulmón sin aire lleva su hondura
+    h2[14] = 9.5;
+    expect(readSurfaceHit(h2, 3)).toMatchObject({ kind: 3, inside: 0, airMm: 9.5 });
   });
 
   it('las trampas de la frontera giran con la hondura a 1 mm/mm sin salir de su círculo; las de la pleura, en su sitio', () => {

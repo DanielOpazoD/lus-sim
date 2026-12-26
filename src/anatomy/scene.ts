@@ -12,6 +12,7 @@ import {
   lungFillAt,
   lungFillQuery,
   lungMapZ,
+  pleuralAirMm,
   pleuralFluidMm,
   pleuralFluidSlope,
   sulcusFluidMm,
@@ -558,7 +559,7 @@ export class AnatomyScene {
   syncLungLesions(patient: Pick<PatientState, 'lesions' | 'position'>): boolean {
     const position = patient.position ?? 'supine';
     const s = this.lungState;
-    if (patient.lesions === s.lesions && (position === s.position || !s.lesions?.effusion)) return false;
+    if (patient.lesions === s.lesions && (position === s.position || !(s.lesions?.effusion || s.lesions?.pneumothorax))) return false;
     if (hasLesions(patient.lesions) && !lungLesionRuntime()) {
       if (this.lesionsAsked !== patient.lesions) {
         this.lesionsAsked = patient.lesions;
@@ -680,11 +681,21 @@ export class AnatomyScene {
   /**
    * Distancia (mm) de un punto MATERIAL de la cara interna de la pared al borde caudal del pulmón que la toca: z − el borde
    * de su columna con el descenso del diafragma (gemelo GLSL `lungCurtainEdgeMm`, decisión 61); lus-sim (decisión 18): en
-   * los dos hemitórax, −1e3 en la ventana cardiaca (el corazón toca ahí la pared).
+   * los dos hemitórax, −1e3 en la ventana cardiaca (el corazón toca ahí la pared). Donde hay aire de un neumotórax, el borde es el de
+   * ese aire: llega a la reflexión pleural y no se mueve al respirar (gemelo GLSL en A0).
    */
   lungEdgeMm(m: Vec3, instant: SceneInstant): number | null {
     if (heartAtWall(this.heart, m, this.torso)) return -1e3;
-    return lungCurtainEdgeMm(m, lungEdgeZ(this.lungBorder, wallArc(m, this.torso), instant.diaphragmCaudalMm));
+    const u = wallArc(m, this.torso);
+    const edge = lungCurtainEdgeMm(m, lungEdgeZ(this.lungBorder, u, instant.diaphragmCaudalMm));
+    return this.pleuralAirMm(m, instant) > 0 ? Math.max(edge, m[2] - lungBorderAt(this.lungBorder, u)[1]) : edge;
+  }
+
+  /** Espesor (mm) del aire de un neumotórax bajo el punto m de la cara interna de la pared; 0 donde el pulmón la toca. */
+  pleuralAirMm(m: Vec3, instant: SceneInstant): number {
+    // mientras se construye la escena aún no hay lesiones
+    const f = this.lungFill?.fill;
+    return f ? pleuralAirMm(f, m, instant.diaphragmCaudalMm) : 0;
   }
 
   /**

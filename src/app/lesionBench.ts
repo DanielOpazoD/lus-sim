@@ -55,6 +55,7 @@ export function hitsQuery(sim: Simulator): HitsLineQuery {
     insideWall: (p) => scene.insideWallMm(mat(p)),
     curtainEdge: (p) => scene.lungEdgeMm(mat(p), instant),
     edgeFilled: (p, dz) => scene.lungEdgeFilled(mat(p), dz, instant),
+    pleuralAir: (p) => scene.pleuralAirMm(mat(p), instant),
   };
 }
 

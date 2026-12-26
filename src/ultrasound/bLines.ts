@@ -123,7 +123,7 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
       'ella la señal lenta, gaussiana, pasa por cero y la línea B se corta a media altura [ESTIMACIÓN PROPIA, a la vista]',
   },
   ringGrainFraction: {
-    value: 0.12,
+    value: 0.2,
     unit: 'fracción',
     range: [0.03, 0.3],
     evidence: 'estimado',
@@ -131,6 +131,17 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     note:
       'Parte de la energía con el grano del moteado (la dispersión múltiple de banda ancha): la textura fina de la línea B. El ' +
       'resto, hasta 1, va en la parte lenta (`ringCoherenceMm`) [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  ringWidthMm: {
+    value: 0.6,
+    unit: 'mm',
+    range: [0.3, 1.5],
+    evidence: 'estimado',
+    sources: ['kameda-mecanismos-2022', 'soldati-trampas-2020'],
+    note:
+      'Distancia a lo ancho en la que cambia el grano de una trampa. La trampa mide milímetros, no es un punto: su dispersión múltiple ' +
+      'sale de sitios distintos y cada línea del haz recibe otra mezcla. Con el mismo grano en todo el ancho, la línea B salía como una ' +
+      'escalera de trazos horizontales, que los clips no enseñan [ESTIMACIÓN PROPIA, a la vista]',
   },
   diffuseSlowFraction: {
     value: 0.25,
@@ -166,8 +177,8 @@ const TP = SUBPLEURAL_TRAPS.params;
  * con el tono y la parte lenta quedan a −8,0 y −20,0 dB]. La pasada C deja pasar entera la parte lenta y filtra la granulada: por
  * eso dependen de `RING_WEIGHTS` y `DIFFUSE_WEIGHTS`.
  */
-export const TRAP_RAW_GAIN_DB = 36.5;
-export const DIFFUSE_RAW_GAIN_DB = 36;
+export const TRAP_RAW_GAIN_DB = 40;
+export const DIFFUSE_RAW_GAIN_DB = 38;
 export const TRAP_SOURCE = 10 ** ((BP.trapSourceDb.value + TRAP_RAW_GAIN_DB) / 20);
 export const ALVEOLAR_SOURCE = 10 ** ((BP.alveolarSourceDb.value + DIFFUSE_RAW_GAIN_DB) / 20);
 /** Paso de la retícula de la parte granulada de la reirradiación en la profundidad aparente (mm): el del moteado (`uLattice`). */
@@ -221,6 +232,7 @@ const vec4 BL_DRAW = vec4(${glslFloat(DRAW_PITCH_FRACTION)}, ${glslFloat(DRAW_CE
 const float BL_ACCESS = ${glslFloat(TP.septalAccessMm2.value)};
 const float BL_ONSET = ${glslFloat(Math.max(TP.septalOnsetGas.value, TP.alveolarOnsetGas.value))};
 const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
+const float BL_WIDTH = ${glslFloat(BP.ringWidthMm.value)};
 const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
 const float BL_STRAIN = ${glslFloat(BP.breathStrainPerMm.value)};
 const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
@@ -241,9 +253,17 @@ vec2 ringScale(uint h, float x) {
   vec2 w = nodeWeights(x - k);
   return w.x * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT}u))) + w.y * gaussNode(pcgHash(h ^ pcgHash(ki + ${RING_SALT + 1}u)));
 }
-vec2 ringDown(uint h, float tau, float s) {
+// la parte granulada, que además cambia a lo ancho del haz (dl, mm): la trampa es una fuente extensa, no un punto
+vec2 ringGrain(uint h, float x, float dl) {
+  float y = dl / BL_WIDTH + 64.0;
+  float j = floor(y);
+  uint ji = uint(int(j));
+  vec2 w = nodeWeights(y - j);
+  return w.x * ringScale(h ^ pcgHash(ji + ${RING_SALT + 7}u), x) + w.y * ringScale(h ^ pcgHash(ji + ${RING_SALT + 8}u), x);
+}
+vec2 ringDown(uint h, float tau, float s, float dl) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
-  return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringScale(h, tau / BL_RING);
+  return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringGrain(h, tau / BL_RING, dl);
 }
 vec2 diffuseNode(int i, int j, int k, uint seedU) {
   return gaussNode(pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(k) + ${DIFFUSE_SALT}u)))));
@@ -320,7 +340,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
         float kw = kappa0 * c.w * w;
         eta += kw;
         traps += 1.0;
-        if (tau >= 0.0) f += kw * ringDown(h, tr, slide);
+        if (tau >= 0.0) f += kw * ringDown(h, tr, slide, dl);
       }
     }
   }

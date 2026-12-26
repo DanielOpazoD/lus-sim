@@ -6397,7 +6397,8 @@ fragmentos se llenen por minutos.
 | Ventanas del banco  | 9,3, 9,5 y 13,4, cada una en su trabajo | en el reparto                 |
 | `verificar`         | 18 de 20                                | 14,4 · 14,1 · 19,0, de 30     |
 
-Las tres eran de dieciocho fragmentos. El de 24,6 cayó en un corredor lento, y por eso ahora son diecinueve.
+Las tres eran de dieciocho fragmentos. El de 24,6 cayó en un corredor lento, y por eso pasaron a diecinueve. Con las pruebas del neumotórax y del BLUE, un corredor lento llevó dos
+fragmentos a 29 min y un tercero al plazo: desde el 26-12-2026 son veintidós.
 
 | Prueba (min)                                      | Antes       | Ahora, según el corredor        |
 | ------------------------------------------------- | ----------- | ------------------------------- |
@@ -6479,3 +6480,121 @@ escapular sigue en 225. En las siete líneas se alcanzan los mismos espacios int
 
 **Verificación.** `src/validation/thoraxBody.test.ts` exige menos de 2 cm² de piel a más de 45° en la axila; con el cuerpo anterior falla. Las demás pruebas del cuerpo no cambian.
 La cabeza del húmero queda a 12,5 mm de la piel y la escápula a 1,2.
+
+## 78. La recepción en cuatro subbandas, para que el grano no sea una red negra
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Comparada con un equipo, lo que más delataba la imagen era el grano. Con una sola banda el moteado es de Rayleigh, con ceros, y el mapa de grises los
+oscurece aún más: sobre la pared y el hígado quedaba una red de contornos negros que ningún equipo muestra. Las líneas B tenían otro defecto: el mismo grano en todo su
+ancho, así que salían como una escalera de trazos horizontales.
+
+**Opciones.** (a) Desenfocar la imagen: ablanda también la pleura y las caras, y es un filtro, no física. (b) Más miradas de composición espacial: cuestan un cuadro cada una y borran las
+sombras y las líneas A, que aquí son el dato. (c) Lo que hace cualquier convexo de banda ancha: partir la banda del eco, detectar cada parte y promediar
+[@magnin-frecuencia-1982].
+
+**Decisión.** (c), en `src/ultrasound/frequencyCompound.ts`.
+
+- **Cuatro subbandas** separadas 0,49 MHz, sobre el mismo campo de dispersores. La pasada C demodula cada una y la D detecta y promedia. El moteado cambia con la frecuencia y
+  las interfaces no: la media suaviza uno sin mover las otras.
+- **Sin perder resolución.** A banda total fija, partirla cuesta resolución axial [@trahey-frecuencia-1986]. Aquí cada subbanda conserva el pulso de dos ciclos y la
+  banda total es la ancha.
+- **El grano de la línea B cambia a lo ancho** cada 0,6 mm (`ringWidthMm`): la trampa mide milímetros y cada línea del haz recibe otra mezcla.
+
+**Consecuencias.** La relación señal-ruido del moteado del hígado pasa de 1,86 a 2,2–2,4 con la GPU real. El brillo no cambia: ±0,6 dB en la pared, el hígado, la pleura y
+las sombras. Cada cuadro cuesta un 5 % más. El pico de un eco pequeño baja unos 3 dB frente al tejido: el detector descartaba uno de cada cinco cuadros
+del broncograma en el centro de D4 del paciente 3, y su corte del eco tenue pasa de 20 a 18 dB (`focusDimDb`). De paso, el ancho desde el que un borde liso es una cápsula pasa de 18 a 20 mm
+(`capsuleMm`): el borde hondo de esa lesión, en D6, mide 18. En los cuadros sin lesión que se barrieron no salió ningún falso nuevo. El RMS del hígado baja sin que baje su brillo, así que la calibración de las interfaces se compara ahora con su media. El
+gemelo de la composición espacial (`support/compoundTwin.ts`) sigue con una banda: mide cuánto se parecen dos miradas, no el grano. La separación de las subbandas es una
+estimación, sin un equipo concreto detrás (`speckle-statistics-uncalibrated`).
+
+**Verificación.** `receiver.test.ts` y los gemelos (`pleuraTwin`, `interfaceTwin`, `bLinesTwin`) llevan las subbandas. En `interfaceTwin.test.ts` cambian tres límites, con su
+motivo al lado: la señal-ruido (2,3–2,8, antes 1,8–2,1), el rizado a 240 mm (1 dB, antes 0,8) y el brillo de la porta a 40° (1,38, antes 1,39).
+
+## 79. El neumotórax es aire que sube, y el punto pulmonar es donde se acaba
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** Faltaba el neumotórax, el diagnóstico más urgente de la ecografía pulmonar. Se reconoce por lo que no hay: ni deslizamiento, ni líneas B, ni pulso pulmonar. Lo confirma el
+**punto pulmonar**, donde el pulmón vuelve a tocar la pared al inspirar [@lichtenstein-puntopulmonar-2000].
+
+**Opciones.** (a) Apagar el deslizamiento en una zona: daría la imagen, pero el punto pulmonar habría que dibujarlo. (b) Una capa de aire con su geometría, y que lo demás salga solo.
+
+**Decisión.** (b).
+
+- **El aire** (`src/anatomy/organs/lungFillBake.ts`) ocupa lo más alto del hemitórax según la postura: acostado, delante; sentado, el vértice. Un volumen fija su borde. Al
+  inspirar se adelgaza y el borde retrocede: el punto pulmonar se mueve sin que nadie lo mueva.
+- **La línea acaba en la pleura parietal** si hay aire. Refleja como el pulmón sano y de ahí salen las líneas A; lo de debajo no puede dar líneas B, deslizar ni latir.
+- **El deslizamiento se mide en la imagen** (`src/measure/pleuralSliding.ts`): nueve cuadros en 3 s, y se compara lo que hay bajo cada tramo de pleura. Un tramo quieto
+  junto a otro que se desliza es el punto pulmonar. No lee el modelo. Un tramo cuenta solo en los cuadros en que tiene aire detrás: la costilla que entra en el plano al respirar cambia lo que hay bajo la línea sin que el pulmón se mueva.
+  Su sombra puede ensuciar aun así el tramo de al lado, y por eso «se desliza», que es lo que descarta el neumotórax, pide 10 mm que cambien y que lo quieto no pase de un
+  cuarto de lo que se ve; si no, no se dice nada. Con la sonda muy girada sobre el aire, una de cada veinte lecturas decía que se deslizaba.
+- **Sin pulmón no hay puntaje.** Una zona con aire no lleva un 0, que diría «sano»: queda «–» y se dice por qué.
+- **En lo alto de la axila y de la espalda no se sabe.** Ahí el pulmón sano casi no se desliza: sentado, en el 1.º y 2.º espacio de la espalda sale quieto en todos los clips,
+  igual que con aire. Una pleura quieta no es un hallazgo, y tampoco vale un 0: se dice que no se sabe y que hay que bajar un espacio.
+- **El paciente 5** tiene 300 mL a la derecha. Afirmar el neumotórax pide haber visto el punto pulmonar; sin él, la conclusión es «Correcto, pero aún no lo puedes afirmar».
+
+**Consecuencias.** Medir una zona mira ahora nueve cuadros en vez de tres, salvo donde el deslizamiento no diría nada: con líquido, con tejido o sin pleura. El aire y el líquido en el mismo lado se rechazan: no hay hidroneumotórax, ni adherencias, ni
+neumotórax a tensión (`pneumothorax-simple`). La pendiente del borde y su retroceso son estimaciones. Ningún clínico ha revisado el caso.
+
+**Verificación.** `src/validation/pneumothorax.test.ts`: dónde queda el aire, que no pasa al otro lado, que el borde retrocede al inspirar y las medidas sobre cuadros
+sintéticos. `e2e/lesiones.spec.ts`: la GPU y TypeScript coinciden línea a línea en tres neumotórax. `e2e/neumotorax.spec.ts`: hacia la axila, la pleura pasa de quieta a
+deslizarse una sola vez, con el punto pulmonar en medio.
+
+## 80. El derrame complejo lleva fibrina de verdad, no rayas
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** El derrame era negro y vacío (decisión 62). Un exudado, y sobre todo un empiema, tiene tabiques de fibrina y ecos finos, y verlos cambia lo que se hace [@yang-derrame-1992].
+
+**Opciones.** (a) Líneas sobre la imagen: iguales al girar la sonda. (b) Una malla de láminas construida a mano. (c) Láminas como el cero de una suma de ondas en el espacio del
+cuerpo.
+
+**Decisión.** (c), en `src/anatomy/organs/pleuralFibrin.ts`.
+
+- **Los tabiques** son superficies: tienen profundidad, cambian al girar la sonda y brillan de frente y casi nada de canto. Donde el líquido aún no se ha organizado,
+  se interrumpen.
+- **Los ecos finos** son moteado 22 dB por debajo del hígado, en nubes.
+- **La medida** (`src/measure/fluidContent.ts`) sigue el líquido desde la pleura: un eco delgado con líquido otra vez detrás es un tabique, y un líquido que no es negro del todo, turbio. Con
+  cualquiera de los dos dice «derrame complejo».
+- **El detector de líquido admite el gris** solo si es grueso (10 mm), sigue gris hasta el fondo y tiene pulmón o un órgano claro detrás.
+- **El paciente 6** tiene 900 mL tabicados a la derecha. Afirmar que es complicado pide haber visto tabiques o ecos finos.
+- **Los tabiques y los ecos no pesan igual.** Los tabiques apuntan a un exudado. Los ecos finos solos lo sugieren: de 127 trasudados, el 55 % los tenía y ninguno llevaba
+  tabiques [@chen-trasudado-2008]. El texto dice una cosa u otra según lo que se vio.
+
+**Consecuencias.** Un derrame limpio se dibuja igual que antes. El tamaño de las celdas, el grosor de las láminas y su brillo se eligieron a la vista: ninguna fuente de la
+base los mide. La ecografía sospecha un empiema; no lo confirma. El caso lo dice.
+
+**Verificación.** `src/validation/pneumothorax.test.ts`: un derrame simple no lleva nada a la GPU, los tabiques ocupan el líquido según el mando y la medida separa simple de complejo.
+`e2e/neumotorax.spec.ts`: lo mismo con la imagen de la GPU. `lungSolid.test.ts`: una cuña gris de menos de 10 mm sigue sin ser líquido.
+
+## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado
+
+**Fecha.** 2026-12-25.
+
+**Contexto.** El examen de 12 zonas enseña a medir, no a decidir. El BLUE es la secuencia de la dificultad respiratoria aguda: seis puntos y un árbol que acaba en una
+causa [@lichtenstein-blue-2008].
+
+**Opciones.** (a) Una lámina con el algoritmo: no mira al paciente. (b) Otro protocolo en vez de las 12 zonas: pierde lo medido. (c) Un cajón junto a la imagen que lleva
+de un punto al siguiente y enciende el árbol con lo que se mide.
+
+**Decisión.** (c).
+
+- **Las reglas** (`src/lus/blue.ts`) son puras: de lo que se ve en cada punto a su letra, el perfil, la causa y qué falta mirar.
+- **Dos dibujos** (`src/ui/blueScheme.ts`): el tórax con los seis puntos y la letra de cada uno, y el árbol. Un solo botón lleno: el paso que sigue.
+- **Todo sale de la imagen**: «Medir» lee el clip bajo la sonda, como en las 12 zonas, y cuenta también para ellas.
+- **El punto pulmonar se busca**: la sonda se pone a lo largo del espacio y avanza 20 mm cada vez hacia la axila. Si se pasa, vuelve a la mitad. Acaba donde la cama no deja
+  seguir, porque sentar al paciente movería el aire.
+- **El PLAPS baja un espacio** antes de decir que no hay nada, como el «PLAPS extendido» [@lichtenstein-libro-2016]. Sin eso, el empiema del paciente 6, sentado, acababa en
+  «EPOC o asma».
+- **La cautela, junto a la causa.** Perfil A sin PLAPS solo es EPOC o asma si hay insuficiencia respiratoria: en el adulto sano sale igual. La fibrosis del paciente 4
+  acaba en «Neumonía», porque el BLUE no la distingue, y el texto lo avisa.
+- **Lo que no se vio se dice.** Con líneas B y sin haber visto la pleura moverse, el resultado avisa de que podría ser un perfil B′. Un punto que no se deja leer dos
+  veces se puede dejar: el árbol sigue y, si le hacía falta, no elige una causa.
+
+**Consecuencias.** Tres supuestos propios (`blue-assumptions`): las venas de las piernas se dan por libres, así que nunca sale «Embolia»; el perfil de cada pulmón es el peor de
+sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C. El orden de los puntos lo pone el simulador. La exactitud que se enseña es la del estudio
+original, que dejó fuera las causas raras.
+
+**Verificación.** `src/validation/blue.test.ts`: las letras, cada rama del árbol y la búsqueda. `e2e/blue.spec.ts`, con la imagen de verdad: los seis pacientes acaban en la causa
+que el protocolo da, un neumotórax de 900 mL obliga a buscar el punto pulmonar y uno completo no concluye; el panel cabe en siete tamaños de pantalla.

@@ -38,6 +38,8 @@ import {
   slidingScatter,
 } from '../../ultrasound/pleura';
 import { RECEIVER_NOISE } from '../../ultrasound/receiver';
+import { compoundedEnvelope, SUB_BAND_GAIN } from '../../ultrasound/frequencyCompound';
+import { axialSubBands } from './subBandTwin';
 import { ALVEOLAR_SOURCE, B_LINES, TRAP_SOURCE } from '../../ultrasound/bLines';
 import {
   diffuseField,
@@ -416,30 +418,14 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
       // ruido del receptor, nuevo en cada cuadro
       const n1 = Math.max(1e-12, noise());
       const n2 = noise();
-      const rad = Math.sqrt(-2 * Math.log(n1)) * RECEIVER_NOISE;
+      const rad = Math.sqrt(-2 * Math.log(n1)) * (RECEIVER_NOISE / SUB_BAND_GAIN);
       const i = v * LINES + u;
       raw[i * 2] = re + rad * Math.cos(2 * Math.PI * n2);
       raw[i * 2 + 1] = im + rad * Math.sin(2 * Math.PI * n2);
     }
   }
-  // C: axial, energía unidad
-  const sAx = Math.max(0.6, 0.26 / dr);
-  const RA = Math.min(12, Math.ceil(sAx * 2.5));
-  const wA = Array.from({ length: 2 * RA + 1 }, (_, k) => Math.exp(-0.5 * ((k - RA) / sAx) ** 2));
-  const nA = Math.hypot(...wA);
-  const ax = new Float32Array(raw.length);
-  for (let v = 0; v < nv; v++)
-    for (let u = 0; u < LINES; u++) {
-      let re = 0;
-      let im = 0;
-      for (let k = -RA; k <= RA; k++) {
-        const j = (Math.min(nv - 1, Math.max(0, v + k)) * LINES + u) * 2;
-        re += wA[k + RA] * raw[j];
-        im += wA[k + RA] * raw[j + 1];
-      }
-      ax[(v * LINES + u) * 2] = re / nA;
-      ax[(v * LINES + u) * 2 + 1] = im / nA;
-    }
+  // C: axial, energía unidad, por subbanda
+  const ax = axialSubBands(raw, nv, LINES, dr);
   // D: lateral por profundidad y envolvente
   const env = new Float32Array(nv * LINES);
   for (let v = 0; v < nv; v++) {
@@ -449,14 +435,18 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     const wL = Array.from({ length: 2 * RL + 1 }, (_, k) => Math.exp(-0.5 * ((k - RL) / sT) ** 2));
     const nL = Math.hypot(...wL);
     for (let u = 0; u < LINES; u++) {
-      let re = 0;
-      let im = 0;
-      for (let k = -RL; k <= RL; k++) {
-        const j = (v * LINES + Math.min(LINES - 1, Math.max(0, u + k))) * 2;
-        re += wL[k + RL] * ax[j];
-        im += wL[k + RL] * ax[j + 1];
-      }
-      env[v * LINES + u] = (Math.hypot(re, im) / nL) * 1.1283792;
+      env[v * LINES + u] = compoundedEnvelope(
+        ax.map((band) => {
+          let re = 0;
+          let im = 0;
+          for (let k = -RL; k <= RL; k++) {
+            const j = (v * LINES + Math.min(LINES - 1, Math.max(0, u + k))) * 2;
+            re += (wL[k + RL] / nL) * band[j];
+            im += (wL[k + RL] / nL) * band[j + 1];
+          }
+          return [re, im] as const;
+        }),
+      );
     }
   }
   return { env, nv, dr, depth, D: Ds, fAir: fAirs, eta: etas, rho: rhos, traps: trapsBy };

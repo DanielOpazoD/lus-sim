@@ -1,3 +1,4 @@
+import { SUB_BANDS_GLSL, SUB_BAND_ENVELOPE_GLSL } from '../frequencyCompound';
 import { TISSUE_COUNT } from '../../anatomy/tissues';
 import { ANATOMY_GLSL } from '../../anatomy/gpu/anatomy.glsl';
 import { APERTURE_GLSL, STEERED_APERTURE_GLSL } from '../aperture';
@@ -175,7 +176,7 @@ uniform float uCoarseN;
 in vec2 vUv;
 layout(location = 0) out vec4 h0; // (segmento del espejo, del primer gas, del primer hueso, tipo de gas)
 layout(location = 1) out vec4 h1; // (dirección reflejada, r del espejo)
-layout(location = 2) out vec4 h2; // pleura parietal (decisión 61): (D, dz, 0, tipo + 4·(último seg. de la cortina + 1)); tipo 3, o 2 y 1 (surfaceHit, lungSurface.ts, que usan .z)
+layout(location = 2) out vec4 h2; // pleura parietal (decisión 61): (D, dz, 0, tipo + 4·(último seg. de la cortina + 1)); tipo 3 (.z, el aire del neumotórax en mm), o 2 y 1 (surfaceHit, lungSurface.ts)
 layout(location = 3) out vec4 h3; // lus-sim (decisión 20): entrada y salida exactas del primer tramo de hueso (mm; −1)
 void main() {
   vec3 dir0 = lineDir(lineTheta(vUv.x));
@@ -194,6 +195,7 @@ void main() {
   // pared y el tipo de la superficie del aire que hay detrás (3, la pleura con el pulmón pegado)
   float prevFill = 0.0, pleuraKind = ${glslFloat(CURTAIN_GAS_KIND)};
   bool fillAtWall = false, anyFill = false;
+  float airGap = 0.0; // aire de un neumotórax entre las pleuras en el cruce (organs/lungFill.ts)
   // lus-sim (decisión 20): la entrada y la salida exactas del primer tramo de hueso antes del espejo (la cuerda de la
   // costilla de la línea, que da la fase de su toma en el cono de A), con la bisección del espejo en las vueltas que
   // siguen a la muestra que cruza el borde (boneBis vueltas, sin avanzar la muestra)
@@ -232,7 +234,11 @@ void main() {
           if (insideWallMm(toMaterial(origin + dir0 * mid)) >= 0.0) hi = mid; else lo = mid;
         }
         float rp = 0.5 * (lo + hi);
-        float dz = lungCurtainEdgeMm(toMaterial(origin + dir0 * rp));
+        vec3 mp = toMaterial(origin + dir0 * rp);
+        float dz = lungCurtainEdgeMm(mp);
+        // el neumotórax llega a la reflexión pleural y no se mueve con el borde del pulmón (salvo en la ventana del corazón)
+        airGap = dz > -999.0 ? pleuralAirMm(mp) : 0.0;
+        if (airGap > 0.0) dz = max(dz, mp.z - lungBorderAt(wallArc(mp)).y);
         if (dz > -${glslFloat(CURTAIN_RECORD_MM)}) { pleuraD = rp; pleuraDz = dz; }
       }
       prevInside = inside;
@@ -285,7 +291,7 @@ void main() {
         // la superficie del aire tras líquido o pulmón sin aire: la «pleura» de la línea, no un espejo. El líquido que no toca la
         // pared (el subpulmonar, visto desde el abdomen) sigue siendo el espejo de la base
         if (prevFill == 1.0 || (prevFill == 2.0 && fillAtWall)) {
-          if (curtainLast < 0.0) { pleuraD = 0.5 * (lo + hi); pleuraDz = ${glslFloat(SURFACE_EDGE_MM)}; pleuraKind = prevFill; }
+          if (curtainLast < 0.0 && airGap <= 0.0) { pleuraD = 0.5 * (lo + hi); pleuraDz = ${glslFloat(SURFACE_EDGE_MM)}; pleuraKind = prevFill; }
           curtainRun = true;
           curtainLast = float(s);
           prevFill = 0.0;
@@ -308,14 +314,14 @@ void main() {
     prevFill = mirrorSeg < 0.0 ? fill : 0.0;
   }
   // lo que llena la pleura sin aire detrás es tejido, y la rodaja que asoma a un borde del pulmón lleno tampoco ve aire
-  if (pleuraD >= 0.0 && curtainLast < 0.0 && (anyFill || lungEdgeFilled(toMaterial(origin + dir0 * pleuraD), pleuraDz))) pleuraD = -1.0;
+  if (pleuraD >= 0.0 && airGap <= 0.0 && curtainLast < 0.0 && (anyFill || lungEdgeFilled(toMaterial(origin + dir0 * pleuraD), pleuraDz))) pleuraD = -1.0;
   h0 = vec4(mirrorSeg, gasSeg, boneSeg, gasKind);
   h1 = vec4(dir, hitR);
   // un tramo que sigue hasta el espejo o el final de la línea acaba en el borde de su última muestra de hueso
   if (boneIn >= 0.0 && boneOut < 0.0) boneOut = boneLast + 0.5 * step;
   h3 = boneIn >= 0.0 ? vec4(boneIn, boneOut, 0.0, 0.0) : vec4(-1.0, -1.0, 0.0, 0.0);
-  h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, 0.0, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);
-  if (pleuraD >= 0.0) h2 = surfaceHit(h2, pleuraKind, toMaterial(origin + dir0 * pleuraD), lineTheta(vUv.x));
+  h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, airGap, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);
+  if (pleuraD >= 0.0 && airGap <= 0.0) h2 = surfaceHit(h2, pleuraKind, toMaterial(origin + dir0 * pleuraD), lineTheta(vUv.x));
 }
 `;
 
@@ -736,11 +742,12 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
   }
   if (curtain) {
     // el pulmón con la incidencia de esta mirada; el deslizamiento con su sal (cada mirada, otro disparo)
+    float touch = lungTouch(h2, kind);
     float k = aLineOrder(s, sD);
     float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * sD - s, kind));
     float aS = under ? uSeriesParts.z * slidingAmplitude(s - sD) * tD : 0.0;
     if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR)
-      air += pleuraAndSliding(lungPulseInverse(toMaterial(pD)), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt);
+      air += pleuraAndSliding(touch > 0.0 ? lungPulseInverse(toMaterial(pD)) : toMaterial(pD), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt, touch);
     out2 += air * (fAir * coupling);
   }
   // la acumulación del armónico (decisión 77) es del eco del tejido, no del transitorio ni del ruido
@@ -961,9 +968,12 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
   // lus-sim (decisión 51): las trampas subpleurales que ve la línea (bLines.ts) reirradian bajo la pleura y le quitan a cada
   // reflexión en ella la fracción del haz que entra (ρ); el punto material de la pleura antes del latido, una vez, para ellas,
   // para el deslizamiento y para la rugosidad local de la pleura. Sobre la pleura solo cuentan donde llega su eco (IFACE_REACH): más arriba la línea pleural es 0
-  bool traps = curtain && r > D - ${IFACE_REACH_MM.toFixed(4)} && lungMayOpen();
-  vec3 mD = curtain ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);
+  // Con el aire de un neumotórax delante no hay pulmón que ver: ni trampas, ni pulso, ni deslizamiento (lungTouch)
   float kind = surfaceKind(h2);
+  float touch = lungTouch(h2, kind);
+  bool traps = curtain && touch > 0.0 && r > D - ${IFACE_REACH_MM.toFixed(4)} && lungMayOpen();
+  vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);
+  if (curtain && touch > 0.0) mD = lungPulseInverse(mD);
   if (traps) mD = shredTrapPoint(mD, h2, kind);
   vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);
   // la superficie del aire (lungSurface.ts): la pleura; el pulmón bajo líquido; o la frontera en jirones del pulmón sin aire, cuyas
@@ -1025,7 +1035,7 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
     float k = aLineOrder(r, D);
     float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * D - r, kind));
     float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;
-    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0);
+    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0, touch);
     air += bl.xy * (tD * surf.z);
     out2 += air * (fAir * coupling);
   }
@@ -1067,21 +1077,26 @@ export const FRAG_RAWFIELD_STEERED = rawFieldShader('steered');
  * Pasada C: convolución axial gaussiana (pulso) sobre el campo complejo, más las réplicas de reverberación de la
  * pared (decisión 76, `clutter.ts`: `reverbGains`, `reverbGateWeight`): el mismo campo convolucionado, tomado W y 2W
  * texeles enteros más arriba (la réplica aparece más honda), solo de los ecos fuertes y con las ganancias de
- * `uReverb` por la transmisión de ida y vuelta de la línea hasta la pared (`uTrans`, una vez por orden).
+ * `uReverb` por la transmisión de ida y vuelta de la línea hasta la pared (`uTrans`, una vez por orden). El núcleo se
+ * demodula a las cuatro subbandas de la recepción (decisión 78, `frequencyCompound.ts`).
  */
 export const FRAG_AXIAL = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uField;
 uniform sampler2D uTrans; // transmisión de ida y vuelta de la mirada (A o0; o3 en las dirigidas), .x
 uniform float uSigmaTexels;
+uniform float uBandPhase; // media separación de las subbandas (rad por texel)
 uniform vec2 uTexel;
 uniform vec4 uReverb; // desplazamiento W en texeles (entero), ganancias de las réplicas a W y a 2W, fila más honda de sus fuentes
 in vec2 vUv;
-out vec2 oField;
+layout(location = 0) out vec4 oInner; // subbandas −½ y +½
+layout(location = 1) out vec4 oOuter; // −3/2 y +3/2
+${SUB_BANDS_GLSL}
+// solo reverberan los ecos fuertes (caras especulares): umbral suave sobre el módulo del campo en bruto
+vec2 gated(vec2 f) { return f * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f)); }
 void main() {
-  vec2 acc = vec2(0.0);
-  vec2 acc1 = vec2(0.0);
-  vec2 acc2 = vec2(0.0);
+  vec4 inner = vec4(0.0);
+  vec4 outer = vec4(0.0);
   float wsum = 0.0;
   int R = int(ceil(uSigmaTexels * 2.5));
   float row = vUv.y / uTexel.y - 0.5;
@@ -1089,31 +1104,35 @@ void main() {
   bool rep1 = uReverb.y > 0.0 && uReverb.x > 0.0 && row >= uReverb.x && row - uReverb.x <= uReverb.w;
   bool rep2 = uReverb.z > 0.0 && uReverb.x > 0.0 && row >= 2.0 * uReverb.x && row - 2.0 * uReverb.x <= uReverb.w;
   vec2 d1 = vec2(0.0, uReverb.x * uTexel.y);
+  // cada orden paga su viaje extra por la pared: tras una costilla o un gas no hay réplica en la sombra
+  float tW = rep1 || rep2 ? texture(uTrans, vec2(vUv.x, uReverb.x * uTexel.y)).x : 0.0;
   // Núcleo de energía unitaria (Σw² = 1): el nivel incoherente no depende de la
   // anchura del pulso; los ecos coherentes se ensanchan y ganan con ella.
   for (int k = -12; k <= 12; k++) {
     if (k < -R || k > R) continue;
     float w = exp(-0.5 * pow(float(k) / uSigmaTexels, 2.0));
     vec2 uv = vUv + vec2(0.0, float(k) * uTexel.y);
-    acc += w * texture(uField, uv).rg;
-    // solo reverberan los ecos fuertes (caras especulares): umbral suave sobre el módulo del campo en bruto
-    if (rep1) { vec2 f1 = texture(uField, uv - d1).rg; acc1 += w * f1 * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f1)); }
-    if (rep2) { vec2 f2 = texture(uField, uv - 2.0 * d1).rg; acc2 += w * f2 * smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f2)); }
+    vec2 f = texture(uField, uv).rg;
+    if (rep1) f += uReverb.y * tW * gated(texture(uField, uv - d1).rg);
+    if (rep2) f += uReverb.z * tW * tW * gated(texture(uField, uv - 2.0 * d1).rg);
+    float ph = float(k) * uBandPhase;
+    inner += w * subBands(f, ph);
+    outer += w * subBands(f, 3.0 * ph);
     wsum += w * w;
   }
-  // cada orden paga su viaje extra por la pared: tras una costilla o un gas no hay réplica en la sombra
-  float tW = rep1 || rep2 ? texture(uTrans, vec2(vUv.x, uReverb.x * uTexel.y)).x : 0.0;
-  oField = (acc + uReverb.y * tW * acc1 + uReverb.z * tW * tW * acc2) / sqrt(wsum);
+  oInner = inner / sqrt(wsum);
+  oOuter = outer / sqrt(wsum);
 }
 `;
 
 /**
- * Pasada D: convolución lateral con anchura dependiente de profundidad y foco,
- * ruido electrónico y detección de envolvente.
+ * Pasada D: convolución lateral con anchura dependiente de profundidad y foco, detección de la envolvente de cada
+ * subbanda y su media (decisión 78).
  */
 export const FRAG_LATERAL = /* glsl */ `#version 300 es
 precision highp float;
-uniform sampler2D uField;
+uniform sampler2D uInner; // subbandas −½ y +½ de la pasada C
+uniform sampler2D uOuter; // −3/2 y +3/2
 uniform vec2 uTexel;
 uniform float uDepth;
 uniform float uCurvR;
@@ -1127,7 +1146,9 @@ out float oEnv;
 ${LATERAL_PSF_GLSL}
 // pantalla de fase del pedestal (clutter.ts: SIDELOBE_PHASES), indexada por k + ${CLUTTER.lateralMaxLines}
 ${SIDELOBE_PHASE_GLSL}
-${PEDESTAL_SHADOW_GLSL}
+${PEDESTAL_SHADOW_GLSL}${SUB_BAND_ENVELOPE_GLSL}
+// dos campos complejos por la fase del pedestal
+vec4 turned(vec4 f, vec2 ph) { return ph.x * f + ph.y * vec4(-f.y, f.x, -f.w, f.z); }
 void main() {
   float r = vUv.y * uDepth;
   // lus-sim (decisión 20): cada vecina entra en el pedestal a través de lo que la apertura de esta línea tiene delante
@@ -1141,8 +1162,10 @@ void main() {
   int R = min(${CLUTTER.lateralMaxLines}, int(ceil(max(sigmaTex * 2.5, pedOn ? sigmaPed * 2.5 : 0.0))));
   // el principal (real) y el pedestal (con su fase) por separado: la amplitud del pedestal sale de las sumas
   // discretas (a² = ISLR·c²·Σgm²/Σgp²) y la energía del núcleo, de Σ|w|² = Σgm² + a²Σgp² + 2aΣgm·gp·cos φ
-  vec2 accM = vec2(0.0);
-  vec2 accP = vec2(0.0);
+  vec4 innerM = vec4(0.0);
+  vec4 innerP = vec4(0.0);
+  vec4 outerM = vec4(0.0);
+  vec4 outerP = vec4(0.0);
   float sm = 0.0;
   float sp = 0.0;
   float cx = 0.0;
@@ -1155,19 +1178,21 @@ void main() {
     float gm = exp(-0.5 * pow(kf / sigmaTex, 2.0));
     float gp = pedOn ? exp(-0.5 * pow(kf / sigmaPed, 2.0)) : 0.0;
     vec2 ph = PED_PHASE[k + ${CLUTTER.lateralMaxLines}];
-    vec2 f = texture(uField, vUv + vec2(kf * uTexel.x, 0.0)).rg;
-    accM += gm * f;
-    float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, vUv + vec2(kf * uTexel.x, 0.0)).z) : 0.0;
-    accP += gp * sh * vec2(ph.x * f.x - ph.y * f.y, ph.x * f.y + ph.y * f.x);
+    vec2 uv = vUv + vec2(kf * uTexel.x, 0.0);
+    vec4 fi = texture(uInner, uv);
+    vec4 fo = texture(uOuter, uv);
+    innerM += gm * fi;
+    outerM += gm * fo;
+    float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, uv).z) : 0.0;
+    innerP += gp * sh * turned(fi, ph);
+    outerP += gp * sh * turned(fo, ph);
     sm += gm * gm;
     sp += gp * gp;
     cx += gm * gp * ph.x;
   }
   float amp = pedOn ? coupling * sqrt(uSidelobe.x * sm / sp) : 0.0;
-  vec2 f = (accM + amp * accP) * inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);
-  // Envolvente calibrada: E|z| de una gaussiana compleja unitaria es √π/2, así
-  // que ×2/√π deja mean(envolvente) = amplitud de retrodispersión.
-  oEnv = length(f) * 1.1283792;
+  float norm = inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);
+  oEnv = subBandEnvelope((innerM + amp * innerP) * norm, (outerM + amp * outerP) * norm);
 }
 `;
 

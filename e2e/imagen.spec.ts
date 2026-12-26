@@ -410,15 +410,15 @@ async function measureMirror(page: Page) {
   );
 }
 
-test('el moteado del músculo de la pared tiene estadística de Rayleigh', async ({ page }) => {
-  // Guarda de fidelidad de imagen (la de VExUS en el hígado): la envolvente de un speckle plenamente desarrollado tiene
-  // SNR = 1,91; detectar intensidad (1,0), sumar magnitudes antes del haz (≈ 9) o suavizar la envolvente (≈ 3,7) salen
-  // de la banda (`src/validation/speckle.test.ts`). El tórax no tiene un tejido sin estructura tan grande como el
-  // hígado: el músculo de la pared entre sus estrías y sus caras. Con las costillas a su altura real (decisión 71) y las estrías
-  // onduladas (decisión 69), entre dos costillas de la pared baja apenas cabe un parche de 16 × 8; el músculo grueso y sin hueso
-  // delante es el pectoral, en los dos primeros espacios (z 150–170): las vistas están ahí, a los dos lados y a 10–45 mm de la línea
-  // media. El mínimo de parches y la banda del SNR no cambian. Con GPU real: 92 parches, SNR 1,84–2,10 por vista, 1,94 de media (con la
-  // pared de antes, a z 70–160, 71 y 2,07).
+test('el moteado del músculo de la pared es el de cuatro subbandas: ni una red de ceros ni una mancha lisa', async ({ page }) => {
+  // Guarda de fidelidad de imagen (la de VExUS en el hígado). Con una sola banda, la envolvente de un moteado plenamente desarrollado tiene
+  // SNR = 1,91; con las cuatro subbandas de la recepción, que se solapan (decisión 78), 2,2–2,55 por vista y 2,42 de media (GPU real).
+  // Detectar intensidad (1,0), sumar magnitudes antes del haz (≈ 9) o suavizar la envolvente (≈ 3,7) salen de la banda
+  // (`src/validation/speckle.test.ts`). El tórax no tiene un tejido sin estructura tan grande como el hígado: el músculo de la pared
+  // entre sus estrías y sus caras. Con las costillas a su altura real (decisión 71) y las estrías onduladas (decisión 69), entre dos
+  // costillas de la pared baja apenas cabe un parche de 16 × 8; el músculo grueso y sin hueso delante es el pectoral, en los dos primeros
+  // espacios (z 150–170): las vistas están ahí, a los dos lados y a 10–45 mm de la línea media. El mínimo de parches no cambia: 92 con la
+  // GPU real (con la pared de antes, a z 70–160, 71).
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const stats = await page.evaluate(() => {
@@ -439,8 +439,8 @@ test('el moteado del músculo de la pared tiene estadística de Rayleigh', async
   const snr = stats.reduce((s, v) => s + (v.patches ? v.snr * v.patches : 0), 0) / patches;
   const tag = JSON.stringify({ patches, snr, stats });
   expect(patches, tag).toBeGreaterThan(40);
-  expect(snr, tag).toBeGreaterThan(1.6);
-  expect(snr, tag).toBeLessThan(2.25);
+  expect(snr, tag).toBeGreaterThan(2.05);
+  expect(snr, tag).toBeLessThan(2.85);
   expect(errors).toEqual([]);
 });
 

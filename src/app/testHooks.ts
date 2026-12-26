@@ -182,7 +182,7 @@ export interface TestHooks {
   bLineEquivalence: () => BLineEquivalence;
   /** Un clip en la pose (o la actual) medido con el detector de líneas B, en la mirada 0. */
   /** Un clip medido con el detector; con `gainDb`, a esa ganancia (con el comando del equipo; al terminar, la de antes). */
-  bLineClip: (opts: { pose?: ProbePose; frames?: number; intervalS?: number; gainDb?: number }) => BLineClip;
+  bLineClip: (opts: { pose?: ProbePose; frames?: number; intervalS?: number; gainDb?: number; sliding?: boolean }) => BLineClip;
   /**
    * lus-sim (decisión 52): el mando hemodinámico (`app/heartFailure.ts`), en equilibrio o no; devuelve el EVLWI actual y el de
    * equilibrio (mL/kg). `wait`: minutos de agua sin mover la respiración.
@@ -737,8 +737,7 @@ export function createTestHooks(
               halfSector: tr.halfSector,
               beam: bmodeBeam(sim.profile, sim.bmode),
               clutter: inp.clutter,
-              re: inp.re,
-              im: inp.im,
+              bands: inp.bands,
               coupling: inp.coupling,
               drawn: sim.renderer.readTransmission().drawn!,
               envelope: sim.renderer.readEnvelope().data,

@@ -1,0 +1,317 @@
+import { describe, expect, it } from 'vitest';
+import { AnatomyScene } from '../anatomy/scene';
+import { BlueExam } from '../app/blueExam';
+import { Exam } from '../app/exam';
+import { zoneAt } from '../app/probeLocation';
+import type { Simulator } from '../app/simulator';
+import { START_POINTS } from '../app/startPoints';
+import { ZoneGuide } from '../app/zoneGuide';
+import { caseById } from '../cases';
+import { BLUE, blueAccuracy, blueSign, blueState, type BlueFindings, type BluePointId } from '../lus/blue';
+import { protocolById, type SiteObservation } from '../lus/protocols';
+import { defaultPatient } from '../physiology/patientState';
+import { clampPose, defaultPose, type ProbePose } from '../probe/probe';
+
+/** El protocolo BLUE (decisión 81): las reglas (`lus/blue.ts`) y el examen que las alimenta (`app/blueExam.ts`). El detector y la imagen, en `e2e/blue.spec.ts`. */
+const A: SiteObservation = { count: 0, confluent: false, sliding: 'present' };
+const B: SiteObservation = { count: 5, confluent: false, coverage: 0.3 };
+const STILL: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+const POINT: SiteObservation = { ...STILL, sliding: 'lungPoint' };
+const FLUID: SiteObservation = { count: NaN, confluent: false, unread: 'effusion', effusion: true };
+const SOLID: SiteObservation = { count: 0, confluent: false, consolidation: true };
+
+const state = (points: Partial<Record<BluePointId, SiteObservation>>, lungPoint: BlueFindings['lungPoint'] = null) =>
+  blueState({ points: new Map(Object.entries(points)) as BlueFindings['points'], lungPoint });
+/** Los cuatro puntos de delante: superior e inferior derechos, superior e inferior izquierdos. */
+const front = (a: SiteObservation, b: SiteObservation, c: SiteObservation, d: SiteObservation) => ({
+  'right-upper': a,
+  'right-lower': b,
+  'left-upper': c,
+  'left-lower': d,
+});
+const CLEAR = { 'right-plaps': A, 'right-plapsLow': A, 'left-plaps': A, 'left-plapsLow': A };
+
+describe('Los puntos', () => {
+  it('la sonda de cada tarjeta BLUE cae en su punto, y los puntos no se pisan', () => {
+    const scene = new AnatomyScene(defaultPatient());
+    const at = (id: string) =>
+      zoneAt(
+        scene,
+        BLUE,
+        START_POINTS.find((s) => s.id === id)!,
+      )?.id;
+    expect(['blueUpper', 'blueLower', 'plaps', 'blueUpperLeft', 'blueLowerLeft', 'plapsLeft'].map(at)).toEqual([
+      'right-upper',
+      'right-lower',
+      'right-plaps',
+      'left-upper',
+      'left-lower',
+      'left-plaps',
+    ]);
+  });
+});
+
+describe('Lo que dice un punto', () => {
+  it('por delante, la letra del protocolo', () => {
+    const sign = (o: SiteObservation) => blueSign('upper', o);
+    expect([A, B, STILL, POINT, SOLID].map(sign)).toEqual(['A', 'B', 'A′', 'A′', 'C']);
+    expect(sign({ ...B, sliding: 'absent' })).toBe('B′');
+    expect(sign({ ...A, irregularPleura: true })).toBe('C');
+    expect(sign({ count: 2, confluent: false, sliding: 'present' })).toBe('A');
+  });
+  it('sin saber si la pleura se desliza, o sin haber podido leer el clip, no dice nada', () => {
+    expect(blueSign('upper', { count: 0, confluent: false })).toBeNull();
+    expect(blueSign('upper', { count: NaN, confluent: false, unread: 'noPleura' })).toBeNull();
+    expect(blueSign('plaps', { count: NaN, confluent: false, unread: 'tissue' })).toBeNull();
+  });
+  it('detrás, solo si hay consolidación o derrame: las líneas B no cuentan', () => {
+    expect([A, B, FLUID, SOLID].map((o) => blueSign('plaps', o))).toEqual(['clear', 'clear', 'plaps', 'plaps']);
+  });
+});
+
+describe('El árbol', () => {
+  it('empieza por el deslizamiento y pide los cuatro puntos de delante, en orden', () => {
+    expect(state({})).toMatchObject({ step: 'front', question: 'sliding', path: [], outcome: null });
+    expect(state({}).next!.id).toBe('right-upper');
+    expect(state({ 'right-upper': A }).next!.id).toBe('right-lower');
+    expect(state({ 'right-upper': A })).toMatchObject({ path: ['sliding'], question: 'front' });
+    // un punto que no se pudo leer sigue pendiente
+    expect(state({ 'right-upper': { count: NaN, confluent: false, unread: 'dark' } }).next!.id).toBe('right-upper');
+  });
+  it('líneas B en los dos pulmones, edema; en uno solo, neumonía', () => {
+    expect(state(front(B, B, B, B))).toMatchObject({ step: 'done', profile: 'B', outcome: 'edema' });
+    // el medio perfil es el del peor de sus dos puntos
+    expect(state(front(A, B, A, B))).toMatchObject({ profile: 'B', outcome: 'edema', lungs: { right: 'B', left: 'B' } });
+    expect(state(front(B, B, A, A))).toMatchObject({ profile: 'A/B', outcome: 'pneumonia' });
+    expect(state(front({ ...B, sliding: 'absent' }, B, B, B))).toMatchObject({ profile: 'B′', outcome: 'pneumonia' });
+  });
+  it('una consolidación por delante es neumonía, haya lo que haya en los otros', () => {
+    expect(state(front(A, SOLID, B, B))).toMatchObject({
+      profile: 'C',
+      outcome: 'pneumonia',
+      path: ['sliding', 'front', 'profileMixed', 'pneumonia'],
+    });
+  });
+  it('sin nada por delante, decide el PLAPS: basta un lado para que lo haya y hacen falta los cuatro espacios para que no', () => {
+    const none = front(A, A, A, A);
+    expect(state(none)).toMatchObject({ step: 'plaps', profile: 'A', question: 'plaps', outcome: null });
+    expect(state(none).next!.id).toBe('right-plaps');
+    expect(state({ ...none, 'right-plaps': A }).next!.id).toBe('right-plapsLow');
+    expect(state({ ...none, 'right-plaps': A, 'right-plapsLow': FLUID })).toMatchObject({
+      profile: 'A-V-PLAPS',
+      outcome: 'pneumonia',
+      backs: { right: 'plaps' },
+    });
+    expect(state({ ...none, 'right-plaps': A, 'right-plapsLow': A, 'left-plaps': A })).toMatchObject({
+      outcome: null,
+      backs: { right: 'clear', left: null },
+    });
+    expect(state({ ...none, ...CLEAR })).toMatchObject({
+      profile: 'nude',
+      outcome: 'obstructive',
+      backs: { right: 'clear', left: 'clear' },
+    });
+  });
+  it('sin deslizamiento ni líneas B se busca el punto pulmonar: solo él dice neumotórax', () => {
+    const still = front(STILL, STILL, A, A);
+    expect(state({ 'right-upper': STILL }).path).toEqual(['sliding', 'profileStill']);
+    expect(state(still)).toMatchObject({ step: 'lungPoint', still: ['right'], outcome: null, question: 'lungPoint' });
+    expect(state(still, true)).toMatchObject({ step: 'done', outcome: 'pneumothorax' });
+    expect(state(still, false)).toMatchObject({ step: 'done', profile: 'A′', outcome: null });
+    // si ya se vio en uno de los puntos, no hay que buscarlo
+    expect(state(front(STILL, POINT, A, A))).toMatchObject({ outcome: 'pneumothorax' });
+    // y pesa más que lo que haya en los demás
+    expect(state(front(STILL, B, SOLID, B))).toMatchObject({ step: 'lungPoint', profile: 'A′' });
+  });
+  it('lo recorrido va siempre de una pregunta a la siguiente, y cada causa lleva su exactitud', () => {
+    for (const s of [state(front(B, B, B, B)), state(front(A, A, A, A)), state({ ...front(A, A, A, A), ...CLEAR })])
+      expect(s.path[0]).toBe('sliding');
+    expect(blueAccuracy('edema')).toEqual({ sensitivity: 97, specificity: 95 });
+    expect(blueAccuracy('obstructive')).toEqual({ sensitivity: 89, specificity: 97 });
+  });
+});
+
+describe('Lo que no se vio', () => {
+  it('con líneas B sin ver la pleura moverse sigue siendo el perfil B, y se avisa', () => {
+    const moving = { ...B, sliding: 'present' as const };
+    expect(state(front(B, moving, moving, moving))).toMatchObject({ profile: 'B', slidingUnseen: true });
+    expect(state(front(moving, moving, moving, moving)).slidingUnseen).toBe(false);
+  });
+  it('un punto que se deja sin ver no detiene el árbol, pero no se elige una causa sin él', () => {
+    const skip = (points: Parameters<typeof state>[0], ...ids: BluePointId[]) =>
+      blueState({ points: new Map(Object.entries(points)) as BlueFindings['points'], lungPoint: null, skipped: new Set(ids) });
+    const three = { 'right-upper': A, 'left-upper': A, 'left-lower': A };
+    expect(skip(three, 'right-lower')).toMatchObject({ step: 'done', outcome: null, unseen: [{ id: 'right-lower' }] });
+    // una pleura quieta manda igual
+    expect(skip({ ...three, 'right-upper': STILL }, 'right-lower')).toMatchObject({ step: 'lungPoint' });
+    const none = front(A, A, A, A);
+    expect(skip(none, 'right-plaps', 'right-plapsLow').next!.id).toBe('left-plaps');
+    expect(skip({ ...none, 'left-plaps': FLUID }, 'right-plaps', 'right-plapsLow')).toMatchObject({ outcome: 'pneumonia' });
+    expect(skip({ ...none, 'left-plaps': A, 'left-plapsLow': A }, 'right-plaps', 'right-plapsLow')).toMatchObject({
+      step: 'done',
+      outcome: null,
+      profile: 'A',
+    });
+  });
+});
+
+describe('El examen BLUE', () => {
+  /** Un simulador de mentira: solo su paciente, su tórax y la sonda; `see` dice qué se ve en cada pose. */
+  function setup(see: (pose: ProbePose) => SiteObservation) {
+    const patient = caseById('patient-5').patient();
+    const scene = new AnatomyScene(defaultPatient());
+    const sim = { patient, scene, pose: defaultPose(), sample: { t: 0 } };
+    const guide = new ZoneGuide();
+    const site = protocolById('lus12').zones[0].sites[0];
+    const exam = new Exam(
+      () => sim as unknown as Simulator,
+      guide,
+      caseById('patient-1'),
+      () => ({ site, observation: see(sim.pose), counts: [] }),
+    );
+    const blue = new BlueExam(() => sim as unknown as Simulator, exam);
+    const go = (at: Partial<ProbePose>) => (sim.pose = clampPose({ ...defaultPose(), ...at }, 'supine'));
+    return { sim, scene, guide, exam, blue, go };
+  }
+  const point = (id: BluePointId) => BLUE.zones.find((p) => p.id === id)!;
+
+  it('ir a cada punto deja la sonda en él, también en el espacio de debajo del PLAPS', () => {
+    const { blue, go } = setup(() => A);
+    for (const p of BLUE.zones) {
+      go(blue.pose(p));
+      expect(blue.here()?.id, p.id).toBe(p.id);
+    }
+  });
+  it('recorre el árbol midiendo, y lo medido cuenta para las 12 zonas', () => {
+    const { blue, exam, go } = setup(() => A);
+    for (let k = 0; k < 8; k++) {
+      go(blue.pose(blue.state().next!));
+      expect(blue.measure().status).toBe('measured');
+    }
+    expect(blue.state().outcome).toBe('obstructive');
+    expect(
+      exam
+        .lusResult()
+        .zones.filter((z) => z.value !== null)
+        .map((z) => z.zone.id),
+    ).toEqual(
+      expect.arrayContaining(['right-ant-sup', 'right-ant-inf', 'left-ant-sup', 'left-ant-inf', 'right-post-bas', 'left-post-bas']),
+    );
+    blue.reset();
+    expect(blue.state().step).toBe('front');
+  });
+  it('fuera de los puntos no mide, y repetir uno corrige lo medido', () => {
+    let seen = STILL;
+    const { blue, go } = setup(() => seen);
+    go({ phi: 0.5 * Math.PI, z: -60 });
+    expect(blue.measure().status).toBe('outside');
+    go(blue.pose(point('right-upper')));
+    expect(blue.measure().finding).toContain('No se desliza');
+    seen = A;
+    blue.measure();
+    expect(blue.state().signs.get('right-upper')).toBe('A');
+  });
+  it('la búsqueda del punto pulmonar va del punto inferior a la axila, a lo largo del espacio, y acaba al verlo', () => {
+    // el pulmón vuelve a tocar la pared en φ = 0,93π
+    const { blue, exam, go, sim, scene } = setup((pose) =>
+      Math.cos(pose.phi) > 0 ? A : Math.abs(pose.phi - 0.93 * Math.PI) < 0.05 * Math.PI ? POINT : STILL,
+    );
+    for (let k = 0; k < 4; k++) {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    expect(blue.state()).toMatchObject({ step: 'lungPoint', still: ['right'] });
+    expect(blue.searchStep('right').kind).toBe('start');
+    let steps = 0;
+    while (blue.state().step === 'lungPoint' && steps++ < 8) {
+      const { pose, kind } = blue.searchStep('right');
+      expect(kind).toBe(steps === 1 ? 'start' : 'onward');
+      const before = sim.pose.phi;
+      go(pose);
+      expect(Math.abs(Math.sin(sim.pose.yaw))).toBeCloseTo(1, 6);
+      if (steps > 1) expect(sim.pose.phi).toBeGreaterThan(before);
+      blue.measure();
+    }
+    expect(steps).toBeLessThan(5);
+    expect(blue.state().outcome).toBe('pneumothorax');
+    expect([...exam.signs('right-lat-sup'), ...exam.signs('right-lat-bas'), ...exam.signs('right-ant-inf')]).toContain('lungPoint');
+    expect(scene.torso.a).toBeGreaterThan(0);
+  });
+  it('si se pasa de largo, vuelve a la mitad entre la pleura quieta y la que se desliza', () => {
+    // una ventana estrecha: el punto pulmonar solo se ve cerca de φ = 0,955π
+    const { blue, go } = setup((pose) => {
+      if (Math.cos(pose.phi) > 0) return A;
+      const past = pose.phi - 0.955 * Math.PI;
+      return Math.abs(past) < 0.012 * Math.PI ? POINT : past > 0 ? A : STILL;
+    });
+    for (let k = 0; k < 4; k++) {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    const kinds: string[] = [];
+    for (let k = 0; k < 14 && blue.state().step === 'lungPoint'; k++) {
+      const { pose, kind } = blue.searchStep('right');
+      kinds.push(kind);
+      go(pose);
+      blue.measure();
+    }
+    expect(blue.state().outcome).toBe('pneumothorax');
+    expect(kinds[0]).toBe('start');
+  });
+  it('la búsqueda acaba donde la cama no deja seguir, sin sentar al paciente', () => {
+    const { blue, go, sim } = setup((pose) => (Math.cos(pose.phi) > 0 ? A : STILL));
+    for (let k = 0; k < 4; k++) {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    let step = blue.searchStep('right');
+    for (let k = 0; k < 20 && step.kind !== 'end'; k++) {
+      // la pose que se pide es una a la que se llega acostado
+      expect(clampPose({ ...defaultPose(), ...step.pose }, 'supine').phi).toBeCloseTo(step.pose.phi, 9);
+      go(step.pose);
+      blue.measure();
+      step = blue.searchStep('right');
+    }
+    expect(step.kind).toBe('end');
+    expect(sim.pose.phi).toBeCloseTo(1.2 * Math.PI, 2);
+  });
+  it('un punto que no se deja leer se puede dejar tras dos intentos, y detrás cuentan los dos espacios del lado', () => {
+    const hidden: SiteObservation = { count: NaN, confluent: false, unread: 'noPleura' };
+    const { blue, go } = setup((pose) => (Math.cos(pose.phi) < 0 && Math.sin(pose.phi) < 0 ? hidden : A));
+    while (blue.state().step === 'front') {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    const [high, low] = [point('right-plaps'), point('right-plapsLow')];
+    for (const p of [high, low]) {
+      expect(blue.stuck(high)).toBe(false);
+      go(blue.pose(p));
+      expect(blue.measure().status).toBe('unreadable');
+    }
+    expect([blue.stuck(high), blue.stuck(low), blue.stuck(point('left-plaps'))]).toEqual([true, true, false]);
+    blue.skip(low);
+    expect(blue.state()).toMatchObject({ next: { id: 'left-plaps' }, unseen: [{ id: 'right-plaps' }, { id: 'right-plapsLow' }] });
+  });
+  it('al buscar el punto pulmonar, unas líneas B dicen que el pulmón toca la pared, y no saber no es demasiada ganancia', () => {
+    let seen: SiteObservation | null = null;
+    const { blue, go } = setup((pose) => seen ?? (Math.cos(pose.phi) > 0 ? A : STILL));
+    while (blue.state().step === 'front') {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    go(blue.searchStep('right').pose);
+    seen = B;
+    expect(blue.measure().finding).toContain('toca la pared');
+    seen = { count: 0, confluent: false };
+    expect(blue.measure()).toMatchObject({ status: 'unreadable', finding: 'No se vio si se desliza' });
+  });
+  it('si no aparece, el árbol no concluye', () => {
+    const { blue, go } = setup((pose) => (Math.cos(pose.phi) > 0 ? A : STILL));
+    for (let k = 0; k < 4; k++) {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    blue.giveUp();
+    expect(blue.state()).toMatchObject({ step: 'done', outcome: null });
+  });
+});

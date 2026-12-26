@@ -266,11 +266,10 @@ describe('los lóbulos laterales de una línea ven lo de al lado a través de su
     expect(pedestalShadowFactor(0.2, 0)).toBe(1);
     expect(PEDESTAL_SHADOW_GLSL).toContain('return tSource > tDest ? tDest / tSource : 1.0;');
     // en D, solo el pedestal se atenúa; el principal, no
-    expect(FRAG_LATERAL).toContain(
-      'float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, vUv + vec2(kf * uTexel.x, 0.0)).z) : 0.0;',
-    );
-    expect(FRAG_LATERAL).toContain('accP += gp * sh * vec2(ph.x * f.x - ph.y * f.y, ph.x * f.y + ph.y * f.x);');
-    expect(FRAG_LATERAL).toContain('accM += gm * f;');
+    expect(FRAG_LATERAL).toContain('float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, uv).z) : 0.0;');
+    expect(FRAG_LATERAL).toContain('innerP += gp * sh * turned(fi, ph);');
+    expect(FRAG_LATERAL).toContain('outerP += gp * sh * turned(fo, ph);');
+    expect(FRAG_LATERAL).toContain('innerM += gm * fi;');
     // las vecinas fuera del arreglo no entran (exists de `lateralKernelParts`)
     expect(FRAG_LATERAL).toContain('if (ku < 0.0 || ku > 1.0) continue;');
   });
@@ -487,8 +486,7 @@ describe('paridades de la GPU (los gemelos que usa la e2e)', () => {
       halfSector: (34 * Math.PI) / 180,
       beam: CONVEX_BEAM,
       clutter: ref,
-      re,
-      im,
+      bands: [{ re, im }],
       coupling: new Float32Array(lines).fill(1),
       drawn,
       envelope,

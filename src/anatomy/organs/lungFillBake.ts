@@ -2,6 +2,7 @@ import { defineParameters } from '../../core/evidence';
 import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
 import { composeAeration, lobeWeight, LUNG_LESIONS } from '../../physiology/lesionAeration';
 import { hasLesions, type Consolidation, type FibrosisRegion, type LungLesions } from '../../physiology/lungLesions';
+import { FIBRIN_HEADER } from './pleuralFibrin';
 import { bodyUp } from '../../physiology/posture';
 import { BRONCHI_PER_CELL, BRONCHUS_REACH_MM } from './bronchogram';
 import {
@@ -506,8 +507,8 @@ interface FluidColumn {
   area: number;
 }
 
-/** Las columnas de un lado: la pared (con el seno bajo el borde del pulmón) y la cúpula. */
-function fluidColumns(side: -1 | 1, g: LungFillGeometry, up: (m: Vec3) => number): FluidColumn[] {
+/** Las columnas de un lado: la pared (con el seno bajo el borde del pulmón) y, para el líquido, la cúpula. */
+function fluidColumns(side: -1 | 1, g: LungFillGeometry, up: (m: Vec3) => number, dome = true): FluidColumn[] {
   const out: FluidColumn[] = [];
   const DU = 10;
   const DZ = 8;
@@ -520,6 +521,7 @@ function fluidColumns(side: -1 | 1, g: LungFillGeometry, up: (m: Vec3) => number
       out.push({ h: up(p), sulcus: z < zL ? { z, zR } : null, area });
     }
   }
+  if (!dome) return out;
   const D = 10;
   for (let x = 5; x < 170; x += D)
     for (let y = -120; y < 120; y += D) {
@@ -555,6 +557,26 @@ export function fluidLevel(cols: readonly FluidColumn[], volumeMl: number): numb
   return 0.5 * (lo + hi);
 }
 
+/** El nivel desde el que el aire de un neumotórax de `volumeMl` ocupa las columnas de la pared, hacia arriba. */
+export function airLevel(cols: readonly FluidColumn[], volumeMl: number): number {
+  const vol = (level: number): number => {
+    let v = 0;
+    for (const c of cols) {
+      const layer = F.airSlope.value * Math.max(0, c.h - level);
+      v += c.area * (c.sulcus ? sulcusFluidMm(layer, c.sulcus.z, c.sulcus.zR) : layer);
+    }
+    return v / 1000;
+  };
+  let hi = Math.max(...cols.map((c) => c.h));
+  let lo = hi - 600;
+  for (let k = 0; k < 40; k++) {
+    const mid = 0.5 * (lo + hi);
+    if (vol(mid) < volumeMl) hi = mid;
+    else lo = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
 /** Hornea las lesiones de un paciente en la postura dada. */
 export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine' | 'sitting', g: LungFillGeometry): LungFill {
   const out = emptyLungFill();
@@ -563,11 +585,24 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
   const G = LUNG_FILL_GRID;
   const cons = lesions.consolidations ?? [];
   const fib = lesions.fibrosis ?? [];
+  const w = bodyUp(position);
+  const up = (m: Vec3): number => w.y * m[1] + w.z * m[2];
+  const air = lesions.pneumothorax;
+  for (const [k, side, ml] of [
+    [2, -1, air?.rightMl ?? 0],
+    [3, 1, air?.leftMl ?? 0],
+  ] as const) {
+    if (!(ml > 0)) continue;
+    const cols = fluidColumns(side, g, up, false);
+    const level = airLevel(cols, ml);
+    const a = F.airSlope.value;
+    T.set([a * level, a * w.y, a * w.z, a * (Math.max(...cols.map((c) => c.h)) - level)], k * 4);
+  }
   // el líquido primero: el pulmón de debajo depende de su espesor
   const e = lesions.effusion;
   if (e) {
-    const w = bodyUp(position);
-    const up = (m: Vec3): number => w.y * m[1] + w.z * m[2];
+    // lo que lleva dentro es del derrame, no de un lado: un exudado lo es en todo su volumen
+    for (const k of [0, 1]) T.set([e.septation ?? 0, e.debris ?? 0, 0, 0], (FIBRIN_HEADER + k) * 4);
     for (const [k, side, ml] of [
       [0, -1, e.rightMl],
       [1, 1, e.leftMl],

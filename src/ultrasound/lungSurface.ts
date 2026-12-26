@@ -169,6 +169,8 @@ export interface SurfaceHit {
   normal: readonly [number, number];
   /** Tipo 3: la parte de la línea pleural que ha perdido la fibrosis. */
   loss: number;
+  /** Tipo 3: el aire de un neumotórax entre las pleuras (mm); 0, el pulmón toca la pared. */
+  airMm: number;
 }
 
 /** Lee la h2 de una línea (cuatro números de `readPleuraHits`); null sin pleura. */
@@ -187,6 +189,7 @@ export function readSurfaceHit(h2: ArrayLike<number>, line: number): SurfaceHit 
     inside: kind === 1 ? z : 0,
     normal: kind === 2 ? [y, z] : [0, 0],
     loss: kind === 3 ? 2 * (k - 3) : 0,
+    airMm: kind === 3 ? z : 0,
   };
 }
 
@@ -196,7 +199,8 @@ export function readSurfaceHit(h2: ArrayLike<number>, line: number): SurfaceHit 
  * borde de cortina y dz solo tiene que ser grande.
  *  - tipo 1: dz = ${SURFACE_EDGE_MM} + brillo; .z = hondura bajo la pared;
  *  - tipo 2: dz = ${SURFACE_EDGE_MM} + n·(línea); .z = n·(lateral), con n la normal de la pared o la cúpula inclinada con el espesor del líquido;
- *  - tipo 3: el tipo lleva sumada la mitad de la pérdida de la línea pleural.
+ *  - tipo 3: el tipo lleva sumada la mitad de la pérdida de la línea pleural. Con el aire de un neumotórax delante no pasa por aquí: A0
+ *    deja en .z su espesor, y la pasada B lee en él que el pulmón no toca la pared (`lungTouch`).
  */
 export const LUNG_SURFACE_HIT_GLSL = /* glsl */ `
 float shardLight(vec3 q) {
@@ -224,6 +228,8 @@ vec4 surfaceHit(vec4 h, float kind, vec3 m, float theta) {
 /** GLSL de B: lee `surfaceHit`. Sin lesiones, 1 en todo y la incidencia de siempre. */
 export const LUNG_SURFACE_GLSL = /* glsl */ `
 float surfaceKind(vec4 h2) { return h2.w - 4.0 * floor(h2.w / 4.0); }
+// 1 si el pulmón toca la pared en la línea; 0 con el aire de un neumotórax entre las pleuras
+float lungTouch(vec4 h2, float kind) { return kind > 2.5 && h2.z > 0.0 ? 0.0 : 1.0; }
 // (coherencia, línea, haces) de la superficie del aire de la línea
 vec3 lungSurface(vec4 h2, float kind, float cosI) {
   if (kind > 2.5) return vec3(1.0, 1.0, 1.0) - 2.0 * (kind - 3.0) * vec3(1.0, ${f4(1 - P.lostLineFloor.value)}, 0.0);

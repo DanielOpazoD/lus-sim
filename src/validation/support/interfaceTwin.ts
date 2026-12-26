@@ -20,7 +20,9 @@
 import { INTERFACES, Interface, LAST_TUBE_INTERFACE } from '../../anatomy/interfaces';
 import { CLUTTER, applyComplexKernel, clutterParams, lateralKernel } from '../../ultrasound/clutter';
 import { TISSUES, Tissue } from '../../anatomy/tissues';
-import { AXIAL_SIGMA_MM, lateralFwhmMm } from '../../ultrasound/beamModel';
+import { lateralFwhmMm } from '../../ultrasound/beamModel';
+import { compoundedEnvelope } from '../../ultrasound/frequencyCompound';
+import { axialSubBands } from './subBandTwin';
 import { greyOfLevel, levelOfGrey } from '../../ultrasound/greyMap';
 import { IFACE_K_DB, IFACE_SHIFT_MM, curvatureCoherence, faceProfile, interfaceEchoField } from '../../ultrasound/interfaceEcho';
 import { anchoredSliceField, hash13, type SpeckleAnchor } from '../../ultrasound/speckleField';
@@ -226,24 +228,8 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
       reflected[i] = refl ? 1 : 0;
     }
   }
-  // C: axial, energía unidad
-  const sAx = Math.max(0.6, AXIAL_SIGMA_MM / dr);
-  const RA = Math.min(12, Math.ceil(sAx * 2.5));
-  const wA = Array.from({ length: 2 * RA + 1 }, (_, k) => Math.exp(-0.5 * ((k - RA) / sAx) ** 2));
-  const nA = Math.hypot(...wA);
-  const ax = new Float32Array(raw.length);
-  for (let v = 0; v < nv; v++)
-    for (let u = 0; u < L; u++) {
-      let re = 0;
-      let im = 0;
-      for (let k = -RA; k <= RA; k++) {
-        const j = (Math.min(nv - 1, Math.max(0, v + k)) * L + u) * 2;
-        re += wA[k + RA] * raw[j];
-        im += wA[k + RA] * raw[j + 1];
-      }
-      ax[(v * L + u) * 2] = re / nA;
-      ax[(v * L + u) * 2 + 1] = im / nA;
-    }
+  // C: axial, energía unidad, por subbanda
+  const ax = axialSubBands(raw, nv, L, dr);
   // D: lateral por profundidad y envolvente
   const env = new Float32Array(nv * L);
   for (let v = 0; v < nv; v++) {
@@ -251,11 +237,14 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
     const sT = Math.max(0.35, latSigmaMm(r, focus) / linePitch(r, L));
     const wL = lateralKernel(sT, TWIN_CLUTTER);
     for (let u = 0; u < L; u++) {
-      const [re, im] = applyComplexKernel(wL, (k) => {
-        const j = (v * L + Math.min(L - 1, Math.max(0, u + k))) * 2;
-        return [ax[j], ax[j + 1]];
-      });
-      env[v * L + u] = Math.hypot(re, im) * 1.1283792;
+      env[v * L + u] = compoundedEnvelope(
+        ax.map((band) =>
+          applyComplexKernel(wL, (k) => {
+            const j = (v * L + Math.min(L - 1, Math.max(0, u + k))) * 2;
+            return [band[j], band[j + 1]];
+          }),
+        ),
+      );
     }
   }
   return { env, v0, nv, dr, lines: L, cls, reflected };
@@ -341,11 +330,15 @@ export function arcPeak(depth: number, rFace: number, beta: number, twoSided = t
   return median(peaks);
 }
 
-/** β: campo por unidad de S tal que el pico de una cara continua normal a `rFace` = S × RMS del hígado. */
-export function calibrateBeta(depth: number, rFace = 80, twoSided = true): { beta: number; peak: number; liverRms: number } {
+/**
+ * β: campo por unidad de S tal que el pico de una cara continua normal a `rFace` = S × nivel del hígado. El nivel es el RMS que tendría un
+ * moteado de Rayleigh de su misma media (media·2/√π): con una sola banda es su RMS, y con las subbandas de la decisión 78, que quitan
+ * varianza y no brillo, el RMS baja solo y movería la vara.
+ */
+export function calibrateBeta(depth: number, rFace = 80, twoSided = true): { beta: number; peak: number; liverLevel: number } {
   const peak = arcPeak(depth, rFace, 1, twoSided);
-  const liverRms = liverStats(depth, [1, 2], rFace).rms;
-  return { beta: liverRms / peak, peak, liverRms };
+  const liverLevel = (liverStats(depth, [1, 2], rFace).mean * 2) / Math.sqrt(Math.PI);
+  return { beta: liverLevel / peak, peak, liverLevel };
 }
 
 // ——— Escenas del diseño (s = pendiente rms verdadera, la tabla de `interfaces.ts`) ———

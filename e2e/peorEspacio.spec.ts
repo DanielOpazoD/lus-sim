@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { AnatomyScene } from '../src/anatomy/scene';
-import { observe } from '../src/app/heartFailure';
-import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../src/app/probeLocation';
+import { observeAt } from '../src/app/heartFailure';
+import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan, type ProbeLocation } from '../src/app/probeLocation';
 import { caseById, CASES, type GradeRange } from '../src/cases';
 import { protocolById, siteReadable, siteScore, type SiteObservation, type Zone } from '../src/lus/protocols';
 import { defaultPatient } from '../src/physiology/patientState';
@@ -29,24 +29,28 @@ interface Spot {
   /** «centro», donde deja la sonda tocar la zona, o la anchura, la altura y el espacio. */
   at: string;
   pose: { phi: number; z: number; lift: number; yaw: number; rock: number; tilt: number };
+  /** Dónde cae: en lo alto de la axila y de la espalda, una pleura quieta no dice nada. */
+  place: ProbeLocation;
 }
 
 function spots(scene: AnatomyScene, zone: Zone): Spot[] {
   const span = zoneSpan(scene, zone);
   const still = { lift: 0, yaw: 0, rock: 0, tilt: 0 };
-  const out: Spot[] = [{ at: 'centro', pose: { ...zoneCenter(scene, span), ...still } }];
+  const center = { ...zoneCenter(scene, span), ...still };
+  const out: Spot[] = [{ at: 'centro', pose: center, place: locateProbe(scene, center) }];
   for (const w of WIDTHS) {
     const theta = span.thetaMin + w * (span.thetaMax - span.thetaMin);
     const [top, bottom] = zoneHeights(scene, span, theta);
     for (const h of HEIGHTS) {
       const pose = { phi: spanPhi(span, theta), z: top + h * (bottom - top), ...still };
-      out.push({ at: `${w}/${h} (${locateProbe(scene, pose).ics}.º)`, pose });
+      const place = locateProbe(scene, pose);
+      out.push({ at: `${w}/${h} (${place.ics}.º)`, pose, place });
     }
   }
   return out;
 }
 
-async function open(page: Page, id: string): Promise<void> {
+async function open(page: Page, id: string, position: 'supine' | 'sitting'): Promise<void> {
   await page.goto('/?e2e=1');
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   await page.waitForFunction(() => !!window.__lusTest, null, { timeout: 120_000 });
@@ -57,7 +61,7 @@ async function open(page: Page, id: string): Promise<void> {
     await page.getByRole('button', { name: 'Explorar' }).click({ timeout: 60_000 });
   }
   await expect(page.locator('#hud-tl')).toContainText(name);
-  await page.evaluate(() => (window.__lusTest!.sim().patient.position = 'sitting'));
+  await page.evaluate((p) => (window.__lusTest!.sim().patient.position = p), position);
 }
 
 /** Los clips de unas poses, en tandas para no pasar del plazo; el reloj avanza algo menos de media respiración entre uno y otro. */
@@ -70,8 +74,8 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
         poses.map((pose) =>
           Array.from({ length: n }, () => {
             window.__lusTest!.advance(1.37);
-            const { clip, solid } = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4 });
-            return { clip: { ...clip, pleuraMm: [] }, solid: { ...solid, lines: [], surfaceMm: [] } };
+            const { clip, solid, sliding } = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4, sliding: true });
+            return { clip: { ...clip, pleuraMm: [] }, solid: { ...solid, lines: [], surfaceMm: [] }, sliding };
           }),
         ),
       { poses: part.map((s) => s.pose), n: CLIPS },
@@ -79,7 +83,7 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
     part.forEach((s, k) =>
       out.set(
         s,
-        clips[k].map((c) => observe(c)),
+        clips[k].map((c) => observeAt(s.place, c)),
       ),
     );
   }
@@ -96,8 +100,10 @@ const gradeOf = (o: SiteObservation): number | null => (o.consolidation || siteR
 for (const c of CASES)
   test(`${c.name}: el peor espacio de cada zona es el esperado`, async ({ page }, info) => {
     test.setTimeout(900_000);
-    const scene = new AnatomyScene({ ...defaultPatient(), position: 'sitting' });
-    await open(page, c.id);
+    // el neumotórax se explora acostado, que es como está: al sentarlo el aire sube al vértice
+    const position = c.patient().lesions?.pneumothorax ? 'supine' : 'sitting';
+    const scene = new AnatomyScene({ ...defaultPatient(), position });
+    await open(page, c.id, position);
     const rows: object[] = [];
     const wrong: string[] = [];
     const lines: string[] = [];
@@ -110,21 +116,30 @@ for (const c of CASES)
       const worst = Math.max(...by.map((x) => typical(read(x)) ?? 0));
       const center = read(by[0]);
       const e = c.expected.find((x) => x.zones.includes(zone.id))!;
+      if (!e.grade) {
+        // sin pulmón que puntuar: en la mayor parte de la zona la pleura no se desliza
+        const clips = by.flatMap((x) => x.clips);
+        const air = clips.filter((o) => o.unread === 'air').length;
+        lines.push(`${code} sin grado · clips con la pleura quieta: ${air} de ${clips.length}`);
+        if (2 * air < clips.length) wrong.push(`${code}: la pleura se desliza en ${clips.length - air} de ${clips.length} clips`);
+        continue;
+      }
+      const goal = e.grade;
       const share = [0, 1, 2, 3].map((g) => flat.filter((x) => x === g).length).join('/');
-      const loose = worst > e.grade[1] ? 0 : flat.filter((g) => g > e.grade[1]).length;
+      const loose = worst > goal[1] ? 0 : flat.filter((g) => g > goal[1]).length;
       const above = by
         .filter((x) => Math.max(0, ...read(x)) > Math.max(...center))
         .map((x) => `${x.at} ${x.grades.map((g) => g ?? '?').join('')}`);
       lines.push(
-        `${code} centro ${center.join('')} · peor ${worst} · esperado ${e.grade.join('–')}${e.center ? ` (centro ${e.center.join('–')})` : ''}` +
+        `${code} centro ${center.join('')} · peor ${worst} · esperado ${goal.join('–')}${e.center ? ` (centro ${e.center.join('–')})` : ''}` +
           ` · clips de grado 0/1/2/3: ${share}` +
           (above.length ? ` · peor que en el centro: ${above.join(', ')}` : '') +
           (loose ? ` · CLIPS SUELTOS por encima de lo esperado: ${loose}` : ''),
       );
       rows.push(...by.map((x) => ({ zone: zone.id, ...x })));
       const outside = (value: number, [min, max]: GradeRange) => value < min || value > max;
-      if (outside(worst, e.grade)) wrong.push(`${code}: el peor espacio da ${worst}, y se espera ${e.grade.join('–')}`);
-      const near = e.center ?? e.grade;
+      if (outside(worst, goal)) wrong.push(`${code}: el peor espacio da ${worst}, y se espera ${goal.join('–')}`);
+      const near = e.center ?? goal;
       for (const g of new Set(center)) if (outside(g, near)) wrong.push(`${code}: el centro da ${g}, y se espera ${near.join('–')}`);
     }
     console.log([c.name, ...lines].join('\n'));

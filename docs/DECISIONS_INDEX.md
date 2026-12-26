@@ -79,5 +79,9 @@ Generado por `npm run docs:index` — no editar a mano.
 | [73](DECISIONS.md#L6246) | Usarlo como un residente: el diafragma se ve, la arena tiene grano y el gas de canto no brilla | vigente |
 | [74](DECISIONS.md#L6305) | La pasada B en tres programas, para que la imagen salga también sin tarjeta gráfica | vigente |
 | [75](DECISIONS.md#L6360) | La imagen lenta deja sitio a la interfaz, y la e2e del CI se reparte por lo que dura | vigente |
-| [76](DECISIONS.md#L6429) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
-| [77](DECISIONS.md#L6457) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |
+| [76](DECISIONS.md#L6430) | El pecho del tórax 3D baja seguido desde la clavícula | vigente |
+| [77](DECISIONS.md#L6458) | El hombro nace del costado, y la axila deja de ser una cueva | vigente |
+| [78](DECISIONS.md#L6484) | La recepción en cuatro subbandas, para que el grano no sea una red negra | vigente |
+| [79](DECISIONS.md#L6514) | El neumotórax es aire que sube, y el punto pulmonar es donde se acaba | vigente |
+| [80](DECISIONS.md#L6544) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
+| [81](DECISIONS.md#L6571) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | vigente |

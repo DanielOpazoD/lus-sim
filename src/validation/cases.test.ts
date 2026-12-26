@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { caseById, CASES } from '../cases';
 import { CASE_LIST } from '../cases/catalog';
-import { evaluateProtocol, protocolById, siteKey, type SiteObservation } from '../lus/protocols';
+import { evaluateProtocol, protocolById, siteKey, type SiteObservation, type SiteSign } from '../lus/protocols';
 import { validatePatient } from '../physiology/patientState';
 import { compare, proven } from '../ui/conclusion';
 
@@ -42,6 +42,11 @@ describe('Pacientes virtuales (decisión 58)', () => {
       expect(c.question.options.map((o) => o.id)).toContain(c.question.correct);
       expect(c.expected.flatMap((e) => e.zones).sort(), c.id).toEqual([...zones].sort());
       for (const e of c.expected) {
+        // sin pulmón que puntuar no hay grado, y entonces tampoco centro
+        if (!e.grade) {
+          expect(e.center, c.id).toBeUndefined();
+          continue;
+        }
         expect(e.grade[0]).toBeLessThanOrEqual(e.grade[1]);
         // el centro solo se dice aparte cuando puede quedarse corto, y nunca enseña más que el peor espacio
         if (!e.center) continue;
@@ -56,6 +61,12 @@ describe('Pacientes virtuales (decisión 58)', () => {
     expect([0, 1, 2, 3].map((g) => compare(g, { grade: [1, 2] }))).toEqual(['off', 'inside', 'inside', 'off']);
     // más de lo esperado nunca es «busca más»
     expect(compare(2, { grade: [1, 1], center: [0, 0] })).toBe('off');
+    // donde hay aire delante del pulmón, un 0 diría que está sano: lo correcto es dejar la zona sin grado
+    expect([compare('NE', { grade: null }), compare(0, { grade: null }), compare('NE', { grade: [0, 0] })]).toEqual([
+      'inside',
+      'off',
+      'off',
+    ]);
   });
   it('la ficha dice las frecuencias que tiene el modelo, y ningún caso trae escrita la aireación', () => {
     const c = caseById('patient-2');
@@ -109,10 +120,12 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     3: { count: 0, confluent: false, consolidation: true },
   };
   /** Las zonas medidas, por su código, con el grado de cada una. */
-  const enough = (id: string, grades: Record<string, number>) => {
+  const enough = (id: string, grades: Record<string, number>, signs: Record<string, SiteSign[]> = {}) => {
     const obs = new Map<string, SiteObservation>();
     for (const [code, g] of Object.entries(grades)) obs.set(siteKey(p.zones.find((z) => z.label.startsWith(code))!.sites[0]), CLIP[g]);
-    return proven(caseById(id).proof, evaluateProtocol(p, obs).zones);
+    const zoneOf = (code: string) => p.zones.find((z) => z.label.startsWith(code))!.id;
+    const seen = new Map(Object.entries(signs).map(([code, s]) => [zoneOf(code), new Set(s)]));
+    return proven(caseById(id).proof, evaluateProtocol(p, obs).zones, (zone) => seen.get(zone) ?? new Set());
   };
   const all = (g: number) => Object.fromEntries(p.zones.map((z) => [z.label.split(' ')[0], g]));
 
@@ -135,10 +148,17 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     for (const code of ['D3', 'D4', 'D5', 'D6']) expect(enough('patient-3', { [code]: 3 }), code).toBe(true);
     expect(enough('patient-3', { ...all(0), D3: 1, D5: 1 })).toBe(false);
   });
-  it('con el grado esperado en las 12 zonas basta siempre', () => {
-    for (const c of CASES) {
+  it('el neumotórax pide el punto pulmonar, y el derrame complicado, ver lo que lleva dentro', () => {
+    expect(enough('patient-5', {}, { D1: ['noSliding'], D2: ['noSliding'] })).toBe(false);
+    expect(enough('patient-5', {}, { D2: ['noSliding', 'lungPoint'] })).toBe(true);
+    expect(enough('patient-5', {}, { I2: ['noSliding', 'lungPoint'] })).toBe(false);
+    expect(enough('patient-6', { D6: 3 }, { D6: ['effusion'] })).toBe(false);
+    expect(enough('patient-6', {}, { D4: ['effusion', 'complexEffusion'] })).toBe(true);
+  });
+  it('con el grado esperado en las 12 zonas basta en los que se afirman por el grado', () => {
+    for (const c of CASES.filter((x) => x.proof.needs.every((n) => 'grade' in n))) {
       const grades = Object.fromEntries(
-        p.zones.map((z) => [z.label.split(' ')[0], c.expected.find((e) => e.zones.includes(z.id))!.grade[0]]),
+        p.zones.map((z) => [z.label.split(' ')[0], c.expected.find((e) => e.zones.includes(z.id))!.grade![0]]),
       );
       expect(enough(c.id, grades), c.id).toBe(true);
     }

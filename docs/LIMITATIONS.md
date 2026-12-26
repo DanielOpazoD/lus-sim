@@ -9,7 +9,7 @@ conservan su identificador (decisiones 10 y 11).
 
 - **Adquisición normal, alcance docente inicial** (`normal-acquisition-only`, decisión 23): modo B con un adulto
   sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a la cadencia del reloj (decisión 54: hasta 250 columnas/s, no la frecuencia de repetición de pulsos de un ecógrafo) y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
-  tres casos con enfermedad (decisiones 58 y 66: edema, neumonía y fibrosis) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
+  cinco casos con enfermedad (decisiones 58, 66, 79 y 80: edema, neumonía, fibrosis, neumotórax y derrame complicado) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
   —BLUE superior, BLUE inferior, frénico y PLAPS— y los tres paravertebrales, en los dos hemitórax) se sitúan con las manos del
   avatar promedio: no siguen a las variantes de hábito, sexo o edad, son el sitio donde empezar y no una garantía de obtener la
   ventana correcta, y en qué espacio intercostal caen lo da la parrilla del modelo (ninguna fuente lo mide). Cambiar la profundidad inicia un
@@ -412,8 +412,8 @@ conservan su identificador (decisiones 10 y 11).
   la misma física y el mismo detector, y para eso coloca la sonda y avanza el reloj unos segundos por sitio (el agua apenas
   cambia: minutos); al terminar la devuelve a donde estaba. Los cuadros quedan en el cine.
 - **Los pacientes enfermos solo lo están del pulmón** (`case-healthy-heart`, decisiones 58, 65 y 66): el corazón y la vena cava de los
-  cuatro son los de un adulto sano. El paciente 2 tiene además un derrame bilateral, mayor a la derecha (350 y 170 mL), que el mando
-  hemodinámico mueve. No sirven para enseñar la función cardiaca ni la congestión venosa, y la conclusión de los tres casos con enfermedad lo dice.
+  seis son los de un adulto sano. El paciente 2 tiene además un derrame bilateral, mayor a la derecha (350 y 170 mL), que el mando
+  hemodinámico mueve. No sirven para enseñar la función cardiaca ni la congestión venosa, y la conclusión de los casos con enfermedad lo dice.
 - **Los sitios de los protocolos** (`hf-protocol-sites`, decisión 52): las zonas laterales basales se buscan en las axilares media y
   posterior en los EIC 5–6, con el paciente en la posición que tenga (supino o sentado); no hay decúbito lateral ni la sonda
   sectorial de 18 cm de Platz y del EACVI (solo la convexa del preajuste). **Los reparos de dos protocolos no están verificados**:
@@ -421,10 +421,25 @@ conservan su identificador (decisiones 10 y 11).
   otro reparto de 6 zonas, el de 2026, y Pivetta 2015 solo se leyó en su resumen) y los de las 4 zonas de Platz están marcados
   «NO VERIFICADOS» (§3.6 bis: el artículo los define en una figura). Son una elección del simulador; las reglas de cada
   protocolo (zona positiva, difuso, ≥ 7) sí son de su fuente. La descripción de cada protocolo en el panel lo declara.
-- **El derrame es simple** (`effusion-simple`, decisiones 62 y 63): líquido libre y anecoico, sin tabiques, detritos ni signo del plancton; la
-  lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+- **El neumotórax es solo aire** (`pneumothorax-simple`, decisión 79): sin líquido debajo (hidroneumotórax), adherencias, enfisema subcutáneo ni
+  tensión, y el mediastino no se mueve. El borde del aire es un plano inclinado, así que el punto pulmonar es una línea lisa; en un paciente es
+  irregular y puede haber dos. Los mililitros sirven para comparar, no son los que daría una TC.
+- **El deslizamiento no se ha medido en clips reales** (`sliding-measure-uncalibrated`, decisión 79): el corte entre «se desliza» y «quieta» sale
+  del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. Si entre dos costillas se ve tan poca pleura que no se sabe si se desliza, «Medir zona» puntúa igual y no dice que se deslice; el
+  BLUE pide medir otra vez. En un
+  paciente también dejan la pleura quieta una apnea, una adherencia o una intubación selectiva; el simulador no trae esos casos.
+- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisión 81): las venas de las piernas se dan por libres, así que el árbol nunca acaba
+  en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C, así que
+  una fibrosis acaba en «Neumonía». Ningún paciente enseña el perfil B′ ni el A/B, y el B′ tampoco sale de la medida: con
+  tres líneas B o más, una pleura que parece quieta no se da por quieta, y se avisa. El punto pulmonar se busca en un solo lado. La sensibilidad y la especificidad son las del estudio original,
+  no las del simulador.
+- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63 y 80): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
+  con los días. Los tabiques siguen a lo que los rodea, quietos junto a la pared y más móviles cerca del pulmón, pero no ondean. No hay signo del
+  plancton, cámaras separadas ni engrosamiento de la pleura, y la lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
-  cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
+  cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón. «Medir» busca el líquido en
+  menos de un segundo: el que solo asoma al final de la espiración, como el del paciente 6 en el primer PLAPS, puede no salir; el BLUE baja
+  entonces un espacio, donde sale en 143 de 150 clips.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
   la lesión al inspirar, y no hay
   necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
@@ -533,12 +548,13 @@ conservan su identificador (decisiones 10 y 11).
   0, también en las dirigidas): una aproximación del camino de la apertura hasta la muestra vecina, que no sigue los rayos, y la cota más
   favorable. Con más ganancia la pleura reaparece bajo el hueso; una costilla real, con su hueso esponjoso, que dispersa, quizá la apague más.
 - **Estadística del moteado sin calibración completa** (`speckle-statistics-uncalibrated`): la célula, la SNR local y la
-  asimetría del moteado no tienen una calibración conjunta frente a clips reales de pulmón. Desde la decisión 21 el banco
+  asimetría del moteado no tienen una calibración conjunta frente a clips reales de pulmón. Desde la decisión 78 la recepción promedia cuatro
+  subbandas, y la SNR del hígado y del músculo (2,2–2,4) depende de su separación, que es una estimación. Desde la decisión 21 el banco
   mide el grano de la pared (T1) en el simulador y en los clips; el ajuste preliminar del contraste no resuelve por sí solo
   esta limitación. Desde la decisión 31 se sabe además que la región de la pared del simulador (0,2–0,85 de la pleura, con
   la grasa, las caras, los planos intermusculares y las estrías) no es moteado de Rayleigh: en su envolvente, en parches de
   16 × 8, p90 − p50 de 20·log₁₀ es 8,0–9,2 dB frente a 5,21 (menos en parches con grano) y la asimetría por cuantiles
-  0,94–1,30 frente a 1,57 en el BLUE superior y el PLAPS; el músculo sin estructura sí lo es (SNR de Rayleigh,
+  0,94–1,30 frente a 1,57 en el BLUE superior y el PLAPS; el músculo sin estructura sí lo era con una sola banda (SNR de 1,94,
   `e2e/imagen.spec.ts`), pero casi no tiene
   parches en las vistas del banco (medido antes de la pared ondulada de la 69). El mapa de grises de los clips no se puede estimar desde su
   moteado (grano lateral de

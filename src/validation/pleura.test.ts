@@ -632,7 +632,8 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     // lus-sim (decisión 19): lo que ha bajado el pulmón de su altura y su columna (en VExUS, z0 − uCurtain.x, el descenso de
     // la cortina en todo el tórax)
     for (const line of [
-      'float slide = lungSlideMm(m);',
+      // con aire del neumotórax en medio nada se desliza (`touch` 0, decisión 79)
+      'float slide = lungSlideMm(m) * touch;',
       'vec3 l = m + vec3(0.0, 0.0, slide);',
       'vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',
     ])
@@ -1053,7 +1054,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
       'float inside = insideWallMm(m);',
       'if (inside >= 0.0 && prevInside < 0.0) {',
       'if (insideWallMm(toMaterial(origin + dir0 * mid)) >= 0.0) hi = mid; else lo = mid;',
-      'float dz = lungCurtainEdgeMm(toMaterial(origin + dir0 * rp));',
+      'float dz = lungCurtainEdgeMm(mp);',
       `if (dz > -${CURTAIN_RECORD_MM.toFixed(1)}) { pleuraD = rp; pleuraDz = dz; }`,
       'if (mirrorSeg < 0.0 && !crossed) {',
       // una sola clasificación por vuelta, sin avanzar en las de la bisección de un borde del hueso (lus-sim, decisión 20)
@@ -1061,7 +1062,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
       'if (!bis) s++;',
       'curtainLast = float(s);',
       `curtainRun = c.tissue == T_LUNG && mirrorSeg < 0.0 && (curtainRun || (pleuraD >= 0.0 && float(s) * step <= pleuraD + ${CURTAIN_CONTIGUOUS_SEGMENTS.toFixed(1)} * step && inLungRecess(m, insideWallMm(m))));`,
-      `h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, 0.0, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);`,
+      `h2 = pleuraD >= 0.0 ? vec4(pleuraD, pleuraDz, airGap, pleuraKind + 4.0 * (curtainLast + 1.0)) : vec4(-1.0, 0.0, 0.0, 0.0);`,
       // la pleura con el pulmón pegado, el tipo de siempre (lesiones, decisión 62: 1 y 2, el aire detrás de una lesión)
       `pleuraKind = ${CURTAIN_GAS_KIND.toFixed(1)};`,
     ])
@@ -1088,9 +1089,9 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
       'float td = texture(uTrans0, vec2(vUv.x, min(d, rCap) / uDepth)).x;',
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
       'float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;',
-      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0);',
+      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0, touch);',
       // lus-sim (decisión 51): las trampas de la línea (su reirradiación y ρ) y el punto material de la pleura, una vez
-      'vec3 mD = curtain ? lungPulseInverse(toMaterial(pD)) : vec3(0.0);',
+      'vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);',
       'vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);',
       'air += bl.xy * (tD * surf.z);',
     ])

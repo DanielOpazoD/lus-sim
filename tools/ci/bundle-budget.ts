@@ -130,6 +130,9 @@
 // entrada) sube a 365; el total no cambia.
 // 2026-12-25 (decisiones 64 a 74, juntas): el examen corregido (sus reglas para no leer una pared como pulmón, y lo que falta por ver, en
 // `heartFailure` y `examRail`) y la imagen nueva suman 1226,4 kB, con 362,2 de inicial. El total sube a 1240; el inicial no cambia.
+// 2026-12-25 (decisiones 78 a 81): las cuatro subbandas, el aire y la fibrina de la pleura y las líneas B finas llevan el inicial de 363,5 a
+// 372,5 kB: es física que hace falta para el primer cuadro. El protocolo BLUE (20,8 kB) se descarga al abrirlo; los dos pacientes nuevos y la
+// lectura del deslizamiento y del líquido, con el examen. El total queda en 1281,9: sube a 1300, y el inicial, a 380.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -138,15 +141,15 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/^thorax-.*\.js$/, 640 * KB],
   [/^torax-.*\.bin$/, 800 * KB],
   [/^frozenReview-.*\.js$/, 24 * KB],
-  [/index-.*\.js$/, 365 * KB],
+  [/index-.*\.js$/, 380 * KB],
   [/^cardiacRuntime-.*\.js$/, 140 * KB],
   [/\.css$/, 20 * KB],
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
-const INITIAL_JS_BUDGET = 365 * KB;
-const TOTAL_JS_BUDGET = 1240 * KB;
+const INITIAL_JS_BUDGET = 380 * KB;
+const TOTAL_JS_BUDGET = 1300 * KB;
 const DEFERRED_JS =
-  /^(?:thorax|frozenReview|coverage|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
+  /^(?:thorax|frozenReview|coverage|blue|bluePanel|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */
 const TEST_ONLY = /^testHooks-.*\.js$/;
 

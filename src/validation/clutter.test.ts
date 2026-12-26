@@ -127,13 +127,15 @@ describe('Ecos parásitos del modo fundamental (decisión 76)', () => {
     expect(FRAG_LATERAL).toContain(SIDELOBE_PHASE_GLSL);
     expect(FRAG_LATERAL).toContain(`for (int k = -${R}; k <= ${R}; k++)`);
     expect(FRAG_LATERAL).toContain('float amp = pedOn ? coupling * sqrt(uSidelobe.x * sm / sp) : 0.0;');
-    expect(FRAG_LATERAL).toContain('vec2 f = (accM + amp * accP) * inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);');
-    expect(FRAG_AXIAL).toContain(`smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f1))`);
+    expect(FRAG_LATERAL).toContain('float norm = inversesqrt(sm + amp * amp * sp + 2.0 * amp * cx);');
+    expect(FRAG_LATERAL).toContain('(innerM + amp * innerP) * norm, (outerM + amp * outerP) * norm');
+    expect(FRAG_AXIAL).toContain(`smoothstep(${CLUTTER.reverbGate[0].toFixed(3)}, ${CLUTTER.reverbGate[1].toFixed(3)}, length(f))`);
     expect(FRAG_AXIAL).toContain('float tW = rep1 || rep2 ? texture(uTrans, vec2(vUv.x, uReverb.x * uTexel.y)).x : 0.0;');
     // solo reverbera la pared: la fuente no pasa de su cara interna (uReverb.w = W + reverbSourceMarginMm)
     expect(FRAG_AXIAL).toContain('row >= uReverb.x && row - uReverb.x <= uReverb.w');
     expect(FRAG_AXIAL).toContain('row >= 2.0 * uReverb.x && row - 2.0 * uReverb.x <= uReverb.w');
-    expect(FRAG_AXIAL).toContain('oField = (acc + uReverb.y * tW * acc1 + uReverb.z * tW * tW * acc2) / sqrt(wsum);');
+    expect(FRAG_AXIAL).toContain('if (rep1) f += uReverb.y * tW * gated(texture(uField, uv - d1).rg);');
+    expect(FRAG_AXIAL).toContain('if (rep2) f += uReverb.z * tW * tW * gated(texture(uField, uv - 2.0 * d1).rg);');
     // la tabla GLSL es la de TS con 7 decimales (la antisimetría sobrevive al redondeo)
     const nums = [...SIDELOBE_PHASE_GLSL.matchAll(/vec2\((-?[\d.]+), (-?[\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
     expect(nums).toHaveLength(2 * R + 1);
