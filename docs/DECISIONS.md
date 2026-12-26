@@ -6727,4 +6727,6 @@ veían dos o tres óvalos sueltos.
 megabyte). Quedan abiertos `fibrosis-pleura-too-smooth` y `liver-spleen-simplified`.
 
 **Verificación.** `lungLesions.test.ts` (el árbol, los trazos por ventana y que la tabla no se desborde), `abdominalTubes.test.ts` y `hilumVessels.test.ts` (las ramas van por dentro del hígado y no se cruzan, en los seis
-hábitos), `e2e/lesiones.spec.ts` (el gemelo de la GPU) y `e2e/peorEspacio.spec.ts` (las 12 zonas de los siete pacientes conservan su grado).
+hábitos), `e2e/lesiones.spec.ts` (el gemelo de la GPU). Banco `e2e/peorEspacio.spec.ts`: 83 de las 84 zonas de los siete pacientes
+dan el grado esperado. La otra es I1 del paciente 4, por un clip en su esquina superior interna: el detector lee ahí la base del cuello como consolidación. Ya pasaba antes de
+este cambio, también en el adulto sano (`solid-detector-misses`), y queda abierto.
