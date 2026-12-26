@@ -6775,7 +6775,7 @@ y no cuestan nada en un repositorio público.
 | Un cuadro del modo B en el CI                   | 2–4 s   | 26 ms          |
 | La e2e entera, sumando las máquinas             | 392 min | 34–40 min      |
 | Una vuelta del CI (tres medidas)                | 25 min  | 9–10 min       |
-| Un cambio que solo toca documentos              | 25 min  | 6 min          |
+| Un cambio que solo toca documentos              | 25 min  | 2 min          |
 | `main` tras fusionar un PR al día               | 27 min  | menos de 1 min |
 | Pre-push: interfaz o documentos, medida, pleura | 27 s    | 4, 7 y 25 s    |
 
