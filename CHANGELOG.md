@@ -11,13 +11,15 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### Pacientes y examen
 
-- Seis pacientes: un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74 con falta de aire al
-  caminar (58, 66), uno de 23 con un dolor brusco de costado (79) y una de 47 con fiebre que no cede (80). Cada uno trae su historia, su exploración y sus signos vitales, sin decir el diagnóstico.
+- Siete pacientes: un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74 con falta de aire al
+  caminar (58, 66), uno de 23 con un dolor brusco de costado (79), una de 47 con fiebre que no cede (80) y una de 52 con sepsis y falta de aire (83). Cada uno trae su historia, su exploración y sus signos vitales, sin decir el diagnóstico.
 - El examen de 12 zonas. «Medir zona» lee la imagen y da el grado de ese espacio, de 0 a 3, con lo que vio: líneas B, pulmón sin aire, líquido o
   pleura irregular (59, 64).
+- «Medir» lee una respiración entera, así que ve también lo que solo asoma en un momento, como un derrame pequeño detrás del pulmón (82).
 - Cuando no puede leer no pone un 0: dice por qué y qué hacer (59, 64).
 - El protocolo BLUE: seis puntos sobre el tórax y, al lado de la imagen, el árbol de decisión, que se ilumina con lo que mides. Un botón lleva
-  siempre al paso que sigue, y al final dice la causa y con qué cautela tomarla (81).
+  siempre al paso que sigue, y al final dice la causa y con qué cautela tomarla (81). Distingue el perfil B′, líneas B con la pleura quieta (83), y
+  busca el punto pulmonar en los dos lados (84).
 - Donde hay aire delante del pulmón la zona queda «–», sin grado: un 0 diría que está sano. En lo alto de la axila y de la espalda, donde el pulmón
   sano casi no se desliza, dice que no se sabe (79).
 - La conclusión: la pregunta del caso, el diagnóstico, lo que lo sostiene y lo medido frente a lo esperado en cada zona (59).
@@ -36,6 +38,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - El derrame pleural: busca la parte baja según la postura y se adelgaza al inspirar. Si es grande, el pulmón de dentro se queda sin aire (62, 63).
 - El neumotórax: la pleura quieta, solo líneas A y el punto pulmonar, que se mueve con la respiración. Está delante si el paciente está acostado y
   arriba si está sentado (79).
+- Las pleuras pegadas por la inflamación: líneas B que no se mueven con la respiración (83).
 - El derrame complejo, con tabiques de fibrina que cambian al girar la sonda y ecos finos (80).
 - La fibrosis: pleura irregular, zonas respetadas y líneas B que no cambian con la postura (62, 70).
 - El corazón de EchoTwin, que late en las ventanas de la izquierda y mueve el pulmón de al lado (32, 49, 53). Sin tarjeta gráfica queda quieto.

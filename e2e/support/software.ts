@@ -16,6 +16,9 @@ const LONGEST_MS = 20 * 60_000;
 /** El plazo de una prueba. Solo corta la que se quedó colgada: cuánto debe durar un fragmento lo reparte `tools/ci/e2e-shards.ts`. */
 export const patience = (ms: number): number => (GPU ? ms : Math.min(SLOWDOWN * ms, LONGEST_MS));
 
+/** Lo que se espera a que «Medir» acabe: lee una respiración entera, dieciséis cuadros (decisión 82). */
+export const MEASURED_MS = 240_000;
+
 /**
  * Cuánto se aparta un punto de su línea por la precisión de SwiftShader. Su seno y su coseno yerran hasta 1,9e-4 cada uno (Vulkan admite
  * 4,9e-4; la GPU de Apple, 1,3e-7). La línea gira otro tanto: a 100 mm del centro del arco, 0,03 mm de lado. Y el campo respiratorio, que

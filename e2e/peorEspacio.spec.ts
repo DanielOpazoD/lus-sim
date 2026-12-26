@@ -9,8 +9,8 @@ import { defaultPatient } from '../src/physiology/patientState';
 
 /**
  * Banco de lo esperado (decisión 66): lo que `expected` promete de cada zona frente a lo que da buscar en ella el peor espacio, que es la
- * regla del examen. Recorre, sentado, las 12 zonas en una rejilla de 5 anchuras por 7 alturas, hasta sus bordes, con varios clips por sitio en
- * otra fase de la respiración y el detector del examen. Es una herramienta, no una guarda: unos 2 min por paciente con la GPU real. Se repite
+ * regla del examen. Recorre las 12 zonas en una rejilla de 5 anchuras por 7 alturas, hasta sus bordes, con el detector del examen y un clip de una
+ * respiración entera por sitio (más, con `LUS_BANCO_CLIPS`). Es una herramienta, no una guarda: unos 3 min por paciente con la GPU real. Se repite
  * si cambian la imagen, el detector o las lesiones de los casos, y su salida (la consola y `LUS_BANCO_OUT`) es la que justifica cada grado:
  *
  *   npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts
@@ -23,7 +23,7 @@ test.skip(process.env.LUS_BANCO !== '1', 'banco de lo esperado en cada zona: LUS
 /** De dentro afuera y de arriba abajo de la zona, como partes de su anchura y de su alto. */
 const WIDTHS = [0.08, 0.3, 0.5, 0.7, 0.92];
 const HEIGHTS = [0.04, 0.2, 0.36, 0.52, 0.68, 0.84, 0.96];
-const CLIPS = Number(process.env.LUS_BANCO_CLIPS ?? 3);
+const CLIPS = Number(process.env.LUS_BANCO_CLIPS ?? 1);
 
 interface Spot {
   /** «centro», donde deja la sonda tocar la zona, o la anchura, la altura y el espacio. */
@@ -74,7 +74,7 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
         poses.map((pose) =>
           Array.from({ length: n }, () => {
             window.__lusTest!.advance(1.37);
-            const { clip, solid, sliding } = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4, sliding: true });
+            const { clip, solid, sliding } = window.__lusTest!.bLineClip({ pose });
             return { clip: { ...clip, pleuraMm: [] }, solid: { ...solid, lines: [], surfaceMm: [] }, sliding };
           }),
         ),
@@ -90,8 +90,8 @@ async function measure(page: Page, all: Spot[]): Promise<Map<Spot, SiteObservati
   return out;
 }
 /**
- * El grado de la mayoría de los clips de un sitio, sin los ilegibles; null, no se leyó en la mayoría: uno solo de tres, junto a la escápula o
- * tras el líquido, no dice cómo es el sitio (si pasa de lo esperado se imprime como clip suelto).
+ * El grado de la mayoría de los clips de un sitio, sin los ilegibles; null, no se leyó en la mayoría: si se piden varios, uno solo junto a la
+ * escápula o tras el líquido no dice cómo es el sitio (si pasa de lo esperado se imprime como clip suelto).
  */
 const typical = (grades: number[]): number | null =>
   2 * grades.length > CLIPS ? [...grades].sort((a, b) => a - b)[Math.floor((grades.length - 1) / 2)] : null;
@@ -100,8 +100,9 @@ const gradeOf = (o: SiteObservation): number | null => (o.consolidation || siteR
 for (const c of CASES)
   test(`${c.name}: el peor espacio de cada zona es el esperado`, async ({ page }, info) => {
     test.setTimeout(900_000);
-    // el neumotórax se explora acostado, que es como está: al sentarlo el aire sube al vértice
-    const position = c.patient().lesions?.pneumothorax ? 'supine' : 'sitting';
+    // el neumotórax se explora acostado, que es como está (al sentarlo el aire sube al vértice), y también quien está grave en la cama
+    const { pneumothorax, adhesions } = c.patient().lesions ?? {};
+    const position = pneumothorax || adhesions ? 'supine' : 'sitting';
     const scene = new AnatomyScene({ ...defaultPatient(), position });
     await open(page, c.id, position);
     const rows: object[] = [];

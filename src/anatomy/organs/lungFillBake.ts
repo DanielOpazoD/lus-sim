@@ -6,6 +6,7 @@ import { FIBRIN_HEADER } from './pleuralFibrin';
 import { bodyUp } from '../../physiology/posture';
 import { BRONCHI_PER_CELL, BRONCHUS_REACH_MM } from './bronchogram';
 import {
+  ADHESION_HEADER,
   BRONCHI_BASE,
   BRONCHI_CELLS_BASE,
   BRONCHI_GRID,
@@ -598,6 +599,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
     const a = F.airSlope.value;
     T.set([a * level, a * w.y, a * w.z, a * (Math.max(...cols.map((c) => c.h)) - level)], k * 4);
   }
+  for (const a of lesions.adhesions ?? []) T.set([a.u, a.z, 1 / a.radiusUMm, 1 / a.radiusZMm], (ADHESION_HEADER + (a.u < 0 ? 0 : 1)) * 4);
   // el líquido primero: el pulmón de debajo depende de su espesor
   const e = lesions.effusion;
   if (e) {

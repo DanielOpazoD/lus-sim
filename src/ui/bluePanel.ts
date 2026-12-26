@@ -7,7 +7,7 @@ import { errorLog, errorMessage } from '../app/errorLog';
 import { BLUE, blueAccuracy, isBack, type BlueOutcome, type BluePoint, type BlueProfile, type BlueState } from '../lus/blue';
 import type { Side } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
-import { BlueMap, BlueTree, SIGN } from './blueScheme';
+import { BlueMap, BlueTree, SIGN, type BlueMark } from './blueScheme';
 import './blue.css';
 import { atRest, button, el } from './controls';
 import { Sheet } from './sheet';
@@ -49,7 +49,10 @@ const WHY: Record<BlueProfile, readonly [string, string]> = {
     'Perfil B: líneas B por delante en los dos pulmones, y la pleura se desliza.',
     'Una fibrosis o una neumonía difusa también las dan: mira si la pleura es irregular.',
   ],
-  'B′': ['Perfil B′: líneas B por delante, y la pleura no se desliza.', 'La inflamación pega las dos pleuras.'],
+  'B′': [
+    'Perfil B′: líneas B por delante, y la pleura no se desliza.',
+    'La inflamación pega las dos pleuras. En un síndrome de dificultad respiratoria aguda se ve igual: el BLUE no dice de dónde viene.',
+  ],
   'A/B': ['Perfil A/B: líneas B por delante en un solo pulmón.', 'El edema hemodinámico las da en los dos.'],
   C: ['Perfil C: consolidación o pleura irregular por delante.', 'Una fibrosis también deja la pleura irregular: pesa la historia.'],
   'A-V-PLAPS': [
@@ -69,6 +72,7 @@ const B_UNSEEN: readonly [string, string] = [
   'Si no se deslizara, sería el perfil B′, que apunta a neumonía. Una fibrosis también las da: mira si la pleura es irregular.',
 ];
 const SIDE: Record<Side, string> = { right: 'a la derecha', left: 'a la izquierda' };
+const OTHER: Record<Side, Side> = { right: 'left', left: 'right' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
 const SPOTS = BLUE.zones.filter((p) => p.place !== 'plapsLow');
 const SEARCH: Record<SearchStep['kind'], string> = {
@@ -100,7 +104,8 @@ export class BluePanel {
   private unread = false;
   /** Lo último que se dijo y la pose en que vale: al mover la sonda, vuelve a decirse qué toca. */
   private said: { now: Now; pose: ProbePose } | null = null;
-  private found: { side: Side; along: number } | null = null;
+  /** Dónde se vio el punto pulmonar en cada lado, en partes del arco entre el punto inferior y el PLAPS. */
+  private found: Partial<Record<Side, number>> = {};
   private drawn = '';
   private busy = false;
 
@@ -133,7 +138,8 @@ export class BluePanel {
   /** Otro paciente, o el mismo desde el principio. */
   reset(): void {
     this.blue.reset();
-    this.said = this.found = null;
+    this.said = null;
+    this.found = {};
     if (this.sheet.isOpen) this.render();
   }
 
@@ -146,9 +152,9 @@ export class BluePanel {
     this.drawn = next;
   }
 
-  /** Se buscó hasta donde deja la cama y el punto pulmonar no apareció. */
-  private giveUp(): void {
-    this.blue.giveUp();
+  /** Se buscó en ese lado hasta donde deja la cama y el punto pulmonar no apareció. */
+  private giveUp(side: Side): void {
+    this.blue.giveUp(side);
     this.said = null;
     this.render();
   }
@@ -156,7 +162,9 @@ export class BluePanel {
   /** El enlace bajo el resultado: dejar la búsqueda, o el punto que no se deja ver. */
   private leave(): void {
     const here = this.blue.here();
-    if (this.blue.state().step === 'lungPoint' || !here) return this.giveUp();
+    const { search } = this.blue.state();
+    if (search) return this.giveUp(search);
+    if (!here) return;
     this.blue.skip(here);
     this.said = null;
     this.render();
@@ -196,8 +204,7 @@ export class BluePanel {
     const before = this.blue.state().step;
     const r = this.blue.measure();
     this.unread = r.status === 'unreadable';
-    const state = this.blue.state();
-    if (r.lungPoint) this.found = this.along(state.still[0]);
+    if (r.lungPoint) this.found[r.lungPoint] = this.along(r.lungPoint);
     return {
       title:
         r.point && r.status === 'measured' && before !== 'lungPoint'
@@ -208,11 +215,11 @@ export class BluePanel {
   }
 
   /** Dónde va la sonda entre el punto inferior (0) y el PLAPS (1), por la piel. */
-  private along(side: Side): { side: Side; along: number } {
+  private along(side: Side): number {
     const { pose, scene } = this.options.getSim();
     const arc = (place: BluePoint['place']): number =>
       skinArcOf(this.blue.pose(BLUE.zones.find((p) => p.side === side && p.place === place)!).phi, scene.torso);
-    return { side, along: (skinArcOf(pose.phi, scene.torso) - arc('lower')) / (arc('plaps') - arc('lower')) };
+    return (skinArcOf(pose.phi, scene.torso) - arc('lower')) / (arc('plaps') - arc('lower'));
   }
 
   private render(): void {
@@ -220,25 +227,24 @@ export class BluePanel {
     const here = this.blue.here();
     const { pose } = this.options.getSim();
     if (this.said && this.said.pose !== pose) this.said = null;
-    const searching = state.step === 'lungPoint' && this.blue.searchStep(state.still[0]).kind !== 'start';
-    this.map.render(
-      state,
-      searching ? null : here,
-      searching
-        ? { ...this.along(state.still[0]), found: false }
-        : state.outcome === 'pneumothorax' && this.found
-          ? { ...this.found, found: true }
-          : null,
-    );
+    const { search } = state;
+    const step = search && this.blue.searchStep(search).kind;
+    const searching = step !== null && step !== 'start';
+    const marks: Partial<Record<Side, BlueMark>> = {};
+    for (const side of ['right', 'left'] as const) {
+      const along = this.found[side];
+      if (state.lungPoints[side] && along !== undefined) marks[side] = { along, found: true };
+    }
+    if (searching) marks[search!] = { along: this.along(search!), found: false };
+    this.map.render(state, searching ? null : here, marks);
     this.tree.render(state);
     this.say(state, here);
     this.offer(state, here);
-    const search = state.step === 'lungPoint';
     this.quit.textContent = search ? 'No aparece el punto pulmonar' : 'Seguir sin ver este punto';
     this.quit.hidden =
       !this.said ||
       state.step === 'done' ||
-      (search ? this.blue.searchStep(state.still[0]).kind === 'end' : !here || !pending(state, here) || !this.blue.stuck(here));
+      (search ? step === 'end' || step === 'start' : !here || !pending(state, here) || !this.blue.stuck(here));
     if (this.sheet.isOpen) this.publish(state);
   }
 
@@ -252,11 +258,16 @@ export class BluePanel {
   }
 
   private instruction(state: BlueState, here: BluePoint | null): Now {
-    if (state.step === 'lungPoint')
-      return {
-        title: 'Busca el punto pulmonar',
-        detail: `Perfil A′ ${SIDE[state.still[0]]}: líneas A y la pleura quieta. Avanza hacia la axila hasta ver dónde vuelve a deslizarse.`,
-      };
+    const { search } = state;
+    if (search) {
+      const how = 'Avanza hacia la axila hasta ver dónde vuelve a deslizarse.';
+      if (state.outcome)
+        return {
+          title: `Neumotórax ${SIDE[OTHER[search]]}`,
+          detail: `La pleura tampoco se desliza ${SIDE[search]}: busca ahí el otro punto pulmonar. ${how}`,
+        };
+      return { title: 'Busca el punto pulmonar', detail: `Perfil A′ ${SIDE[search]}: líneas A y la pleura quieta. ${how}` };
+    }
     const p = here && pending(state, here) ? here : state.next!;
     const spot = SPOTS.findIndex((s) => s === p || (isBack(s) && isBack(p) && s.side === p.side));
     const title = `${spot + 1} · ${capital(p.name)}`;
@@ -270,27 +281,39 @@ export class BluePanel {
     return { title, detail: 'Mira si la pleura se desliza y si hay líneas B.' };
   }
 
-  private result({ outcome, profile, still, signs, slidingUnseen, unseen }: BlueState): Now {
+  /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
+  private quiet({ signs }: BlueState, side: Side): string {
+    // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
+    return BLUE.zones.some((p) => p.side === side && ['A', 'B'].includes(signs.get(p.id) ?? ''))
+      ? 'En ese mismo lado la pleura se desliza en otro punto: un neumotórax completo no es. Repite el punto quieto.'
+      : 'Puede ser un neumotórax completo, u otra causa de que la pleura no se deslice. Hace falta otra prueba.';
+  }
+
+  private result(state: BlueState): Now {
+    const { outcome, profile, still, lungPoints, slidingUnseen, unseen } = state;
     if (!outcome || !profile) {
       const title = 'El árbol no concluye';
       if (!still.length) {
         const names = [...new Set(unseen.map((p) => p.name))].join(', ');
         return { title, detail: `Faltó ver: ${names}. Sin eso no se elige una causa: busca otro espacio u otra prueba.` };
       }
-      // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
-      const partial = BLUE.zones.some((p) => p.side === still[0] && ['A', 'B'].includes(signs.get(p.id) ?? ''));
-      return {
-        title,
-        detail: partial
-          ? 'Perfil A′ sin punto pulmonar. En ese mismo lado la pleura se desliza en otro punto: un neumotórax completo no es. Repite el punto quieto.'
-          : 'Perfil A′ sin punto pulmonar: puede ser un neumotórax completo, u otra causa de que la pleura no se deslice. Hace falta otra prueba.',
-      };
+      if (still.length > 1)
+        return {
+          title,
+          detail:
+            'Perfil A′ en los dos lados, sin punto pulmonar en ninguno: pueden ser dos neumotórax completos, u otra causa de que la pleura no se deslice. Hace falta otra prueba.',
+        };
+      return { title, detail: `Perfil A′ ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }
     const { sensitivity, specificity } = blueAccuracy(outcome);
     const [why, but] = profile === 'B' && slidingUnseen ? B_UNSEEN : WHY[profile];
+    const lost = still.find((side) => !lungPoints[side]);
+    const seen = (['right', 'left'] as const).filter((side) => lungPoints[side]);
     return {
-      title: CAUSE[outcome],
-      detail: `${why} ${but}`,
+      title: outcome === 'pneumothorax' ? `${CAUSE[outcome]} ${seen.length > 1 ? 'en los dos lados' : SIDE[seen[0]]}` : CAUSE[outcome],
+      detail: lost
+        ? `${why} La pleura tampoco se desliza ${SIDE[lost]}, y ahí el punto no apareció. ${this.quiet(state, lost)}`
+        : `${why} ${but}`,
       aside: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, sin las causas raras.`,
     };
   }
@@ -313,13 +336,21 @@ export class BluePanel {
       };
       return;
     }
-    if (state.step === 'lungPoint') {
-      const side = state.still[0];
+    if (state.search) {
+      const side = state.search;
       const step = this.blue.searchStep(side);
       const lower = BLUE.zones.find((p) => p.place === 'lower' && p.side === side)!;
       const advance = (e: MouseEvent): void => this.visit(lower, e, step.pose);
       const label = SEARCH[step.kind];
-      const move = step.kind === 'end' ? () => this.giveUp() : advance;
+      const move = step.kind === 'end' ? () => this.giveUp(side) : advance;
+      if (step.kind === 'start' && Object.keys(state.lungPoints).length > 1) {
+        // falta un lado: si en el otro ya se vio el punto pulmonar, el neumotórax está dicho y se puede acabar aquí
+        other.hidden = !state.outcome;
+        other.textContent = 'Concluir';
+        next.textContent = `Buscar ${SIDE[side]}`;
+        this.act = { next: advance, other: () => this.options.conclude() };
+        return;
+      }
       other.hidden = step.kind === 'start';
       other.textContent = fresh ? 'Medir otra vez' : label;
       next.textContent = step.kind === 'start' || fresh ? label : 'Medir aquí';

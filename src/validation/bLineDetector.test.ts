@@ -182,6 +182,18 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
     expect(clipBLines(frames).count).toBe(2);
     expect(() => clipBLines([])).toThrow();
   });
+  it('en una respiración entera cuenta lo que se sostiene dos cuadros seguidos, y el último va seguido del primero (decisión 82)', () => {
+    const [none, one, two] = [[], [80], [20, 80]].map((at) => detectBLines(syntheticFrame(at.map((x) => ({ at: x, width: 1.5 })))));
+    const held = (...f: (typeof one)[]) => clipBLines(f, true).count;
+    // una línea que solo se vio en un cuadro no cuenta; vista en dos seguidos, sí
+    expect(held(none, one, two, one, none)).toBe(1);
+    expect(held(none, one, two, two, none)).toBe(2);
+    expect(held(two, none, none, two)).toBe(2);
+    expect(held(two, none, two, none)).toBe(0);
+    expect(held(two)).toBe(2);
+    // el clip corto de la calibración, como siempre
+    expect(clipBLines([none, two, none]).count).toBe(2);
+  });
 
   it('una pleura en sombra (25 dB más tenue que la del cuadro) no es visible: no entra en el ancho de la pleura', () => {
     const d = detectBLines(syntheticFrame([{ at: 80, width: 1.5 }], { dimPleura: [30, 50] }));

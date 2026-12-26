@@ -633,7 +633,7 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     // la cortina en todo el tórax)
     for (const line of [
       // con aire del neumotórax en medio nada se desliza (`touch` 0, decisión 79)
-      'float slide = lungSlideMm(m) * touch;',
+      'float slide = lungGlideMm(m) * touch;',
       'vec3 l = m + vec3(0.0, 0.0, slide);',
       'vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',
     ])

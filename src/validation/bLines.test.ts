@@ -353,7 +353,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     // las expresiones de la GLSL que el gemelo TS replica (una mutación en una sola de las dos la atrapa la e2e; estas, aquí)
     for (const line of [
       'float kappa0 = min(1.0, BL_ACCESS / (6.2831853 * sPhys * sElev));',
-      'float slide = lungSlideMm(m);',
+      'float slide = lungGlideMm(m);',
       'float zc = m.z + slide;',
       'float tr = tau * (1.0 + BL_STRAIN * slide);',
       'if (tau >= 0.0) f += kw * ringDown(h, tr, slide, dl);',

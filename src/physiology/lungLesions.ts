@@ -1,6 +1,6 @@
 /**
  * Lo que ocupa el sitio del aire en el tórax (lus-sim, decisión 62): la parte del estado del paciente que describe
- * consolidaciones, derrame pleural, neumotórax y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
+ * consolidaciones, derrame pleural, neumotórax, pleuras pegadas y fibrosis subpleural. Como la aireación (`lungAeration.ts`), es un contrato del paciente y
  * no de la imagen: regiones sin aire, un volumen de líquido y regiones fibrosas, nunca un signo, un puntaje ni un hallazgo por
  * zona (guía §5). Lo que se ve (el tejido gris, el borde en jirones, el broncograma, la pleura rota, las líneas B del halo) sale
  * de la física que las lee (`anatomy/organs/lungFill.ts` y las pasadas A0 y B).
@@ -58,7 +58,21 @@ export interface Pneumothorax {
   leftMl: number;
 }
 
-/** Fibrosis subpleural de una región: la pleura visceral irregular y su propio gas, que ni la postura ni el agua cambian. */
+/**
+ * Pleuras pegadas: donde la inflamación une la visceral a la parietal, el pulmón no se desliza al respirar, aunque toque la pared y dé líneas B
+ * (el perfil B′ del BLUE). Una elipse del mapa pleural, a lo sumo una por lado: dentro no hay deslizamiento y fuera vuelve poco a poco.
+ */
+export interface PleuralAdhesion {
+  u: number;
+  z: number;
+  radiusUMm: number;
+  radiusZMm: number;
+}
+
+/**
+ * Enfermedad del intersticio de una región, a parches: su propio gas, que ni la postura ni el agua cambian, y la pleura visceral irregular. Es la
+ * fibrosis; con `severity` 0, la pleura lisa de una inflamación sin cicatriz.
+ */
 export interface FibrosisRegion {
   u: number;
   z: number;
@@ -74,6 +88,7 @@ export interface LungLesions {
   consolidations?: Consolidation[];
   effusion?: PleuralEffusion;
   pneumothorax?: Pneumothorax;
+  adhesions?: PleuralAdhesion[];
   fibrosis?: FibrosisRegion[];
 }
 
@@ -81,7 +96,7 @@ export interface LungLesions {
 export function hasLesions(l: LungLesions | undefined): l is LungLesions {
   if (!l) return false;
   const some = (v: PleuralEffusion | Pneumothorax | undefined): boolean => !!v && v.rightMl + v.leftMl > 0;
-  return !!l.consolidations?.length || !!l.fibrosis?.length || some(l.effusion) || some(l.pneumothorax);
+  return !!l.consolidations?.length || !!l.fibrosis?.length || !!l.adhesions?.length || some(l.effusion) || some(l.pneumothorax);
 }
 
 /** Comprueba dominios; lanza con el motivo. */
@@ -106,6 +121,13 @@ export function validateLesions(l: LungLesions): void {
     inRange(f.severity, 0, 1, `fibrosis[${i}].severity`);
     inRange(f.gas, 0, 1, `fibrosis[${i}].gas`);
   }
+  for (const [i, a] of (l.adhesions ?? []).entries()) {
+    region(a, `adhesions[${i}]`);
+    // el borde donde vuelve el deslizamiento no puede ser más corto que lo que baja el pulmón: la pleura se plegaría sobre sí misma
+    for (const r of ['radiusUMm', 'radiusZMm'] as const) inRange(a[r], 80, 420, `adhesions[${i}].${r}`);
+    if (l.adhesions!.some((b, k) => k < i && b.u < 0 === a.u < 0))
+      throw new Error('LungLesions: más de una pleura pegada en el mismo lado');
+  }
   if (l.effusion) {
     inRange(l.effusion.rightMl, 0, 3000, 'effusion.rightMl');
     inRange(l.effusion.leftMl, 0, 3000, 'effusion.leftMl');
@@ -116,8 +138,13 @@ export function validateLesions(l: LungLesions): void {
     inRange(l.pneumothorax.rightMl, 0, 3000, 'pneumothorax.rightMl');
     inRange(l.pneumothorax.leftMl, 0, 3000, 'pneumothorax.leftMl');
     // el nivel entre aire y líquido de un hidroneumotórax no está en el modelo: mejor no dibujarlo que dibujarlo mal
-    for (const side of ['rightMl', 'leftMl'] as const)
-      if (l.pneumothorax[side] > 0 && (l.effusion?.[side] ?? 0) > 0)
+    for (const side of ['rightMl', 'leftMl'] as const) {
+      if (l.pneumothorax[side] === 0) continue;
+      if ((l.effusion?.[side] ?? 0) > 0)
         throw new Error(`LungLesions: neumotórax y derrame en el mismo lado (${side}): el hidroneumotórax no está modelado`);
+      // ni un pulmón que cuelga de sus adherencias con el aire alrededor
+      if (l.adhesions?.some((a) => (a.u < 0 ? 'rightMl' : 'leftMl') === side))
+        throw new Error(`LungLesions: neumotórax y pleuras pegadas en el mismo lado (${side}): no está modelado`);
+    }
   }
 }

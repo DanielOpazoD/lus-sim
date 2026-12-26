@@ -13,8 +13,8 @@ export interface BlueReading {
   readonly point: BluePoint | null;
   readonly finding: string;
   readonly detail: string;
-  /** Se vio el punto pulmonar. */
-  readonly lungPoint?: boolean;
+  /** El lado donde se vio el punto pulmonar. */
+  readonly lungPoint?: Side;
 }
 
 /** Adónde llevar la sonda al buscar el punto pulmonar: al punto inferior, hacia la axila, un poco atrás, o ya no queda dónde. */
@@ -39,12 +39,12 @@ const UNSEEN = { finding: 'No se vio si se desliza', detail: 'Pon la pleura en e
  */
 export class BlueExam {
   private readonly points = new Map<BluePointId, SiteObservation>();
-  private lungPoint: boolean | null = null;
+  private lungPoint: Partial<Record<Side, boolean>> = {};
   /** Las veces que cada punto no se pudo leer, y los que se dejaron por imposibles. */
   private readonly misses = new Map<BluePointId, number>();
   private readonly skipped = new Set<BluePointId>();
-  /** Lo visto al buscar el punto pulmonar: en qué arco de la piel se deslizaba la pleura, con el paciente en qué posición. */
-  private trail: { side: Side; position: PatientPosition; arc: number; slides: boolean }[] = [];
+  /** Lo visto al buscar el punto pulmonar: en qué arco de la piel se deslizaba la pleura, o no se supo (null), con el paciente en qué posición. */
+  private trail: { side: Side; position: PatientPosition; arc: number; slides: boolean | null }[] = [];
 
   constructor(
     private readonly sim: () => Simulator,
@@ -55,7 +55,7 @@ export class BlueExam {
     this.points.clear();
     this.misses.clear();
     this.skipped.clear();
-    this.lungPoint = null;
+    this.lungPoint = {};
     this.trail = [];
   }
 
@@ -95,7 +95,8 @@ export class BlueExam {
     this.points.set(p.id, o);
     this.skipped.delete(p.id);
     // detrás se busca líquido o consolidación: una pleura quieta allí no contesta la pregunta de delante
-    return { status: 'measured', point, lungPoint: o.sliding === 'lungPoint' && !isBack(p), ...this.describe(p, o) };
+    const seen = o.sliding === 'lungPoint' && !isBack(p);
+    return { status: 'measured', point, ...(seen ? { lungPoint: p.side } : {}), ...this.describe(p, o) };
   }
 
   /** Los puntos sin leer de aquí: detrás, los dos espacios del lado, porque el panel lleva de uno a otro. */
@@ -150,11 +151,18 @@ export class BlueExam {
     const { side } = locateProbe(scene, pose);
     // unas líneas B o un pulmón sin aire también dicen que toca la pared: con aire delante no se verían
     const slides = o.sliding === 'present' || sitePositive(o) || !!o.consolidation;
-    if (side && (slides || o.unread === 'air'))
-      this.trail.push({ side, position: patient.position ?? 'supine', arc: skinArcOf(pose.phi, scene.torso), slides });
-    if (o.sliding === 'lungPoint') {
-      this.lungPoint = true;
-      return { status: 'measured', point, lungPoint: true, ...describeUnread(o, point ?? BLUE.zones[0]) };
+    // lo que falla por la ganancia o por cómo está puesta la sonda se arregla ahí mismo; no saberlo con la imagen bien, moviéndola
+    const unsure = !slides && (!o.unread || o.unread === 'noPleura');
+    if (side && (slides || unsure || o.unread === 'air'))
+      this.trail.push({
+        side,
+        position: patient.position ?? 'supine',
+        arc: skinArcOf(pose.phi, scene.torso),
+        slides: unsure ? null : slides,
+      });
+    if (side && o.sliding === 'lungPoint') {
+      this.lungPoint[side] = true;
+      return { status: 'measured', point, lungPoint: side, ...describeUnread(o, point ?? BLUE.zones[0]) };
     }
     if (o.unread === 'air')
       return {
@@ -170,12 +178,13 @@ export class BlueExam {
         finding: o.sliding === 'present' ? 'Aquí ya se desliza' : 'Aquí el pulmón toca la pared',
         detail: 'El punto pulmonar quedó atrás: vuelve un poco hacia delante.',
       };
-    return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, point ?? BLUE.zones[0]) : UNSEEN) };
+    if (!o.unread) return { status: 'unreadable', point, finding: UNSEEN.finding, detail: 'Mueve un poco la sonda y mide de nuevo.' };
+    return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
   }
 
   /**
    * El siguiente paso al buscar el punto pulmonar, con la sonda a lo largo del espacio: del punto inferior hacia la axila y, si se pasó de
-   * largo, a la mitad entre la última pleura quieta y la primera que se desliza. Acaba donde la cama no deja seguir: sentar al paciente
+   * largo, a la mitad del tramo más ancho sin mirar entre la última pleura quieta y la primera que se desliza. Acaba donde la cama no deja seguir: sentar al paciente
    * movería el aire de sitio.
    */
   searchStep(side: Side): SearchStep {
@@ -194,16 +203,24 @@ export class BlueExam {
       return { kind, pose: { phi, z: spaceCenterZ(scene, ics, phi), yaw: ALONG } };
     };
     const seen = this.trail.filter((t) => t.side === side && t.position === (this.sim().patient.position ?? 'supine'));
-    const still = Math.max(start, ...seen.filter((t) => !t.slides).map((t) => t.arc));
+    const still = Math.max(start, ...seen.filter((t) => t.slides === false).map((t) => t.arc));
     const slides = Math.min(...seen.filter((t) => t.slides && t.arc > still).map((t) => t.arc));
-    if (slides - still < NARROW_MM) return to('end', from);
-    if (slides < Infinity) return to((still + slides) / 2 < from ? 'back' : 'onward', (still + slides) / 2);
+    if (slides < Infinity) {
+      // donde ya se midió sin saberlo no se vuelve: daría lo mismo
+      const looked = seen.map((t) => t.arc).filter((arc) => arc >= still && arc <= slides);
+      const arcs = [still, ...looked, slides].sort((a, b) => a - b);
+      const gaps = arcs.slice(1).map((arc, i) => arc - arcs[i]);
+      const widest = gaps.indexOf(Math.max(...gaps));
+      if (gaps[widest] < NARROW_MM) return to('end', from);
+      const middle = arcs[widest] + gaps[widest] / 2;
+      return to(middle < from ? 'back' : 'onward', middle);
+    }
     const limit = skinArcOf(clampPose({ ...pose, phi: Math.PI / 2 - outward * Math.PI }).phi, scene.torso);
     return from > limit - 1 ? to('end', from) : to('onward', Math.min(from + STEP_MM, limit));
   }
 
-  /** Se buscó y no apareció: el árbol no concluye. */
-  giveUp(): void {
-    this.lungPoint = false;
+  /** Se buscó en un lado y no apareció. Si no se ve en ninguno, el árbol no concluye. */
+  giveUp(side: Side): void {
+    this.lungPoint[side] = false;
   }
 }

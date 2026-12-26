@@ -5,7 +5,8 @@ import { sitePositive, siteReadable, type Side, type SiteLine, type SiteObservat
  * El protocolo BLUE (decisión 81; `docs/knowledge/clinical.md` §1.6) [@lichtenstein-blue-2008] [@lichtenstein-luci-2014]: de lo medido en
  * seis puntos, el perfil y la causa que sugiere en una insuficiencia respiratoria aguda. Reglas puras: ni ven la imagen ni saben qué
  * paciente es. El orden es el del árbol original: primero el deslizamiento por delante; con él, las líneas B; sin ellas, las venas de las
- * piernas y el punto posterolateral (PLAPS); y sin deslizamiento ni líneas B, el punto pulmonar.
+ * piernas y el punto posterolateral (PLAPS). Sin deslizamiento, las líneas B dicen que el pulmón toca la pared (perfil B′); sin ellas, se busca
+ * el punto pulmonar, en cada lado donde la pleura esté quieta.
  *
  *  - [SUPUESTO] El medio perfil de cada pulmón sale de sus dos puntos de delante, y vale el peor: las fuentes dicen «predominio», sin contar
  *    puntos.
@@ -75,7 +76,9 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
   if (still) return 'A′';
   if (!siteReadable(o)) return null;
   if (o.irregularPleura) return 'C';
-  if (sitePositive(o)) return o.sliding === 'absent' ? 'B′' : 'B';
+  // quieta y con alguna línea B, aunque sean menos de tres: el pulmón toca la pared, y no es un neumotórax
+  if (o.sliding === 'absent') return 'B′';
+  if (sitePositive(o)) return 'B';
   return o.sliding === 'present' ? 'A' : null;
 }
 
@@ -87,9 +90,11 @@ export type BlueProfile = 'A' | 'A′' | 'B' | 'B′' | 'A/B' | 'C' | 'A-V-PLAPS
 export type BlueNode =
   | 'sliding'
   | 'front'
+  | 'frontStill'
   | 'profileB'
   | 'profileMixed'
   | 'profileA'
+  | 'profileStillB'
   | 'profileStill'
   | 'lungPoint'
   | 'veins'
@@ -100,8 +105,8 @@ export type BlueOutcome = 'edema' | 'pneumonia' | 'pneumothorax' | 'obstructive'
 
 export interface BlueFindings {
   readonly points: ReadonlyMap<BluePointId, SiteObservation>;
-  /** El punto pulmonar: se vio, se buscó y no apareció, o aún no se ha buscado (null). */
-  readonly lungPoint: boolean | null;
+  /** El punto pulmonar de cada lado: se vio, o se buscó y no apareció; sin dato, aún no se ha buscado. */
+  readonly lungPoint: Readonly<Partial<Record<Side, boolean>>>;
   /** Los puntos que se dieron por imposibles de ver. */
   readonly skipped?: ReadonlySet<BluePointId>;
 }
@@ -116,9 +121,13 @@ export interface BlueState {
   lungs: Record<Side, BlueSign | null>;
   /** Si hay PLAPS a cada lado: basta con uno de sus dos espacios para que lo haya, y hacen falta los dos para que no. */
   backs: Record<Side, 'plaps' | 'clear' | null>;
-  /** Los pulmones sin deslizamiento ni líneas B: ahí se busca el punto pulmonar. */
+  /** Los pulmones sin deslizamiento ni líneas B: en cada uno se busca el punto pulmonar. */
   still: Side[];
-  /** Hay líneas B y en alguno de sus puntos no se vio si la pleura se desliza: si no lo hiciera, sería el perfil B′. */
+  /** El punto pulmonar de esos pulmones, y de otro donde se haya visto: visto, no aparece, o null si falta buscarlo. */
+  lungPoints: Partial<Record<Side, boolean | null>>;
+  /** El lado donde toca buscarlo. Con la causa ya dicha, queda por mirar el otro pulmón. */
+  search: Side | null;
+  /** Hay líneas B y en alguno de sus puntos no se supo si la pleura se desliza: si no lo hiciera, sería el perfil B′. */
   slidingUnseen: boolean;
   /** Los puntos que se dejaron sin ver. */
   unseen: BluePoint[];
@@ -149,7 +158,11 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   const backs = { right: back('right'), left: back('left') };
   const missing = (list: readonly BluePoint[]): BluePoint | null => list.find((p) => !signs.has(p.id) && !skipped.has(p.id)) ?? null;
   const still = (['right', 'left'] as const).filter((side) => FRONT.some((p) => p.side === side && signs.get(p.id) === 'A′'));
-  const seen = [...points.values()].some((o) => o.sliding === 'lungPoint');
+  const seen = (side: Side): boolean =>
+    FRONT.some((p) => p.side === side && points.get(p.id)?.sliding === 'lungPoint' && signs.get(p.id) === 'A′');
+  const lungPoints: BlueState['lungPoints'] = {};
+  for (const side of ['right', 'left'] as const)
+    if (still.includes(side) || lungPoint[side]) lungPoints[side] = seen(side) || (lungPoint[side] ?? null);
   const at = (rest: Pick<BlueState, 'step' | 'path'> & Partial<BlueState>): BlueState => ({
     next: null,
     profile: null,
@@ -159,6 +172,8 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
     lungs,
     backs,
     still,
+    lungPoints,
+    search: null,
     slidingUnseen: FRONT.some((p) => signs.get(p.id) === 'B' && points.get(p.id)!.sliding !== 'present'),
     unseen: BLUE.zones.filter((p) => skipped.has(p.id) && !signs.has(p.id)),
     ...rest,
@@ -167,21 +182,31 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   const front = missing(FRONT);
   if (front) {
     const some = FRONT.some((p) => signs.has(p.id));
-    if (still.length) return at({ step: 'front', next: front, path: ['sliding', 'profileStill'] });
-    return at({ step: 'front', next: front, path: some ? ['sliding'] : [], question: some ? 'front' : 'sliding' });
+    if (still.length) return at({ step: 'front', next: front, path: ['sliding', 'frontStill', 'profileStill'] });
+    const stuck = [...signs.values()].includes('B′');
+    return at({ step: 'front', next: front, path: some ? ['sliding'] : [], question: some ? (stuck ? 'frontStill' : 'front') : 'sliding' });
   }
   if (still.length) {
-    const path: BlueNode[] = ['sliding', 'profileStill'];
-    if (seen || lungPoint)
-      return at({ step: 'done', profile: 'A′', outcome: 'pneumothorax', path: [...path, 'lungPoint', 'pneumothorax'] });
-    if (lungPoint === false) return at({ step: 'done', profile: 'A′', path: [...path, 'lungPoint'] });
-    return at({ step: 'lungPoint', profile: 'A′', path, question: 'lungPoint' });
+    const path: BlueNode[] = ['sliding', 'frontStill', 'profileStill'];
+    const found = lungPoints.right || lungPoints.left;
+    // uno basta para decir neumotórax, pero en el otro pulmón también puede haberlo: se busca igual
+    const search = still.find((side) => lungPoints[side] === null) ?? null;
+    return at({
+      step: search ? 'lungPoint' : 'done',
+      search,
+      profile: 'A′',
+      outcome: found ? 'pneumothorax' : null,
+      path: found ? [...path, 'lungPoint', 'pneumothorax'] : search ? path : [...path, 'lungPoint'],
+      question: found || !search ? null : 'lungPoint',
+    });
   }
   const blind = (list: readonly BluePoint[]): boolean => list.some((p) => !signs.has(p.id));
   if (blind(FRONT)) return at({ step: 'done', path: ['sliding'] });
   const both = [lungs.right!, lungs.left!];
   const mixed: BlueProfile | null = both.includes('C') ? 'C' : both.includes('B′') ? 'B′' : both[0] !== both[1] ? 'A/B' : null;
   const path: BlueNode[] = ['sliding', 'front'];
+  if (mixed === 'B′')
+    return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'] });
   if (mixed) return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: [...path, 'profileMixed', 'pneumonia'] });
   if (both[0] === 'B') return at({ step: 'done', profile: 'B', outcome: 'edema', path: [...path, 'profileB', 'edema'] });
   path.push('profileA', 'veins');

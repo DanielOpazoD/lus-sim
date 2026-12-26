@@ -20,8 +20,8 @@ La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el có
 
 **Qué hay**
 
-- **Seis pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74
-  con falta de aire al caminar, uno de 23 con un dolor brusco de costado y una de 47 con fiebre que no cede. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
+- **Siete pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74
+  con falta de aire al caminar, uno de 23 con un dolor brusco de costado, una de 47 con fiebre que no cede y una de 52 con sepsis y falta de aire. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
   líneas B.
 - **La imagen** en modo B con una sonda convexa, y una línea M (`src/ultrasound/renderer.ts`). Enseña la pared, las costillas y su sombra, la línea pleural
   que se desliza, las líneas A y B, la consolidación, el derrame simple y el tabicado, el neumotórax con su punto pulmonar, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.
@@ -33,7 +33,7 @@ La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el có
 
 **Qué falta**
 
-- Las venas de las piernas del BLUE, y pacientes con embolia, SDRA o intubación selectiva.
+- Las venas de las piernas del BLUE, y pacientes con embolia o intubación selectiva.
 - La validación: nada de esto se ha probado con pacientes ni lo ha revisado un clínico externo. El brillo y la textura se ajustaron con unos pocos
   clips y el juicio de un médico.
 - Velocidad sin tarjeta gráfica: la imagen sale, pero va lenta y el corazón queda quieto.

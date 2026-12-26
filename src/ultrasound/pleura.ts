@@ -368,7 +368,7 @@ export function slidingAmplitude(h: number): number {
  * Coordenada de retícula del deslizamiento: el punto material de la pleura con la z del pulmón (que ha
  * bajado `caudalMm`: el pulmón que estaba en z + descenso en espiración) a escala del grano a lo largo de
  * la pleura, más h mm hacia dentro (−normal de la piel) a escala del grano en profundidad. lus-sim (decisión 19): `caudalMm`
- * es lo que ha bajado el pulmón bajo la pleura en pD, `lungSlideMm` (el descenso del borde de su columna por la fracción de
+ * es lo que ha bajado el pulmón bajo la pleura en pD, `lungGlideMm` (el descenso del borde de su columna por la fracción de
  * su altura: el deslizamiento por región); la GPU lo calcula igual. Decisión 69: además, el grano sale del plano de la
  * imagen (`elevation`, su eje) a razón de una celda cada `SLIDING_BOIL_MM` de deslizamiento: la arena se traslada con el pulmón y a la vez
  * se decorrela, sin moverse de sitio ni cambiar de tamaño. Decisión 73: más deprisa cuanto más honda (`SLIDING_BOIL_DEPTH_MM`); al mismo
@@ -513,7 +513,7 @@ float pleuraSeriesEcho(float cosI, float delta) {
   return interfaceProfileEcho(IF_PLEURA_WALL, cosI, 1.0, delta + (uIface[IF_PLEURA_WALL].w > 0.5 ? 0.0 : IFACE_SHIFT));
 }
 float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM); }
-// Deslizamiento anclado al pulmón (bajado lo que ha bajado el pulmón de su altura y su columna, lungSlideMm: decisión 19;
+// Deslizamiento anclado al pulmón (bajado lo que ha bajado el pulmón de su altura y su columna, lungGlideMm: decisiones 19 y 83;
 // y, junto al corazón, lo que lo ha deslizado el latido, lungPulseInverse: decisión 32), grano alargado a lo largo de la pleura
 // Decisión 69: m, el punto material de la pleura antes del latido. La arena h mm bajo ella, de amplitud aS, y el eco pleural (o su
 // réplica) eP, con la rugosidad local de la pleura: Ament reparte su energía entre la parte especular (χ_l/χ) y una difusa con el grano de
@@ -521,7 +521,7 @@ float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM
 // (pleuraRoughness, pleuraEchoSplit, slidingLattice)
 // touch: 1 con el pulmón pegado; 0 con el aire de un neumotórax delante, que deja la arena anclada a la pared (lungTouch)
 vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt, float touch) {
-  float slide = lungSlideMm(m) * touch;
+  float slide = lungGlideMm(m) * touch;
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));

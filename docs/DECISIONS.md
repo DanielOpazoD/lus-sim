@@ -6511,7 +6511,10 @@ estimación, sin un equipo concreto detrás (`speckle-statistics-uncalibrated`).
 **Verificación.** `receiver.test.ts` y los gemelos (`pleuraTwin`, `interfaceTwin`, `bLinesTwin`) llevan las subbandas. En `interfaceTwin.test.ts` cambian tres límites, con su
 motivo al lado: la señal-ruido (2,3–2,8, antes 1,8–2,1), el rizado a 240 mm (1 dB, antes 0,8) y el brillo de la porta a 40° (1,38, antes 1,39).
 
-## 79. El neumotórax es aire que sube, y el punto pulmonar es donde se acaba
+## 79. El neumotórax es aire que sube, y el punto pulmonar es donde se acaba [Estado: sustituida en parte por 82 y 83]
+
+**Sustituida en parte (2026-12-26).** Por la 82, los nueve cuadros con que se medía el deslizamiento: ahora es una respiración entera. Por la 83, que no haya
+adherencias: las hay, aunque no junto con aire.
 
 **Fecha.** 2026-12-25.
 
@@ -6568,7 +6571,9 @@ base los mide. La ecografía sospecha un empiema; no lo confirma. El caso lo dic
 **Verificación.** `src/validation/pneumothorax.test.ts`: un derrame simple no lleva nada a la GPU, los tabiques ocupan el líquido según el mando y la medida separa simple de complejo.
 `e2e/neumotorax.spec.ts`: lo mismo con la imagen de la GPU. `lungSolid.test.ts`: una cuña gris de menos de 10 mm sigue sin ser líquido.
 
-## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado
+## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado [Estado: sustituida en parte por 83 y 84]
+
+**Sustituida en parte (2026-12-26).** Por la 83, el perfil B′, que ahora sale de la medida. Por la 84, la búsqueda del punto pulmonar en un solo lado.
 
 **Fecha.** 2026-12-25.
 
@@ -6598,3 +6603,68 @@ original, que dejó fuera las causas raras.
 
 **Verificación.** `src/validation/blue.test.ts`: las letras, cada rama del árbol y la búsqueda. `e2e/blue.spec.ts`, con la imagen de verdad: los seis pacientes acaban en la causa
 que el protocolo da, un neumotórax de 900 mL obliga a buscar el punto pulmonar y uno completo no concluye; el panel cabe en siete tamaños de pantalla.
+
+## 82. «Medir» lee una respiración entera
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** «Medir» leía tres cuadros en 0,8 s, y otros seis si hacía falta saber si la pleura se desliza. Lo que solo asoma en un momento de la respiración se escapaba: en el
+primer PLAPS del paciente 6 el líquido salía en 11 de 50 medidas, y repetir «Medir» cambiaba el resultado.
+
+**Opciones.** (a) Repetir el clip corto varias veces y quedarse con el peor: tarda más y sigue siendo un azar. (b) Una respiración entera, por mayoría de cuadros: el líquido que
+asoma un octavo de la respiración nunca es mayoría. (c) Una respiración entera, y lo que asoma cuenta si se sostiene.
+
+**Decisión.** (c), en `src/measure/breathClip.ts`.
+
+- **El clip** son 16 cuadros repartidos en lo que dura una respiración de ese paciente. El último va seguido del primero.
+- **El líquido** cuenta si se ve en dos cuadros seguidos. **El pulmón sin aire**, en cuatro: el tejido de la base del cuello, el del corazón y el borde de un derrame lo
+  imitan durante tres como mucho, y el de una neumonía se sostiene diez o más.
+- **Las líneas B** son las del peor momento que se sostiene dos cuadros. El peor de 16 cuadros sueltos premiaba al que por azar sumaba una.
+- **El deslizamiento** sale del mismo clip: no hay que grabar otro.
+- **Lo demás** (la pleura irregular, lo que no se deja leer) sigue por mayoría.
+
+**Consecuencias.** En el primer PLAPS del paciente 6 el líquido sale en 50 de 50 medidas. Las ocho zonas del paciente 2 suman 28 líneas (26–30 en 18 rondas; antes, 31 y 28–36). La consolidación que en D3
+del paciente 3 entra y sale de la imagen ya no depende de cuándo se mida.
+Con la tarjeta gráfica no se nota; sin ella, medir cuesta casi un minuto. Los números de cuadros salen del simulador, no de clips reales.
+
+**Verificación.** `lungSolid.test.ts`, `bLineDetector.test.ts` y `pneumothorax.test.ts`: lo que se sostiene y lo que no, sobre cuadros sintéticos. `e2e/peorEspacio.spec.ts`, las 12 zonas de los siete
+pacientes. Con aire delante del pulmón, ninguno de 252 clips dijo que la pleura se deslizaba.
+
+## 83. Las pleuras pegadas, el perfil B′ y el paciente 7
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** El BLUE tenía una rama que ningún paciente enseñaba: el perfil B′, líneas B con la pleura quieta. Es lo que separa el síndrome de dificultad respiratoria aguda (SDRA) y la neumonía del edema
+del corazón: el deslizamiento falta o es menor en los 18 pacientes con SDRA de Copetti y en ninguno de los 40 con edema cardiaco [@copetti-sdra-2008].
+
+**Opciones.** (a) Marcar la zona como «quieta» para el árbol: la imagen seguiría deslizándose. (b) Pegar las pleuras en el modelo, y que la imagen y la medida lo digan solas.
+
+**Decisión.** (b).
+
+- **La adherencia** (`PleuralAdhesion`, una por lado) es un área donde el pulmón se mueve con la pared. Bajo la pleura no hay deslizamiento ni latido, y las líneas B se quedan quietas. En el borde se pasa de
+  pegado a suelto poco a poco (`anatomy.lungFill.adhesionInner`, `adhesionOuter`).
+- **El árbol** pregunta primero si la pleura se desliza y, si no, si hay líneas B: con ellas es B′ y sin ellas, A′. Unas pocas líneas B bastan: el pulmón toca la pared, y eso descarta el aire.
+- **«Aire» pide cero líneas B.** Antes una pleura quieta con una o dos se leía como neumotórax.
+- **El paciente 7** es una mujer de 52 años con sepsis urinaria y un SDRA: líneas B a parches por delante, la pleura pegada y pulmón sin aire en las dos bases. Se explora acostada. Afirmar el diagnóstico pide
+  líneas B en los dos lados y haber visto la pleura quieta.
+- **El BLUE acaba en «Neumonía»**, que es lo que ese protocolo da, y el texto dice que un SDRA se ve igual.
+
+**Consecuencias.** La pleura de delante es lisa en el paciente 7, y en un SDRA casi siempre está rota: rota, el BLUE la leería como perfil C (decisión 81) y no se vería el B′. El área pegada y su sitio son
+estimaciones (`adhesion-simple`). No puede haber aire y adherencia en el mismo lado. Un edema grave no da un B′ falso: con presiones de 26,5 a 40 mmHg y tres líneas B o más, la pleura solo salió quieta en el vértice, donde no se lee el deslizamiento.
+
+**Verificación.** `lungLesions.test.ts`: la pleura pegada no se mueve al respirar ni con el latido, y sin adherencias el campo es el de antes. `blue.test.ts`: la rama B′. `e2e/blue.spec.ts`: el paciente 7 da B′ en sus cuatro puntos de delante.
+
+## 84. El punto pulmonar se busca en los dos lados
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Con la pleura quieta en los dos lados, la búsqueda recorría uno y acababa. Un neumotórax bilateral salía como si fuera de un lado.
+
+**Decisión.** Cada lado lleva su búsqueda. Con el punto pulmonar visto en uno, el BLUE ya dice «Neumotórax» y de qué lado, ofrece buscar en el otro y deja concluir sin hacerlo. El tórax enseña una marca por lado.
+
+- **Donde no se supo si se desliza no se vuelve.** Con una respiración entera, repetir en el mismo sitio da casi lo mismo, y la búsqueda se quedaba ahí. Ahora prueba en la mitad del tramo más ancho que queda sin mirar entre la última pleura
+  quieta y la primera que se desliza.
+
+**Consecuencias.** La búsqueda acaba siempre: en el punto pulmonar o en «No aparece». Si en un lado no aparece y en el otro sí, el resultado nombra solo el lado donde se vio.
+
+**Verificación.** `blue.test.ts`: los dos lados y un tramo en que no se sabe. `e2e/blue.spec.ts`: 300 mL a la derecha y 500 a la izquierda acaban en «Neumotórax en los dos lados».

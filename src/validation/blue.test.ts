@@ -20,7 +20,7 @@ const POINT: SiteObservation = { ...STILL, sliding: 'lungPoint' };
 const FLUID: SiteObservation = { count: NaN, confluent: false, unread: 'effusion', effusion: true };
 const SOLID: SiteObservation = { count: 0, confluent: false, consolidation: true };
 
-const state = (points: Partial<Record<BluePointId, SiteObservation>>, lungPoint: BlueFindings['lungPoint'] = null) =>
+const state = (points: Partial<Record<BluePointId, SiteObservation>>, lungPoint: BlueFindings['lungPoint'] = {}) =>
   blueState({ points: new Map(Object.entries(points)) as BlueFindings['points'], lungPoint });
 /** Los cuatro puntos de delante: superior e inferior derechos, superior e inferior izquierdos. */
 const front = (a: SiteObservation, b: SiteObservation, c: SiteObservation, d: SiteObservation) => ({
@@ -56,6 +56,8 @@ describe('Lo que dice un punto', () => {
     const sign = (o: SiteObservation) => blueSign('upper', o);
     expect([A, B, STILL, POINT, SOLID].map(sign)).toEqual(['A', 'B', 'A′', 'A′', 'C']);
     expect(sign({ ...B, sliding: 'absent' })).toBe('B′');
+    // con menos de tres también: una sola línea B dice que el pulmón toca la pared
+    expect(sign({ count: 1, confluent: false, sliding: 'absent' })).toBe('B′');
     expect(sign({ ...A, irregularPleura: true })).toBe('C');
     expect(sign({ count: 2, confluent: false, sliding: 'present' })).toBe('A');
   });
@@ -83,7 +85,13 @@ describe('El árbol', () => {
     // el medio perfil es el del peor de sus dos puntos
     expect(state(front(A, B, A, B))).toMatchObject({ profile: 'B', outcome: 'edema', lungs: { right: 'B', left: 'B' } });
     expect(state(front(B, B, A, A))).toMatchObject({ profile: 'A/B', outcome: 'pneumonia' });
-    expect(state(front({ ...B, sliding: 'absent' }, B, B, B))).toMatchObject({ profile: 'B′', outcome: 'pneumonia' });
+    const stuck = { ...B, sliding: 'absent' as const };
+    expect(state(front(stuck, B, B, B))).toMatchObject({
+      profile: 'B′',
+      outcome: 'pneumonia',
+      path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'],
+    });
+    expect(state({ 'right-upper': stuck })).toMatchObject({ path: ['sliding'], question: 'frontStill', still: [] });
   });
   it('una consolidación por delante es neumonía, haya lo que haya en los otros', () => {
     expect(state(front(A, SOLID, B, B))).toMatchObject({
@@ -114,14 +122,34 @@ describe('El árbol', () => {
   });
   it('sin deslizamiento ni líneas B se busca el punto pulmonar: solo él dice neumotórax', () => {
     const still = front(STILL, STILL, A, A);
-    expect(state({ 'right-upper': STILL }).path).toEqual(['sliding', 'profileStill']);
-    expect(state(still)).toMatchObject({ step: 'lungPoint', still: ['right'], outcome: null, question: 'lungPoint' });
-    expect(state(still, true)).toMatchObject({ step: 'done', outcome: 'pneumothorax' });
-    expect(state(still, false)).toMatchObject({ step: 'done', profile: 'A′', outcome: null });
+    expect(state({ 'right-upper': STILL }).path).toEqual(['sliding', 'frontStill', 'profileStill']);
+    expect(state(still)).toMatchObject({ step: 'lungPoint', still: ['right'], search: 'right', outcome: null, question: 'lungPoint' });
+    expect(state(still, { right: true })).toMatchObject({ step: 'done', search: null, outcome: 'pneumothorax' });
+    expect(state(still, { right: false })).toMatchObject({ step: 'done', profile: 'A′', outcome: null });
     // si ya se vio en uno de los puntos, no hay que buscarlo
     expect(state(front(STILL, POINT, A, A))).toMatchObject({ outcome: 'pneumothorax' });
     // y pesa más que lo que haya en los demás
     expect(state(front(STILL, B, SOLID, B))).toMatchObject({ step: 'lungPoint', profile: 'A′' });
+  });
+  it('con la pleura quieta en los dos lados se busca en los dos: uno basta para la causa, pero no para acabar', () => {
+    const both = front(STILL, STILL, STILL, A);
+    expect(state(both)).toMatchObject({ search: 'right', outcome: null, lungPoints: { right: null, left: null } });
+    // visto a la derecha, ya hay neumotórax, y queda por mirar la izquierda
+    expect(state(both, { right: true })).toMatchObject({ step: 'lungPoint', search: 'left', outcome: 'pneumothorax', question: null });
+    expect(state(both, { right: true, left: true })).toMatchObject({ step: 'done', lungPoints: { right: true, left: true } });
+    expect(state(both, { right: true, left: false })).toMatchObject({ step: 'done', outcome: 'pneumothorax', lungPoints: { left: false } });
+    // no apareció a la derecha: la izquierda aún puede decirlo
+    expect(state(both, { right: false })).toMatchObject({ step: 'lungPoint', search: 'left', outcome: null, question: 'lungPoint' });
+    expect(state(both, { right: false, left: true })).toMatchObject({ step: 'done', outcome: 'pneumothorax' });
+    expect(state(both, { right: false, left: false })).toMatchObject({
+      step: 'done',
+      outcome: null,
+      path: ['sliding', 'frontStill', 'profileStill', 'lungPoint'],
+    });
+    // el que se vio al medir un punto no se vuelve a buscar
+    expect(state(front(STILL, POINT, STILL, STILL))).toMatchObject({ search: 'left', lungPoints: { right: true, left: null } });
+    // buscando a la derecha se pasó al otro lado, y allí estaba
+    expect(state(front(STILL, STILL, A, A), { left: true })).toMatchObject({ search: 'right', outcome: 'pneumothorax', still: ['right'] });
   });
   it('lo recorrido va siempre de una pregunta a la siguiente, y cada causa lleva su exactitud', () => {
     for (const s of [state(front(B, B, B, B)), state(front(A, A, A, A)), state({ ...front(A, A, A, A), ...CLEAR })])
@@ -139,7 +167,7 @@ describe('Lo que no se vio', () => {
   });
   it('un punto que se deja sin ver no detiene el árbol, pero no se elige una causa sin él', () => {
     const skip = (points: Parameters<typeof state>[0], ...ids: BluePointId[]) =>
-      blueState({ points: new Map(Object.entries(points)) as BlueFindings['points'], lungPoint: null, skipped: new Set(ids) });
+      blueState({ points: new Map(Object.entries(points)) as BlueFindings['points'], lungPoint: {}, skipped: new Set(ids) });
     const three = { 'right-upper': A, 'left-upper': A, 'left-lower': A };
     expect(skip(three, 'right-lower')).toMatchObject({ step: 'done', outcome: null, unseen: [{ id: 'right-lower' }] });
     // una pleura quieta manda igual
@@ -258,6 +286,29 @@ describe('El examen BLUE', () => {
     expect(blue.state().outcome).toBe('pneumothorax');
     expect(kinds[0]).toBe('start');
   });
+  it('donde no se supo si se desliza no se vuelve a medir: se busca en el resto del tramo', () => {
+    // el punto pulmonar está en φ = 0,93π, y justo donde caería la mitad del tramo la imagen no lo deja ver
+    const { blue, go } = setup((pose) => {
+      if (Math.cos(pose.phi) > 0) return A;
+      const f = pose.phi / Math.PI;
+      if (Math.abs(f - 0.93) < 0.012) return POINT;
+      return f < 0.93 ? STILL : f < 1 ? { count: 0, confluent: false } : A;
+    });
+    while (blue.state().step === 'front') {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    const arcs: string[] = [];
+    for (let k = 0; k < 16 && blue.state().step === 'lungPoint'; k++) {
+      const { pose, kind } = blue.searchStep('right');
+      expect(kind).not.toBe('end');
+      arcs.push(pose.phi.toFixed(4));
+      go(pose);
+      blue.measure();
+    }
+    expect(blue.state().outcome, arcs.join(' ')).toBe('pneumothorax');
+    expect(new Set(arcs).size).toBe(arcs.length);
+  });
   it('la búsqueda acaba donde la cama no deja seguir, sin sentar al paciente', () => {
     const { blue, go, sim } = setup((pose) => (Math.cos(pose.phi) > 0 ? A : STILL));
     for (let k = 0; k < 4; k++) {
@@ -311,7 +362,26 @@ describe('El examen BLUE', () => {
       go(blue.pose(blue.state().next!));
       blue.measure();
     }
-    blue.giveUp();
+    blue.giveUp('right');
     expect(blue.state()).toMatchObject({ step: 'done', outcome: null });
+  });
+  it('con aire en los dos lados, la búsqueda de cada uno empieza en su punto inferior, y lo visto en uno no cuenta para el otro', () => {
+    // el pulmón vuelve a tocar la pared a la misma altura de los dos lados
+    const { blue, go } = setup((pose) => (Math.abs(Math.cos(pose.phi)) > Math.cos(0.1 * Math.PI) ? POINT : STILL));
+    while (blue.state().step === 'front') {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    for (const side of ['right', 'left'] as const) {
+      expect(blue.state()).toMatchObject({ step: 'lungPoint', search: side, still: ['right', 'left'] });
+      expect(blue.searchStep(side).kind).toBe('start');
+      for (let k = 0; k < 8 && blue.state().search === side; k++) {
+        go(blue.searchStep(side).pose);
+        const { lungPoint } = blue.measure();
+        if (blue.state().lungPoints[side]) expect(lungPoint).toBe(side);
+      }
+      expect(blue.state().outcome).toBe('pneumothorax');
+    }
+    expect(blue.state()).toMatchObject({ step: 'done', lungPoints: { right: true, left: true } });
   });
 });

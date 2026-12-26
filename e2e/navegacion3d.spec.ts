@@ -15,7 +15,7 @@ import {
   twoFrames,
   view,
 } from './thoraxNavigator';
-import { patience, tap } from './support/software';
+import { MEASURED_MS, patience, tap } from './support/software';
 
 test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve la cámara', async ({ page }) => {
   test.setTimeout(patience(240_000));
@@ -217,7 +217,7 @@ test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona sigui
   await settle(page);
   const before = await stats(page);
   await measure.click();
-  await expect(page.locator('#reading')).toContainText('D6 · ', { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText('D6 · ', { timeout: MEASURED_MS });
   await expect(page.locator('.zone[data-next]')).toHaveText(/^I1/);
   await settle(page);
   // la siguiente, I1, está delante: la cámara sigue detrás, con la sonda a la vista
@@ -235,7 +235,7 @@ test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona sigui
   await expect(measure).toHaveText('Medir zona D4');
   await settle(page);
   await measure.click();
-  await expect(page.locator('#reading')).toContainText('D4 · ', { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText('D4 · ', { timeout: MEASURED_MS });
   await contact(page);
   // «Ir a…» lleva la sonda y la cámara
   await page.locator('#reading').getByRole('button', { name: 'Ir a D5' }).click();
@@ -244,7 +244,7 @@ test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona sigui
   await contact(page);
   await expect(nav.locator('[data-view=back]')).toHaveAttribute('aria-pressed', 'true');
   await measure.click();
-  await expect(page.locator('#reading')).toContainText('D5 · ', { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText('D5 · ', { timeout: MEASURED_MS });
   // otro paciente empieza con la sonda delante: la vista vuelve con ella
   await page.locator('#patient-button').click();
   await page.getByRole('option', { name: /Paciente 3/ }).click();

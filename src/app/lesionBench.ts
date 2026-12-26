@@ -1,7 +1,6 @@
 import { lungFillAt, lungMapZ } from '../anatomy/organs/lungFill';
 import { LUNG_LESION_RUNTIME } from '../anatomy/organs/lungFillBake';
 import { registerLungLesions } from '../anatomy/organs/lungLesionRuntime';
-import { lungSlideMm } from '../anatomy/organs/lungBorder';
 import { phiAtWallArc, wallArc } from '../anatomy/organs/wall';
 import { Tissue } from '../anatomy/tissues';
 import { dot, normalize, type Vec3 } from '../core/vec3';
@@ -136,7 +135,7 @@ export function surfaceEquivalence(sim: Simulator, error?: LineError): SurfaceEq
     const place = (line: { theta: number; shift: number }) => {
       const m = sim.anatomy.deformation.toMaterial(pointOnLine(sim.frame, tr, line.theta, gpu.D + line.shift), sim.sample.resp);
       const inside = Math.max(scene.insideWallMm(m), 0);
-      const slide = lungSlideMm(scene.lungBorder, m, scene.torso, caudal);
+      const slide = scene.lungGlideMm(m, caudal);
       return { m, inside, u: wallArc(m, scene.torso), mapZ: (i: number): number => lungMapZ(m, slide, i) };
     };
     if (cpu.kind === 1) {

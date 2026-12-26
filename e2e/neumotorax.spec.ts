@@ -33,7 +33,7 @@ const center = (n: number, zone: string) => {
 async function read(page: Page, at: { phi: number; z: number }, yaw = 0): Promise<SiteObservation> {
   const clip = await page.evaluate(
     (pose) => {
-      const c = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4, sliding: true });
+      const c = window.__lusTest!.bLineClip({ pose });
       return { ...c, clip: { ...c.clip, whiteFraction: c.clip.whiteFraction || 0 } };
     },
     { ...at, yaw, lift: 0, rock: 0, tilt: 0 },

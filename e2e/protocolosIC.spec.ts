@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { patience } from './support/software';
+import { MEASURED_MS, patience } from './support/software';
 
 /**
  * Los protocolos de insuficiencia cardiaca (lus-sim, decisión 52): el mando hemodinámico lleva el agua a la aireación del paciente
@@ -61,7 +61,7 @@ test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja 
   // el equilibrio se dice con su postura (enmienda de la decisión 59)
   await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · \d+ min desde el cambio\s*En equilibrio, acostado: \d+,\d mL\/kg/);
   await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
-  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: 120_000 });
+  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: 2 * MEASURED_MS });
   await expect(teacher.locator('.totals')).toContainText(/Modelo.*Total/);
   await expect(teacher.locator('svg.hf-map rect')).toHaveCount(2 * 4);
   // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
@@ -73,7 +73,7 @@ test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja 
   await teacher.getByRole('button', { name: 'Agua normal' }).click();
   await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
   // la columna del modelo, ya medida y sin banda
-  await expect(teacher.locator('.totals tr').nth(1).locator('td').last()).toHaveText(/^\d+$/, { timeout: 120_000 });
+  await expect(teacher.locator('.totals tr').nth(1).locator('td').last()).toHaveText(/^\d+$/, { timeout: 2 * MEASURED_MS });
   await expect(teacher.locator('.flags')).toContainText('son de pacientes con insuficiencia cardiaca: aquí no se aplican');
   // el protocolo elegido son las zonas del examen
   await expect(page.locator('#exam-progress')).toHaveText('0 de 4 zonas');

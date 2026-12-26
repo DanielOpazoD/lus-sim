@@ -1,5 +1,6 @@
 import { defineParameters } from '../core/evidence';
 import { findPleura, outOfGainRange, type PolarFrame } from './bLines';
+import { BREATH_CLIP, isHeld } from './breathClip';
 import { fluidContent, fluidLevels, fluidRun, isComplexFluid, type FluidRun } from './fluidContent';
 
 /**
@@ -1358,30 +1359,36 @@ export function detectSolid(f: PolarFrame): SolidFrame {
 }
 
 /**
- * Un clip se lee por mayoría de sus cuadros legibles: el tejido, el líquido y la pleura rota están en todos; un cuadro suelto
- * es el moteado o el paso de un borde. Las medidas son las del cuadro central por su hallazgo; `lines` y `surfaceMm`, las del último.
+ * Un clip se lee en sus cuadros legibles. El líquido y el tejido cuentan si se ven en varios seguidos (`isHeld`): un cuadro suelto es el
+ * moteado o el paso de un borde, pero lo que el pulmón tapa al respirar solo asoma un rato, siempre en el mismo momento. Lo demás va por
+ * mayoría: es lo que se mira casi todo el tiempo. Las medidas son las del cuadro central, y las del líquido, las de los cuadros en que se ve;
+ * `lines` y `surfaceMm`, las del último.
  */
 export function clipSolid(frames: readonly SolidFrame[]): SolidFrame {
   if (frames.length === 0) throw new RangeError('clipSolid: clip sin cuadros');
   const readable = frames.filter((x) => x.unreadable === null);
   if (readable.length === 0) return frames[0];
-  const most = (test: (x: SolidFrame) => boolean): boolean => 2 * readable.filter(test).length > readable.length;
-  const mid = (get: (x: SolidFrame) => number): number => median(readable.map(get));
-  const consolidation = most((x) => x.consolidation);
-  const effusion = most((x) => x.effusion);
+  const most = (test: (x: SolidFrame) => boolean, of = readable): boolean => 2 * of.filter(test).length > of.length;
+  const mid = (get: (x: SolidFrame) => number, of = readable): number => median(of.map(get));
+  const consolidation = isHeld(
+    readable.map((x) => x.consolidation),
+    BREATH_CLIP.params.solidFrames.value,
+  );
+  const effusion = isHeld(readable.map((x) => x.effusion));
+  const wet = effusion ? readable.filter((x) => x.effusion) : [];
   return {
     airMm: mid((x) => x.airMm),
     tissueMm: mid((x) => x.tissueMm),
     fluidMm: mid((x) => x.fluidMm),
     inclusions: mid((x) => x.inclusions),
-    fluidDepthMm: effusion ? mid((x) => x.fluidDepthMm) : 0,
-    septa: effusion ? mid((x) => x.septa) : 0,
-    fluidEchoDb: effusion ? mid((x) => x.fluidEchoDb) : 0,
+    fluidDepthMm: effusion ? mid((x) => x.fluidDepthMm, wet) : 0,
+    septa: effusion ? mid((x) => x.septa, wet) : 0,
+    fluidEchoDb: effusion ? mid((x) => x.fluidEchoDb, wet) : 0,
     pleuraMm: mid((x) => x.pleuraMm),
     brokenMm: mid((x) => x.brokenMm),
     consolidation,
     effusion,
-    complexEffusion: effusion && most((x) => x.complexEffusion),
+    complexEffusion: effusion && most((x) => x.complexEffusion, wet),
     tissueOnly: !consolidation && !effusion && most((x) => x.tissueOnly || x.consolidation),
     oblique: most((x) => x.oblique),
     tilted: most((x) => x.tilted),

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { patience, withoutImage } from './support/software';
+import { MEASURED_MS, patience, withoutImage } from './support/software';
 
 /**
  * El protocolo BLUE (decisión 81) de punta a punta, con la imagen y el detector de verdad: el panel lleva de un punto al siguiente, cada
@@ -27,12 +27,12 @@ const primary = (page: Page) => panel(page).locator('.sheet-foot .pri');
 async function follow(page: Page, limit = 40): Promise<string[]> {
   const asked: string[] = [];
   for (let k = 0; k < limit; k++) {
-    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 120_000 });
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
     const label = (await primary(page).innerText()).trim();
     if (label === 'Concluir') return asked;
     asked.push(label);
     await primary(page).click();
-    if (label.startsWith('Medir')) await expect(primary(page)).not.toHaveText(label, { timeout: 120_000 });
+    if (label.startsWith('Medir')) await expect(primary(page)).not.toHaveText(label, { timeout: MEASURED_MS });
     else await expect(primary(page)).toHaveText(/^Medir|Concluir/, { timeout: 60_000 });
   }
   throw new Error(`el árbol no acaba: ${asked.join(' → ')}`);
@@ -45,12 +45,14 @@ for (const [n, cause, profile, points] of [
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
   [4, 'Neumonía', 'Una fibrosis también', [4]],
   // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
-  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', [4, 5]],
-  // en el primer PLAPS el líquido asoma al final de la espiración: si el clip no lo pilla, está un espacio más abajo
-  [6, 'Neumonía', 'Perfil A con PLAPS', [5, 6]],
+  [5, 'Neumotórax a la derecha', 'Perfil A′ con punto pulmonar', [4, 5]],
+  // en el primer PLAPS el líquido solo asoma al final de la espiración: el clip es de una respiración entera, y lo coge
+  [6, 'Neumonía', 'Perfil A con PLAPS', [5]],
+  // las pleuras pegadas del SDRA: líneas B sin deslizamiento en los cuatro puntos de delante
+  [7, 'Neumonía', 'Perfil B′', [4]],
 ] as const)
   test(`paciente ${n}: el BLUE acaba en «${cause}»`, async ({ page }) => {
-    test.setTimeout(patience(300_000));
+    test.setTimeout(patience(480_000));
     const errors = await open(page, n);
     await page.locator('#blue-toggle').click();
     await expect(panel(page)).toBeVisible();
@@ -66,25 +68,27 @@ for (const [n, cause, profile, points] of [
     expect(errors).toEqual([]);
   });
 
-test('con más aire hay que buscar el punto pulmonar: del punto inferior hacia la axila, acostado, hasta verlo', async ({ page }) => {
-  test.setTimeout(patience(400_000));
+test('con aire en los dos lados se busca el punto pulmonar en cada uno: hacia la axila, acostado, hasta verlo', async ({ page }) => {
+  test.setTimeout(patience(480_000));
   const errors = await open(page, 5);
-  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 900, leftMl: 0 } }));
+  await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 300, leftMl: 500 } }));
   await page.locator('#blue-toggle').click();
   const asked = await follow(page);
-  expect(asked).toContain('Empezar la búsqueda');
+  // a la derecha el punto pulmonar está en el punto inferior o al lado; a la izquierda, más atrás
+  expect(asked).toContain('Buscar a la izquierda');
   expect(asked).toContain('Hacia la axila');
-  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax');
+  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax en los dos lados');
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position ?? 'supine')).toBe('supine');
   expect(errors).toEqual([]);
 });
 
 test('el neumotórax completo no tiene punto pulmonar: el árbol no concluye', async ({ page }) => {
-  test.setTimeout(patience(400_000));
+  test.setTimeout(patience(480_000));
   const errors = await open(page, 5);
   await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 2900, leftMl: 0 } }));
   await page.locator('#blue-toggle').click();
   const asked = await follow(page);
+  expect(asked).toContain('Empezar la búsqueda');
   expect(asked.at(-1)).toBe('No aparece');
   await expect(panel(page).locator('.blue-now strong')).toHaveText('El árbol no concluye');
   expect(errors).toEqual([]);
@@ -144,8 +148,8 @@ test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel 
     await panel(page)
       .getByRole('button', { name: /^Medir/ })
       .click();
-    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 120_000 });
-    await expect(panel(page).locator('.blue-now strong')).toHaveText('Imagen casi negra', { timeout: 120_000 });
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Imagen casi negra', { timeout: MEASURED_MS });
   }
   await leave.click();
   await expect(primary(page)).toHaveText('Ir al inferior derecho');

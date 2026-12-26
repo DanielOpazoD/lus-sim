@@ -28,7 +28,8 @@ import { defineParameters } from '../core/evidence';
  *
  * Un cuadro fuera del rango de operación (la ganancia sobre el preajuste pasa `maxGainOverPresetDb`, o la TGC varía más de
  * `maxTgcSpreadDb`, de la piel a la profundidad que lee) o con la pared casi en el
- * blanco no se lee (`saturated`, conteo NaN), como el ecografista que baja la ganancia antes de contar. Un clip se lee en su peor cuadro (2026, D6_7.4): `clipBLines`. Lo que no mira: el deslizamiento (un artefacto vertical quieto,
+ * blanco no se lee (`saturated`, conteo NaN), como el ecografista que baja la ganancia antes de contar. Un clip se lee en su
+ * peor cuadro (2026, D6_7.4) y, si dura una respiración entera, en lo peor que se sostiene dos cuadros seguidos (decisión 82): `clipBLines`. Lo que no mira: el deslizamiento (un artefacto vertical quieto,
  * `Bsin`, contaría igual).
  */
 export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
@@ -494,13 +495,24 @@ export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[]): BLin
   };
 }
 
-/** Un clip se lee en su peor cuadro (2026, D6_7.4; Anderson 2013: el conteo es más fiable en el cuadro con más líneas). */
-export function clipBLines(frames: readonly BLineFrame[]): BLineFrame {
+const worseFrame = (a: BLineFrame, b: BLineFrame): BLineFrame =>
+  b.count > a.count || (b.count === a.count && b.whiteFraction > a.whiteFraction) ? b : a;
+
+/**
+ * Un clip se lee en su peor cuadro (2026, D6_7.4; Anderson 2013: el conteo es más fiable en el cuadro con más líneas). Con `held`, en lo peor que
+ * se sostiene dos cuadros seguidos (de cada pareja, el que tiene menos): en una respiración entera, el máximo de muchos cuadros premia al que por
+ * azar suma una línea, y al repetir el clip cambiaba el grado.
+ */
+export function clipBLines(frames: readonly BLineFrame[], held = false): BLineFrame {
   if (frames.length === 0) throw new RangeError('clipBLines: clip sin cuadros');
   // los cuadros saturados no se leen; si todos lo están, el clip tampoco (su conteo es NaN)
   const readable = frames.filter((f) => !f.saturated);
   if (readable.length === 0) return frames[0];
-  const worst = readable.reduce((a, b) => (b.count > a.count || (b.count === a.count && b.whiteFraction > a.whiteFraction) ? b : a));
+  const pairs = readable.map((f, i) => {
+    const next = readable[(i + 1) % readable.length];
+    return worseFrame(f, next) === f ? next : f;
+  });
+  const worst = (held ? pairs : readable).reduce(worseFrame);
   // la pleura que dejó leer el clip es la de sus cuadros, no la del que manda
   return { ...worst, visibleMm: median(readable.map((f) => f.visibleMm)) };
 }

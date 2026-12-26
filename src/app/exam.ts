@@ -86,9 +86,10 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   const finding = main
     ? main[0].toUpperCase() + main.slice(1)
     : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B juntas', 'Consolidación'][score];
-  const slides = o.sliding === 'present' ? ['la pleura se desliza'] : [];
+  const slides = o.sliding === 'present' ? ['la pleura se desliza'] : o.sliding === 'absent' ? ['la pleura no se desliza'] : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
-  const detail = [none, `${lines}, ${share}`, `${lines}, ${share}`, 'pulmón sin aire bajo la pleura'][score];
+  const some = [`${lines}, ${share}`, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
+  const detail = [none, some, some, 'pulmón sin aire bajo la pleura'][score];
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }
 
@@ -311,7 +312,7 @@ export class Exam {
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */
   measureTruth(): void {
-    const m = measureProtocol(this.sim(), this.protocol, { frames: 2 });
+    const m = measureProtocol(this.sim(), this.protocol);
     this.truth = new Map(m.sites.map((s) => [siteKey(s.site), s.observation]));
   }
 

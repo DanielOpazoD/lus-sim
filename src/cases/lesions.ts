@@ -2,7 +2,7 @@ import { defineParameters } from '../core/evidence';
 import type { LungLesions } from '../physiology/lungLesions';
 
 /**
- * Las lesiones de los pacientes 3 a 6: dónde están y cuánto aire les queda, nunca cómo se ven ni qué puntaje dan. La posición y el
+ * Las lesiones de los pacientes 3 a 7: dónde están y cuánto aire les queda, nunca cómo se ven ni qué puntaje dan. La posición y el
  * tamaño se eligieron con la GPU real, midiendo cada zona con el detector del examen en su centro (`zoneCenter`), donde se ve menos que en su
  * peor espacio: lo que da la zona entera lo mide `e2e/peorEspacio.spec.ts`, y de ahí sale `expected`.
  */
@@ -234,6 +234,100 @@ export const EMPYEMA_47 = defineParameters('cases.empyema47', {
   },
 });
 
+export const ARDS_52 = defineParameters('cases.ards52', {
+  frontArcMm: {
+    value: 120,
+    unit: 'mm',
+    range: [100, 140],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note: 'Centro de la región de delante de cada lado, por la piel desde la línea media: el pulmón que aún tiene aire, con agua en sus paredes',
+  },
+  frontHeightMm: { value: 60, unit: 'mm', range: [40, 80], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  frontWidthMm: { value: 210, unit: 'mm', range: [180, 230], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  frontLengthMm: { value: 160, unit: 'mm', range: [140, 180], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  frontGas: {
+    value: 0.5,
+    unit: '1',
+    range: [0.46, 0.54],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note:
+      'Gas bajo la pleura por delante, elegido con la GPU para que los cuatro puntos del BLUE den tres o más líneas B, separadas, con un cuarto ' +
+      'del pulmón respetado entre ellas. Su pleura va lisa: rota, el BLUE la leería como perfil C, y en este síndrome lo está casi siempre',
+  },
+  backArcMm: {
+    value: 340,
+    unit: 'mm',
+    range: [320, 360],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note: 'La región de atrás, declive con el paciente acostado: menos aire y la pleura rota a trechos',
+  },
+  backHeightMm: { value: 20, unit: 'mm', range: [0, 40], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  backWidthMm: { value: 130, unit: 'mm', range: [110, 150], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  backLengthMm: { value: 190, unit: 'mm', range: [160, 210], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  backGas: { value: 0.46, unit: '1', range: [0.4, 0.5], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  backSeverity: {
+    value: 0.7,
+    unit: '1',
+    range: [0.5, 1],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note: 'Cuánta línea pleural se rompe: anormal en los 18 pacientes de Copetti 2008, sin medir cuánto',
+  },
+  solidArcMm: {
+    value: 315,
+    unit: 'mm',
+    range: [290, 340],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'lichtenstein-sdra-2004'],
+    note: 'Centro del pulmón sin aire de cada base: 83 % de los pacientes de Copetti 2008 lo tenían',
+  },
+  solidHeightMm: { value: -2, unit: 'mm', range: [-15, 15], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  solidWidthMm: { value: 80, unit: 'mm', range: [50, 100], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  solidLengthMm: { value: 50, unit: 'mm', range: [35, 65], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  solidThicknessMm: { value: 38, unit: 'mm', range: [25, 60], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  solidLeftShare: {
+    value: 0.82,
+    unit: '1',
+    range: [0.6, 1],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note: 'El de la izquierda, más pequeño: en este síndrome el daño no es parejo. Solo para que los dos lados no sean un espejo',
+  },
+  haloGas: { value: 0.45, unit: '1', range: [0.35, 0.5], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  adhesionArcMm: {
+    value: 130,
+    unit: 'mm',
+    range: [110, 150],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'lichtenstein-blue-2008'],
+    note:
+      'Centro de la pleura pegada de cada lado. El deslizamiento falta o es menor en los 18 pacientes de Copetti 2008, y en ninguno de los 40 con ' +
+      'edema cardiaco. Dónde y cuánto, sin cifra: aquí, por delante y de lado, que es donde lo busca el BLUE',
+  },
+  adhesionHeightMm: { value: 70, unit: 'mm', range: [50, 90], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  adhesionWidthMm: { value: 170, unit: 'mm', range: [130, 200], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  adhesionLengthMm: { value: 140, unit: 'mm', range: [120, 160], evidence: 'estimado', sources: ['copetti-sdra-2008'] },
+  heartRateBpm: {
+    value: 112,
+    unit: 'lpm',
+    range: [95, 130],
+    evidence: 'estimado',
+    sources: ['matthay-sdra-2024'],
+    note: 'Taquicardia de la sepsis, en un caso ficticio',
+  },
+  respiratoryRateMin: {
+    value: 30,
+    unit: 'resp/min',
+    range: [26, 36],
+    evidence: 'estimado',
+    sources: ['matthay-sdra-2024'],
+    note: 'Caso ficticio',
+  },
+});
+
 /** El neumotórax del paciente 5: parcial, en el lado derecho. */
 export function pneumothoraxLesions(): LungLesions {
   return { pneumothorax: { rightMl: PNEUMOTHORAX_23.params.volumeMl.value, leftMl: 0 } };
@@ -283,6 +377,50 @@ export function fibrosisLesions(): LungLesions {
         radiusZMm: p.frontLengthMm.value,
         severity: p.severity.value,
         gas: p.frontGas.value,
+      },
+    ]),
+  };
+}
+
+/** El síndrome de dificultad respiratoria del paciente 7: en los dos lados, con las pleuras pegadas por delante y pulmón sin aire en las bases. */
+export function ardsLesions(): LungLesions {
+  const p = ARDS_52.params;
+  const sides = [-1, 1] as const;
+  return {
+    consolidations: sides.map((side) => {
+      const k = side < 0 ? 1 : p.solidLeftShare.value;
+      return {
+        u: side * p.solidArcMm.value,
+        z: p.solidHeightMm.value,
+        radiusUMm: p.solidWidthMm.value * k,
+        radiusZMm: p.solidLengthMm.value * k,
+        thicknessMm: p.solidThicknessMm.value * k,
+        lobe: 'lower',
+        haloGas: p.haloGas.value,
+      };
+    }),
+    adhesions: sides.map((side) => ({
+      u: side * p.adhesionArcMm.value,
+      z: p.adhesionHeightMm.value,
+      radiusUMm: p.adhesionWidthMm.value,
+      radiusZMm: p.adhesionLengthMm.value,
+    })),
+    fibrosis: sides.flatMap((side) => [
+      {
+        u: side * p.frontArcMm.value,
+        z: p.frontHeightMm.value,
+        radiusUMm: p.frontWidthMm.value,
+        radiusZMm: p.frontLengthMm.value,
+        severity: 0,
+        gas: p.frontGas.value,
+      },
+      {
+        u: side * p.backArcMm.value,
+        z: p.backHeightMm.value,
+        radiusUMm: p.backWidthMm.value,
+        radiusZMm: p.backLengthMm.value,
+        severity: p.backSeverity.value,
+        gas: p.backGas.value,
       },
     ]),
   };

@@ -17,10 +17,10 @@ la salida actual no protege nada.
 
 ## La e2e en el CI
 
-- **Fragmentos que duran lo mismo** (decisión 75). La matriz de `.github/workflows/ci.yml` lanza veintidós trabajos y
+- **Fragmentos que duran lo mismo** (decisión 75). La matriz de `.github/workflows/ci.yml` lanza veintiséis trabajos y
   `tools/ci/e2e-shards.ts` dice qué pruebas corre cada uno: las reparte de la más larga a la más corta, cada una al fragmento que menos lleva,
   por lo que tarda en el CI (`tools/ci/e2e-seconds.json`). Una prueba nueva entra sola, contada como de 4 min hasta que se mida: no hay que
-  tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 22`; para poner al día las duraciones, el
+  tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 26`; para poner al día las duraciones, el
   registro de una tanda del CI por la entrada: `gh run view <tanda> --log | npx tsx tools/ci/e2e-shards.ts --measure`. Una prueba vitest
   exige que ningún fragmento pase de 18 min de pruebas con lo medido; el plazo del trabajo es de 30, para que quepa un reintento.
   Antes, `--shard` repartía por cuenta y en orden: se pasó de cinco a nueve fragmentos (decisiones 20, 30, 33 y 37), con las ventanas del
@@ -448,7 +448,7 @@ Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegado
   cuadro de solo hueso, que no es un 0.
 - **El banco del detector** (`e2e/bancoDetector.spec.ts` y `tools/detector/table.ts`, decisión 64) no es una prueba: es la herramienta con la
   que se ajustan los umbrales, y **hay que repetirla cada vez que cambie la imagen**. La primera guarda la señal de los clips de «Medir zona»
-  en los seis pacientes y las 12 zonas, con la sonda recta y girada, y lo que la anatomía tiene detrás de cada línea; la segunda pasa el
+  en los pacientes 1 a 6 y las 12 zonas, con la sonda recta y girada, y lo que la anatomía tiene detrás de cada línea; la segunda pasa el
   detector con cada ganancia y escribe las tablas. Con otra copia del código en `--src` se comparan dos versiones sobre la misma señal:
 
   ```sh
@@ -474,10 +474,10 @@ Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegado
 - **El neumotórax y el derrame complicado** (`src/validation/pneumothorax.test.ts`, `e2e/neumotorax.spec.ts`, decisiones 79 y 80): dónde llega el
   aire, la pleura que pasa de quieta a deslizarse al ir hacia la axila y, en medio, el punto pulmonar; en el derrame, los tabiques y el
   líquido con ecos.
-- **El protocolo BLUE** (`src/validation/blue.test.ts`, `e2e/blue.spec.ts`, decisión 81): cada rama del árbol, la búsqueda del punto pulmonar y
-  adónde llega cada uno de los seis pacientes con la imagen de la GPU; el cajón, en siete tamaños de pantalla.
-- **Lo esperado en cada zona** (`e2e/peorEspacio.spec.ts`, decisión 66) es un banco, no una guarda: recorre las 12 zonas de los seis pacientes
-  y compara su peor espacio y su centro con `expected`. Tarda unos 2 min por paciente con la GPU real y no corre en el CI (se salta sin
+- **El protocolo BLUE** (`src/validation/blue.test.ts`, `e2e/blue.spec.ts`, decisiones 81, 83 y 84): cada rama del árbol, la búsqueda del punto pulmonar en los dos lados y
+  adónde llega cada uno de los siete pacientes con la imagen de la GPU; el cajón, en siete tamaños de pantalla.
+- **Lo esperado en cada zona** (`e2e/peorEspacio.spec.ts`, decisión 66) es un banco, no una guarda: recorre las 12 zonas de los siete pacientes
+  y compara su peor espacio y su centro con `expected`. Lee una respiración entera en 36 sitios de cada zona y tarda unos 2 min y medio por paciente con la GPU real y no corre en el CI (se salta sin
   `LUS_BANCO=1`): `npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts`. **Hay que repetirlo cada vez que
   cambien la imagen, el detector o las lesiones**, y anotarlo en la decisión 66. `LUS_BANCO_CLIPS` cambia los clips por sitio y `LUS_BANCO_OUT`,
   la carpeta de los datos.

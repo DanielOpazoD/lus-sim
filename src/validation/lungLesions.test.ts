@@ -11,7 +11,7 @@ import {
   sulcusFluidMm,
   sulcusWeights,
 } from '../anatomy/organs/lungFill';
-import { lungBorderAt } from '../anatomy/organs/lungBorder';
+import { lungBorderAt, lungSlideMm } from '../anatomy/organs/lungBorder';
 import { LUNG_FILL_BAKE } from '../anatomy/organs/lungFillBake';
 import { tableGas } from '../anatomy/organs/subpleuralTraps';
 import { wallArc } from '../anatomy/organs/wall';
@@ -43,7 +43,7 @@ import {
   FRAG_TRANS_HITS,
 } from '../ultrasound/shaders/passes.glsl';
 import { segmentDb, transmissionHitsLine, type HitsLine } from '../ultrasound/transmission';
-import { EFFUSION, FIBROSIS, LOBAR, SUBPLEURAL, lesionScene, pleuralPoint, rayAt, sceneQuery } from './support/lesionScene';
+import { EFFUSION, FIBROSIS, LOBAR, STUCK, SUBPLEURAL, lesionScene, pleuralPoint, rayAt, sceneQuery } from './support/lesionScene';
 
 /**
  * Las lesiones del pulmón (decisiones 62 y 63): el estado del paciente (`physiology/lungLesions.ts`), dónde quedan el líquido y el
@@ -945,5 +945,55 @@ describe('lo que A0 publica y B lee', () => {
     for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED])
       expect(src).toContain('if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);');
     expect(LUNG_FILL.params.fluidSlope.value).toBeGreaterThan(0);
+  });
+});
+
+describe('Las pleuras pegadas (decisión 83)', () => {
+  const stuck = lesionScene(STUCK);
+  const free = lesionScene();
+  const caudal = P.quietCaudalMm.value;
+  it('donde la inflamación las une el pulmón no se desliza; fuera, lo de siempre, y nada cambia de sitio', () => {
+    const glide = (scene: AnatomyScene, u: number, z: number) => scene.lungGlideMm(pleuralPoint(scene, u, z, 0), caudal);
+    for (const [u, z] of [
+      [-130, 70],
+      [-60, 100],
+      [-200, 40],
+    ]) {
+      expect(glide(stuck, u, z), `u${u} z${z}`).toBe(0);
+      expect(glide(free, u, z), `u${u} z${z}`).toBeGreaterThan(3);
+    }
+    // el otro lado y la espalda se deslizan igual que sin ella, y es el deslizamiento de siempre
+    for (const u of [130, -380]) {
+      const m = pleuralPoint(stuck, u, 70, 0);
+      expect(glide(stuck, u, 70)).toBe(glide(free, u, 70));
+      expect(glide(stuck, u, 70)).toBe(lungSlideMm(stuck.lungBorder, m, stuck.torso, caudal));
+    }
+    const r = lcg(83);
+    for (let k = 0; k < 400; k++) {
+      const m = pleuralPoint(free, -400 + 800 * r(), -60 + 200 * r(), 60 * r());
+      expect(stuck.classify(m, INSPIRED).tissue).toBe(free.classify(m, INSPIRED).tissue);
+    }
+  });
+  it('vuelve poco a poco: la pleura visceral se estira en el borde, pero no se pliega sobre sí misma', () => {
+    for (const [du, dz] of [
+      [0, 1],
+      [1, 0],
+    ])
+      // hasta la línea media: al otro lado empieza otra pleura
+      for (let k = -200; k < (du ? 128 : 200); k++) {
+        const at = (s: number) => stuck.lungGlideMm(pleuralPoint(stuck, -130 + du * s, 70 + dz * s, 0), caudal);
+        expect(Math.abs(at(k + 1) - at(k)), `${du ? 'u' : 'z'} ${k}`).toBeLessThan(0.6);
+      }
+  });
+  it('una por lado, y no tan pequeña que su borde se pliegue', () => {
+    const a = STUCK.adhesions![0];
+    expect(hasLesions(STUCK)).toBe(true);
+    expect(() => validateLesions(STUCK)).not.toThrow();
+    expect(() => validateLesions({ adhesions: [a, { ...a, u: 130 }] })).not.toThrow();
+    expect(() => validateLesions({ adhesions: [a, { ...a, u: -60 }] })).toThrow(/mismo lado/);
+    expect(() => validateLesions({ adhesions: [{ ...a, radiusZMm: 40 }] })).toThrow(/fuera de/);
+    const air = (rightMl: number, leftMl: number) => ({ adhesions: [{ ...a, u: -130 }], pneumothorax: { rightMl, leftMl } });
+    expect(() => validateLesions(air(300, 0))).toThrow(/mismo lado/);
+    expect(() => validateLesions(air(0, 300))).not.toThrow();
   });
 });

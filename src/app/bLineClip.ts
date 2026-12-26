@@ -1,6 +1,7 @@
 import { lungLesionRuntime } from '../anatomy/organs/lungLesionRuntime';
 import { clipBLines, detectBLines, type BLineFrame, type PolarFrame } from '../measure/bLines';
-import { PLEURAL_SLIDING, pleuralSliding, type PleuralSliding, type SlidingFrame } from '../measure/pleuralSliding';
+import { BREATH_CLIP } from '../measure/breathClip';
+import { pleuralSliding, type PleuralSliding } from '../measure/pleuralSliding';
 import { clipSolid, detectSolid, type SolidFrame } from '../measure/lungSolid';
 import { hasLesions } from '../physiology/lungLesions';
 import type { ProbePose } from '../probe/probe';
@@ -8,9 +9,9 @@ import { DEFAULT_BMODE, displayLevelDb, type BModeSettings, type EnvelopeRead } 
 import type { Simulator } from './simulator';
 
 /**
- * Un clip medido con los detectores (lus-sim, decisiones 51 y 52): los cuadros de la mirada 0 en una pose, su nivel en dB con el
- * negro del preajuste por suelo, las líneas B de `measure/bLines.ts` (el clip, su peor cuadro) y el tejido, el líquido y la pleura
- * de `measure/lungSolid.ts` (el clip, por mayoría). Lo usan los ganchos de
+ * Un clip medido con los detectores (lus-sim, decisiones 51, 52 y 82): los cuadros de la mirada 0 en una pose, su nivel en dB con el
+ * negro del preajuste por suelo, las líneas B de `measure/bLines.ts`, el tejido, el líquido y la pleura de `measure/lungSolid.ts` y el
+ * deslizamiento de `measure/pleuralSliding.ts`, todo sobre los mismos cuadros: los de una respiración entera. Lo usan los ganchos de
  * prueba y el panel de insuficiencia cardiaca (separado del banco de la equivalencia, que lleva el gemelo TS de las trampas).
  */
 export interface BLineClip {
@@ -18,7 +19,7 @@ export interface BLineClip {
   clip: BLineFrame;
   /** Lo que no es aire bajo la pared: consolidación, derrame, pleura irregular. */
   solid: SolidFrame;
-  /** Si la pleura se desliza (decisión 79); null si no se siguió mirando una respiración. */
+  /** Si la pleura se desliza (decisión 79); null en un clip que no dura una respiración. */
   sliding: PleuralSliding | null;
   counts: number[];
   /** Posiciones (línea) de las líneas B de cada cuadro. */
@@ -32,14 +33,13 @@ export interface BLineClip {
 
 export interface ClipOptions {
   pose?: ProbePose;
+  /** Un clip corto, de estos cuadros cada `intervalS` s: el de la calibración de las líneas B. Sin ellos, una respiración entera. */
   frames?: number;
   intervalS?: number;
-  /** Seguir mirando hasta completar una respiración, para ver si la pleura se desliza (3 s en total): siempre, o según lo que ya se vio. */
-  sliding?: boolean | ((seen: Pick<BLineClip, 'clip' | 'solid'>) => boolean);
 }
 
 /**
- * Un clip de `frames` cuadros cada `intervalS` s en `pose` (o la actual), medido en la mirada 0. Sin imagen (el contexto de WebGL
+ * Un clip en `pose` (o en la actual), medido en la mirada 0. Sin imagen (el contexto de WebGL
  * perdido) o con las lesiones del paciente aún por llegar no mide: un cuadro vacío se leería como un pulmón sin nada.
  */
 export function bLineClip(sim: Simulator, opts: ClipOptions): BLineClip {
@@ -58,26 +58,25 @@ export function bLineClip(sim: Simulator, opts: ClipOptions): BLineClip {
 function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   if (opts.pose) sim.setPose(opts.pose);
   sim.advance(0.5);
-  const n = opts.frames ?? 6;
-  const dt = opts.intervalS ?? 0.5;
+  const breath = opts.frames === undefined;
+  const n = opts.frames ?? BREATH_CLIP.params.frames.value;
+  // una respiración del paciente: lo que tarda en volver a verse lo mismo
+  const dt = breath ? 60 / sim.patient.respiratoryRateMin / n : (opts.intervalS ?? 0.5);
   const frames: BLineFrame[] = [];
   const solids: SolidFrame[] = [];
   const polar: PolarFrame[] = [];
-  const grab = (dt: number): PolarFrame => {
+  for (let k = 0; k < n; k++) {
     sim.advance(dt);
     sim.render();
     const env = sim.renderer.readEnvelope();
     if (sim.renderer.gl.isContextLost()) throw new Error('La tarjeta gráfica soltó la imagen: no hay nada que medir.');
     const tr = sim.transducer;
-    return polarFrame(env, sim.bmode, {
+    const frame = polarFrame(env, sim.bmode, {
       fMHz: sim.profile.bEffectiveMHz,
       apexMm: tr.curvatureRadius,
       lineStepRad: (2 * tr.halfSector) / (tr.lines - 1),
       tiltRad: sim.pose.tilt,
     });
-  };
-  for (let k = 0; k < n; k++) {
-    const frame = grab(dt);
     const solid = detectSolid(frame);
     polar.push(frame);
     solids.push(solid);
@@ -95,34 +94,22 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
       if (Math.abs(D - m) <= 1.5) within++;
     } else if (D > 0) extra++;
   });
-  // el deslizamiento necesita una respiración, no el peor cuadro: se sigue mirando después, y lo de antes no cambia
-  const seen = { clip: clipBLines(frames), solid: clipSolid(solids) };
-  let sliding: PleuralSliding | null = null;
-  if (typeof opts.sliding === 'function' ? opts.sliding(seen) : opts.sliding) {
-    const S = PLEURAL_SLIDING.params;
-    // solo la pleura con aire detrás, y en cada cuadro: una costilla también es una línea que brilla, está siempre quieta, y la que entra en
-    // el plano al respirar cambia con su sombra lo que hay debajo sin que el pulmón se mueva
-    const air = solids[solids.length - 1].lines.map((kind) => kind === 'air');
-    const pleura = (frame: PolarFrame, now: SolidFrame['lines']): SlidingFrame => ({
-      frame,
-      pleuraMm: detectBLines(frame).pleuraMm.map((mm, l) => (air[l] && now[l] === 'air' ? mm : 0)),
-    });
-    // los cuadros ya medidos son parte de la respiración, si no van más seguidos que los suyos
-    const breath = dt < S.intervalS.value ? [] : polar.map((frame, k) => pleura(frame, solids[k].lines)).slice(-S.frames.value);
-    while (breath.length < S.frames.value) {
-      const frame = grab(S.intervalS.value);
-      breath.push(pleura(frame, detectSolid(frame).lines));
-    }
-    sliding = pleuralSliding(breath);
-  }
   return {
-    ...seen,
-    sliding,
+    clip: clipBLines(frames, breath),
+    solid: clipSolid(solids),
+    sliding: breath ? pleuralSliding(polar.map((frame, k) => ({ frame, pleuraMm: airedPleura(frame, solids[k].lines) }))) : null,
     counts: frames.map((f) => f.count),
     positions: frames.map((f) => f.positions),
     pleura: { both, within, extra },
   };
 }
+
+/**
+ * La pleura con aire detrás de un cuadro, que es donde se mira si se desliza. Una costilla también es una línea que brilla, está siempre
+ * quieta, y la que entra en el plano al respirar cambia con su sombra lo que hay debajo sin que el pulmón se mueva.
+ */
+const airedPleura = (frame: PolarFrame, lines: SolidFrame['lines']): number[] =>
+  detectBLines(frame).pleuraMm.map((mm, l) => (lines[l] === 'air' ? mm : 0));
 
 /**
  * El cuadro que leen los detectores: la señal en dB, no el gris. El nivel del equipo, sin techo; el mapa de grises comprime los ecos fuertes y

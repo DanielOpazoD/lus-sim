@@ -392,7 +392,7 @@ export const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && 
 /** Lo que un sitio enseña y ningún puntaje de líneas B dice: con ellos se afirman el neumotórax y el derrame. */
 export type SiteSign = 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusion';
 export const siteSigns = (o: SiteObservation): SiteSign[] => [
-  ...(o.unread === 'air' ? (['noSliding'] as const) : []),
+  ...(o.unread === 'air' || o.sliding === 'absent' ? (['noSliding'] as const) : []),
   ...(o.unread === 'air' && o.sliding === 'lungPoint' ? (['lungPoint'] as const) : []),
   ...(o.effusion ? (['effusion'] as const) : []),
   ...(o.complexEffusion ? (['complexEffusion'] as const) : []),

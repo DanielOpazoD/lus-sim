@@ -105,7 +105,7 @@ Objetivos: O4, O5.
   fase 2.
 - Hecho hasta el 25-12-2026: los protocolos y el mando (decisiones 52 y 65), el selector de pacientes con el examen de 12 zonas (58 y 59),
   la consolidación, el derrame y la fibrosis (62 y 63), su lectura sobre la señal (64) y cuatro casos: normal, insuficiencia cardiaca,
-  neumonía y fibrosis (66); y, el mismo día, el neumotórax parcial (79), el derrame complicado (80) y el BLUE con su árbol (81). Faltan los demás casos de la
+  neumonía y fibrosis (66); y, el mismo día, el neumotórax parcial (79), el derrame complicado (80) y el BLUE con su árbol (81); al día siguiente, el SDRA con las pleuras pegadas (83). Faltan los demás casos de la
   lista, el modo examen ciego y la revisión clínica.
 - Revisión clínica experta en ciego.
 
