@@ -1,7 +1,9 @@
 import { defineParameters } from '../../core/evidence';
 import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
 import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from './subpleural';
-import { zoaThicknessMm } from './lungBorder';
+import { lungSlideMm, zoaThicknessMm, type LungBorder } from './lungBorder';
+import { wallArc } from './wall';
+import type { Torso } from '../primitives';
 
 /**
  * Lo que ocupa el espacio del pulmón aireado (lus-sim, decisiones 62 y 63): **líquido pleural**, entre las dos pleuras, y
@@ -77,6 +79,24 @@ export const LUNG_FILL = defineParameters('anatomy.lungFill', {
       'Cuánto adelgaza la capa de aire por mm de descenso del diafragma: al inspirar, el pulmón se expande y vuelve a tocar la pared en el ' +
       'borde del neumotórax, y el punto pulmonar avanza sobre él. Con 16 mm de diafragma se mueve unos 11 mm [ESTIMACIÓN PROPIA]',
   },
+  adhesionInner: {
+    value: 0.8,
+    unit: 'radios',
+    range: [0.5, 1],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note: 'Donde la inflamación pega las pleuras, hasta aquí, en radios de su elipse, nada se mueve [ESTIMACIÓN PROPIA]',
+  },
+  adhesionOuter: {
+    value: 1.2,
+    unit: 'radios',
+    range: [1, 1.5],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note:
+      'Y desde aquí se desliza todo. Entre los dos vuelve poco a poco: con un borde brusco la pleura visceral se plegaría sobre sí misma. Copetti ' +
+      '2008 describe un deslizamiento abolido o reducido, sin medir dónde acaba [ESTIMACIÓN PROPIA]',
+  },
   sulcusSlope: {
     value: 0.9,
     unit: 'mm/mm',
@@ -110,8 +130,9 @@ export const BRONCHI_TEXELS = 12288;
 
 /** El bloque en la textura de escena, detrás de la tabla de la aireación: cabecera, celdas, segmentos y tabla fina. */
 export const LUNG_FILL_BASE = SUBPLEURAL_TABLE_BASE + SUBPLEURAL_TABLE_TEXELS;
-/** Dos texeles (derecha, izquierda) por el nivel del líquido, dos por el del aire y dos por lo que lleva el líquido (`pleuralFibrin.ts`). */
-export const LUNG_FILL_HEADER = 6;
+/** Dos texeles (derecha, izquierda) por el nivel del líquido, dos por el del aire, dos por lo que lleva el líquido (`pleuralFibrin.ts`) y dos por la pleura pegada. */
+export const LUNG_FILL_HEADER = 8;
+export const ADHESION_HEADER = 6;
 export const BRONCHI_CELLS_BASE = LUNG_FILL_HEADER;
 export const BRONCHI_BASE = BRONCHI_CELLS_BASE + BRONCHI_GRID.NU * BRONCHI_GRID.NZ;
 export const LUNG_FILL_TABLE = BRONCHI_BASE + BRONCHI_TEXELS;
@@ -169,10 +190,23 @@ export function lungFillAt(f: LungFill, u: number, z: number): [number, number, 
 
 /**
  * Altura en espiración del punto del pulmón que está en m, a `inside` mm bajo la pared: la pleura visceral ha bajado `slideMm`
- * bajo la parietal (`lungSlideMm`), y más hondo ese deslizamiento ya lo lleva el campo respiratorio, que vale 0 en la pared y
+ * bajo la parietal (`lungGlideMm`), y más hondo ese deslizamiento ya lo lleva el campo respiratorio, que vale 0 en la pared y
  * entero a 25 mm de ella. Con ella la lesión va anclada al pulmón.
  */
 export const lungMapZ = (m: Vec3, slideMm: number, inside: number): number => m[2] + slideMm * (1 - smoothstep(0, 25, inside));
+
+/** Cuánto se mueve la pleura visceral bajo la parietal en m: 1 suelta, 0 pegada (gemelo GLSL `lungLoose`). */
+export function lungLoose(f: LungFill, m: Vec3, t: Torso): number {
+  const o = (ADHESION_HEADER + (m[0] < 0 ? 0 : 1)) * 4;
+  const [u, z, ku, kz] = f.data.subarray(o, o + 4);
+  return ku > 0 ? smoothstep(P.adhesionInner.value, P.adhesionOuter.value, Math.hypot((wallArc(m, t) - u) * ku, (m[2] - z) * kz)) : 1;
+}
+/**
+ * Lo que ha bajado el pulmón bajo la pleura en m (`lungSlideMm`), que donde las pleuras están pegadas es nada (gemelo GLSL `lungGlideMm`); el
+ * latido tampoco la mueve (`lungBeat`). El campo respiratorio de más adentro no cambia: el pulmón pegado se estira por debajo.
+ */
+export const lungGlideMm = (f: LungFill, lb: Pick<LungBorder, 'table'>, m: Vec3, t: Torso, caudalMm: number): number =>
+  lungSlideMm(lb, m, t, caudalMm) * lungLoose(f, m, t);
 
 /** Espesor de la capa de líquido (mm) en el punto m, con el diafragma bajado `caudalMm` (gemelo GLSL `pleuralFluidMm`). */
 export function pleuralFluidMm(f: LungFill, m: Vec3, caudalMm: number): number {
@@ -295,8 +329,16 @@ vec4 lungFillTexel(float u, float z) {
   vec2 f = vec2(x - float(j), y - float(i));
   return mix(mix(sceneTexel(k), sceneTexel(k + 1), f.x), mix(sceneTexel(k + LF_NU), sceneTexel(k + LF_NU + 1), f.x), f.y);
 }
+// cuánto se mueve la pleura visceral bajo la parietal en m: nada donde la inflamación las ha pegado
+float lungLoose(vec3 m) {
+  vec4 t = sceneTexel(LF_BASE + ${ADHESION_HEADER} + (m.x < 0.0 ? 0 : 1));
+  return t.z > 0.0 ? smoothstep(${f4(P.adhesionInner.value)}, ${f4(P.adhesionOuter.value)}, length(vec2(wallArc(m) - t.x, m.z - t.y) * t.zw)) : 1.0;
+}
+// lo que ha bajado el pulmón bajo la pleura en m, y el punto del pulmón que está en m antes del latido
+float lungGlideMm(vec3 m) { return lungSlideMm(m) * lungLoose(m); }
+vec3 lungBeat(vec3 m) { return mix(m, lungPulseInverse(m), lungLoose(m)); }
 // la altura en espiración del pulmón que está en m (la lesión va anclada a él)
-float lungMapZ(vec3 m, float inside) { return m.z + lungSlideMm(m) * (1.0 - smoothstep(0.0, 25.0, inside)); }
+float lungMapZ(vec3 m, float inside) { return m.z + lungGlideMm(m) * (1.0 - smoothstep(0.0, 25.0, inside)); }
 // el punto del pulmón que está en m, en espiración: ancla del moteado y de los bronquios del pulmón sin aire
 vec3 lungAnchor(vec3 m) { return vec3(m.xy, lungMapZ(m, insideWallMm(m))); }
 float pleuralFluidMm(vec3 m) {

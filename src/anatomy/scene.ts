@@ -11,6 +11,7 @@ import {
   LUNG_FLUID_LIP,
   lungFillAt,
   lungFillQuery,
+  lungGlideMm,
   lungMapZ,
   pleuralAirMm,
   pleuralFluidMm,
@@ -45,7 +46,6 @@ import {
   buildLungBorder,
   lungBorderAt,
   lungEdgeZ,
-  lungSlideMm,
   zoaDistance,
   zoaGap,
   zoaThicknessMm,
@@ -691,6 +691,11 @@ export class AnatomyScene {
     return this.pleuralAirMm(m, instant) > 0 ? Math.max(edge, m[2] - lungBorderAt(this.lungBorder, u)[1]) : edge;
   }
 
+  /** Lo que ha bajado el pulmón bajo la pleura en m con el diafragma bajado `caudalMm`: nada donde está pegada (`organs/lungFill.ts`). */
+  lungGlideMm(m: Vec3, caudalMm: number): number {
+    return lungGlideMm(this.lungFill.fill, this.lungBorder, m, this.torso, caudalMm);
+  }
+
   /** Espesor (mm) del aire de un neumotórax bajo el punto m de la cara interna de la pared; 0 donde el pulmón la toca. */
   pleuralAirMm(m: Vec3, instant: SceneInstant): number {
     // mientras se construye la escena aún no hay lesiones
@@ -777,7 +782,7 @@ export class AnatomyScene {
       // hay cúpula entre los dos líquidos
       const d = low ? sdDiaphragm(m, this.diaphragm, this.torso) : -1e3;
       const over = d < 0 && (fluid <= 0 || inside >= sulcusFluidMm(fluid, m[2], lungBorderAt(this.lungBorder, u)[1])) ? -d : 1e3;
-      const q = lungFillQuery(f, u, lungMapZ(m, lungSlideMm(this.lungBorder, m, this.torso, caudal), inside), inside, over, fluid);
+      const q = lungFillQuery(f, u, lungMapZ(m, this.lungGlideMm(m, caudal), inside), inside, over, fluid);
       const boundaryDistance = Math.max(0, Math.min(c.boundaryDistance, q.bd));
       if (q.kind === 0) return { ...c, boundaryDistance };
       return {
@@ -852,7 +857,7 @@ export class AnatomyScene {
     if (f.maxAirless + f.maxFluid <= 0) return false;
     const caudal = instant.diaphragmCaudalMm;
     const e: Vec3 = [m[0], m[1], m[2] + Math.max(0, -dz) + LUNG_EDGE_PROBE_MM];
-    const z = lungMapZ(e, lungSlideMm(this.lungBorder, e, this.torso, caudal), 0);
+    const z = lungMapZ(e, this.lungGlideMm(e, caudal), 0);
     return pleuralFluidMm(f, e, caudal) + lungFillAt(f, wallArc(e, this.torso), z)[0] > 1;
   }
 

@@ -3,7 +3,7 @@ import type { PolarFrame } from './bLines';
 
 /**
  * El deslizamiento pleural medido en la imagen (decisión 79): si lo que hay bajo la línea pleural cambia de un cuadro a otro del clip
- * mientras el paciente respira (la «arena» del modo M) o se queda quieto (la «estratósfera»). Mide la señal, no el modelo (guía §20):
+ * en una respiración (la «arena» del modo M) o se queda quieto (la «estratósfera»). Mide la señal, no el modelo (guía §20):
  * la misma cuenta serviría para un clip real.
  *
  * La pleura visible se parte en tramos. En cada uno, la banda que hay bajo su línea se compara en todas las parejas de cuadros,
@@ -11,17 +11,6 @@ import type { PolarFrame } from './bLines';
  * tramo quieto junto a uno que se desliza es el **punto pulmonar**.
  */
 export const PLEURAL_SLIDING = defineParameters('measure.pleuralSliding', {
-  frames: {
-    value: 9,
-    unit: 'cuadros',
-    range: [6, 16],
-    evidence: 'estimado',
-    sources: ['lichtenstein-blue-2008'],
-    note:
-      'Cuadros del clip en que se mira: con `intervalS` abarcan 3 s, más que la pausa del final de la espiración, en la que un pulmón ' +
-      'sano tampoco se mueve [ESTIMACIÓN PROPIA]',
-  },
-  intervalS: { value: 0.35, unit: 's', range: [0.2, 0.5], evidence: 'estimado', sources: [], note: 'Tiempo entre esos cuadros' },
   blockMm: {
     value: 6,
     unit: 'mm',

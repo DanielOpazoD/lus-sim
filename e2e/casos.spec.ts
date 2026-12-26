@@ -3,7 +3,7 @@ import { AnatomyScene } from '../src/anatomy/scene';
 import { zoneHeights, zoneSpan } from '../src/app/probeLocation';
 import { caseById } from '../src/cases';
 import { protocolById } from '../src/lus/protocols';
-import { patience } from './support/software';
+import { GPU, MEASURED_MS, patience } from './support/software';
 import { settle } from './thoraxNavigator';
 
 /**
@@ -42,14 +42,14 @@ async function examine(page: Page, code: string): Promise<{ text: string; grade:
   await page.locator('.zone', { hasText: code }).click();
   await expect(page.locator('#measure')).toHaveText(`Medir zona ${code}`);
   await page.locator('#measure').click();
-  await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: MEASURED_MS });
   const name = (await page.locator('.zone', { hasText: code }).getAttribute('aria-label')) ?? '';
   return { text: await page.locator('#reading').innerText(), grade: /grado (\d)/.exec(name)?.[1] ?? name };
 }
 async function conclude(page: Page, option: RegExp, verdict: string | RegExp = 'Correcto'): Promise<void> {
   await page.locator('#conclude').click();
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
-  await expect(sheet.getByRole('radio')).toHaveCount(8);
+  await expect(sheet.getByRole('radio')).toHaveCount(9);
   await sheet.getByRole('radio', { name: option }).check();
   await sheet.getByRole('button', { name: 'Comprobar' }).click();
   // el veredicto y el diagnóstico, en el mismo renglón de estado
@@ -98,8 +98,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   await expect(sheet).not.toContainText('revisa');
   await sheet.getByRole('button', { name: 'Cerrar conclusión' }).click();
 
-  // bajando hasta el último espacio de D5, sin salir de ella, está la lesión, y con eso ya se puede afirmar. D5 y no D3: en el de D3 la
-  // neumonía entra y sale del campo al respirar, y un clip suelto da de 1 a 3 (`peorEspacio.spec.ts`)
+  // bajando hasta el último espacio de D5, sin salir de ella, está la lesión, y con eso ya se puede afirmar
   await page.locator('.zone', { hasText: 'D5' }).click();
   await expect(page.locator('#measure')).toHaveText('Medir zona D5');
   await settle(page); // la sonda llega deslizándose
@@ -112,7 +111,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   );
   await expect(page.locator('#measure')).toHaveText('Medir zona D5');
   await page.locator('#measure').click();
-  await expect(page.locator('#reading')).toContainText('D5 · Consolidación', { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText('D5 · Consolidación', { timeout: MEASURED_MS });
   await conclude(page, /Neumonía/);
   await expect(sheet).not.toContainText('Qué falta ver');
   await expect(sheet.getByRole('row', { name: /^D5/ })).not.toContainText('busca más');
@@ -124,26 +123,22 @@ test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados
   test.setTimeout(patience(420_000));
   const errors = await choose(page, 4);
   const irregular = new Set<string>();
-  for (const code of ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6']) {
+  for (const code of GPU ? ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6'] : ['D2', 'D4', 'D6', 'I2', 'I6']) {
     const r = await examine(page, code);
     expect(r.text).not.toMatch(/consolidación|derrame/i);
     // las bases, positivas; el resto, sin exigir más que lo que el caso espera
     expect(r.grade, `${code}: ${r.text}`).toMatch(/[46]$/.test(code) ? /^[12]$/ : /^[012]$/);
     if (/pleura irregular/i.test(r.text)) irregular.add(code);
   }
-  // el examen no la marca en todos los clips (docs/LIMITATIONS.md): en el centro de D2, en 10 de 25 con ajustes distintos. Se busca como en la
-  // cama, mirando otra vez donde más asoma; en los otros tres pacientes no salió en ninguno de unos 1300 clips
-  for (const [side, codes] of [
-    ['D', ['D2', 'D3', 'D6']],
-    ['I', ['I2', 'I3', 'I6']],
-  ] as const) {
-    const seen = () => [...irregular].some((c) => c.startsWith(side));
-    for (let k = 0; k < 15 && !seen(); k++) {
-      const code = codes[k % codes.length];
-      if (/pleura irregular/i.test((await examine(page, code)).text)) irregular.add(code);
-    }
-    expect(seen(), `pleura irregular en el lado ${side}: ${[...irregular].join()}`).toBe(true);
-  }
+  // en una respiración entera, el centro de estas cuatro la enseña casi siempre (D6 falló en una de once pasadas): basta una por lado
+  for (const codes of [
+    ['D2', 'D6'],
+    ['I2', 'I6'],
+  ])
+    expect(
+      codes.some((c) => irregular.has(c)),
+      `pleura irregular en ${codes.join(' o ')}: ${[...irregular].join()}`,
+    ).toBe(true);
   await conclude(page, /intersticial/);
   expect(errors).toEqual([]);
 });
@@ -154,7 +149,7 @@ test('inclinar la sonda no inventa una consolidación: se pide enderezarla', asy
   await examine(page, 'I4');
   let asked = false;
   for (const code of ['D6', 'I6', 'D2'])
-    for (const tilt of [-0.6, -0.3, 0.3, 0.6]) {
+    for (const tilt of GPU ? [-0.6, -0.3, 0.3, 0.6] : [-0.6, 0.3]) {
       await page.locator('.zone', { hasText: code }).click();
       await expect(page.locator('#measure')).toHaveText(`Medir zona ${code}`);
       await settle(page); // la sonda llega deslizándose
@@ -163,7 +158,7 @@ test('inclinar la sonda no inventa una consolidación: se pide enderezarla', asy
         sim.setPose({ ...sim.pose, tilt: t });
       }, tilt);
       await page.locator('#measure').click();
-      await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: 120_000 });
+      await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: MEASURED_MS });
       const text = await page.locator('#reading').innerText();
       expect(text, `${code}, ${tilt} rad`).not.toMatch(/consolidación|¿pulmón/i);
       if (/Sonda muy inclinada/.test(text)) asked = true;

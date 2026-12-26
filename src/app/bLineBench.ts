@@ -1,6 +1,5 @@
 import { tableGas, seedBits } from '../anatomy/organs/subpleuralTraps';
 import { lungFillAt } from '../anatomy/organs/lungFill';
-import { lungSlideMm } from '../anatomy/organs/lungBorder';
 import { wallArc } from '../anatomy/organs/wall';
 import { cross, normalize, type Vec3 } from '../core/vec3';
 import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, sparedQuad, subpleuralQuad, uniformAeration } from '../physiology/lungAeration';
@@ -91,7 +90,7 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
     const dir = normalize([p[0] - frame.curvatureCenter[0], p[1] - frame.curvatureCenter[1], p[2] - frame.curvatureCenter[2]]);
     const lat = normalize(cross(elev, dir));
     const u = wallArc(m, t);
-    const slide = lungSlideMm(scene.lungBorder, m, t, caudal);
+    const slide = scene.lungGlideMm(m, caudal);
     const z = m[2] + slide;
     const uL = wallArc([m[0] + lat[0], m[1] + lat[1], m[2] + lat[2]], t) - u;
     const uE = wallArc([m[0] + elev[0], m[1] + elev[1], m[2] + elev[2]], t) - u;

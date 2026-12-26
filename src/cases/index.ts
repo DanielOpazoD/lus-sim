@@ -4,6 +4,8 @@ import { defaultPatient, type PatientState } from '../physiology/patientState';
 import { CASE_LIST, type CaseEntry } from './catalog';
 import { EXPLAIN } from './explain';
 import {
+  ARDS_52,
+  ardsLesions,
   EMPYEMA_47,
   empyemaLesions,
   FIBROSIS_74,
@@ -89,9 +91,9 @@ export const DYSPNEA_66 = defineParameters('cases.dyspnea66', {
     sources: ['imanishi-pcwp-2023', 'gargani-eacvi-2023'],
     note:
       'Presión de enclavamiento, sobre la bisagra de la FE reducida (25, Imanishi 2023). Elegida con la GPU real, sentado y con un ' +
-      'clip en el centro de cada zona, como mide el alumno: las 8 zonas suman 31 (28–36 en 24 rondas; 32 sin derrame), dentro del rango ' +
+      'clip en el centro de cada zona, como mide el alumno: las 8 zonas suman 28 (26–30 en 18 rondas), dentro del rango ' +
       'intercuartílico de Palazzuoli 2022 (32, RIC 27–38) y cerca de la mediana de Imanishi con PCWP ≥ 25 (24; máximo 35). A los 5 ' +
-      'min de acostarlo, 36. Con 26 mmHg la suma es 24 y con 27, 39: medio mmHg la mueve de 7 a 8 líneas',
+      'min de acostarlo, 34. Con 26 mmHg la suma es 22 y con 27, 37: medio mmHg la mueve de 6 a 9 líneas',
   },
   effusionRightMl: {
     value: 350,
@@ -147,6 +149,7 @@ const P3 = PNEUMONIA_58.params;
 const P4 = FIBROSIS_74.params;
 const P5 = PNEUMOTHORAX_23.params;
 const P6 = EMPYEMA_47.params;
+const P7 = ARDS_52.params;
 
 const DIAGNOSES = [
   { id: 'normal', label: 'Pulmón normal' },
@@ -155,6 +158,7 @@ const DIAGNOSES = [
   { id: 'fibrosis', label: 'Enfermedad pulmonar intersticial' },
   { id: 'pneumothorax', label: 'Neumotórax' },
   { id: 'empyema', label: 'Derrame pleural complicado' },
+  { id: 'ards', label: 'Síndrome de dificultad respiratoria aguda (SDRA)' },
   // sin paciente propio: con una opción por paciente, el último saldría por descarte
   { id: 'effusion', label: 'Derrame pleural simple' },
   { id: 'atelectasis', label: 'Atelectasia' },
@@ -222,9 +226,14 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     question: QUESTION('¿Qué explica su falta de aire?', 'edema'),
     expected: [
       {
-        zones: ZONES('ant-sup', 'lat-sup', 'post-sup'),
+        zones: ZONES('ant-sup', 'lat-sup'),
         grade: [0, 1],
         finding: 'Pocas líneas B separadas (1–4 por campo), más hacia el borde de abajo de la zona: arriba el pulmón aún está casi seco.',
+      },
+      {
+        zones: ZONES('post-sup'),
+        grade: [0, 2],
+        finding: 'Arriba, pocas líneas B o ninguna. En el último espacio de la zona, ya junto a la base, son múltiples y se juntan.',
       },
       {
         zones: ZONES('ant-inf', 'lat-bas'),
@@ -303,7 +312,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         center: [0, 1],
         finding:
           'Arriba y en el centro, líneas A o algunas líneas B. En los espacios más bajos de la zona asoma la lesión: pulmón sin aire, como ' +
-          'en la base. En D3 entra y sale de la imagen al respirar: si no la ves, vuelve a medir.',
+          'en la base. En D3 entra y sale de la imagen al respirar.',
       },
       {
         zones: ['right-ant-sup', 'right-ant-inf'],
@@ -482,8 +491,8 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         'acostado se junta por delante. Hacia la axila está el punto pulmonar, donde el pulmón vuelve a tocar la pared en cada inspiración: ' +
         'con él, el diagnóstico es seguro. Su lugar habla del tamaño: cuanto más atrás, mayor; aquí, en la línea axilar anterior, es parcial.',
       limits:
-        'el tamaño que da el punto pulmonar es aproximado, y no decide solo el tratamiento: cuentan los síntomas. El modelo no tiene adherencias, ' +
-        'enfisema subcutáneo ni bullas, que imitan o esconden este cuadro, ni un neumotórax a tensión, y el pulmón colapsado conserva todo su aire. ' +
+        'el tamaño que da el punto pulmonar es aproximado, y no decide solo el tratamiento: cuentan los síntomas. El modelo no tiene enfisema ' +
+        'subcutáneo ni bullas, que imitan o esconden este cuadro, ni un neumotórax a tensión, y el pulmón colapsado conserva todo su aire. ' +
         'El corazón y la vena cava son los de un adulto sano.',
     },
   },
@@ -557,6 +566,83 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         'la ecografía dice que el derrame es complejo, no que tenga pus: eso lo dicen la punción, el pH y el cultivo. Que un derrame sea negro tampoco ' +
         'asegura que sea simple. El modelo no engrosa la pleura, no reparte el líquido en bolsas separadas lejos de la base ni le quita el movimiento al pulmón, ' +
         'y la consolidación de la neumonía se confunde aquí con el pulmón comprimido. El corazón y la vena cava son los de un adulto sano.',
+    },
+  },
+  {
+    ...entry('patient-7'),
+    history: [
+      'Mujer. Ingresó hace 2 días por una infección del riñón que pasó a la sangre; la presión bajó y necesitó suero.',
+      'La fiebre va cediendo, pero desde anoche le falta el aire, cada vez más, aunque está quieta en la cama.',
+      'Antes estaba sana: sin problemas de corazón ni de pulmón, y nunca ha fumado.',
+    ],
+    examination:
+      'Usa los músculos del cuello para respirar. Crepitantes en los dos lados. Sin edema en las piernas ni ingurgitación yugular. ' +
+      'Ecocardiograma de hoy: el corazón se contrae bien y sus presiones de llenado son normales.',
+    vitals: [
+      { short: 'SpO₂', name: 'SpO₂, con oxígeno de alto flujo al 60 %', value: '91 %' },
+      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P7.respiratoryRateMin.value}/min` },
+      { short: 'PA', name: 'Presión arterial', value: '104/60 mmHg' },
+      { short: 'T', name: 'Temperatura', value: '37,9 °C' },
+      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P7.heartRateBpm.value} lpm` },
+    ],
+    task: 'Está acostada. Explora las 12 zonas y decide qué explica su falta de aire.',
+    question: QUESTION('¿Qué explica su falta de aire?', 'ards'),
+    expected: [
+      {
+        zones: ZONES('ant-sup', 'ant-inf', 'lat-sup'),
+        grade: [1, 2],
+        finding:
+          'Tres o más líneas B, separadas, y entre ellas trechos de pulmón con aire: van a parches. La pleura es fina, pero no se desliza: ' +
+          'la inflamación la ha pegado.',
+      },
+      {
+        zones: ZONES('lat-bas'),
+        grade: [2, 3],
+        center: [1, 2],
+        finding:
+          'En el centro, líneas B y la pleura quieta. Hacia la espalda se juntan, la línea pleural se rompe a trechos y, a la derecha, asoma ' +
+          'pulmón sin aire.',
+      },
+      {
+        zones: ZONES('post-sup'),
+        grade: [3, 3],
+        center: [1, 2],
+        finding: 'Líneas B que se juntan y la pleura rota a trechos. En el último espacio asoma el pulmón sin aire de la base.',
+      },
+      {
+        zones: ZONES('post-bas'),
+        grade: [3, 3],
+        finding:
+          'Pulmón sin aire, gris como el hígado, en los dos lados: con el paciente acostado, es la parte que más pesa y más se cierra.',
+      },
+    ],
+    proof: {
+      needs: [...DIFFUSE, { zones: ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas'), sign: 'noSliding', count: 1 }],
+      missing:
+        'Líneas B, tres o más por campo, en al menos dos zonas de cada lado, y además que la pleura esté quieta: es lo que lo separa del edema ' +
+        'del corazón. Mira por delante, en D1, D2, I1 e I2, y fíjate en si la pleura se desliza.',
+    },
+    patient: () => ({
+      ...defaultPatient(),
+      id: 'patient-7',
+      label: 'Paciente 7',
+      heartRateBpm: P7.heartRateBpm.value,
+      respiratoryRateMin: P7.respiratoryRateMin.value,
+      position: 'supine',
+      lesions: ardsLesions(),
+    }),
+    filling: null,
+    answer: {
+      diagnosis: 'Síndrome de dificultad respiratoria aguda (SDRA) por una sepsis de origen urinario.',
+      findings:
+        'Líneas B en los dos lados, a parches, con tramos respetados entre ellas; por delante la pleura no se desliza, y en las dos bases hay pulmón ' +
+        'sin aire. El edema del corazón también da líneas B en los dos lados, pero su pleura se desliza y suele ser fina. Las líneas B descartan el ' +
+        'neumotórax donde se ven: si la pleura está quieta, es que la inflamación la ha pegado. En el BLUE es el perfil B′, que apunta a ' +
+        'neumonía: ese árbol no tiene una rama para el SDRA, y es la historia la que dice de dónde viene.',
+      limits:
+        'la ecografía no pone el nombre sola: hacen falta el comienzo en menos de una semana, una causa, el oxígeno que necesita y que no lo explique el ' +
+        'corazón. El modelo pega las pleuras en un área fija de cada lado y deja lisa la de delante; en la mayoría de los pacientes también está rota ' +
+        'allí. No hay derrame, que acompaña a dos de cada tres, y el corazón y la vena cava son los de un adulto sano.',
     },
   },
 ];

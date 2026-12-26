@@ -378,6 +378,8 @@ describe('Límites del shader con margen para crecer', () => {
   // imagen lo leen B0 y B1 y B lo toma ya hecho (`uMedium`, `medium.ts`): las mismas cuentas, repartidas porque el programa entero no
   // cabía en SwiftShader; las huellas de los main de B0 y B1 entran aquí. Después (0c33226c2b6c5983 → la de abajo, decisión 79), el aire
   // del neumotórax: donde lo hay (`lungTouch` = 0) no hay trampas, latido ni deslizamiento bajo la línea; sin él son productos por 1.
+  // Después (292966bd8dd0f5da → la de abajo, decisión 83), el latido se lee con `lungBeat`, que lo quita donde las pleuras están pegadas;
+  // sin adherencias es `lungPulseInverse`.
   it('el main de los programas de la mirada 0 es, letra a letra, el de antes de la composición', () => {
     const mainOf = (src: string): string => src.slice(src.lastIndexOf('\nvoid main() {'));
     const print = (src: string): string => createHash('sha256').update(mainOf(src)).digest('hex').slice(0, 16);
@@ -386,7 +388,7 @@ describe('Límites del shader con margen para crecer', () => {
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
       FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
       FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',
-      FRAG_RAWFIELD: '292966bd8dd0f5da',
+      FRAG_RAWFIELD: '9b4f954b132a4eae',
     });
     // y el resto de B es el mismo texto en los dos programas: solo cambian sus entradas y su main
     const inputs0 = 'uniform sampler2D uTrans0;\nuniform sampler2D uTrans1;\n';

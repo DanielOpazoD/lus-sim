@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
 import { FIBRIN_HEADER, fibrinAt, fluidContent as contentOf, PLEURAL_FIBRIN, PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
 import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
-import { describeUnread, worse } from '../app/exam';
+import { describeSite, describeUnread, worse } from '../app/exam';
 import { observe, observeAt } from '../app/heartFailure';
 import type { Vec3 } from '../core/vec3';
+import { BREATH_CLIP } from '../measure/breathClip';
 import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation } from '../lus/protocols';
 import type { PolarFrame } from '../measure/bLines';
 import { fluidContent, fluidRun, isComplexFluid } from '../measure/fluidContent';
-import { PLEURAL_SLIDING, pleuralSliding, type SlidingFrame } from '../measure/pleuralSliding';
+import { pleuralSliding, type SlidingFrame } from '../measure/pleuralSliding';
 import { hasLesions, validateLesions } from '../physiology/lungLesions';
 import { LUNG_SURFACE_GLSL } from '../ultrasound/lungSurface';
 import { transmissionHitsLine } from '../ultrasound/transmission';
@@ -86,7 +87,7 @@ function sand(seed: (l: number) => number, noiseDb = 0): SlidingFrame {
   return { frame, pleuraMm: new Array<number>(lines).fill(20.4) };
 }
 const clip = (seed: (k: number, l: number) => number, noiseDb = 0): SlidingFrame[] =>
-  Array.from({ length: PLEURAL_SLIDING.params.frames.value }, (_, k) => sand((l) => seed(k, l), noiseDb));
+  Array.from({ length: BREATH_CLIP.params.frames.value }, (_, k) => sand((l) => seed(k, l), noiseDb));
 
 describe('El deslizamiento, medido en la imagen', () => {
   it('arena que cambia de un cuadro a otro, se desliza; la misma, con el ruido del receptor, no; y las dos cosas, punto pulmonar', () => {
@@ -112,7 +113,7 @@ describe('El deslizamiento, medido en la imagen', () => {
     }
   });
   it('se desliza aunque el pulmón se pare en parte del clip: la pausa del final de la espiración no es un neumotórax', () => {
-    expect(pleuralSliding(clip((k) => Math.max(0, k - 4))).state).toBe('present');
+    expect(pleuralSliding(clip((k) => Math.max(0, k - 9))).state).toBe('present');
   });
 });
 
@@ -140,17 +141,24 @@ describe('Lo que el examen hace con ello', () => {
     // una pleura sana que se desliza no es ningún signo
     expect(siteSigns({ count: 0, confluent: false, sliding: 'present' })).toEqual([]);
   });
-  it('con una línea B no hay aire delante, por quieta que parezca la pleura', () => {
+  it('con una línea B no hay aire delante: una pleura quieta está pegada', () => {
     const solid = { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 };
-    const seen = (count: number) =>
+    const seen = (count: number, state = 'absent') =>
       observe({
         clip: { count, confluent: false, visibleMm: 50, whiteFraction: 0.2, saturated: false },
         solid,
-        sliding: { state: 'absent', slidingMm: 0, stillMm: 40, blocks: [] },
+        sliding: { state, slidingMm: 0, stillMm: 40, blocks: [] },
       } as unknown as Parameters<typeof observe>[0]);
     expect(seen(0)).toMatchObject({ unread: 'air', sliding: 'absent' });
-    expect(seen(4).unread).toBeUndefined();
-    expect(seen(4).sliding).toBeUndefined();
+    for (const n of [1, 4]) {
+      expect(seen(n), `${n}`).toMatchObject({ count: n, sliding: 'absent' });
+      expect(seen(n).unread, `${n}`).toBeUndefined();
+      expect(siteSigns(seen(n))).toEqual(['noSliding']);
+    }
+    expect(describeSite(seen(4)).detail).toContain('la pleura no se desliza');
+    // quieta en parte y en parte no: con aire a un lado es el punto pulmonar, y con líneas B no dice nada
+    expect(seen(0, 'lungPoint')).toMatchObject({ unread: 'air', sliding: 'lungPoint' });
+    expect(seen(4, 'lungPoint').sliding).toBeUndefined();
   });
   it('en lo alto de la axila y de la espalda, una pleura quieta no es aire, pero tampoco un 0', () => {
     const at = (region: 'anterior' | 'lateral' | 'posterior', ics: number, state: 'present' | 'absent' | 'lungPoint' | null, count = 0) =>
@@ -169,6 +177,9 @@ describe('Lo que el examen hace con ello', () => {
       }
       expect(at(region, ics, 'present')).toMatchObject({ count: 0, sliding: 'present' });
       expect(at(region, ics, null, 4).count).toBe(4);
+      // con líneas B el sitio se lee, pero ahí tampoco dice que la pleura esté pegada
+      expect(at(region, ics, 'absent', 4).count).toBe(4);
+      expect(at(region, ics, 'absent', 4).sliding).toBeUndefined();
       // un espacio más abajo, y por delante, la pleura quieta sí es un hallazgo
       expect(at(region, ics + 1, 'absent').unread).toBe('air');
     }

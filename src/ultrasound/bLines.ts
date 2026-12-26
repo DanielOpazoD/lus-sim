@@ -220,7 +220,7 @@ export const MIN_CHART_DET = 0.05;
 export const RING_SALT = 0x2b1e5;
 export const DIFFUSE_SALT = 0x6a09e;
 /**
- * Gemelo GLSL (pasada B de la mirada 0 y consulta de puntos). Usa `SUBPLEURAL_GLSL`, `sceneTexel`, `wallArc`, `lungSlideMm`,
+ * Gemelo GLSL (pasada B de la mirada 0 y consulta de puntos). Usa `SUBPLEURAL_GLSL`, `sceneTexel`, `wallArc`, `lungGlideMm`,
  * `elevSigma`, `lateralSigmaMm` (con sus uniforms del haz) y los de la geometría (`uElev`, `uCurvR`, `uHalfSector`,
  * `uLinesF`) y `uSeed`. `bLineField(m, dir, D, τ)`: m, el punto material de la pleura de la línea antes del latido; devuelve
  * (re, im, ρ, trampas).
@@ -290,7 +290,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   if (!lungMayOpen()) return vec4(0.0, 0.0, 1.0, 0.0);
   uint seedU = uint(uSeed * 7.0 + 0.5);
   float u = wallArc(m);
-  float slide = lungSlideMm(m);
+  float slide = lungGlideMm(m);
   float zc = m.z + slide;
   // los caminos de las trampas se alargan con el pulmón: el grano de la reirradiación, a la hondura que tenía en espiración
   float tr = tau * (1.0 + BL_STRAIN * slide);

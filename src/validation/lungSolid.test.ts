@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { observe } from '../app/heartFailure';
 import { siteScore } from '../lus/protocols';
 import { clipBLines, detectBLines, type PolarFrame } from '../measure/bLines';
+import { isHeld } from '../measure/breathClip';
 import { clipSolid, detectSolid, LUNG_SOLID } from '../measure/lungSolid';
 
 /**
@@ -372,10 +373,23 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(dark.unreadable).toBe('dark');
     expect(clipSolid([yes, yes, no]).consolidation).toBe(true);
     expect(clipSolid([yes, no, no]).consolidation).toBe(false);
+    // en una respiración entera basta con que se sostenga un cuarto de ella: el pulmón la tapa en el resto (decisión 82)
+    const breath = (...at: number[]) => clipSolid(Array.from({ length: 16 }, (_, k) => (at.includes(k) ? yes : no))).consolidation;
+    expect([breath(5, 6, 7, 8), breath(14, 15, 0, 1), breath(5, 6, 7), breath(1, 3, 5, 7, 9, 11)]).toEqual([true, true, false, false]);
     expect(clipSolid([yes, no]).consolidation).toBe(false);
     expect(clipSolid([dark, dark, yes]).consolidation).toBe(true);
     expect(clipSolid([dark, dark]).unreadable).toBe('dark');
     expect(() => clipSolid([])).toThrow(RangeError);
+  });
+  it('sostenerse son dos cuadros seguidos; con uno solo, ese', () => {
+    expect([[], [true], [false], [true, false], [true, true], [true, false, true]].map((seen) => isHeld(seen))).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
   /** Un sector sin costillas, con la pleura de cada línea a `depth(l)` y lo que se diga debajo. */

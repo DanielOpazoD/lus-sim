@@ -13,6 +13,8 @@ export const LOBAR: LungLesions = {
 };
 export const SUBPLEURAL: LungLesions = { consolidations: [{ u: -218, z: 40, radiusUMm: 22, radiusZMm: 16, thicknessMm: 18 }] };
 export const EFFUSION: LungLesions = { effusion: { rightMl: 500, leftMl: 0 } };
+/** Las pleuras pegadas por delante, a la derecha. */
+export const STUCK: LungLesions = { adhesions: [{ u: -130, z: 70, radiusUMm: 170, radiusZMm: 140 }] };
 export const FIBROSIS: LungLesions = { fibrosis: [{ u: -330, z: 10, radiusUMm: 120, radiusZMm: 90, severity: 0.8, gas: 0.58 }] };
 
 export function lesionScene(lesions?: LungLesions, position: 'supine' | 'sitting' = 'supine'): AnatomyScene {

@@ -10,7 +10,7 @@ import { lesionScene, pleuralPoint } from '../src/validation/support/lesionScene
 import { LINE_ERROR, patience } from './support/software';
 
 /**
- * Las lesiones del pulmón en la GPU (decisiones 62, 63, 79 y 80): consolidación, derrame, fibrosis, aire y fibrina (`physiology/lungLesions.ts`).
+ * Las lesiones del pulmón en la GPU (decisiones 62, 63, 79, 80 y 83): consolidación, derrame, fibrosis, aire, fibrina y pleuras pegadas (`physiology/lungLesions.ts`).
  *  - el mismo cuadro dibujado otra vez es bit a bit el mismo, con lesiones y sin ellas, en la mirada 0 y en las dirigidas: la GPU de
  *    Apple deja muestras al azar, sin ningún error, cuando el programa de la pasada B crece demasiado;
  *  - quitar una lesión devuelve la imagen de antes, bit a bit;
@@ -52,6 +52,12 @@ const CASES: Case[] = [
     at: [-300, 0],
     position: 'sitting',
     lesions: { effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 1 } },
+  },
+  // el borde de la pleura pegada cruza la lesión: ahí el deslizamiento va de nada a todo
+  {
+    id: 'lobar con la pleura pegada',
+    at: [-271, 28],
+    lesions: { ...LOBAR, adhesions: [{ u: -180, z: 60, radiusUMm: 110, radiusZMm: 100 }] },
   },
 ];
 

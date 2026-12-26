@@ -39,12 +39,13 @@ import { SUBPLEURAL_AERATION } from '../physiology/lungAeration';
 import { HEMODYNAMICS } from '../physiology/hemodynamics';
 import { TRUNK_POSTURE } from '../physiology/posture';
 import { DYSPNEA_66 } from '../cases';
-import { EMPYEMA_47, FIBROSIS_74, PNEUMONIA_58, PNEUMOTHORAX_23 } from '../cases/lesions';
+import { ARDS_52, EMPYEMA_47, FIBROSIS_74, PNEUMONIA_58, PNEUMOTHORAX_23 } from '../cases/lesions';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { B_LINES } from '../ultrasound/bLines';
 import { B_LINE_DETECTOR } from '../measure/bLines';
 import { LUNG_SOLID } from '../measure/lungSolid';
 import { FLUID_CONTENT } from '../measure/fluidContent';
+import { BREATH_CLIP } from '../measure/breathClip';
 import { PLEURAL_SLIDING } from '../measure/pleuralSliding';
 import { PLEURAL_FIBRIN } from '../anatomy/organs/pleuralFibrin';
 import { BLUE_ACCURACY } from '../lus/blue';
@@ -102,6 +103,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   B_LINE_DETECTOR,
   LUNG_SOLID,
   FLUID_CONTENT,
+  BREATH_CLIP,
   PLEURAL_SLIDING,
   PLEURAL_FIBRIN,
   BLUE_ACCURACY,
@@ -119,4 +121,5 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   FIBROSIS_74,
   PNEUMOTHORAX_23,
   EMPYEMA_47,
+  ARDS_52,
 ];

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { patience } from './support/software';
+import { MEASURED_MS, patience } from './support/software';
 
 /**
  * Los protocolos de insuficiencia cardiaca (lus-sim, decisión 52): el mando hemodinámico lleva el agua a la aireación del paciente
@@ -48,10 +48,8 @@ for (const [where, mmHg, ph, said, ok] of [
     expect(errors).toEqual([]);
   });
 
-test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja el mapa', async ({ page }) => {
-  test.setTimeout(patience(600_000));
-  const errors = await boot(page);
-  // se carga al abrirlo, y mide el protocolo de 4 sitios de estrés
+/** Abre el cajón «Docente» desde los ajustes, con el protocolo de 4 sitios de estrés y el mando puesto. */
+async function openTeacher(page: Page) {
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
   const teacher = page.getByRole('dialog', { name: 'Docente' });
@@ -60,27 +58,43 @@ test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja 
   await teacher.getByRole('button', { name: 'Aplicar en equilibrio' }).click();
   // el equilibrio se dice con su postura (enmienda de la decisión 59)
   await expect(teacher).toContainText(/EVLWI \d+,\d mL\/kg · \d+ min desde el cambio\s*En equilibrio, acostado: \d+,\d mL\/kg/);
+  return teacher;
+}
+/** La verdad del modelo son ocho sitios, con una respiración entera en cada uno. */
+const TRUTH_MS = 4 * MEASURED_MS;
+
+test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja el mapa', async ({ page }) => {
+  test.setTimeout(patience(600_000));
+  const errors = await boot(page);
+  const teacher = await openTeacher(page);
   await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
-  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: 120_000 });
+  await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: TRUTH_MS });
   await expect(teacher.locator('.totals')).toContainText(/Modelo.*Total/);
   await expect(teacher.locator('svg.hf-map rect')).toHaveCount(2 * 4);
   // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
   await expect(teacher.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
   await expect(teacher).toContainText('No hay una conversión validada');
-  // las bandas gradúan la congestión: con el mando puesto se leen; sin él no se aplican, y se dice
+  // las bandas gradúan la congestión: con el mando puesto se leen
   await expect(teacher.locator('.totals')).toContainText('sin congestión (0–1)');
   await expect(teacher.locator('.flags')).not.toContainText('aquí no se aplican');
-  await teacher.getByRole('button', { name: 'Agua normal' }).click();
-  await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
-  // la columna del modelo, ya medida y sin banda
-  await expect(teacher.locator('.totals tr').nth(1).locator('td').last()).toHaveText(/^\d+$/, { timeout: 120_000 });
-  await expect(teacher.locator('.flags')).toContainText('son de pacientes con insuficiencia cardiaca: aquí no se aplican');
   // el protocolo elegido son las zonas del examen
   await expect(page.locator('#exam-progress')).toHaveText('0 de 4 zonas');
   // y se vuelve por donde se vino
   await teacher.getByRole('button', { name: 'Volver a Ajustes' }).click();
   await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible();
   await expect(teacher).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('el cajón «Docente» con el agua normal: las bandas de la congestión no se aplican, y se dice', async ({ page }) => {
+  test.setTimeout(patience(600_000));
+  const errors = await boot(page);
+  const teacher = await openTeacher(page);
+  await teacher.getByRole('button', { name: 'Agua normal' }).click();
+  await teacher.getByRole('button', { name: 'Medir la verdad del modelo' }).click();
+  // la columna del modelo, ya medida y sin banda
+  await expect(teacher.locator('.totals tr').nth(1).locator('td').last()).toHaveText(/^\d+$/, { timeout: TRUTH_MS });
+  await expect(teacher.locator('.flags')).toContainText('son de pacientes con insuficiencia cardiaca: aquí no se aplican');
   expect(errors).toEqual([]);
 });
 

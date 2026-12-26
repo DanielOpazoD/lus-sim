@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { patience, withoutImage } from './support/software';
+import { MEASURED_MS, patience, withoutImage } from './support/software';
 
 /**
  * El recorrido de quien aprende (lus-sim, decisiones 58 y 59): elegir un paciente, leer su historia, llevar la sonda a una zona,
@@ -48,7 +48,7 @@ const chip = (page: Page) => page.locator('#live-chip');
 /** «Medir zona» terminó. */
 async function measured(page: Page): Promise<void> {
   await measure(page).click();
-  await expect(measure(page)).toHaveText(/^Medir zona/, { timeout: 120_000 });
+  await expect(measure(page)).toHaveText(/^Medir zona/, { timeout: MEASURED_MS });
 }
 async function choosePatient(page: Page, which = /Paciente 2/): Promise<void> {
   await page.locator('#patient-button').click();
@@ -97,7 +97,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await expect(measure(page)).toHaveText('Medir zona D4');
   await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'location');
   await measure(page).click();
-  await expect(reading(page)).toContainText('D4 · ', { timeout: 120_000 });
+  await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
   await expect(reading(page)).toContainText(/\d+ líneas B, \d+ % de la pleura/);
   await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
@@ -167,7 +167,7 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
     await zone(page, code).click();
     await expect(measure(page)).toHaveText(`Medir zona ${code}`);
     await measure(page).click();
-    await expect(zone(page, code)).toHaveAccessibleName(/grado [0-3]$/, { timeout: 120_000 });
+    await expect(zone(page, code)).toHaveAccessibleName(/grado [0-3]$/, { timeout: MEASURED_MS });
   }
   await expect(page.locator('#exam-progress')).toHaveText('12 de 12 zonas');
   await expect(page.locator('#conclude')).toHaveClass('pri');
@@ -176,7 +176,7 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
   await conclusion.getByRole('radio', { name: /Insuficiencia cardiaca/ }).check();
   await conclusion.getByRole('button', { name: 'Comprobar' }).click();
   await expect(conclusion.getByRole('status')).toContainText('Correcto');
-  // al acertar, el porqué de las otras siete espera plegado
+  // al acertar, el porqué de las otras ocho espera plegado
   const others = conclusion.locator('.why');
   await expect(others.locator('dt').first()).toBeHidden();
   await others.getByText('Por qué no las otras').click();
@@ -186,10 +186,11 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
     'Enfermedad pulmonar intersticial',
     'Neumotórax',
     'Derrame pleural complicado',
+    'Síndrome de dificultad respiratoria aguda (SDRA)',
     'Derrame pleural simple',
     'Atelectasia',
   ]);
-  await expect(others.locator('dd:visible')).toHaveCount(7);
+  await expect(others.locator('dd:visible')).toHaveCount(8);
   const grades = await page.locator('.zone').evaluateAll((all) => all.map((z) => Number((z as HTMLElement).dataset.value)));
   const total = grades.reduce((sum, g) => sum + g, 0);
   expect(total).toBeGreaterThan(0);
@@ -225,7 +226,7 @@ test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente'
 
   // y también las borra cambiar el agua desde el cajón del docente
   await measure(page).click();
-  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas', { timeout: 120_000 });
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas', { timeout: MEASURED_MS });
   await settings.getByRole('button', { name: /^Docente/ }).click();
   // el equilibrio es el de una postura, y el derrame se da por lado
   const teacher = page.getByRole('dialog', { name: 'Docente' });
@@ -804,7 +805,7 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
   await page.keyboard.press('Escape');
   await zone(page, 'D4').click();
   await measure(page).click();
-  await expect(reading(page)).toContainText('D4 · ', { timeout: 120_000 });
+  await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
   await everywhere('con una medida');
   await page.locator('#mmode-toggle').click();
   await everywhere('en modo M');

@@ -747,7 +747,7 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
     float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * sD - s, kind));
     float aS = under ? uSeriesParts.z * slidingAmplitude(s - sD) * tD : 0.0;
     if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR)
-      air += pleuraAndSliding(touch > 0.0 ? lungPulseInverse(toMaterial(pD)) : toMaterial(pD), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt, touch);
+      air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt, touch);
     out2 += air * (fAir * coupling);
   }
   // la acumulación del armónico (decisión 77) es del eco del tejido, no del transitorio ni del ruido
@@ -973,7 +973,7 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
   float touch = lungTouch(h2, kind);
   bool traps = curtain && touch > 0.0 && r > D - ${IFACE_REACH_MM.toFixed(4)} && lungMayOpen();
   vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);
-  if (curtain && touch > 0.0) mD = lungPulseInverse(mD);
+  if (curtain && touch > 0.0) mD = lungBeat(mD);
   if (traps) mD = shredTrapPoint(mD, h2, kind);
   vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);
   // la superficie del aire (lungSurface.ts): la pleura; el pulmón bajo líquido; o la frontera en jirones del pulmón sin aire, cuyas
@@ -1412,10 +1412,10 @@ void main() {
   o0 = vec4(float(c.tissue), float(c.vessel), c.bd, c.ifd);
   o1 = vec4(v, float(c.iface));
   // el punto es la pleura de la línea que pasa por él desde el centro de curvatura, y w, la profundidad aparente τ
-  if (uQueryTraps > 0.5) o1 = bLineField(lungPulseInverse(m), normalize(p.xyz - uCurvC), length(p.xyz - uCurvC) - uCurvR, p.w);
+  if (uQueryTraps > 0.5) o1 = bLineField(lungBeat(m), normalize(p.xyz - uCurvC), length(p.xyz - uCurvC) - uCurvR, p.w);
   o2 = faceGradient(c, m);
   if (uQueryWallNormal > 0.5) o2 = vec4(wallInnerNormal(p.xyz), 1.0);
   // lus-sim (decisión 32): el pulso pulmonar, el desplazamiento del punto del pulmón antes del latido, y la amplitud del instante
-  o3 = vec4(lungPulseInverse(m) - m, uLungPulse.x);
+  o3 = vec4(lungBeat(m) - m, uLungPulse.x);
 }
 `;

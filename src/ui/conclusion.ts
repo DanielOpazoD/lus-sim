@@ -12,7 +12,8 @@ const range = ([min, max]: GradeRange): string => (min === max ? `${min}` : `${m
 /** Lo mismo en una frase, donde un guion se partiría al final del renglón. */
 const inWords = ([min, max]: GradeRange): string => (min === max ? `${min}` : `${min} ${max - min === 1 ? 'o' : 'a'} ${max}`);
 /** «D3 y D5», «D2, D4 y D6». */
-const list = (codes: readonly string[]): string => [codes.slice(0, -1).join(', '), codes.at(-1)].filter(Boolean).join(' y ');
+const list = (codes: readonly string[]): string =>
+  [codes.slice(0, -1).join(', '), codes.at(-1)].filter(Boolean).join(codes.at(-1)?.startsWith('I') ? ' e ' : ' y ');
 
 /** Lo que se vio en una zona y no entra en su grado, del más concreto al más vago. */
 const SIGN_TEXT: Readonly<Record<SiteSign, string>> = {

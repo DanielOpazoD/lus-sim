@@ -8,13 +8,16 @@ import type { LineError } from '../../src/app/equivalenceSweep';
  */
 export const GPU = process.env.LUS_E2E_GPU === '1';
 
-/** Sin GPU, el plazo de cada prueba se alarga este factor… */
-const SLOWDOWN = 2.5;
+/** Sin GPU, el plazo de cada prueba se alarga este factor: el corredor que toca puede ir 2,3 veces más lento que otro (decisión 82)… */
+const SLOWDOWN = 3.5;
 /** … y ninguno pasa de lo que puede durar un fragmento del CI. */
-const LONGEST_MS = 20 * 60_000;
+const LONGEST_MS = 30 * 60_000;
 
 /** El plazo de una prueba. Solo corta la que se quedó colgada: cuánto debe durar un fragmento lo reparte `tools/ci/e2e-shards.ts`. */
 export const patience = (ms: number): number => (GPU ? ms : Math.min(SLOWDOWN * ms, LONGEST_MS));
+
+/** Lo que se espera a que «Medir» acabe: lee una respiración entera, dieciséis cuadros (decisión 82). */
+export const MEASURED_MS = 240_000;
 
 /**
  * Cuánto se aparta un punto de su línea por la precisión de SwiftShader. Su seno y su coseno yerran hasta 1,9e-4 cada uno (Vulkan admite

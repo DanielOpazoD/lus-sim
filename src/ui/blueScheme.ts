@@ -51,11 +51,17 @@ const LUNG: Record<Side, string> = {
 const SPOT = { upper: [95, 60], lower: [66, 112], plaps: [26, 134] } as const;
 const across = (side: Side, x: number): number => (side === 'right' ? x : MAP.width - x);
 
+export interface BlueMark {
+  along: number;
+  found: boolean;
+}
+
 export class BlueMap {
   readonly el = el('div', 'blue-map');
   private readonly lungs: Record<Side, SVGPathElement>;
   private readonly buttons: Map<string, HTMLButtonElement>;
-  private readonly probe = el('span', 'blue-probe');
+  /** Dónde está la sonda al buscar el punto pulmonar, y dónde se vio, en cada lado. */
+  private readonly probes: Record<Side, HTMLElement> = { right: el('span', 'blue-probe'), left: el('span', 'blue-probe') };
 
   constructor(
     private readonly points: readonly BluePoint[],
@@ -100,11 +106,11 @@ export class BlueMap {
         return [p.id, b];
       }),
     );
-    this.el.append(this.probe);
+    this.el.append(this.probes.right, this.probes.left);
   }
 
-  /** `here`, el punto bajo la sonda; `probe`, su arco de piel (en partes del que va del inferior al PLAPS) mientras se busca el punto pulmonar. */
-  render(state: BlueState, here: BluePoint | null, probe: { side: Side; along: number; found: boolean } | null): void {
+  /** `here`, el punto bajo la sonda; `marks`, el arco de piel de cada lado (en partes del que va del inferior al PLAPS) donde se busca o se vio el punto pulmonar. */
+  render(state: BlueState, here: BluePoint | null, marks: Partial<Record<Side, BlueMark>>): void {
     // el espacio de debajo del PLAPS es del mismo punto
     const same = (a: BluePoint | null, p: BluePoint): boolean => a?.side === p.side && (a === p || (isBack(a) && isBack(p)));
     this.points.forEach((p, i) => {
@@ -125,12 +131,15 @@ export class BlueMap {
       const sign = state.lungs[side];
       this.lungs[side].dataset.tone = sign ? String(SIGN[sign].tone) : '';
     }
-    this.probe.hidden = !probe;
-    if (!probe) return;
-    const k = Math.max(-0.4, Math.min(1.1, probe.along));
-    const at = (i: 0 | 1): number => SPOT.lower[i] + (SPOT.plaps[i] - SPOT.lower[i]) * k;
-    put(this.probe, across(probe.side, at(0)), SPOT.lower[1] + (k > 0 ? 22 * k * k : 0));
-    this.probe.toggleAttribute('data-found', probe.found);
+    for (const side of ['right', 'left'] as const) {
+      const [mark, probe] = [marks[side], this.probes[side]];
+      probe.hidden = !mark;
+      if (!mark) continue;
+      const k = Math.max(-0.4, Math.min(1.1, mark.along));
+      const at = (i: 0 | 1): number => SPOT.lower[i] + (SPOT.plaps[i] - SPOT.lower[i]) * k;
+      put(probe, across(side, at(0)), SPOT.lower[1] + (k > 0 ? 22 * k * k : 0));
+      probe.toggleAttribute('data-found', mark.found);
+    }
   }
 }
 function put(e: HTMLElement, x: number, y: number): void {
@@ -148,43 +157,54 @@ interface Box {
   kind: 'question' | 'profile' | 'cause';
 }
 const TREE = { width: 328, height: 352 };
-const COL = [0, 84, 168, 252] as const;
-const W = 76;
+/** Las cinco columnas: tres con la pleura que se desliza y dos con la quieta. La neumonía, en medio, recibe a las dos partes sin cruces. */
+const COL = [
+  { x: 0, w: 54 },
+  { x: 60, w: 74 },
+  { x: 140, w: 52 },
+  { x: 198, w: 50 },
+  { x: 254, w: 74 },
+] as const;
 const BOXES: Record<BlueNode, Box> = {
   sliding: { x: 0, y: 0, w: 328, h: 34, text: ['¿Se desliza la pleura por delante?'], kind: 'question' },
-  front: { x: 0, y: 62, w: 244, h: 34, text: ['¿Hay líneas B o consolidación?'], kind: 'question' },
-  profileStill: { x: COL[3], y: 62, w: W, h: 34, text: ['Perfil A′'], kind: 'profile' },
-  profileB: { x: COL[0], y: 124, w: W, h: 42, text: ['Perfil B', 'los dos lados'], kind: 'profile' },
-  profileMixed: { x: COL[1], y: 124, w: W, h: 42, text: ['B′ · A/B · C', 'un lado, o foco'], kind: 'profile' },
-  profileA: { x: COL[2], y: 124, w: W, h: 42, text: ['Perfil A', 'ninguna'], kind: 'profile' },
-  lungPoint: { x: COL[3], y: 124, w: W, h: 42, text: ['¿Punto', 'pulmonar?'], kind: 'question' },
-  edema: { x: COL[0], y: 194, w: W, h: 40, text: ['Edema'], kind: 'cause' },
-  pneumonia: { x: COL[1], y: 194, w: W, h: 40, text: ['Neumonía'], kind: 'cause' },
-  veins: { x: COL[2], y: 194, w: W, h: 40, text: ['¿Trombosis', 'en piernas?'], kind: 'question' },
-  pneumothorax: { x: COL[3], y: 194, w: W, h: 40, text: ['Neumotórax'], kind: 'cause' },
-  plaps: { x: COL[2], y: 264, w: W, h: 34, text: ['¿PLAPS?'], kind: 'question' },
-  embolism: { x: COL[3], y: 264, w: W, h: 34, text: ['Embolia'], kind: 'cause' },
-  obstructive: { x: 146, y: 322, w: 120, h: 30, text: ['EPOC o asma'], kind: 'cause' },
+  front: { x: 0, y: 62, w: 192, h: 34, text: ['¿Líneas B o consolidación?'], kind: 'question' },
+  frontStill: { x: 198, y: 62, w: 130, h: 34, text: ['¿Hay líneas B?'], kind: 'question' },
+  profileB: { ...COL[0], y: 124, h: 42, text: ['Perfil B', 'dos lados'], kind: 'profile' },
+  profileA: { ...COL[1], y: 124, h: 42, text: ['Perfil A', 'ninguna'], kind: 'profile' },
+  profileMixed: { ...COL[2], y: 124, h: 42, text: ['A/B · C', 'uno, o foco'], kind: 'profile' },
+  profileStillB: { ...COL[3], y: 124, h: 42, text: ['Perfil B′'], kind: 'profile' },
+  profileStill: { ...COL[4], y: 124, h: 42, text: ['Perfil A′'], kind: 'profile' },
+  edema: { ...COL[0], y: 194, h: 40, text: ['Edema'], kind: 'cause' },
+  veins: { ...COL[1], y: 194, h: 40, text: ['¿Trombosis', 'en piernas?'], kind: 'question' },
+  pneumonia: { x: 140, y: 194, w: 108, h: 40, text: ['Neumonía'], kind: 'cause' },
+  lungPoint: { ...COL[4], y: 194, h: 40, text: ['¿Punto', 'pulmonar?'], kind: 'question' },
+  embolism: { ...COL[0], y: 264, h: 34, text: ['Embolia'], kind: 'cause' },
+  plaps: { ...COL[1], y: 264, h: 34, text: ['¿PLAPS?'], kind: 'question' },
+  pneumothorax: { x: 246, y: 264, w: 82, h: 34, text: ['Neumotórax'], kind: 'cause' },
+  obstructive: { x: 37, y: 322, w: 120, h: 30, text: ['EPOC o asma'], kind: 'cause' },
 };
 const centre = (n: BlueNode): number => BOXES[n].x + BOXES[n].w / 2;
 const foot = (n: BlueNode): number => BOXES[n].y + BOXES[n].h;
-/** Baja de una caja a otra, con el quiebro a media altura. */
-const down = (a: BlueNode, b: BlueNode, x = centre(b)): string => `M${x} ${foot(a)}V${BOXES[b].y}`;
+/** Baja recto de una caja a otra, por el centro de la más estrecha. */
+const down = (a: BlueNode, b: BlueNode): string => `M${centre(BOXES[a].w < BOXES[b].w ? a : b)} ${foot(a)}V${BOXES[b].y}`;
 const EDGES: ReadonlyArray<{ from: BlueNode; to: BlueNode; d: string; label?: readonly [string, number, number] }> = [
-  { from: 'sliding', to: 'front', d: down('sliding', 'front'), label: ['Sí', 128, 52] },
-  { from: 'sliding', to: 'profileStill', d: down('sliding', 'profileStill'), label: ['No', 296, 52] },
+  { from: 'sliding', to: 'front', d: down('sliding', 'front'), label: ['Sí', 101, 52] },
+  { from: 'sliding', to: 'frontStill', d: down('sliding', 'frontStill'), label: ['No', 268, 52] },
   { from: 'front', to: 'profileB', d: down('front', 'profileB') },
-  { from: 'front', to: 'profileMixed', d: down('front', 'profileMixed') },
   { from: 'front', to: 'profileA', d: down('front', 'profileA') },
-  { from: 'profileStill', to: 'lungPoint', d: down('profileStill', 'lungPoint') },
+  { from: 'front', to: 'profileMixed', d: down('front', 'profileMixed') },
+  { from: 'frontStill', to: 'profileStillB', d: down('frontStill', 'profileStillB'), label: ['Sí', 228, 114] },
+  { from: 'frontStill', to: 'profileStill', d: down('frontStill', 'profileStill'), label: ['No', 296, 114] },
   { from: 'profileB', to: 'edema', d: down('profileB', 'edema') },
-  { from: 'profileMixed', to: 'pneumonia', d: down('profileMixed', 'pneumonia') },
   { from: 'profileA', to: 'veins', d: down('profileA', 'veins') },
-  { from: 'lungPoint', to: 'pneumothorax', d: down('lungPoint', 'pneumothorax'), label: ['Sí', 296, 184] },
-  { from: 'veins', to: 'plaps', d: down('veins', 'plaps'), label: ['No', 192, 254] },
-  { from: 'veins', to: 'embolism', d: 'M222 234V246Q222 250 226 250H286Q290 250 290 254V264', label: ['Sí', 250, 246] },
-  { from: 'plaps', to: 'pneumonia', d: 'M168 281H126Q122 281 122 277V234', label: ['Sí', 140, 276] },
-  { from: 'plaps', to: 'obstructive', d: 'M206 298V322', label: ['No', 211, 314] },
+  { from: 'profileMixed', to: 'pneumonia', d: down('profileMixed', 'pneumonia') },
+  { from: 'profileStillB', to: 'pneumonia', d: down('profileStillB', 'pneumonia') },
+  { from: 'profileStill', to: 'lungPoint', d: down('profileStill', 'lungPoint') },
+  { from: 'lungPoint', to: 'pneumothorax', d: down('lungPoint', 'pneumothorax'), label: ['Sí', 296, 254] },
+  { from: 'veins', to: 'plaps', d: down('veins', 'plaps'), label: ['No', 102, 257] },
+  { from: 'veins', to: 'embolism', d: 'M97 234V244Q97 248 93 248H31Q27 248 27 252V264', label: ['Sí', 56, 244] },
+  { from: 'plaps', to: 'pneumonia', d: 'M134 281H190Q194 281 194 277V234', label: ['Sí', 154, 276] },
+  { from: 'plaps', to: 'obstructive', d: down('plaps', 'obstructive'), label: ['No', 102, 314] },
 ];
 const HEAD = 'sliding';
 

@@ -47,6 +47,8 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'pneumothorax-simple',
   'sliding-measure-uncalibrated',
   'blue-assumptions',
+  'adhesion-simple',
+  'breath-clip-uncalibrated',
   'consolidation-simple',
   'bronchogram-air-only',
   'consolidation-veil-low',

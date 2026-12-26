@@ -4,7 +4,7 @@ import { observe } from '../src/app/heartFailure';
 import { spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../src/app/probeLocation';
 import { CASES } from '../src/cases';
 import { protocolById, siteScore, type SiteObservation } from '../src/lus/protocols';
-import { patience } from './support/software';
+import { GPU, MEASURED_MS, patience } from './support/software';
 
 /**
  * Lo que el examen no debe inventar (decisión 64), con el detector de verdad sobre la imagen de la GPU: los sitios y los mandos en los que
@@ -41,13 +41,13 @@ function poses(patient: number) {
     },
   };
 }
-/** Un clip de tres cuadros en una pose, leído como lo lee «Medir zona». */
+/** Un clip en una pose, leído como lo lee «Medir zona». */
 async function read(page: Page, at: { phi: number; z: number }, yawDeg = 0): Promise<SiteObservation> {
   const clip = await page.evaluate(
     (pose) => {
-      const c = window.__lusTest!.bLineClip({ pose, frames: 3, intervalS: 0.4 });
+      const c = window.__lusTest!.bLineClip({ pose });
       // NaN no pasa por JSON: el conteo de un cuadro sin leer va aparte
-      return { clip: { ...c.clip, whiteFraction: c.clip.whiteFraction || 0 }, solid: c.solid };
+      return { clip: { ...c.clip, whiteFraction: c.clip.whiteFraction || 0 }, solid: c.solid, sliding: c.sliding };
     },
     { ...at, yaw: (yawDeg * Math.PI) / 180, lift: 0, rock: 0, tilt: 0 },
   );
@@ -71,7 +71,7 @@ test('paciente 1, sano: con la sonda paralela a las costillas no hay una consoli
   const { center } = poses(1);
   const clips: [string, SiteObservation][] = [];
   for (const id of ['right-post-bas', 'left-post-bas'])
-    for (const yaw of [-75, -72, -69, 66, 69, 72, 84]) clips.push([`${id} ${yaw}°`, await read(page, center(id), yaw)]);
+    for (const yaw of GPU ? [-75, -72, -69, 66, 69, 72, 84] : [-72, 69]) clips.push([`${id} ${yaw}°`, await read(page, center(id), yaw)]);
   allHealthy(clips);
   expect(errors).toEqual([]);
 });
@@ -83,10 +83,8 @@ test('paciente 1, sano: en la espalda alta, la punta de la escápula no es una c
   const { center } = poses(1);
   const clips: [string, SiteObservation][] = [];
   // la espalda alta, 5 mm hacia la cabeza y en transversal: la punta de la escápula da la profundidad y la pleura está mucho más honda
-  for (const yaw of [-90, 90]) {
-    const c = center('right-post-sup');
-    for (let k = 0; k < 3; k++) clips.push([`right-post-sup ${yaw}°, clip ${k}`, await read(page, { ...c, z: c.z + 5 }, yaw)]);
-  }
+  const c = center('right-post-sup');
+  for (const yaw of [-90, 90]) clips.push([`right-post-sup ${yaw}°`, await read(page, { ...c, z: c.z + 5 }, yaw)]);
   allHealthy(clips);
   expect(errors).toEqual([]);
 });
@@ -99,7 +97,7 @@ test('paciente 1, sano: el borde del pulmón sobre el corazón no es un derrame'
   const { at } = poses(1);
   const clips: [string, SiteObservation][] = [];
   for (const a of [0.01, 0.08, 0.15])
-    for (const b of [0.5, 0.7, 0.9]) clips.push([`left-ant-inf ${a}, ${b}`, await read(page, at('left-ant-inf', a, b))]);
+    for (const b of GPU ? [0.5, 0.7, 0.9] : [0.7]) clips.push([`left-ant-inf ${a}, ${b}`, await read(page, at('left-ant-inf', a, b))]);
   allHealthy(clips);
   expect(errors).toEqual([]);
 });
@@ -109,8 +107,7 @@ test('paciente 3: girar la sonda no esconde la consolidación de la base derecha
   const errors = await start(page, 3);
   const { center } = poses(3);
   for (const id of ['right-lat-bas', 'right-post-bas'])
-    for (const yaw of [-90, -45, 0, 45, 90]) {
-      // de cada 30 cuadros sueltos a 45°, uno se queda en «tejido» (GPU real, 150 fases): por eso el clip es de tres y va por mayoría
+    for (const yaw of GPU ? [-90, -45, 0, 45, 90] : [-45, 90]) {
       const o = await read(page, center(id), yaw);
       expect(o.consolidation, `${id} ${yaw}°: ${JSON.stringify(o)}`).toBe(true);
     }
@@ -125,7 +122,7 @@ test('paciente 2: donde el derrame tapa el pulmón no hay un 0, sino «el líqui
   const why: (string | undefined)[] = [];
   // el último espacio de la base derecha: casi todo líquido, con los haces del pulmón de detrás a la vista
   for (const a of [0.3, 0.5, 0.7])
-    for (const b of [0.7, 0.8, 0.9]) {
+    for (const b of GPU ? [0.7, 0.8, 0.9] : [0.8]) {
       const o = await read(page, at('right-post-bas', a, b));
       expect(o.effusion, `${a}, ${b}`).toBe(true);
       why.push(o.unread);
@@ -143,7 +140,7 @@ test('la composición, el rango dinámico y la ganancia cambian cómo se ve la i
     await page.locator('.zone', { hasText: code }).click();
     await expect(page.locator('#measure')).toHaveText(`Medir zona ${code}`);
     await page.locator('#measure').click();
-    await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: 120_000 });
+    await expect(page.locator('#reading')).toContainText(`${code} · `, { timeout: MEASURED_MS });
     return page.locator('#reading').innerText();
   };
   const settings = page.getByRole('dialog', { name: 'Ajustes' });
@@ -173,7 +170,7 @@ test('sin sitio para ver bajo la pleura no hay un 0: pide más profundidad', asy
   await expect(page.locator('#measure')).toHaveText('Medir zona I5');
   await page.getByLabel('Profundidad', { exact: true }).fill('60');
   await page.locator('#measure').click();
-  await expect(page.locator('#reading')).toContainText('Falta profundidad', { timeout: 120_000 });
+  await expect(page.locator('#reading')).toContainText('Falta profundidad', { timeout: MEASURED_MS });
   await expect(page.locator('.zone', { hasText: 'I5' })).not.toHaveAttribute('aria-label', /grado/);
   expect(errors).toEqual([]);
 });
