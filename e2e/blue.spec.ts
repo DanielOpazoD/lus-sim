@@ -39,13 +39,14 @@ async function follow(page: Page, limit = 40): Promise<string[]> {
 }
 
 for (const [n, cause, profile, points] of [
-  [1, 'EPOC o asma', 'sin ella, es un pulmón normal', 8],
-  [2, 'Edema pulmonar hemodinámico', 'Perfil B', 4],
-  [3, 'Neumonía', 'Perfil A con PLAPS', 5],
+  [1, 'EPOC o asma', 'sin ella, es un pulmón normal', [8]],
+  [2, 'Edema pulmonar hemodinámico', 'Perfil B', [4]],
+  [3, 'Neumonía', 'Perfil A con PLAPS', [5]],
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
-  [4, 'Neumonía', 'Una fibrosis también', 4],
-  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', 4],
-  [6, 'Neumonía', 'Perfil A con PLAPS', 6],
+  [4, 'Neumonía', 'Una fibrosis también', [4]],
+  [5, 'Neumotórax', 'Perfil A′ con punto pulmonar', [4]],
+  // en el primer PLAPS el líquido asoma al final de la espiración: si el clip no lo pilla, está un espacio más abajo
+  [6, 'Neumonía', 'Perfil A con PLAPS', [5, 6]],
 ] as const)
   test(`paciente ${n}: el BLUE acaba en «${cause}»`, async ({ page }) => {
     test.setTimeout(patience(300_000));
@@ -55,7 +56,7 @@ for (const [n, cause, profile, points] of [
     const asked = await follow(page);
     await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
     await expect(panel(page).locator('.blue-now')).toContainText(profile);
-    expect(asked.filter((a) => a.startsWith('Medir'))).toHaveLength(points);
+    expect(points, asked.join(' → ')).toContain(asked.filter((a) => a.startsWith('Medir')).length);
     // lo medido cuenta también para las 12 zonas
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();

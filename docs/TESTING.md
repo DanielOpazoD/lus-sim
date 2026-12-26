@@ -17,10 +17,10 @@ la salida actual no protege nada.
 
 ## La e2e en el CI
 
-- **Fragmentos que duran lo mismo** (decisión 75). La matriz de `.github/workflows/ci.yml` lanza veintidós trabajos y
+- **Fragmentos que duran lo mismo** (decisión 75). La matriz de `.github/workflows/ci.yml` lanza diecinueve trabajos y
   `tools/ci/e2e-shards.ts` dice qué pruebas corre cada uno: las reparte de la más larga a la más corta, cada una al fragmento que menos lleva,
   por lo que tarda en el CI (`tools/ci/e2e-seconds.json`). Una prueba nueva entra sola, contada como de 4 min hasta que se mida: no hay que
-  tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 22`; para poner al día las duraciones, el
+  tocar la matriz, ni se juntan las largas. Para ver el reparto, `npx tsx tools/ci/e2e-shards.ts 19`; para poner al día las duraciones, el
   registro de una tanda del CI por la entrada: `gh run view <tanda> --log | npx tsx tools/ci/e2e-shards.ts --measure`. Una prueba vitest
   exige que ningún fragmento pase de 18 min de pruebas con lo medido; el plazo del trabajo es de 30, para que quepa un reintento.
   Antes, `--shard` repartía por cuenta y en orden: se pasó de cinco a nueve fragmentos (decisiones 20, 30, 33 y 37), con las ventanas del

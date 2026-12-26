@@ -436,7 +436,9 @@ conservan su identificador (decisiones 10 y 11).
   con los días. Los tabiques siguen a lo que los rodea, quietos junto a la pared y más móviles cerca del pulmón, pero no ondean. No hay signo del
   plancton, cámaras separadas ni engrosamiento de la pleura, y la lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
-  cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
+  cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón. «Medir» busca el líquido en
+  menos de un segundo: el que solo asoma al final de la espiración, como el del paciente 6 en el primer PLAPS, puede no salir; el BLUE baja
+  entonces un espacio, donde sale en 143 de 150 clips.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
   la lesión al inspirar, y no hay
   necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
