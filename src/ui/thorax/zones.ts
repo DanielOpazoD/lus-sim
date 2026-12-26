@@ -12,9 +12,9 @@ import {
   type Camera,
 } from 'three';
 import type { AnatomyScene } from '../../anatomy/scene';
-import { spanPhi, zoneCenter, zoneHeights, zoneSpan, type ZoneSpan } from '../../app/probeLocation';
+import { spanPhi, zoneCenter, zoneHeights, zoneSpan, type ZoneSet, type ZoneSpan } from '../../app/probeLocation';
 import { clamp } from '../../core/vec3';
-import type { Protocol, Zone } from '../../lus/protocols';
+import type { Zone } from '../../lus/protocols';
 import { patientToView } from './geometry';
 import type { BodySurface } from './surface';
 
@@ -35,6 +35,8 @@ export interface ZoneState {
   active: string | null;
   target: string | null;
   values: ReadonlyMap<string, number | 'NE'>;
+  /** Lo que se escribe en el rótulo si no es el valor. */
+  texts?: ReadonlyMap<string, string>;
 }
 interface ZoneMark {
   zone: Zone;
@@ -275,7 +277,7 @@ export class ZoneOverlay {
     this.palette.minFilter = this.palette.magFilter = NearestFilter;
   }
 
-  build(scene: AnatomyScene, protocol: Protocol, surface: BodySurface, range: { from: number; to: number }): void {
+  build(scene: AnatomyScene, protocol: ZoneSet, surface: BodySurface, range: { from: number; to: number }): void {
     this.texels.fill(0);
     this.labels.replaceChildren();
     this.marks = protocol.zones.map((zone, i) => {
@@ -339,7 +341,7 @@ export class ZoneOverlay {
       if (value === undefined) return;
       tag.dataset.grade = String(value);
       const grade = document.createElement('b');
-      grade.textContent = String(value);
+      grade.textContent = state.texts?.get(zone.id) ?? (value === 'NE' ? '–' : String(value));
       tag.append(grade);
     });
     this.palette.needsUpdate = true;

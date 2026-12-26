@@ -1,9 +1,11 @@
 import type { AnatomyScene } from '../../anatomy/scene';
 import { locateProbe, locationParts, nearestZone, zoneAt } from '../../app/probeLocation';
+import type { ZoneSet } from '../../app/probeLocation';
+import { BLUE } from '../../lus/blue';
+import { protocolById } from '../../lus/protocols';
 import type { Simulator } from '../../app/simulator';
 import type { ZoneGuide } from '../../app/zoneGuide';
 import { clamp } from '../../core/vec3';
-import { protocolById } from '../../lus/protocols';
 import { probeContact } from '../../probe/contact';
 import { clampPose, type PatientPosition, type ProbePose, type Transducer } from '../../probe/probe';
 import { loadBody, type BodyAsset } from './asset';
@@ -39,7 +41,7 @@ export interface ThoraxNavigator {
    * Lleva la sonda al centro de una zona del protocolo y gira la cámara hacia ella; con la imagen congelada, solo la cámara. Falso si aún
    * no puede (el cuerpo no ha llegado, o se perdió): la sonda la mueve entonces quien lo pide.
    */
-  goTo(zoneId: string): boolean;
+  goTo(zoneId: string, at?: Pick<ProbePose, 'phi' | 'z' | 'yaw'>): boolean;
   dispose(): void;
 }
 
@@ -443,9 +445,11 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   }
   let stageBody: BodyAsset | null = null;
 
+  const guided = (): ZoneSet => (options.guide.protocol === 'blue' ? BLUE : protocolById(options.guide.protocol));
+
   /** Las zonas del protocolo y su estado. */
   function paintZones(sim: Simulator, pose: ProbePose): void {
-    const protocol = protocolById(options.guide.protocol);
+    const protocol = guided();
     if (protocol.id !== zonesOf) {
       const { z: from, w: to } = stage.uniforms.torso.value;
       zones.build(sim.scene, protocol, surface!, { from, to });
@@ -453,24 +457,24 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       zonesState = '';
     }
     const active = zoneAt(sim.scene, protocol, pose)?.id ?? null;
-    const { target, values, version } = options.guide;
+    const { target, values, texts, version } = options.guide;
     const next = `${active}|${version}`;
     if (next === zonesState) return;
     zonesState = next;
     // la zona propuesta solo se resalta: ni la sonda ni la cámara se mueven hasta que se pide ir (`goTo`)
-    zones.paint({ active, target, values });
+    zones.paint({ active, target, values, texts });
     dirty = true;
   }
 
   /** Dónde está la sonda del cuadro mostrado y, si hay una zona propuesta, por dónde se llega. */
   function describe(sim: Simulator, pose: ProbePose): void {
-    const protocol = protocolById(options.guide.protocol);
+    const protocol = guided();
     const zone = zoneAt(sim.scene, protocol, pose);
     const parts = locationParts(locateProbe(sim.scene, pose));
     const target = protocol.zones.find((z) => z.id === options.guide.target);
     let place = parts.place;
     if (target && target !== zone) {
-      const way = nearestZone(sim.scene, { ...protocol, zones: [target] }, pose);
+      const way = nearestZone(sim.scene, { zones: [target] }, pose);
       place = `Hacia ${target.label.split(' ')[0]}: ${way ? wayText(way) : `en el lado ${target.side === 'right' ? 'derecho' : 'izquierdo'}`}`;
     }
     controls.locate(zone ? zone.label.replace(/^([DI]\d) /, '$1 · ') : parts.region, place);
@@ -549,16 +553,17 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         fail(error);
       }
     },
-    goTo(zoneId: string): boolean {
+    goTo(zoneId: string, at?: Pick<ProbePose, 'phi' | 'z' | 'yaw'>): boolean {
       const sim = options.getSim();
       const mark = zones.find(zoneId);
       if (!mark || !surface || state !== 'true') return false;
-      go({ azimuth: viewOf(mark.phi), elevation: HOME.elevation });
+      const { phi, z, yaw } = at ?? { ...mark, yaw: 0 };
+      go({ azimuth: viewOf(phi), elevation: HOME.elevation });
       if (sim.frozen) {
         controls.say(FROZEN);
         return true;
       }
-      const to = { ...sim.pose, phi: mark.phi, z: mark.z, yaw: 0, rock: 0, tilt: 0, lift: 0 };
+      const to = { ...sim.pose, phi, z, yaw, rock: 0, tilt: 0, lift: 0 };
       if (surface.reachable(to, position()).refusal === 'dorso') {
         options.setPosition('sitting');
         controls.say('Paciente sentado para llegar a la espalda');

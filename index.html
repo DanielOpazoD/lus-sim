@@ -48,7 +48,10 @@
           <p class="three-loading">Preparando el tórax…</p>
         </section>
         <section class="exam" aria-labelledby="exam-title">
-          <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
+          <div class="exam-head">
+            <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
+            <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>Protocolo BLUE</button>
+          </div>
           <div class="zones-head" aria-hidden="true"><span>Anterior</span><span>Lateral</span><span>Posterior</span></div>
           <div id="zones" class="zones" role="group" aria-label="Zonas del examen"></div>
           <div class="cta">

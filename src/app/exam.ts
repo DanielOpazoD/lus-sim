@@ -16,7 +16,7 @@ import {
   type Zone,
   type ZoneResult,
 } from '../lus/protocols';
-import { HeartFailureModel, measureHere, measureProtocol, nearestSite } from './heartFailure';
+import { HeartFailureModel, measureClip, measureHere, measureProtocol, nearestSite } from './heartFailure';
 import { nearestZone, offsetText } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
@@ -248,9 +248,7 @@ export class Exam {
     const reading = { zone, observation, value: null, next: null };
     const unread = !observation.consolidation && !siteReadable(observation);
     const counts = this.protocol.value !== 'score';
-    const twelve = nearestSite(this.sim(), LUS12);
-    const at = twelve && LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === siteKey(twelve)));
-    if (at) this.seen.set(at.id, new Set([...this.signs(at.id), ...siteSigns(observation)]));
+    this.keep(observation);
     // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
     // y una pleura quieta es un hallazgo en todos: la zona queda medida, sin grado
     if (unread && observation.unread !== 'air' && !(counts && observation.effusion)) {
@@ -259,8 +257,6 @@ export class Exam {
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
     this.student.set(key, worse(this.student.get(key), observation));
-    if (twelve && (!unread || observation.unread === 'air'))
-      this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
@@ -274,6 +270,32 @@ export class Exam {
       finding,
       detail: uncounted ? `${detail} · este protocolo no cuenta la consolidación` : detail,
     };
+  }
+
+  /**
+   * Un clip en la pose actual, sin zona elegida: lo pide el BLUE, que mira sus propios puntos. Cuenta también para las 12 zonas: lo que se vio
+   * con un protocolo está visto.
+   */
+  look(): SiteObservation {
+    const m = this.clip(this.sim(), LUS12);
+    if (!m) return measureClip(this.sim()).observation;
+    this.keep(m.observation);
+    const readable = m.observation.consolidation || siteReadable(m.observation) || m.observation.unread === 'air';
+    if (readable && this.protocol === LUS12) {
+      const key = siteKey(m.site);
+      this.student.set(key, worse(this.student.get(key), m.observation));
+    }
+    return m.observation;
+  }
+
+  /** Lleva un clip a la zona de las 12 donde está la sonda: sus signos, siempre; su grado, si se pudo leer. */
+  private keep(o: SiteObservation): void {
+    const site = nearestSite(this.sim(), LUS12);
+    if (!site) return;
+    const key = siteKey(site);
+    const zone = LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
+    this.seen.set(zone.id, new Set([...this.signs(zone.id), ...siteSigns(o)]));
+    if (o.consolidation || siteReadable(o) || o.unread === 'air') this.onTwelve.set(key, worse(this.onTwelve.get(key), o));
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */

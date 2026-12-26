@@ -1,0 +1,154 @@
+import { BLUE, blueSign, blueState, type BluePoint, type BluePointId, type BlueState } from '../lus/blue';
+import type { Side, SiteObservation } from '../lus/protocols';
+import type { ProbePose } from '../probe/probe';
+import { phiAtSkinArc, skinArcOf } from './blueHands';
+import { describeSite, describeUnread, type Exam } from './exam';
+import { locateProbe, spaceCenterZ, zoneAt } from './probeLocation';
+import type { Simulator } from './simulator';
+import { START_POINTS, type StartPointId } from './startPoints';
+
+/** Lo que devuelve «Medir» en el BLUE. */
+export interface BlueReading {
+  readonly status: 'measured' | 'unreadable' | 'outside';
+  readonly point: BluePoint | null;
+  readonly finding: string;
+  readonly detail: string;
+  /** Se vio el punto pulmonar. */
+  readonly lungPoint?: boolean;
+}
+
+const CARD: Record<BluePoint['place'], StartPointId> = { upper: 'blueUpper', lower: 'blueLower', plaps: 'plaps', plapsLow: 'plaps' };
+/** Cuánto avanza la sonda hacia la axila en cada paso al buscar el punto pulmonar (mm): media sonda, para no saltárselo. */
+const STEP_MM = 20;
+const ALONG = Math.PI / 2;
+
+/**
+ * El BLUE sobre un paciente (decisión 81), sin DOM: lo medido en cada punto y la búsqueda del punto pulmonar. Cada clip se mide como en el
+ * examen, con la sonda donde está, y cuenta también para las 12 zonas. Repetir un punto corrige lo que se midió allí.
+ */
+export class BlueExam {
+  private readonly points = new Map<BluePointId, SiteObservation>();
+  private lungPoint: boolean | null = null;
+
+  constructor(
+    private readonly sim: () => Simulator,
+    private readonly exam: Pick<Exam, 'look'>,
+  ) {}
+
+  reset(): void {
+    this.points.clear();
+    this.lungPoint = null;
+  }
+
+  state(): BlueState {
+    return blueState({ points: this.points, lungPoint: this.lungPoint });
+  }
+
+  observation(id: BluePointId): SiteObservation | undefined {
+    return this.points.get(id);
+  }
+
+  /** El punto bajo la sonda, o null. */
+  here(): BluePoint | null {
+    const { scene, pose } = this.sim();
+    return zoneAt(scene, BLUE, pose) as BluePoint | null;
+  }
+
+  /** Dónde se apoya la sonda en un punto: la de la regla de las manos. */
+  pose({ place, side, sites }: BluePoint): Pick<ProbePose, 'phi' | 'z' | 'yaw'> {
+    const { phi, z, yaw } = START_POINTS.find((s) => s.id === (side === 'right' ? CARD[place] : `${CARD[place]}Left`))!;
+    return { phi, z: place === 'plapsLow' ? spaceCenterZ(this.sim().scene, sites[0].ics, phi) : z, yaw };
+  }
+
+  measure(): BlueReading {
+    const searching = this.state().step === 'lungPoint';
+    const point = this.here();
+    if (!point && !searching) {
+      return { status: 'outside', point, finding: 'Fuera de los puntos', detail: 'Toca uno para llevar allí la sonda.' };
+    }
+    const o = this.exam.look();
+    if (searching) return this.search(point, o);
+    const p = point!;
+    if (!blueSign(p.place, o)) {
+      const unseen = { finding: 'No se vio si se desliza', detail: 'Pon la pleura en el centro y mide de nuevo.' };
+      return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, p) : unseen) };
+    }
+    this.points.set(p.id, o);
+    return { status: 'measured', point, lungPoint: o.sliding === 'lungPoint', ...this.describe(p, o) };
+  }
+
+  /** Lo medido en un punto, en palabras. */
+  describe(p: BluePoint, o: SiteObservation): { finding: string; detail: string } {
+    switch (blueSign(p.place, o)) {
+      case 'plaps': {
+        const what = [
+          ...(o.consolidation ? ['consolidación'] : []),
+          ...(o.effusion ? [o.complexEffusion ? 'derrame complejo' : 'derrame'] : []),
+        ];
+        return { finding: 'PLAPS', detail: `${what.join(' y ')} detrás, sobre el diafragma`.replace(/^./, (c) => c.toUpperCase()) };
+      }
+      case 'clear':
+        return {
+          finding: 'Ni consolidación ni derrame',
+          detail:
+            p.place === 'plaps'
+              ? 'Baja un espacio: ahí se junta el líquido.'
+              : 'Las líneas B de aquí no cuentan: pueden ser de la gravedad.',
+        };
+      case 'A':
+        return { finding: 'Se desliza, con líneas A', detail: 'Aquí el pulmón toca la pared: no hay aire entre las pleuras.' };
+      case 'A′':
+        return o.sliding === 'lungPoint'
+          ? describeUnread(o, p)
+          : { finding: 'No se desliza, con líneas A', detail: 'Puede haber aire entre las pleuras.' };
+      case 'B':
+        return { finding: 'Tres o más líneas B', detail: describeSite(o).detail };
+      case 'B′':
+        return { finding: 'Líneas B sin deslizamiento', detail: describeSite(o).detail };
+      default:
+        return describeSite(o);
+    }
+  }
+
+  private search(point: BluePoint | null, o: SiteObservation): BlueReading {
+    if (o.sliding === 'lungPoint') {
+      this.lungPoint = true;
+      return { status: 'measured', point, lungPoint: true, ...describeUnread(o, point ?? BLUE.zones[0]) };
+    }
+    if (o.unread === 'air')
+      return {
+        status: 'measured',
+        point,
+        finding: 'La pleura sigue quieta',
+        detail: 'Aún hay aire delante del pulmón: avanza hacia la axila.',
+      };
+    if (o.sliding === 'present')
+      return {
+        status: 'measured',
+        point,
+        finding: 'Aquí ya se desliza',
+        detail: 'El punto pulmonar quedó atrás: vuelve un poco hacia delante.',
+      };
+    return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
+  }
+
+  /** La pose del siguiente paso al buscar el punto pulmonar: la sonda a lo largo del espacio, del punto inferior hacia la axila. */
+  towardAxilla(side: Side): { pose: Pick<ProbePose, 'phi' | 'z' | 'yaw'>; first: boolean } {
+    const { scene, pose } = this.sim();
+    const lower = this.pose(BLUE.zones.find((p) => p.place === 'lower' && p.side === side)!);
+    const at = locateProbe(scene, pose);
+    const from = skinArcOf(pose.phi, scene.torso);
+    const start = skinArcOf(lower.phi, scene.torso);
+    const ics = locateProbe(scene, lower).ics!;
+    // aún no se está buscando: la sonda no va a lo largo del espacio, o está en otro sitio
+    const first = at.side !== side || Math.abs(Math.sin(pose.yaw)) < 0.7 || from < start - 1 || Math.abs((at.ics ?? 0) - ics) > 1;
+    if (first) return { pose: { ...lower, yaw: ALONG }, first };
+    const phi = phiAtSkinArc(from + STEP_MM, scene.torso, side === 'right' ? -1 : 1);
+    return { pose: { phi, z: spaceCenterZ(scene, ics, phi), yaw: ALONG }, first };
+  }
+
+  /** Se buscó y no apareció: el árbol no concluye. */
+  giveUp(): void {
+    this.lungPoint = false;
+  }
+}

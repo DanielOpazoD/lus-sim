@@ -9,8 +9,9 @@ import { evaluateProtocol, siteKey, type ProtocolResult, type Zone, type ZoneRes
 import { hasLesions } from '../physiology/lungLesions';
 import type { PatientState } from '../physiology/patientState';
 import type { PatientPosition, ProbePose } from '../probe/probe';
+import type { BluePanel } from './bluePanel';
 import { Conclusion } from './conclusion';
-import { $, button, chemical, el, setText, nextFrame } from './controls';
+import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
 import { Sheet } from './sheet';
@@ -26,7 +27,7 @@ export interface ExamRailOptions {
   setPose: (pose: ProbePose) => void;
   setPosition: (position: PatientPosition) => void;
   /** Lleva la sonda y la cámara a la zona; falso si el tórax no puede (la sonda va igual). */
-  goTo: (zoneId: string) => boolean;
+  goTo: (zoneId: string, at?: Pick<ProbePose, 'phi' | 'z' | 'yaw'>) => boolean;
   /** Cambia el paciente del simulador (transaccional); devuelve el error, o null. */
   loadPatient: (make: () => PatientState) => unknown;
   /** Avisa cuando otro simulador ocupa el sitio del anterior («Restablecer paciente»). */
@@ -40,6 +41,8 @@ export interface ExamRailOptions {
  * las líneas. Medido en los pacientes 1 a 3: apoyada, girada o inclinada hasta 40°, no baja de 0,33; separada 2 mm, 0,65; 3 mm, 0,10; 4 mm, 0.
  */
 const MIN_COUPLING = 0.15;
+
+const LOOSE = { title: 'La sonda no apoya', detail: 'El aire corta el ultrasonido: apóyala en la piel y mide de nuevo.' };
 
 const measured = (r: ProtocolResult): number => r.zones.filter((z) => z.value !== null).length;
 
@@ -58,6 +61,7 @@ export class ExamRail {
   private readonly measureButton = $<HTMLButtonElement>('measure');
   private readonly concludeButton = $<HTMLButtonElement>('conclude');
   private readonly historyButton = $<HTMLButtonElement>('history-toggle');
+  private readonly blueButton = $<HTMLButtonElement>('blue-toggle');
   private readonly history = new Sheet({ id: 'history', title: 'Historia', place: 'rail', trigger: this.historyButton });
   private readonly conclusion: Conclusion;
   /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
@@ -71,6 +75,7 @@ export class ExamRail {
   /** La zona tocada con la imagen congelada: la sonda va al reanudar, se reanude como se reanude. */
   private pending: string | null = null;
   private teacher: HeartFailureControls | null = null;
+  private blue: BluePanel | null = null;
 
   constructor(
     private readonly options: ExamRailOptions,
@@ -85,6 +90,7 @@ export class ExamRail {
       trigger: this.concludeButton,
       repeat: (e) => {
         this.exam.start();
+        this.blue?.reset();
         this.visit(this.exam.protocol.zones[0].id);
         this.settle(e);
       },
@@ -96,7 +102,8 @@ export class ExamRail {
     });
     this.concludeButton.addEventListener('click', () => this.conclusion.sheet.toggle(this.concludeButton));
     this.historyButton.addEventListener('click', () => this.history.toggle(this.historyButton));
-    this.historyButton.disabled = false;
+    this.historyButton.disabled = this.blueButton.disabled = false;
+    this.blueButton.addEventListener('click', () => void this.openBlue());
     this.history.foot.hidden = false;
     button(this.history.foot, 'Explorar', () => this.history.close(), 'pri');
     options.onReplaced(() => {
@@ -156,6 +163,7 @@ export class ExamRail {
     if (message) this.say(() => true, message);
     else this.clear();
     this.conclusion.reset();
+    this.blue?.reset();
     this.render();
   }
 
@@ -204,6 +212,49 @@ export class ExamRail {
     this.teacher.render();
   }
 
+  /** El BLUE, en su chunk. */
+  private async openBlue(): Promise<void> {
+    const { options } = this;
+    this.blueButton.setAttribute('aria-busy', 'true');
+    try {
+      const { BluePanel: View } = await import('./bluePanel');
+      this.blue ??= new View({
+        trigger: this.blueButton,
+        exam: this.exam,
+        guide: options.guide,
+        getSim: options.getSim,
+        frozen: options.frozen,
+        resume: options.resume,
+        goTo: (p, at) => {
+          if (!options.goTo(p.id, at)) options.setPose({ ...options.getSim().pose, ...at, rock: 0, tilt: 0, lift: 0 });
+        },
+        obstacle: () => {
+          if (options.lost()) return { title: 'Imagen no disponible', detail: NO_IMAGE };
+          if (options.frozen()) return { title: 'Imagen congelada', detail: 'Reanúdala para medir.' };
+          return this.loose() ? LOOSE : null;
+        },
+        settle: (e) => this.settle(e, e.currentTarget as HTMLElement),
+        measured: () => {
+          this.conclusion.reset();
+          this.render();
+        },
+        conclude: () => this.conclusion.sheet.open(this.concludeButton),
+      });
+      this.clear();
+      this.blue.open();
+    } catch (e) {
+      errorLog.report('ui', e);
+      this.say(() => true, 'No se pudo abrir el BLUE', errorMessage(e));
+    } finally {
+      this.blueButton.removeAttribute('aria-busy');
+    }
+  }
+
+  /** La sonda no apoya en la piel. */
+  private loose(): boolean {
+    return !this.options.frozen() && this.options.getSim().renderer.meanCoupling() < MIN_COUPLING;
+  }
+
   /** Lleva la sonda a una zona. A la espalda solo se llega con el paciente sentado: se le sienta, y se dice. */
   private visit(id: string): void {
     const { options } = this;
@@ -235,12 +286,8 @@ export class ExamRail {
     this.measureButton.setAttribute('aria-busy', 'true');
     this.measureButton.textContent = 'Midiendo…';
     try {
-      // se mide donde la sonda acaba, no por donde pasa: el tórax la lleva a la zona deslizándola
-      let from: ProbePose;
-      do {
-        from = this.options.getSim().pose;
-        await nextFrame();
-      } while (this.options.getSim().pose !== from);
+      // el tórax la lleva a la zona deslizándola
+      await atRest(() => this.options.getSim().pose);
       this.sync();
       this.read();
     } catch (e) {
@@ -258,15 +305,15 @@ export class ExamRail {
   private read(): void {
     const { getSim, setPose, frozen, lost } = this.options;
     if (lost()) return this.say(lost, 'Imagen no disponible', NO_IMAGE);
-    const { pose, renderer } = getSim();
+    const { pose } = getSim();
     const still = () => getSim().pose === pose;
-    if (!frozen() && renderer.meanCoupling() < MIN_COUPLING) {
+    if (this.loose()) {
       const press = (e: MouseEvent) => {
         setPose({ ...pose, lift: 0 });
         this.dismiss(e);
       };
       const action = pose.lift > 0 ? { label: 'Apoyar', run: press } : undefined;
-      return this.say(still, 'La sonda no apoya', 'El aire corta el ultrasonido: apóyala en la piel y mide de nuevo.', action);
+      return this.say(still, LOOSE.title, LOOSE.detail, action);
     }
     const r = this.exam.measure(frozen());
     if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
@@ -307,6 +354,7 @@ export class ExamRail {
   /** Dónde está la sonda ahora: su zona se marca y el botón dice cuál mediría. Y, al reanudar, la sonda va a la zona que esperaba. */
   sync(): void {
     if (this.pending && !this.options.frozen()) return this.visit(this.pending);
+    this.blue?.sync();
     const sim = this.options.getSim();
     const here = zoneAt(sim.scene, this.exam.protocol, sim.pose);
     const moved = here !== this.here;

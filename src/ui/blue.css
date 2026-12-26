@@ -1,0 +1,219 @@
+/* El protocolo BLUE: el tórax con sus puntos y el árbol. */
+#blue .sheet-body {
+  padding-top: 0;
+}
+.blue-map {
+  position: relative;
+  max-width: 340px;
+  margin: 0 auto;
+}
+.blue-map svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+.blue-map text,
+.blue-tree text {
+  stroke: none;
+}
+.blue-map text {
+  fill: var(--ink-3);
+  font-size: 10px;
+}
+.blue-body {
+  stroke: #b7c3cb;
+  stroke-width: 1.5;
+}
+.blue-bone {
+  stroke: #d5dde2;
+  stroke-width: 3.5;
+}
+.blue-wrap {
+  stroke: #b7c3cb;
+  stroke-width: 1.2;
+  stroke-dasharray: 2 3.5;
+}
+.blue-lung {
+  stroke: none;
+  fill: #eef2f5;
+  transition: fill var(--ease);
+}
+.blue-lung[data-tone='0'] {
+  fill: color-mix(in srgb, var(--g0) 20%, #fff);
+}
+.blue-lung[data-tone='2'] {
+  fill: color-mix(in srgb, var(--g2) 24%, #fff);
+}
+.blue-lung[data-tone='3'] {
+  fill: color-mix(in srgb, var(--g3) 20%, #fff);
+}
+/* el círculo mide 28 px; lo que se toca, 40 */
+.blue-point {
+  position: absolute;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  place-items: center;
+  border-radius: 50%;
+}
+.blue-point .grade {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  transition: box-shadow var(--ease);
+}
+.blue-point .grade.none {
+  color: var(--ink-2);
+  background: #fff;
+}
+.blue-point[data-idle] .grade.none {
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1.5px #c5d0d7;
+}
+.blue-point[data-next] .grade {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.blue-point[aria-current] .grade {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent);
+}
+.blue-point[aria-current] .grade.none {
+  color: var(--accent-ink);
+}
+.blue-point small {
+  position: absolute;
+  top: 36px;
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+.blue-probe {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  pointer-events: none;
+  transition:
+    left var(--ease),
+    top var(--ease);
+}
+.blue-probe[data-found] {
+  background: var(--g3);
+  box-shadow: 0 0 0 1.5px var(--g3);
+}
+.blue-now {
+  min-height: 78px;
+  margin: 10px 0 14px;
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.blue-now strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.blue-now .fine {
+  margin-top: 4px;
+}
+.blue-now[data-done] {
+  background: var(--accent-soft);
+}
+.blue-now[data-done] strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+.blue-quit {
+  display: block;
+  margin: -10px 0 4px;
+}
+.blue-quit[hidden] {
+  display: none;
+}
+.blue-tree {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+.blue-tree text {
+  fill: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.blue-tree .blue-sub {
+  font-size: 10px;
+  font-weight: 400;
+}
+.blue-tree .blue-word {
+  fill: var(--ink-3);
+  font-size: 10px;
+  font-weight: 500;
+  text-anchor: start;
+}
+.blue-node rect {
+  fill: #fff;
+  stroke: #cbd5dc;
+  stroke-width: 1.2;
+}
+.blue-node[data-kind='profile'] rect {
+  fill: var(--soft);
+  stroke: none;
+}
+.blue-node[data-kind='cause'] rect {
+  fill: #e6ebef;
+  stroke: none;
+}
+.blue-node,
+.blue-node rect,
+.blue-edge {
+  transition:
+    fill var(--ease),
+    stroke var(--ease),
+    opacity var(--ease);
+}
+.blue-edge {
+  fill: none;
+  stroke: #cbd5dc;
+  stroke-width: 1.4;
+}
+.blue-edge[data-on] {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.blue-node[data-state='now'] rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.blue-node[data-state='now'] text {
+  fill: var(--accent-ink);
+}
+.blue-node[data-state='on'] rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+.blue-node[data-state='on'] text {
+  fill: var(--accent-ink);
+}
+.blue-node[data-state='on'][data-kind='cause'] rect {
+  fill: var(--accent);
+  stroke: none;
+}
+.blue-node[data-state='on'][data-kind='cause'] text {
+  fill: #fff;
+}
+.blue-node[data-state='off'] {
+  opacity: 0.45;
+}

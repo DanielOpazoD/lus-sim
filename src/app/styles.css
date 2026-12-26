@@ -501,14 +501,24 @@ sub {
   padding: 12px var(--pad) var(--pad);
   background: #fff;
 }
-.exam h2 {
+.exam-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  min-height: 28px;
+}
+.exam-head .link {
+  min-height: 28px;
+  margin: 0 -8px 0 auto;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.exam h2 {
   font-size: 14px;
   font-weight: 650;
 }
 .exam h2 span {
+  margin-left: 6px;
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 400;
@@ -1057,6 +1067,10 @@ sub {
     border-right: 0;
     border-left: 1px solid var(--line);
     animation-name: fade;
+  }
+  /* con el BLUE abierto, los botones del examen están en su cajón y el tórax ocupa el carril */
+  .exam:has(#blue-toggle[aria-expanded='true']) {
+    display: none;
   }
 }
 

@@ -15,6 +15,8 @@ export interface SheetOptions {
   trigger?: HTMLElement;
   /** Un botón «atrás» en la cabecera, hacia el cajón del que se vino. */
   back?: { label: string; go: () => void };
+  /** Se cerró, también al abrirse otro cajón. */
+  closed?: () => void;
 }
 
 const PORTRAIT = '(orientation: portrait)';
@@ -101,6 +103,7 @@ export class Sheet {
     if (!this.shown) return;
     this.shown = false;
     if (current === this) current = null;
+    this.options.closed?.();
     this.options.trigger?.setAttribute('aria-expanded', 'false');
     const held = this.el.contains(document.activeElement);
     this.syncBehind();

@@ -206,8 +206,9 @@ export class HeartFailureModel {
   }
 
   /** Lo lleva al paciente, en **otro objeto**: así se cambia una lesión. */
-  private writeEffusion(e: { now: PleuralEffusion; written: PleuralEffusion }): void {
-    e.written = { rightMl: Math.round(e.now.rightMl), leftMl: Math.round(e.now.leftMl) };
+  private writeEffusion(e: { base: PleuralEffusion; now: PleuralEffusion; written: PleuralEffusion }): void {
+    // cambia el volumen; lo que lleva dentro el líquido es del caso
+    e.written = { ...e.base, rightMl: Math.round(e.now.rightMl), leftMl: Math.round(e.now.leftMl) };
     const p = this.sim().patient;
     p.lesions = { ...p.lesions, effusion: { ...e.written } };
   }
@@ -313,15 +314,10 @@ export function measureProtocol(
   const sites: SiteMeasurement[] = [];
   try {
     for (const s of protocolSites(protocol)) {
-      const c = bLineClip(sim, {
-        pose: sitePose(sim, s, protocol.orientation),
-        frames: opts.frames ?? 3,
-        intervalS: opts.intervalS ?? 0.4,
-        sliding: true,
-      });
-      const o = observe(c);
+      sim.setPose(sitePose(sim, s, protocol.orientation));
+      const { observation: o, counts } = measureClip(sim, opts);
       obs.set(siteKey(s), o);
-      sites.push({ site: s, observation: o, counts: c.counts });
+      sites.push({ site: s, observation: o, counts });
     }
   } finally {
     sim.setPose(pose0);
@@ -357,17 +353,18 @@ export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Sit
   return best;
 }
 
-/** Lo que adquirió el alumno en el sitio bajo la sonda: un clip en la pose actual, medido con el detector. */
-export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement | null {
-  const s = nearestSite(sim, protocol);
-  if (!s) return null;
-  const c = bLineClip(sim, { frames: 3, intervalS: 0.4, sliding: true });
+/** Un clip en la pose actual, medido con el detector. */
+export function measureClip(sim: Simulator, { frames = 3, intervalS = 0.4 } = {}): Omit<SiteMeasurement, 'site'> {
+  const c = bLineClip(sim, { frames, intervalS, sliding: true });
   // en lo alto de la axila y de la espalda el pulmón sano casi no se desliza: ahí una pleura quieta no dice nada
   const at = locateProbe(sim.scene, sim.pose);
   const apex = at.region !== 'anterior' && (at.ics ?? 1) <= (at.region === 'lateral' ? 2 : 3);
-  return {
-    site: s,
-    observation: observe(apex && c.sliding?.state !== 'present' ? { ...c, sliding: null } : c),
-    counts: c.counts,
-  };
+  return { observation: observe(apex && c.sliding?.state !== 'present' ? { ...c, sliding: null } : c), counts: c.counts };
+}
+
+/** Lo que adquirió el alumno en el sitio bajo la sonda. */
+export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement | null {
+  const s = nearestSite(sim, protocol);
+  if (!s) return null;
+  return { site: s, ...measureClip(sim) };
 }
