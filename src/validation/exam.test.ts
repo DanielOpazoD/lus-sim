@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { describeSite, describeUnread, Exam, worse } from '../app/exam';
-import { nearestSite } from '../app/heartFailure';
-import { spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
+import { nearestSite, observeAt } from '../app/heartFailure';
+import { locateProbe, spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
@@ -35,6 +35,48 @@ function setup(id: string, count = 4) {
   };
   return { live, guide, exam, goTo };
 }
+
+describe('La base del cuello (decisión 87)', () => {
+  const { scene } = simOf('patient-1');
+  const corner = (id: string, along: number, down: number) => {
+    const span = zoneSpan(
+      scene,
+      protocolById('lus12').zones.find((z) => z.id === id)!,
+    );
+    const theta = span.thetaMin + along * (span.thetaMax - span.thetaMin);
+    const [top, bottom] = zoneHeights(scene, span, theta);
+    return locateProbe(scene, { phi: spanPhi(span, theta), z: top + down * (bottom - top) });
+  };
+  const tissue = (place: ReturnType<typeof corner>, airMm: number, count = 0, effusion = false) =>
+    observeAt(place, {
+      clip: { count, confluent: false, visibleMm: airMm, whiteFraction: 0, saturated: false },
+      solid: { lines: [], surfaceMm: [], airMm, tissueMm: 19, fluidMm: effusion ? 5 : 0, consolidation: true, effusion },
+      sliding: { state: 'present', slidingMm: 40, stillMm: 0, blocks: [] },
+    } as unknown as Parameters<typeof observeAt>[1]);
+
+  it('en el borde superior de D1 e I1 no hay consolidación ni derrame: se lee el pulmón de al lado', () => {
+    for (const id of ['left-ant-sup', 'right-ant-sup'])
+      for (const [along, down] of [
+        [0.03, 0],
+        [0.06, 0],
+        [0.06, 0.04],
+        [0.5, 0.02],
+      ] as const) {
+        const at = corner(id, along, down);
+        expect(tissue(at, 44), `${id} ${along} ${down}`).toMatchObject({ consolidation: false, count: 0, sliding: 'present' });
+        expect(tissue(at, 44, 4).count).toBe(4);
+        expect(tissue(at, 44, 0, true)).toMatchObject({ effusion: false, consolidation: false, count: 0 });
+        // sin pulmón bastante al lado no hay un 0: solo se ve tejido
+        expect(tissue(at, 5)).toMatchObject({ consolidation: false, unread: 'tissue', count: NaN });
+      }
+  });
+  it('en el primer espacio y en las demás zonas, sí lo es', () => {
+    for (const id of ['left-ant-sup', 'right-ant-sup'])
+      expect(tissue(corner(id, 0.06, 0.2), 44, 0, true), id).toMatchObject({ consolidation: true, effusion: true });
+    for (const id of ['right-ant-inf', 'right-lat-sup', 'right-post-sup', 'right-post-bas'])
+      expect(tissue(corner(id, 0.06, 0), 44).consolidation, id).toBe(true);
+  });
+});
 
 describe('El examen de un paciente (decisión 58)', () => {
   it('el paciente 2 empieza con el agua en equilibrio; el 1, con el pulmón normal', () => {
@@ -124,7 +166,7 @@ describe('El examen de un paciente (decisión 58)', () => {
     Object.assign(live.sim.pose, { phi: Math.PI / 2, z: 40 });
     expect(exam.measure(false)).toMatchObject({
       status: 'outside',
-      detail: expect.stringMatching(/^La más próxima, [DI]\d .+: .+ cm hacia/) as string,
+      detail: expect.stringMatching(/^La más próxima, [DI]\d .+: .+ cm en sentido/) as string,
     });
     expect(guide.values.size).toBe(0);
     const blind = setup('patient-2', NaN);
@@ -169,24 +211,24 @@ describe('El examen de un paciente (decisión 58)', () => {
   const lus12 = (id: string): Zone => protocolById('lus12').zones.find((z) => z.id === id)!;
   it('lo que no se puede leer dice por qué y qué hacer; el órgano es el de su lado', () => {
     const o = (unread: NonNullable<SiteObservation['unread']>): SiteObservation => ({ count: NaN, confluent: false, unread });
-    expect(describeUnread(o('tissue'), lus12('right-lat-bas')).finding).toBe('Tejido: ¿pulmón o hígado?');
-    expect(describeUnread(o('tissue'), lus12('left-post-bas')).finding).toBe('Tejido: ¿pulmón o bazo?');
+    expect(describeUnread(o('tissue'), lus12('right-lat-bas')).finding).toBe('¿Consolidación o hígado?');
+    expect(describeUnread(o('tissue'), lus12('left-post-bas')).finding).toBe('¿Consolidación o bazo?');
     // cada motivo, con su título y con lo que hay que hacer
     const what = {
-      tissue: 'Busca el diafragma',
-      oblique: 'enderézala',
-      noPleura: 'entre costillas',
-      depth: 'sube la profundidad',
+      tissue: 'Identifica el diafragma',
+      oblique: 'perpendicular a la pleura',
+      noPleura: 'espacio intercostal',
+      depth: 'aumenta la profundidad',
       effusion: 'busca otro espacio',
-      dark: 'sube la ganancia',
-      bright: 'baja la ganancia',
+      dark: 'aumenta la ganancia',
+      bright: 'reduce la ganancia',
     } as const;
     const all = (Object.keys(what) as (keyof typeof what)[]).map((k) => ({
       ...describeUnread(o(k), lus12('right-lat-bas')),
       todo: what[k],
     }));
     expect(new Set(all.map((x) => x.finding)).size).toBe(all.length);
-    const high = { ...describeUnread(o('tissue'), lus12('left-ant-sup')), todo: 'Mueve un poco la sonda' };
+    const high = { ...describeUnread(o('tissue'), lus12('left-ant-sup')), todo: 'Busca un broncograma aéreo' };
     for (const { finding, detail, todo } of [...all, high]) {
       expect(detail).toContain(todo);
       // en la tarjeta del teléfono: un renglón y dos o tres
@@ -198,8 +240,8 @@ describe('El examen de un paciente (decisión 58)', () => {
     const o: SiteObservation = { count: NaN, confluent: false, unread: 'tissue' };
     for (const z of protocolById('lus12').zones) {
       const { finding, detail } = describeUnread(o, z);
-      const organ = z.id === 'left-ant-inf' ? 'u órgano' : z.side === 'right' ? 'o hígado' : 'o bazo';
-      expect(finding, z.id).toBe(z.id.endsWith('-sup') ? 'Tejido: ¿pulmón sin aire?' : `Tejido: ¿pulmón ${organ}?`);
+      const organ = z.id === 'left-ant-inf' ? 'o víscera' : z.side === 'right' ? 'o hígado' : 'o bazo';
+      expect(finding, z.id).toBe(z.id.endsWith('-sup') ? '¿Consolidación?' : `¿Consolidación ${organ}?`);
       expect(finding.length, finding).toBeLessThanOrEqual(26);
       expect(detail.length, detail).toBeLessThanOrEqual(100);
       // en la pantalla «encima» y «subir» se leen como hondura: se dice con el cuerpo
@@ -209,12 +251,12 @@ describe('El examen de un paciente (decisión 58)', () => {
   it('el derrame y la pleura irregular se dicen; sin líneas B, son el hallazgo', () => {
     const base = { count: 0, confluent: false, coverage: 0 };
     expect(describeSite({ ...base, effusion: true, irregularPleura: true })).toEqual({
-      finding: 'Derrame',
-      detail: 'ninguna línea B · pleura irregular',
+      finding: 'Derrame pleural',
+      detail: 'ninguna línea B · línea pleural irregular',
     });
-    expect(describeSite({ ...base, irregularPleura: true }).finding).toBe('Pleura irregular');
+    expect(describeSite({ ...base, irregularPleura: true }).finding).toBe('Línea pleural irregular');
     const lines = describeSite({ count: 4, confluent: false, coverage: 0.3, irregularPleura: true });
-    expect(lines).toEqual({ finding: 'Líneas B separadas', detail: '4 líneas B, 30 % de la pleura · pleura irregular' });
+    expect(lines).toEqual({ finding: 'Líneas B separadas', detail: '4 líneas B, 30 % de la línea pleural · línea pleural irregular' });
     expect(describeSite({ ...base, consolidation: true }).finding).toBe('Consolidación');
   });
   it('un clip sin leer no borra lo ya medido en ese espacio, ni cuenta como 0', () => {
@@ -233,7 +275,7 @@ describe('El examen de un paciente (decisión 58)', () => {
     const z = exam.protocol.zones.find((x) => x.id === 'right-lat-bas')!;
     Object.assign(live.sim.pose, zoneCenter(live.sim.scene, zoneSpan(live.sim.scene, z)));
     const first = exam.measure(false);
-    expect(first).toMatchObject({ status: 'unreadable', finding: 'Tejido: ¿pulmón o hígado?' });
+    expect(first).toMatchObject({ status: 'unreadable', finding: '¿Consolidación o hígado?' });
     expect(first.value).not.toBe(0);
     next = { count: 0, confluent: false, coverage: 0, consolidation: true };
     expect(exam.measure(false)).toMatchObject({ status: 'measured', value: 3, finding: 'Consolidación' });
@@ -333,11 +375,11 @@ describe('El examen de un paciente (decisión 58)', () => {
     expect(both.detail).not.toContain('no cuenta');
     goTo(2);
     next = { count: NaN, confluent: false, effusion: true, unread: 'effusion' };
-    expect(exam.measure(false)).toMatchObject({ status: 'measured', value: 'NE', finding: 'Derrame' });
+    expect(exam.measure(false)).toMatchObject({ status: 'measured', value: 'NE', finding: 'Derrame pleural' });
     // en el puntaje de 12 zonas la consolidación es un 3, y ese derrame deja la zona sin medir
     exam.setProtocol('lus12');
     goTo(0);
-    expect(exam.measure(false)).toMatchObject({ status: 'unreadable', finding: 'Derrame' });
+    expect(exam.measure(false)).toMatchObject({ status: 'unreadable', finding: 'Derrame pleural' });
     next = { count: 0, confluent: false, coverage: 0, consolidation: true };
     const graded = exam.measure(false);
     expect(graded.value).toBe(3);

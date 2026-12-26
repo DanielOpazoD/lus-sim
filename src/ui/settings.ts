@@ -112,15 +112,15 @@ export class Settings {
         (v) => actions.setPosition(v),
       ),
     );
-    g.append(el('p', 'hint', 'Sentado se explora la espalda.'));
+    g.append(el('p', 'hint', 'La región posterior se explora con el paciente sentado.'));
     const breath = segmented<RespiratoryPattern>(
       g,
       'Respiración',
       [
         ['quiet', 'Normal'],
         ['deep', 'Profunda'],
-        ['apnea-expiratory', 'Apnea al espirar'],
-        ['apnea-inspiratory', 'Apnea al inspirar'],
+        ['apnea-expiratory', 'Apnea espiratoria'],
+        ['apnea-inspiratory', 'Apnea inspiratoria'],
       ],
       () =>
         this.shown(
@@ -199,7 +199,7 @@ export class Settings {
       toggle(
         g,
         'Armónicos',
-        'Menos neblina cerca de la sonda',
+        'Reduce los artefactos del campo proximal',
         () => shown().harmonic,
         (enabled) => dispatch({ type: 'harmonic', enabled }),
       ),
@@ -208,7 +208,7 @@ export class Settings {
       toggle(
         g,
         'Composición',
-        'Suaviza el grano y acorta las sombras',
+        'Reduce el moteado y atenúa las sombras acústicas',
         () => shown().compound,
         (enabled) => dispatch({ type: 'compound', enabled }),
       ),
@@ -258,6 +258,6 @@ export class Settings {
         format: (v) => formatNumber(v, 2),
       }),
     );
-    g.append(el('p', 'hint', 'Promedia cuadros: alisa el grano, pero oculta un deslizamiento sutil.'));
+    g.append(el('p', 'hint', 'Promedia cuadros: reduce el moteado, pero puede enmascarar un deslizamiento sutil.'));
   }
 }

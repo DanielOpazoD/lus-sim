@@ -18,8 +18,8 @@ const list = (codes: readonly string[]): string =>
 /** Lo que se vio en una zona y no entra en su grado, del más concreto al más vago. */
 const SIGN_TEXT: Readonly<Record<SiteSign, string>> = {
   lungPoint: 'punto pulmonar',
-  noSliding: 'sin deslizar',
-  complexEffusion: 'derrame complejo',
+  noSliding: 'sin deslizamiento',
+  complexEffusion: 'derrame pleural complejo',
   effusion: 'derrame',
 };
 const signText = (signs: ReadonlySet<SiteSign>): string => {
@@ -112,7 +112,7 @@ export class Conclusion {
       label.append(input, el('span', '', o.label));
       form.append(label);
     }
-    body.replaceChildren(form, el('h3', '', 'Lo que mediste'), this.table(r.zones, false));
+    body.replaceChildren(form, el('h3', '', 'Zonas medidas'), this.table(r.zones, false));
     if (done < r.zones.length)
       body.append(
         el(
@@ -141,8 +141,14 @@ export class Conclusion {
     verdict.tabIndex = -1;
     verdict.setAttribute('role', 'status');
     const text = el('div');
-    text.append(el('strong', '', !right ? 'No es lo más probable' : enough ? 'Correcto' : 'Correcto, pero aún no lo puedes afirmar'));
-    if (!right) text.append(el('small', '', 'Lo más probable:'));
+    text.append(
+      el(
+        'strong',
+        '',
+        !right ? 'No es el diagnóstico más probable' : enough ? 'Correcto' : 'Correcto, con hallazgos insuficientes para afirmarlo',
+      ),
+    );
+    if (!right) text.append(el('small', '', 'Diagnóstico más probable:'));
     text.append(el('span', '', answer.diagnosis));
     verdict.append(icon(right ? 'check' : 'cross'), text);
 
@@ -152,11 +158,11 @@ export class Conclusion {
       const reasons = el('dl');
       for (const o of others) reasons.append(el('dt', '', o.label), el('dd', '', explain[o.id]));
       const fold = el('details', 'limits why');
-      fold.append(el('summary', '', 'Por qué no las otras'), reasons);
+      fold.append(el('summary', '', 'Diagnóstico diferencial'), reasons);
       if (others.length) why.push(fold);
     } else {
       const chosen = question.options.find((o) => o.id === this.choice)!;
-      if (explain[chosen.id]) why.push(el('h3', '', `Por qué no es ${inline(chosen.label)}`), el('p', '', explain[chosen.id]));
+      if (explain[chosen.id]) why.push(el('h3', '', `Por qué se descarta: ${inline(chosen.label)}`), el('p', '', explain[chosen.id]));
     }
 
     const measured = r.zones.filter((z) => typeof z.value === 'number' || (z.value === 'NE' && !z.partial));
@@ -184,7 +190,7 @@ export class Conclusion {
       const item = el('li');
       const codes = codesOf(r.zones.filter((z) => e.zones.includes(z.zone.id)));
       const grade = e.grade
-        ? `Grado ${inWords(e.grade)}${e.center ? ` en su peor espacio y ${inWords(e.center)} en el centro` : ''}`
+        ? `Grado ${inWords(e.grade)}${e.center ? ` en el espacio más afectado y ${inWords(e.center)} en el centro` : ''}`
         : 'Sin grado';
       item.append(
         el('strong', '', codes.length === r.zones.length ? 'Las 12 zonas' : codes.join(', ')),
@@ -198,8 +204,8 @@ export class Conclusion {
     body.replaceChildren(
       verdict,
       ...(right ? [] : why),
-      ...(enough ? [] : [el('h3', '', 'Qué falta ver'), el('p', '', proof.missing)]),
-      el('h3', '', 'Qué sostiene el diagnóstico'),
+      ...(enough ? [] : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)]),
+      el('h3', '', 'Hallazgos que sustentan el diagnóstico'),
       el('p', '', answer.findings),
       ...(right ? why : []),
       ...(summed ? [total] : []),
@@ -218,11 +224,11 @@ export class Conclusion {
             el(
               'p',
               '',
-              `En ${list(codesOf(less))} mediste menos de lo que hay. Una zona vale su peor espacio, y en el centro se ve menos: recórrela entera.`,
+              `En ${list(codesOf(less))} el grado medido es inferior al real. La zona se puntúa por su espacio más afectado, que no está en el centro: recórrela completa.`,
             ),
           ]
         : []),
-      el('h3', '', 'Qué se espera ver'),
+      el('h3', '', 'Hallazgos esperados'),
       looks,
       limits,
     );
@@ -278,7 +284,7 @@ export class Conclusion {
           const how = value === null || (value === 'NE' && e.grade) ? 'inside' : compare(value, e);
           if (how !== 'inside') {
             row.className = how;
-            row.title = how === 'off' ? 'Fuera de lo esperado' : 'Es lo que se ve en el centro: falta el peor espacio';
+            row.title = how === 'off' ? 'Fuera de lo esperado' : 'Corresponde al centro de la zona: falta el espacio más afectado';
             goal.append(el('em', '', how === 'off' ? 'revisa' : 'busca más'));
           }
           row.append(goal);

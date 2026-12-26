@@ -93,7 +93,7 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   await expect(nav.locator('.tx-fine')).toBeHidden();
   await nav.locator('[data-action=fine]').click();
   const beforeFine = await pose(page);
-  await nav.getByRole('button', { name: 'Hacia la cabeza', exact: true }).click();
+  await nav.getByRole('button', { name: 'En sentido craneal', exact: true }).click();
   await expect.poll(async () => (await pose(page)).z).toBeCloseTo(beforeFine.z + 5, 8);
   await nav.locator('[data-adjust=rock]').press('ArrowRight');
   await expect.poll(async () => (await pose(page)).rock).toBeGreaterThan(0.01);
@@ -103,7 +103,7 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   // congelada: ni el toque, ni el arrastre, ni las flechas la mueven, y se dice por qué; la cámara sigue libre
   await page.locator('#freeze').click();
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
-  await expect(nav.getByRole('button', { name: 'Hacia la cabeza', exact: true })).toBeDisabled();
+  await expect(nav.getByRole('button', { name: 'En sentido craneal', exact: true })).toBeDisabled();
   await expect(nav.locator('[data-adjust=rock]')).toBeDisabled();
   await nav.locator('[data-action=fine]').click();
   const frozen = await pose(page);
@@ -329,12 +329,12 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la l�
   const supine = await pose(page);
   const box = (await canvas(page).boundingBox())!;
   await tap(page, box.x + box.width * 0.4, box.y + box.height * 0.45);
-  await expect(notice(page)).toHaveText('Para llegar a la espalda, sienta al paciente');
+  await expect(notice(page)).toHaveText('La región posterior requiere al paciente sentado');
   await settle(page);
   expect(await pose(page)).toEqual(supine);
 
   // sentado desde el propio navegador: no cambia la pose anterior ni abre los ajustes
-  await expect(posture).toContainText('Acostado');
+  await expect(posture).toContainText('Supino');
   await posture.click();
   await expect(posture).toContainText('Sentado');
   await expect(page.locator('#acquisition-settings')).toBeHidden();
@@ -385,7 +385,7 @@ test('navegador 3D (decisión 33): la espalda se explora sentado, cruzando la l�
 
   // volver a acostarlo deja la sonda en el borde de la cama, no en la espalda
   await posture.click();
-  await expect(posture).toContainText('Acostado');
+  await expect(posture).toContainText('Supino');
   await expect.poll(async () => Math.sin((await pose(page)).phi)).toBeCloseTo(Math.sin(1.2 * Math.PI), 8);
   expect(errors).toEqual([]);
 });

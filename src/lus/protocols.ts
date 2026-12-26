@@ -245,7 +245,7 @@ export const PROTOCOLS: readonly Protocol[] = [
     ],
     sources: ['mongodi-qlus-2024', 'volpicelli-actualizacion-2026'],
     description:
-      '0: menos de 3 líneas B. 1: líneas B en la mitad de la pleura o menos. 2: en más de la mitad. 3: consolidación. Vale el peor espacio de la zona.',
+      '0: menos de 3 líneas B. 1: líneas B en el 50 % de la línea pleural o menos. 2: en más del 50 %. 3: consolidación. La zona se puntúa por su espacio más afectado.',
   },
   {
     id: 'blue28',
@@ -301,7 +301,7 @@ export const PROTOCOLS: readonly Protocol[] = [
       { label: '≥ 6 líneas: PCWP por encima de la bisagra', test: (r) => r.total >= 6, source: 'imanishi-pcwp-2023' },
     ],
     sources: ['gargani-eacvi-2023', 'platz-ambulatorio-2016', 'imanishi-pcwp-2023'],
-    description: 'El peor espacio intercostal de cada zona, de 0 a 10 (%/10 si confluyen), sumados (EACVI 2023).',
+    description: 'El espacio intercostal más afectado de cada zona, de 0 a 10 (%/10 si confluyen), sumados (EACVI 2023).',
   },
   {
     id: 'zones6',

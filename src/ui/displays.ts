@@ -1,4 +1,5 @@
 import type { Simulator } from '../app/simulator';
+import { greyOfLevel } from '../ultrasound/greyMap';
 
 /** Lo que se dibuja sobre la imagen: la regla en gris; lo que marca el operador (foco, línea M, calibre) en ámbar. */
 export const MARK = '#ffc857';
@@ -52,8 +53,34 @@ export function drawRuler(ctx: CanvasRenderingContext2D, { x, top, bottom, depth
   ctx.restore();
 }
 
+/** Lo menos ancha (px CSS) que es la imagen con barra de grises: en el teléfono ese rincón lo ocupan los datos. */
+const GREY_BAR_FROM_PX = 600;
+const GREY_BAR = { x: 14, y: 40, width: 6, height: 88 };
+
+/** Barra de grises (decisión 86): de arriba abajo, el gris de cada nivel del rango dinámico con el mapa de la imagen, y ese rango. */
+export function drawGreyBar(ctx: CanvasRenderingContext2D, dynamicRangeDb: number, ratio: number): void {
+  const { x, y, width, height } = GREY_BAR;
+  const ramp = ctx.createLinearGradient(0, y * ratio, 0, (y + height) * ratio);
+  const N = 16;
+  for (let i = 0; i <= N; i++) {
+    const g = Math.round(255 * greyOfLevel(1 - i / N));
+    ramp.addColorStop(i / N, `rgb(${g} ${g} ${g})`);
+  }
+  ctx.save();
+  ctx.fillStyle = ramp;
+  ctx.fillRect(x * ratio, y * ratio, width * ratio, height * ratio);
+  ctx.strokeStyle = '#3a444c';
+  ctx.lineWidth = ratio;
+  ctx.strokeRect((x - 0.5) * ratio, (y - 0.5) * ratio, (width + 1) * ratio, (height + 1) * ratio);
+  ctx.fillStyle = RULER;
+  ctx.font = overlayFont(11, ratio);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${Math.round(dynamicRangeDb)} dB`, x * ratio, (y + height + 12) * ratio);
+  ctx.restore();
+}
+
 /**
- * Superposición de la imagen: regla de profundidad, foco y marcador de orientación.
+ * Superposición de la imagen: barra de grises, regla de profundidad, foco y marcador de orientación.
  *
  * lus-sim (decisión 13): solo el modo B; sin el cuadro y la escala del color, la línea M, el cursor del PW, el ECG
  * ni el espectrograma de VExUS. La regla va fija al borde derecho, a la altura del haz central.
@@ -66,6 +93,7 @@ export function drawOverlay(canvas: HTMLCanvasElement, sim: Simulator, ratio = c
   const { depthMm, focusMm } = sim.displayed.bmode;
   const y = (r: number) => sim.renderer.beamToPixel(0, r, tr).y;
   drawRuler(ctx, { x: canvas.width - 12 * ratio, top: y(0), bottom: y(depthMm), depthMm, focusMm, ratio });
+  if (canvas.width / ratio >= GREY_BAR_FROM_PX) drawGreyBar(ctx, sim.displayed.bmode.dynamicRangeDb, ratio);
   // Marcador de orientación: a la izquierda de la pantalla, junto a la cara de la sonda
   const mk = sim.renderer.beamToPixel(tr.halfSector, 0, tr);
   ctx.fillStyle = '#5fd3e8';

@@ -31,7 +31,7 @@ const NARROW_MM = 3;
 const ALONG = Math.PI / 2;
 /** Las veces que un punto no se deja leer antes de ofrecer dejarlo. */
 const TRIES = 2;
-const UNSEEN = { finding: 'No se vio si se desliza', detail: 'Pon la pleura en el centro y mide de nuevo.' };
+const UNSEEN = { finding: 'Deslizamiento no valorable', detail: 'Centra la línea pleural en la imagen y mide de nuevo.' };
 
 /**
  * El BLUE sobre un paciente (decisión 81), sin DOM: lo medido en cada punto y la búsqueda del punto pulmonar. Cada clip se mide como en el
@@ -83,7 +83,7 @@ export class BlueExam {
     const searching = this.state().step === 'lungPoint';
     const point = this.here();
     if (!point && !searching) {
-      return { status: 'outside', point, finding: 'Fuera de los puntos', detail: 'Toca uno para llevar allí la sonda.' };
+      return { status: 'outside', point, finding: 'Fuera de los puntos', detail: 'Selecciona un punto para situar allí la sonda.' };
     }
     const o = this.exam.look();
     if (searching) return this.search(point, o);
@@ -119,28 +119,28 @@ export class BlueExam {
       case 'plaps': {
         const what = [
           ...(o.consolidation ? ['consolidación'] : []),
-          ...(o.effusion ? [o.complexEffusion ? 'derrame complejo' : 'derrame'] : []),
+          ...(o.effusion ? [o.complexEffusion ? 'derrame pleural complejo' : 'derrame pleural'] : []),
         ];
-        return { finding: 'PLAPS', detail: `${what.join(' y ')} detrás, sobre el diafragma`.replace(/^./, (c) => c.toUpperCase()) };
+        return { finding: 'PLAPS', detail: `${what.join(' y ')} en la región posterolateral`.replace(/^./, (c) => c.toUpperCase()) };
       }
       case 'clear':
         return {
-          finding: 'Ni consolidación ni derrame',
+          finding: 'Sin consolidación ni derrame',
           detail:
             p.place === 'plaps'
-              ? 'Baja un espacio: ahí se junta el líquido.'
-              : 'Las líneas B de aquí no cuentan: pueden ser de la gravedad.',
+              ? 'Desciende un espacio: el derrame se acumula en la región declive.'
+              : 'Las líneas B posteriores no se consideran: pueden ser gravitacionales.',
         };
       case 'A':
-        return { finding: 'Se desliza, con líneas A', detail: 'Aquí el pulmón toca la pared: no hay aire entre las pleuras.' };
+        return { finding: 'Deslizamiento presente con líneas A', detail: 'Descarta neumotórax en este punto.' };
       case 'A′':
         return o.sliding === 'lungPoint'
           ? describeUnread(o, p)
-          : { finding: 'No se desliza, con líneas A', detail: 'Puede haber aire entre las pleuras.' };
+          : { finding: 'Deslizamiento abolido con líneas A', detail: 'Hallazgo compatible con neumotórax.' };
       case 'B':
         return { finding: 'Tres o más líneas B', detail: describeSite(o).detail };
       case 'B′':
-        return { finding: 'Líneas B sin deslizamiento', detail: describeSite(o).detail };
+        return { finding: 'Líneas B con deslizamiento abolido', detail: describeSite(o).detail };
       default:
         return describeSite(o);
     }
@@ -168,17 +168,18 @@ export class BlueExam {
       return {
         status: 'measured',
         point,
-        finding: 'La pleura sigue quieta',
-        detail: 'Aún hay aire delante del pulmón: avanza hacia la axila.',
+        finding: 'Deslizamiento abolido',
+        detail: 'Persiste el aire pleural: avanza hacia la axila.',
       };
     if (slides)
       return {
         status: 'measured',
         point,
-        finding: o.sliding === 'present' ? 'Aquí ya se desliza' : 'Aquí el pulmón toca la pared',
-        detail: 'El punto pulmonar quedó atrás: vuelve un poco hacia delante.',
+        finding: o.sliding === 'present' ? 'Deslizamiento presente' : 'Pulmón en contacto con la pared',
+        detail: 'El punto pulmonar es más anterior: retrocede unos milímetros.',
       };
-    if (!o.unread) return { status: 'unreadable', point, finding: UNSEEN.finding, detail: 'Mueve un poco la sonda y mide de nuevo.' };
+    if (!o.unread)
+      return { status: 'unreadable', point, finding: UNSEEN.finding, detail: 'Desplaza la sonda unos milímetros y mide de nuevo.' };
     return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
   }
 

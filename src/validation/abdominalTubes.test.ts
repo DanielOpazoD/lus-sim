@@ -53,7 +53,7 @@ function withoutTubes(s: AnatomyScene, m: Vec3): Tissue {
 }
 
 describe('Los vasos del hígado y el colon (decisión 68)', () => {
-  it('en la tabla, tras los del hilio: tres suprahepáticas de pared fina, tres ramas de la porta de pared ecogénica y dos ángulos con gas', () => {
+  it('en la tabla, tras los del hilio: tres suprahepáticas de pared fina, tres ramas de la porta de pared ecogénica, sus ocho ramas y dos ángulos con gas', () => {
     for (const { tag, scene: s } of HABITS) {
       const liver = s.vessels.slice(HILUM_VESSEL_COUNT, HILUM_VESSEL_COUNT + LIVER_VESSEL_COUNT);
       const gut = s.vessels.slice(HILUM_VESSEL_COUNT + LIVER_VESSEL_COUNT, ABDOMEN_TUBE_COUNT);
@@ -67,6 +67,8 @@ describe('Los vasos del hígado y el colon (decisión 68)', () => {
         ['portalPosterior', Tissue.VesselWallPortal, Interface.PortalLumen],
         ['portalAnterior', Tissue.VesselWallPortal, Interface.PortalLumen],
         ['portalLeft', Tissue.VesselWallPortal, Interface.PortalLumen],
+        ...['veinVII', 'veinVI', 'veinVIII', 'veinV'].map((id) => [id, Tissue.VesselWallThin, Interface.VeinLumen]),
+        ...['portalVII', 'portalVI', 'portalVIII', 'portalV'].map((id) => [id, Tissue.VesselWallPortal, Interface.PortalLumen]),
       ]);
       expect(
         gut.map((v) => [v.id, v.wallTissue, v.lumenTissue, v.lumenInterface]),

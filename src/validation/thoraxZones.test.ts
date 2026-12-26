@@ -135,16 +135,16 @@ describe('Las zonas del protocolo sobre la piel (decisión 57)', () => {
     expect(deep.inspiration).toBeUndefined();
     const breathing = at('quiet');
     expect(breathing).toMatchObject({ content: 'lung', inspiration: true });
-    expect(windowLabel([1], breathing)).toMatch(/pleura a \d,\d cm al inspirar$/);
+    expect(windowLabel([1], breathing)).toMatch(/pleura a \d,\d cm en inspiración$/);
     // congelada, la del cuadro: al inicio del ciclo, espiración; al 40 %, inspiración
     expect(at('quiet', true, 0).pleuraMm).toBeNull();
     expect(at('quiet', true, 24 / patient.respiratoryRateMin).pleuraMm).toBeGreaterThan(8);
   });
   it('el camino a la zona propuesta cabe en el pie: el trecho mayor primero, en centímetros enteros', () => {
     const way = (dorsalMm: number, cranialMm: number) => wayText({ dorsalMm, cranialMm } as ZoneOffset);
-    expect(way(52, -12)).toBe('5 cm atrás y 1 cm abajo');
-    expect(way(-8, 31)).toBe('3 cm arriba y 1 cm adelante');
-    expect(way(-40, 1)).toBe('4 cm adelante');
+    expect(way(52, -12)).toBe('5 cm dorsal y 1 cm caudal');
+    expect(way(-8, 31)).toBe('3 cm craneal y 1 cm ventral');
+    expect(way(-40, 1)).toBe('4 cm ventral');
     expect(way(1, 1)).toBe('en el borde');
     // con el rótulo «Hacia D3: », cabe en una línea del panel más estrecho
     expect(way(170, -160).length).toBeLessThanOrEqual(28);

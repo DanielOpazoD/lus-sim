@@ -128,7 +128,7 @@ export class HeartFailureControls {
     body.append(
       el('p', 'hint', 'Para quien enseña: cambia al paciente y enseña lo que mide el modelo. Puede adelantar la respuesta de un caso.'),
     );
-    this.filling(this.group('Llenado y agua del pulmón'));
+    this.filling(this.group('Presión de llenado y agua pulmonar'));
     const protocol = this.group('Protocolo');
     this.protocol(protocol);
     this.truth = button(protocol, 'Medir la verdad del modelo', () => this.measureTruth());
@@ -155,7 +155,7 @@ export class HeartFailureControls {
         'Variable de mando',
         [
           ['pressure', 'Presión de llenado'],
-          ['water', 'Agua del pulmón'],
+          ['water', 'Agua pulmonar'],
         ],
         () => this.kind,
         (k) => {
@@ -209,7 +209,7 @@ export class HeartFailureControls {
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();
       setText(this.hint, '');
-      this.options.changed(measured ? 'El agua del pulmón cambió: se borraron las medidas.' : '');
+      this.options.changed(measured ? 'El agua pulmonar cambió: se borraron las medidas.' : '');
     };
     const apply = (equilibrate: boolean) =>
       changing(() => this.exam.water.setInput({ control: this.control(), phenotype: this.phenotype, rapMmHg: this.rap }, equilibrate));
@@ -308,11 +308,11 @@ export class HeartFailureControls {
     const lines = water.input
       ? [
           `EVLWI ${formatNumber(e.now, 1)} mL/kg · ${formatNumber(water.minutesSinceChange, 0)} min desde el cambio`,
-          `En equilibrio, ${water.targetPosition === 'sitting' ? 'sentado' : 'acostado'}: ${formatNumber(e.steady, 1)} mL/kg`,
+          `En equilibrio, ${water.targetPosition === 'sitting' ? 'sentado' : 'en decúbito supino'}: ${formatNumber(e.steady, 1)} mL/kg`,
         ]
-      : ['Agua del pulmón normal, sin mando aplicado'];
+      : ['Agua pulmonar extravascular normal, sin mando aplicado'];
     if (ml && ml.rightMl + ml.leftMl >= 1)
-      lines.push(`Derrame: derecho ${formatNumber(ml.rightMl, 0)} mL, izquierdo ${formatNumber(ml.leftMl, 0)} mL`);
+      lines.push(`Derrame pleural: derecho ${formatNumber(ml.rightMl, 0)} mL, izquierdo ${formatNumber(ml.leftMl, 0)} mL`);
     setText(this.status, lines.join('\n'));
   }
 

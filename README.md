@@ -20,8 +20,8 @@ La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el có
 
 **Qué hay**
 
-- **Siete pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74
-  con falta de aire al caminar, uno de 23 con un dolor brusco de costado, una de 47 con fiebre que no cede y una de 52 con sepsis y falta de aire. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
+- **Siete pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con disnea progresiva, uno de 58 con tos y dolor pleurítico, uno de 74
+  con disnea de esfuerzo, uno de 23 con dolor torácico súbito, una de 47 con fiebre persistente y una de 52 con sepsis y disnea. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
   líneas B.
 - **La imagen** en modo B con una sonda convexa, y una línea M (`src/ultrasound/renderer.ts`). Enseña la pared, las costillas y su sombra, la línea pleural
   que se desliza, las líneas A y B, la consolidación, el derrame simple y el tabicado, el neumotórax con su punto pulmonar, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.

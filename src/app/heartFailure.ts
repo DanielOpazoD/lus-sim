@@ -364,13 +364,29 @@ export function nearestSite(sim: Simulator, protocol: Protocol, maxMm = 15): Sit
 }
 
 /**
- * Lo que un clip dice allí donde está la sonda. En lo alto de la axila y de la espalda el pulmón sano casi no se desliza: sentado, en la espalda
+ * ¿Asoma el cuello? Por delante, con la sonda en la 1.ª costilla o más arriba, parte de la imagen es la base del cuello: tejido con ecos
+ * brillantes junto a la costilla, como un pulmón consolidado, y los vasos subclavios, negros como un derrame.
+ */
+const besideNeck = ({ region, rib, area }: ProbePlace): boolean =>
+  region === 'anterior' && (rib === 1 || area === 'infraclavicular' || area === 'clavicle' || area === 'supraclavicular');
+
+type ProbePlace = Pick<ProbeLocation, 'region' | 'ics' | 'rib' | 'area'>;
+
+/**
+ * Lo que un clip dice allí donde está la sonda. Junto a la base del cuello no se informa consolidación ni derrame (decisión 87): se lee el
+ * pulmón que haya al lado, y si no hay bastante, solo que es tejido. En lo alto de la axila y de la espalda el pulmón sano casi no se desliza: sentado, en la espalda
  * sale tan quieto como un neumotórax. Ahí una pleura quieta no es un hallazgo, pero tampoco vale un 0: sin verla deslizarse, no se sabe.
  */
-export function observeAt(
-  { region, ics }: Pick<ProbeLocation, 'region' | 'ics'>,
-  c: Seen & Partial<Pick<BLineClip, 'sliding'>>,
-): SiteObservation {
+export function observeAt(place: ProbePlace, seen: Seen & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
+  const { region, ics } = place;
+  const { solid } = seen;
+  const c =
+    besideNeck(place) && (solid.consolidation || solid.effusion)
+      ? {
+          ...seen,
+          solid: { ...solid, consolidation: false, effusion: false, complexEffusion: false, tissueOnly: solid.airMm < LEGIBLE_MM },
+        }
+      : seen;
   const o = observe(c);
   const apex = region !== 'anterior' && (ics ?? 1) <= (region === 'lateral' ? 2 : 3);
   const clean = siteReadable(o) && isZero(c) && !o.effusion && !o.irregularPleura;

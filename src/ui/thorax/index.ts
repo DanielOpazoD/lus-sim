@@ -46,9 +46,9 @@ export interface ThoraxNavigator {
 }
 
 const REFUSALS: Record<Refusal, string> = {
-  brazo: 'Ahí están el hombro y el brazo: la sonda no llega',
-  dorso: 'Para llegar a la espalda, sienta al paciente',
-  fuera: 'Fuera del tórax que se explora',
+  brazo: 'Hombro y brazo: región sin acceso para la sonda',
+  dorso: 'La región posterior requiere al paciente sentado',
+  fuera: 'Fuera de la región torácica explorable',
 };
 const FROZEN = 'Imagen congelada: reanuda para mover la sonda';
 /** Al arrastrar, cuánto (mm) hay que pasarse de lo alcanzable para que se diga por qué la sonda se queda atrás. */
@@ -566,7 +566,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       const to = { ...sim.pose, phi, z, yaw, rock: 0, tilt: 0, lift: 0 };
       if (surface.reachable(to, position()).refusal === 'dorso') {
         options.setPosition('sitting');
-        controls.say('Paciente sentado para llegar a la espalda');
+        controls.say('Paciente sentado para explorar la región posterior');
       }
       glideTo(surface.reachable(to, position()).pose, 70);
       if (!shown()) arrive();

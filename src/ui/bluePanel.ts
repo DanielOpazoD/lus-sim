@@ -46,40 +46,43 @@ const CAUSE: Record<BlueOutcome, string> = {
 /** Qué se vio y qué más da la misma imagen, por perfil. */
 const WHY: Record<BlueProfile, readonly [string, string]> = {
   B: [
-    'Perfil B: líneas B por delante en los dos pulmones, y la pleura se desliza.',
-    'Una fibrosis o una neumonía difusa también las dan: mira si la pleura es irregular.',
+    'Perfil B: líneas B anteriores bilaterales con deslizamiento pleural presente.',
+    'La fibrosis pulmonar y la neumonía difusa también lo producen: valora si la línea pleural es irregular.',
   ],
   'B′': [
-    'Perfil B′: líneas B por delante, y la pleura no se desliza.',
-    'La inflamación pega las dos pleuras. En un síndrome de dificultad respiratoria aguda se ve igual: el BLUE no dice de dónde viene.',
+    'Perfil B′: líneas B anteriores con deslizamiento pleural abolido.',
+    'La abolición del deslizamiento se atribuye a adherencias pleurales inflamatorias. El síndrome de dificultad respiratoria aguda produce el mismo perfil: el BLUE no establece la etiología.',
   ],
-  'A/B': ['Perfil A/B: líneas B por delante en un solo pulmón.', 'El edema hemodinámico las da en los dos.'],
-  C: ['Perfil C: consolidación o pleura irregular por delante.', 'Una fibrosis también deja la pleura irregular: pesa la historia.'],
+  'A/B': ['Perfil A/B: líneas B anteriores en un solo hemitórax.', 'El edema hemodinámico las produce en ambos.'],
+  C: [
+    'Perfil C: consolidación o línea pleural irregular en la región anterior.',
+    'La fibrosis pulmonar también altera la línea pleural: integra el contexto clínico.',
+  ],
   'A-V-PLAPS': [
-    'Perfil A con PLAPS: por delante, nada; detrás, consolidación o derrame.',
-    'Un derrame de otra causa también da PLAPS: mira qué hay en el líquido.',
+    'Perfil A con PLAPS: región anterior normal y consolidación o derrame posterolateral.',
+    'Un derrame pleural de otra causa también produce PLAPS: caracteriza su contenido.',
   ],
-  'A′': ['Perfil A′ con punto pulmonar.', 'Cuanto más atrás está el punto, mayor es el neumotórax.'],
+  'A′': ['Perfil A′ con punto pulmonar.', 'Cuanto más posterior es el punto pulmonar, mayor es el neumotórax.'],
   nude: [
-    'Perfil A sin PLAPS: nada por delante ni por detrás.',
-    'Solo apunta a EPOC o asma si hay insuficiencia respiratoria: sin ella, es un pulmón normal.',
+    'Perfil A sin PLAPS: sin hallazgos anteriores ni posterolaterales.',
+    'Orienta a EPOC o asma solo en presencia de insuficiencia respiratoria aguda; sin ella, corresponde a un pulmón normal.',
   ],
   A: ['', ''],
 };
 /** El perfil B cuando en algún punto no se vio moverse la pleura: la imagen no dice cuál de los dos es. */
 const B_UNSEEN: readonly [string, string] = [
-  'Líneas B por delante en los dos pulmones; no se vio bien si la pleura se desliza.',
-  'Si no se deslizara, sería el perfil B′, que apunta a neumonía. Una fibrosis también las da: mira si la pleura es irregular.',
+  'Líneas B anteriores bilaterales; el deslizamiento pleural no fue valorable en todos los puntos.',
+  'Con el deslizamiento abolido sería un perfil B′, que orienta a neumonía. La fibrosis pulmonar también produce líneas B: valora si la línea pleural es irregular.',
 ];
-const SIDE: Record<Side, string> = { right: 'a la derecha', left: 'a la izquierda' };
+const SIDE: Record<Side, string> = { right: 'derecho', left: 'izquierdo' };
 const OTHER: Record<Side, Side> = { right: 'left', left: 'right' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
 const SPOTS = BLUE.zones.filter((p) => p.place !== 'plapsLow');
 const SEARCH: Record<SearchStep['kind'], string> = {
   start: 'Empezar la búsqueda',
   onward: 'Hacia la axila',
-  back: 'Volver un poco',
-  end: 'No aparece',
+  back: 'Retroceder',
+  end: 'No identificado',
 };
 /** Falta por medir, y no se ha dejado por imposible. */
 const pending = ({ signs, unseen }: BlueState, p: BluePoint): boolean => !signs.has(p.id) && !unseen.includes(p);
@@ -123,7 +126,7 @@ export class BluePanel {
     this.sheet.body.append(this.map.el, this.now, this.tree.el);
     const idle = (): void => undefined;
     this.act = { next: idle, other: idle };
-    this.quit = button(this.sheet.body, 'No aparece el punto pulmonar', () => this.leave(), 'link blue-quit');
+    this.quit = button(this.sheet.body, 'Punto pulmonar no identificado', () => this.leave(), 'link blue-quit');
     this.now.after(this.quit);
     this.sheet.foot.hidden = false;
     this.other = button(this.sheet.foot, '', (e) => this.act.other(e), 'sec');
@@ -240,7 +243,7 @@ export class BluePanel {
     this.tree.render(state);
     this.say(state, here);
     this.offer(state, here);
-    this.quit.textContent = search ? 'No aparece el punto pulmonar' : 'Seguir sin ver este punto';
+    this.quit.textContent = search ? 'Punto pulmonar no identificado' : 'Continuar sin valorar este punto';
     this.quit.hidden =
       !this.said ||
       state.step === 'done' ||
@@ -260,61 +263,68 @@ export class BluePanel {
   private instruction(state: BlueState, here: BluePoint | null): Now {
     const { search } = state;
     if (search) {
-      const how = 'Avanza hacia la axila hasta ver dónde vuelve a deslizarse.';
+      const how = 'Avanza hacia la axila hasta identificar la transición a pleura con deslizamiento.';
       if (state.outcome)
         return {
           title: `Neumotórax ${SIDE[OTHER[search]]}`,
-          detail: `La pleura tampoco se desliza ${SIDE[search]}: busca ahí el otro punto pulmonar. ${how}`,
+          detail: `Deslizamiento abolido también en el hemitórax ${SIDE[search]}: busca allí el segundo punto pulmonar. ${how}`,
         };
-      return { title: 'Busca el punto pulmonar', detail: `Perfil A′ ${SIDE[search]}: líneas A y la pleura quieta. ${how}` };
+      return {
+        title: 'Busca el punto pulmonar',
+        detail: `Perfil A′ en el hemitórax ${SIDE[search]}: líneas A con deslizamiento abolido. ${how}`,
+      };
     }
     const p = here && pending(state, here) ? here : state.next!;
     const spot = SPOTS.findIndex((s) => s === p || (isBack(s) && isBack(p) && s.side === p.side));
     const title = `${spot + 1} · ${capital(p.name)}`;
-    if (p.place === 'plapsLow') return { title, detail: 'Un espacio más abajo, sobre el diafragma: ¿hay líquido o consolidación?' };
+    if (p.place === 'plapsLow')
+      return { title, detail: 'Espacio inmediatamente inferior, sobre el diafragma: ¿hay derrame pleural o consolidación?' };
     if (state.step === 'plaps')
       return {
         title,
-        detail: 'Perfil A: por delante no hay nada. Mira detrás: ¿hay consolidación o derrame?',
-        aside: 'Las venas de las piernas no se exploran aquí: se dan por libres.',
+        detail: 'Perfil A: región anterior sin hallazgos. Explora la región posterolateral: ¿hay consolidación o derrame?',
+        aside: 'La trombosis venosa profunda no se explora aquí: se asume ausente.',
       };
-    return { title, detail: 'Mira si la pleura se desliza y si hay líneas B.' };
+    return { title, detail: 'Valora el deslizamiento pleural y la presencia de líneas B.' };
   }
 
   /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
   private quiet({ signs }: BlueState, side: Side): string {
     // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
     return BLUE.zones.some((p) => p.side === side && ['A', 'B'].includes(signs.get(p.id) ?? ''))
-      ? 'En ese mismo lado la pleura se desliza en otro punto: un neumotórax completo no es. Repite el punto quieto.'
-      : 'Puede ser un neumotórax completo, u otra causa de que la pleura no se deslice. Hace falta otra prueba.';
+      ? 'Otro punto de ese hemitórax conserva el deslizamiento, lo que excluye un neumotórax completo. Repite el punto sin deslizamiento.'
+      : 'Puede tratarse de un neumotórax completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.';
   }
 
   private result(state: BlueState): Now {
     const { outcome, profile, still, lungPoints, slidingUnseen, unseen } = state;
     if (!outcome || !profile) {
-      const title = 'El árbol no concluye';
+      const title = 'Algoritmo no concluyente';
       if (!still.length) {
         const names = [...new Set(unseen.map((p) => p.name))].join(', ');
-        return { title, detail: `Faltó ver: ${names}. Sin eso no se elige una causa: busca otro espacio u otra prueba.` };
+        return {
+          title,
+          detail: `Puntos no valorados: ${names}. Sin ellos no se puede asignar una causa: busca otra ventana u otra prueba de imagen.`,
+        };
       }
       if (still.length > 1)
         return {
           title,
           detail:
-            'Perfil A′ en los dos lados, sin punto pulmonar en ninguno: pueden ser dos neumotórax completos, u otra causa de que la pleura no se deslice. Hace falta otra prueba.',
+            'Perfil A′ bilateral sin punto pulmonar: puede tratarse de un neumotórax bilateral completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.',
         };
-      return { title, detail: `Perfil A′ ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
+      return { title, detail: `Perfil A′ en el hemitórax ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }
     const { sensitivity, specificity } = blueAccuracy(outcome);
     const [why, but] = profile === 'B' && slidingUnseen ? B_UNSEEN : WHY[profile];
     const lost = still.find((side) => !lungPoints[side]);
     const seen = (['right', 'left'] as const).filter((side) => lungPoints[side]);
     return {
-      title: outcome === 'pneumothorax' ? `${CAUSE[outcome]} ${seen.length > 1 ? 'en los dos lados' : SIDE[seen[0]]}` : CAUSE[outcome],
+      title: outcome === 'pneumothorax' ? `${CAUSE[outcome]} ${seen.length > 1 ? 'bilateral' : SIDE[seen[0]]}` : CAUSE[outcome],
       detail: lost
-        ? `${why} La pleura tampoco se desliza ${SIDE[lost]}, y ahí el punto no apareció. ${this.quiet(state, lost)}`
+        ? `${why} El deslizamiento también está abolido en el hemitórax ${SIDE[lost]}, sin punto pulmonar. ${this.quiet(state, lost)}`
         : `${why} ${but}`,
-      aside: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, sin las causas raras.`,
+      aside: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, excluidas las causas infrecuentes.`,
     };
   }
 
@@ -347,7 +357,7 @@ export class BluePanel {
         // falta un lado: si en el otro ya se vio el punto pulmonar, el neumotórax está dicho y se puede acabar aquí
         other.hidden = !state.outcome;
         other.textContent = 'Concluir';
-        next.textContent = `Buscar ${SIDE[side]}`;
+        next.textContent = `Buscar en el lado ${SIDE[side]}`;
         this.act = { next: advance, other: () => this.options.conclude() };
         return;
       }
@@ -361,7 +371,7 @@ export class BluePanel {
     if (due && here.place === 'plaps' && fresh && this.unread) {
       const low = BLUE.zones.find((p) => p.side === here.side && p.place === 'plapsLow')!;
       other.textContent = 'Medir otra vez';
-      next.textContent = 'Un espacio más abajo';
+      next.textContent = 'Espacio inferior';
       this.act = { next: (e) => this.visit(low, e), other: measure };
       return;
     }
@@ -375,7 +385,7 @@ export class BluePanel {
     other.hidden = !here || pending(state, here);
     other.textContent = 'Medir otra vez';
     next.textContent =
-      target.place === 'plapsLow' && here?.side === target.side && isBack(here) ? 'Un espacio más abajo' : `Ir al ${target.name}`;
+      target.place === 'plapsLow' && here?.side === target.side && isBack(here) ? 'Espacio inferior' : `Ir al ${target.name}`;
     this.act = { next: (e) => this.visit(target, e), other: measure };
   }
 

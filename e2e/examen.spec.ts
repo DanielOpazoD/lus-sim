@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AnatomyScene } from '../src/anatomy/scene';
-import { observe } from '../src/app/heartFailure';
-import { spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../src/app/probeLocation';
+import { observe, observeAt } from '../src/app/heartFailure';
+import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan, type ProbeLocation } from '../src/app/probeLocation';
 import { CASES } from '../src/cases';
 import { protocolById, siteScore, type SiteObservation } from '../src/lus/protocols';
 import { GPU, MEASURED_MS, patience } from './support/software';
@@ -42,7 +42,7 @@ function poses(patient: number) {
   };
 }
 /** Un clip en una pose, leído como lo lee «Medir zona». */
-async function read(page: Page, at: { phi: number; z: number }, yawDeg = 0): Promise<SiteObservation> {
+async function read(page: Page, at: { phi: number; z: number }, yawDeg = 0, place?: ProbeLocation): Promise<SiteObservation> {
   const clip = await page.evaluate(
     (pose) => {
       const c = window.__lusTest!.bLineClip({ pose });
@@ -51,7 +51,7 @@ async function read(page: Page, at: { phi: number; z: number }, yawDeg = 0): Pro
     },
     { ...at, yaw: (yawDeg * Math.PI) / 180, lift: 0, rock: 0, tilt: 0 },
   );
-  return observe(clip);
+  return place ? observeAt(place, clip) : observe(clip);
 }
 
 /** El pulmón sano se lee como tal en todos los clips: ni consolidación, ni derrame, ni un grado que no sea 0. */
@@ -98,6 +98,22 @@ test('paciente 1, sano: el borde del pulmón sobre el corazón no es un derrame'
   const clips: [string, SiteObservation][] = [];
   for (const a of [0.01, 0.08, 0.15])
     for (const b of GPU ? [0.5, 0.7, 0.9] : [0.7]) clips.push([`left-ant-inf ${a}, ${b}`, await read(page, at('left-ant-inf', a, b))]);
+  allHealthy(clips);
+  expect(errors).toEqual([]);
+});
+
+test('paciente 1, sano: junto al esternón, la base del cuello no es una consolidación ni un derrame', async ({ page }) => {
+  test.setTimeout(patience(420_000));
+  const errors = await start(page);
+  const { at } = poses(1);
+  const scene = new AnatomyScene(CASES[0].patient());
+  const clips: [string, SiteObservation][] = [];
+  for (const id of GPU ? ['left-ant-sup', 'right-ant-sup'] : ['left-ant-sup'])
+    for (const a of GPU ? [0.03, 0.06, 0.08] : [0.06])
+      for (const b of GPU ? [0, 0.02, 0.04] : [0]) {
+        const pose = at(id, a, b);
+        clips.push([`${id} ${a}, ${b}`, await read(page, pose, 0, locateProbe(scene, pose))]);
+      }
   allHealthy(clips);
   expect(errors).toEqual([]);
 });
@@ -170,7 +186,7 @@ test('sin sitio para ver bajo la pleura no hay un 0: pide más profundidad', asy
   await expect(page.locator('#measure')).toHaveText('Medir zona I5');
   await page.getByLabel('Profundidad', { exact: true }).fill('60');
   await page.locator('#measure').click();
-  await expect(page.locator('#reading')).toContainText('Falta profundidad', { timeout: MEASURED_MS });
+  await expect(page.locator('#reading')).toContainText('Profundidad insuficiente', { timeout: MEASURED_MS });
   await expect(page.locator('.zone', { hasText: 'I5' })).not.toHaveAttribute('aria-label', /grado/);
   expect(errors).toEqual([]);
 });

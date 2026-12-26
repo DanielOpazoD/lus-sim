@@ -174,7 +174,7 @@ describe('Los vasos del hilio (decisión 46)', () => {
       }
   });
 
-  const TREES = ['hepaticVein', 'portal'];
+  const TREES = [/^(?:hepaticVein|vein)/, /^portal/];
   it('no se cruzan entre sí: entre las paredes de dos vasos queda al menos 1 mm, en los seis hábitos', () => {
     for (const { tag, scene: s } of HABITS)
       for (let i = 0; i < s.vessels.length; i++)
@@ -182,7 +182,7 @@ describe('Los vasos del hilio (decisión 46)', () => {
           const a = s.vessels[i];
           const b = s.vessels[j];
           // las ramas de un mismo árbol se unen: las suprahepáticas, en la cava; las de la porta, en el hilio (decisión 68)
-          if (TREES.some((t) => a.id.startsWith(t) && b.id.startsWith(t))) continue;
+          if (TREES.some((t) => t.test(a.id) && t.test(b.id))) continue;
           let gap = Infinity;
           for (const { p, r } of axisSamples(a, 1)) gap = Math.min(gap, tubeQuery(p, b.tube).d - r - a.wallMm - b.wallMm);
           expect(gap, `${tag} ${a.id} – ${b.id}`).toBeGreaterThan(1);

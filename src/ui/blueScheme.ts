@@ -26,11 +26,11 @@ function canvas(width: number, height: number, className: string): SVGSVGElement
 
 /** Lo que se escribe en un punto y su color: verde, nada que ver; naranja, líneas B; rojo, lo demás. */
 export const SIGN: Record<BlueSign, { text: string; tone: 0 | 2 | 3; said: string }> = {
-  A: { text: 'A', tone: 0, said: 'se desliza, líneas A' },
-  'A′': { text: 'A′', tone: 3, said: 'no se desliza, líneas A' },
+  A: { text: 'A', tone: 0, said: 'deslizamiento presente, líneas A' },
+  'A′': { text: 'A′', tone: 3, said: 'deslizamiento abolido, líneas A' },
   B: { text: 'B', tone: 2, said: 'líneas B' },
-  'B′': { text: 'B′', tone: 3, said: 'líneas B sin deslizamiento' },
-  C: { text: 'C', tone: 3, said: 'consolidación o pleura irregular' },
+  'B′': { text: 'B′', tone: 3, said: 'líneas B con deslizamiento abolido' },
+  C: { text: 'C', tone: 3, said: 'consolidación o línea pleural irregular' },
   plaps: { text: 'Sí', tone: 3, said: 'con PLAPS' },
   clear: { text: 'No', tone: 0, said: 'sin PLAPS' },
 };
@@ -166,16 +166,16 @@ const COL = [
   { x: 254, w: 74 },
 ] as const;
 const BOXES: Record<BlueNode, Box> = {
-  sliding: { x: 0, y: 0, w: 328, h: 34, text: ['¿Se desliza la pleura por delante?'], kind: 'question' },
+  sliding: { x: 0, y: 0, w: 328, h: 34, text: ['¿Deslizamiento pleural anterior?'], kind: 'question' },
   front: { x: 0, y: 62, w: 192, h: 34, text: ['¿Líneas B o consolidación?'], kind: 'question' },
-  frontStill: { x: 198, y: 62, w: 130, h: 34, text: ['¿Hay líneas B?'], kind: 'question' },
-  profileB: { ...COL[0], y: 124, h: 42, text: ['Perfil B', 'dos lados'], kind: 'profile' },
-  profileA: { ...COL[1], y: 124, h: 42, text: ['Perfil A', 'ninguna'], kind: 'profile' },
-  profileMixed: { ...COL[2], y: 124, h: 42, text: ['A/B · C', 'uno, o foco'], kind: 'profile' },
+  frontStill: { x: 198, y: 62, w: 130, h: 34, text: ['¿Líneas B?'], kind: 'question' },
+  profileB: { ...COL[0], y: 124, h: 42, text: ['Perfil B', 'bilateral'], kind: 'profile' },
+  profileA: { ...COL[1], y: 124, h: 42, text: ['Perfil A', 'líneas A'], kind: 'profile' },
+  profileMixed: { ...COL[2], y: 124, h: 42, text: ['A/B · C', 'focal'], kind: 'profile' },
   profileStillB: { ...COL[3], y: 124, h: 42, text: ['Perfil B′'], kind: 'profile' },
   profileStill: { ...COL[4], y: 124, h: 42, text: ['Perfil A′'], kind: 'profile' },
   edema: { ...COL[0], y: 194, h: 40, text: ['Edema'], kind: 'cause' },
-  veins: { ...COL[1], y: 194, h: 40, text: ['¿Trombosis', 'en piernas?'], kind: 'question' },
+  veins: { ...COL[1], y: 194, h: 40, text: ['¿Trombosis', 'venosa?'], kind: 'question' },
   pneumonia: { x: 140, y: 194, w: 108, h: 40, text: ['Neumonía'], kind: 'cause' },
   lungPoint: { ...COL[4], y: 194, h: 40, text: ['¿Punto', 'pulmonar?'], kind: 'question' },
   embolism: { ...COL[0], y: 264, h: 34, text: ['Embolia'], kind: 'cause' },

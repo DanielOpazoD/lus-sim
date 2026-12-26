@@ -42,7 +42,10 @@ export interface ExamRailOptions {
  */
 const MIN_COUPLING = 0.15;
 
-const LOOSE = { title: 'La sonda no apoya', detail: 'El aire corta el ultrasonido: apóyala en la piel y mide de nuevo.' };
+const LOOSE = {
+  title: 'Sin contacto acústico',
+  detail: 'El aire interpuesto impide la transmisión del ultrasonido: apoya la sonda en la piel y mide de nuevo.',
+};
 
 const measured = (r: ProtocolResult): number => r.zones.filter((z) => z.value !== null).length;
 
@@ -62,7 +65,7 @@ export class ExamRail {
   private readonly concludeButton = $<HTMLButtonElement>('conclude');
   private readonly historyButton = $<HTMLButtonElement>('history-toggle');
   private readonly blueButton = $<HTMLButtonElement>('blue-toggle');
-  private readonly history = new Sheet({ id: 'history', title: 'Historia', place: 'rail', trigger: this.historyButton });
+  private readonly history = new Sheet({ id: 'history', title: 'Historia clínica', place: 'rail', trigger: this.historyButton });
   private readonly conclusion: Conclusion;
   /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
   private pills = new Map<string, HTMLButtonElement>();
@@ -276,7 +279,7 @@ export class ExamRail {
     this.clear();
     this.sync();
     this.card.announce(`La sonda va a ${zone.label}`);
-    if (sit) this.say(sitting, 'Paciente sentado', 'Así se llega a la espalda.');
+    if (sit) this.say(sitting, 'Paciente sentado', 'Permite explorar la región posterior.');
     this.render();
   }
 
@@ -377,8 +380,9 @@ export class ExamRail {
     );
     const { body } = this.history;
     body.replaceChildren(el('p', 'lead', `${c.name}. ${c.reason[0].toUpperCase()}${c.reason.slice(1)}.`));
+    body.append(el('h3', '', 'Anamnesis'));
     for (const line of c.history) body.append(el('p', '', line));
-    if (c.examination) body.append(el('h3', '', 'Exploración'), el('p', '', c.examination));
+    if (c.examination) body.append(el('h3', '', 'Exploración física'), el('p', '', c.examination));
     const list = el('dl', 'facts');
     for (const { name, value } of c.vitals) {
       const item = el('div');
@@ -386,7 +390,7 @@ export class ExamRail {
       list.append(item);
     }
     const task = el('div', 'callout');
-    task.append(el('strong', '', 'Tu tarea'), el('p', '', c.task));
+    task.append(el('strong', '', 'Objetivo'), el('p', '', c.task));
     body.append(el('h3', '', 'Signos vitales'), list, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.'));
   }
 

@@ -11,8 +11,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### Pacientes y examen
 
-- Siete pacientes: un adulto sano, uno de 66 años con falta de aire, uno de 58 con tos y dolor al respirar, uno de 74 con falta de aire al
-  caminar (58, 66), uno de 23 con un dolor brusco de costado (79), una de 47 con fiebre que no cede (80) y una de 52 con sepsis y falta de aire (83). Cada uno trae su historia, su exploración y sus signos vitales, sin decir el diagnóstico.
+- Siete pacientes: un adulto sano, uno de 66 años con disnea progresiva, uno de 58 con tos y dolor pleurítico, uno de 74 con disnea de
+  esfuerzo (58, 66), uno de 23 con dolor torácico súbito (79), una de 47 con fiebre persistente (80) y una de 52 con sepsis y disnea (83). Cada uno trae su historia, su exploración y sus signos vitales, sin decir el diagnóstico.
 - El examen de 12 zonas. «Medir zona» lee la imagen y da el grado de ese espacio, de 0 a 3, con lo que vio: líneas B, pulmón sin aire, líquido o
   pleura irregular (59, 64).
 - «Medir» lee una respiración entera, así que ve también lo que solo asoma en un momento, como un derrame pequeño detrás del pulmón (82).
@@ -24,7 +24,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
   sano casi no se desliza, dice que no se sabe (79).
 - La conclusión: la pregunta del caso, el diagnóstico, lo que lo sostiene y lo medido frente a lo esperado en cada zona (59).
 - Lo esperado es el peor espacio de cada zona. Si mediste bien uno más leve, dice «busca más», no «revisa» (66).
-- Si aciertas sin haber medido lo que sostiene el diagnóstico, dice «Correcto, pero aún no lo puedes afirmar» y qué falta ver (59).
+- Si aciertas sin haber medido lo que sostiene el diagnóstico, dice «Correcto, con hallazgos insuficientes para afirmarlo» y qué falta ver (59).
 - La postura cambia la imagen del paciente congestionado: al acostarlo aparecen más líneas B en minutos (65).
 - Los mandos del docente: la presión de llenado, el agua del pulmón, el derrame de cada lado y los protocolos de insuficiencia cardiaca (52, 59, 65).
 - Tres pistas en la primera visita y una ayuda con los gestos, las teclas y los grados (59).
@@ -34,13 +34,13 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - La imagen en modo B del tórax, calculada en cada cuadro: pared, costillas con su sombra, línea pleural que se desliza y líneas A (12, 13, 15, 20).
 - El modo M a la cadencia del reloj, hasta 250 columnas por segundo, con la orilla del mar y el código de barras (54).
 - Las líneas B, que salen del agua del pulmón: nacen en la pleura, llegan al fondo y borran las líneas A (51, 61).
-- La consolidación, con su borde en jirones y aire en los bronquios que avanza al inspirar (62, 70).
+- La consolidación, con el signo del desgarro en su borde y un broncograma aéreo ramificado y dinámico (62, 70, 86).
 - El derrame pleural: busca la parte baja según la postura y se adelgaza al inspirar. Si es grande, el pulmón de dentro se queda sin aire (62, 63).
 - El neumotórax: la pleura quieta, solo líneas A y el punto pulmonar, que se mueve con la respiración. Está delante si el paciente está acostado y
   arriba si está sentado (79).
-- Las pleuras pegadas por la inflamación: líneas B que no se mueven con la respiración (83).
+- Las adherencias pleurales inflamatorias: deslizamiento abolido, con líneas B fijas (83).
 - El derrame complejo, con tabiques de fibrina que cambian al girar la sonda y ecos finos (80).
-- La fibrosis: pleura irregular, zonas respetadas y líneas B que no cambian con la postura (62, 70).
+- La fibrosis: línea pleural irregular y fragmentada, áreas respetadas y líneas B que no cambian con la postura (62, 70, 86).
 - El corazón de EchoTwin, que late en las ventanas de la izquierda y mueve el pulmón de al lado (32, 49, 53). Sin tarjeta gráfica queda quieto.
 - El hígado y el bazo bajo el diafragma, el estómago, los riñones y sus vasos (37, 43, 46, 68).
 - El vértice del pulmón desde la fosa supraclavicular, con los vasos subclavios (27, 48, 50).
@@ -65,6 +65,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
   profundidad y la ganancia (59).
 - En el teléfono caben a la vez la imagen, el tórax, las zonas y los botones (59).
 - Tocar una zona lleva allí la sonda y, si es de la espalda, sienta al paciente. Tras medir, la zona siguiente solo se marca (57, 59).
+- Las historias, los hallazgos, las explicaciones y los avisos usan terminología médica (85).
 - La línea del modo M se arrastra sobre la imagen o se coloca con un toque (59).
 - «Medir distancia» se llama «Distancia» y congela sola (59).
 
@@ -79,7 +80,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - Las líneas B pierden brillo con la profundidad y titilan con la respiración (70).
 - El borde del pulmón tapa y destapa el hígado y el bazo al respirar, sin cuñas negras ni saltos (68).
 - El diafragma se ve como una línea curva, también con derrame y en la neumonía (68, 73).
-- El hígado tiene venas suprahepáticas y porta; el estómago y el colon, gas con su sombra sucia (68).
+- Junto a la imagen, la barra de grises con el rango dinámico, como en un equipo (86).
+- El hígado tiene venas suprahepáticas y porta, con ramas segmentarias en el lóbulo derecho (86); el estómago y el colon, gas con su sombra sucia (68).
 - La fibrosis deja tramos sanos dentro de la misma ventana y se distingue mejor de un edema (70, 72).
 - El modo M de un pulmón sano muestra la orilla del mar también en las bases, donde el pulmón se desliza más (69, 73).
 
@@ -108,6 +110,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 - «Medir zona» ya no ve una consolidación en un pulmón sano al girar la sonda ni bajo la escápula, ni un derrame junto al esternón (64).
 - El gas del colon y el centro del riñón ya no se leen como una consolidación (72, 73).
+- En el borde superior de D1 e I1, la base del cuello ya no se lee como consolidación ni sus vasos como derrame (87).
 - Una pleura sana que se apaga a trozos ya no se lee como irregular (72).
 - El contador de líneas B ya no toma por pleura un eco más hondo ni una fascia de la pared (69, 72).
 - Ya no da un 0 si no se ve la pleura, si falta profundidad, si el derrame tapa el pulmón, si solo hay hueso delante o si la sonda no toca la piel (59, 64).

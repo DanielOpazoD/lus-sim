@@ -156,10 +156,10 @@ describe('Ubicación de la sonda', () => {
   it('fuera de las zonas dice cuál es la más próxima del mismo lado y hacia dónde queda', () => {
     const abdomen = nearestZone(scene, eight, { phi: thoraxLinePhi('midclavicular', scene.torso, 1), z: -60 })!;
     expect(abdomen.zone.id).toBe('left-ant-inf');
-    expect(offsetText(abdomen)).toMatch(/^\d+,\d cm hacia la cabeza$/);
+    expect(offsetText(abdomen)).toMatch(/^\d+,\d cm en sentido craneal$/);
     const back = nearestZone(scene, eight, at('plapsLeft'))!;
     expect(back.zone.id).toBe('left-lat-bas');
-    expect(offsetText(back)).toMatch(/^\d,\d cm hacia delante$/);
+    expect(offsetText(back)).toMatch(/^\d,\d cm en sentido anterior$/);
   });
   it('junto al cuerpo del esternón, donde no llega ninguna costilla, dice «esternón» y no «epigastrio»', () => {
     for (const side of [-1, 1])

@@ -110,6 +110,15 @@ export type HilumVesselId =
   | 'portalPosterior'
   | 'portalAnterior'
   | 'portalLeft'
+  // decisión 86: sus ramas de segundo orden, en el lóbulo derecho
+  | 'veinVII'
+  | 'veinVI'
+  | 'veinVIII'
+  | 'veinV'
+  | 'portalVII'
+  | 'portalVI'
+  | 'portalVIII'
+  | 'portalV'
   | 'colonRight'
   | 'colonLeft'
   // lus-sim (decisión 50): los vasos subclavios, en la misma tabla (`organs/supraclavicular.ts`)
@@ -344,8 +353,8 @@ export function tubeBoundingSphere(t: Tube, marginMm: number): { center: Vec3; r
 
 /** Cuántos vasos del hilio tiene la escena (los primeros de la tabla) y cuántos nodos admite cada uno. */
 export const HILUM_VESSEL_COUNT = 6;
-/** Decisión 68: tras ellos, los seis vasos del hígado y los dos ángulos del colon (`organs/abdominalTubes.ts`). */
-export const LIVER_VESSEL_COUNT = 6;
+/** Decisiones 68 y 86: tras ellos, los seis troncos del hígado, sus ocho ramas y los dos ángulos del colon (`organs/abdominalTubes.ts`). */
+export const LIVER_VESSEL_COUNT = 14;
 export const GUT_TUBE_COUNT = 2;
 /** Los tubos que la GPU recorre bajo el diafragma. */
 export const ABDOMEN_TUBE_COUNT = HILUM_VESSEL_COUNT + LIVER_VESSEL_COUNT + GUT_TUBE_COUNT;

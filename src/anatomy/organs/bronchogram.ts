@@ -88,14 +88,32 @@ export const BRONCHOGRAM = defineParameters('anatomy.bronchogram', {
     sources: ['lichtenstein-broncograma-2009'],
     note: 'Caída de esa reverberación con la hondura: se pierde en ≈ 1 cm, no llega al fondo como una línea B [ESTIMACIÓN PROPIA]',
   },
+  wanderMm: {
+    value: 0.8,
+    unit: 'mm',
+    range: [0.4, 1.8],
+    evidence: 'estimado',
+    sources: ['montesantos-arbolbronquial-2016'],
+    note:
+      'Cuánto se aparta una rama de la recta entre sus extremos (±, en cada eje): los modelos del árbol la dan recta, y en la TC ondula. Con ella el brillo ' +
+      'cambia a lo largo y el trazo se parte en tramos y puntos [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  wanderPeriodMm: {
+    value: 13,
+    unit: 'mm',
+    range: [8, 25],
+    evidence: 'estimado',
+    sources: ['montesantos-arbolbronquial-2016'],
+    note: 'Paso de esa ondulación: el orden de la distancia entre dos divisiones [ESTIMACIÓN PROPIA]',
+  },
   meniscusMm: {
-    value: 11,
+    value: 8,
     unit: 'mm',
     range: [6, 20],
     evidence: 'estimado',
     sources: ['lichtenstein-broncograma-2009'],
     note:
-      'Paso con el que el brillo del aire sube y baja (± 25 %) a lo largo de un bronquio: el moco lo estrecha a trechos. Va con el aire: ' +
+      'Paso con el que el brillo del aire sube y baja (± 35 %) a lo largo de un bronquio: el moco lo estrecha a trechos. Va con el aire: ' +
       'también se ve avanzar donde no hay un frente [ESTIMACIÓN PROPIA]',
   },
   elevationDiscount: {
@@ -110,7 +128,7 @@ export const BRONCHOGRAM = defineParameters('anatomy.bronchogram', {
 
 const P = BRONCHOGRAM.params;
 /** Segmentos como mucho en una celda. */
-export const BRONCHI_PER_CELL = 40;
+export const BRONCHI_PER_CELL = 56;
 /** Alcance (mm, sobre la pleura) de un bronquio: más lejos no brilla. El horneado lo usa para listar las celdas que cruza. */
 export const BRONCHUS_REACH_MM = 6;
 /** Grosor (σ, mm) de la cara del aire a lo largo del haz: menos que el pulso, que lo fija. */
@@ -119,6 +137,10 @@ const FACE_MM = 0.35;
 const ALONG = 0.35;
 /** Media anchura del frente del aire (mm). */
 const FRONT_MM = 0.8;
+/** Desde esta longitud (mm) una rama ondula del todo; las cortas, en proporción. */
+const WANDER_FULL_MM = 12;
+/** Cuánto sube y baja el brillo del aire a lo largo de una rama (±, fracción). */
+const MENISCUS = 0.35;
 /** Desde esta distancia² (mm²) al trazo no se mira la rama. */
 const FAR2 = 12;
 
@@ -127,7 +149,30 @@ export const bronchialAdvanceMm = (caudalMm: number): number =>
   Math.min(P.maxAdvanceMm.value, (P.inspiratoryAdvanceMm.value * Math.max(caudalMm, 0)) / P.quietCaudalMm.value);
 
 /** σ (mm) de través del trazo de un bronquio de radio `r`: la luz con su pared (un tercio de la luz) y lo que ondula. */
-const strokeSigma = (r: number): number => 0.4 + 0.4 * r;
+const strokeSigma = (r: number): number => 0.35 + 0.35 * r;
+
+/**
+ * El eje de una rama a `s` mm de su punta: una rama no es recta, ondula hasta un milímetro a cada lado sin despegarse de sus extremos. `e`
+ * es la dirección de la cuerda; devuelve lo que el eje se aparta de ella y su dirección ahí (gemelo GLSL, dentro de `bronchogramAt`).
+ */
+export function branchAxis(e: Vec3, s: number, L: number, seed: number): { off: Vec3; dir: Vec3 } {
+  const h = Math.hypot(e[0], e[1]) + 1e-4;
+  const s1: Vec3 = [-e[1] / h, e[0] / h, 0];
+  const s2: Vec3 = [-e[2] * s1[1], e[2] * s1[0], e[0] * s1[1] - e[1] * s1[0]];
+  const amp = P.wanderMm.value * Math.min(L / WANDER_FULL_MM, 1);
+  const kl = Math.PI / L;
+  const kw = (2 * Math.PI) / P.wanderPeriodMm.value;
+  const [env, denv] = [Math.sin(kl * s), kl * Math.cos(kl * s)];
+  const [p1, p2] = [kw * s + 1.7 * seed, 0.7 * kw * s + 2.9 * seed];
+  const b1 = amp * env * Math.sin(p1);
+  const b2 = amp * env * Math.sin(p2);
+  const d1 = amp * (denv * Math.sin(p1) + env * kw * Math.cos(p1));
+  const d2 = amp * (denv * Math.sin(p2) + env * 0.7 * kw * Math.cos(p2));
+  const off: Vec3 = [0, 1, 2].map((a) => s1[a] * b1 + s2[a] * b2) as Vec3;
+  const d: Vec3 = [0, 1, 2].map((a) => e[a] + s1[a] * d1 + s2[a] * d2) as Vec3;
+  const n = Math.hypot(d[0], d[1], d[2]);
+  return { off, dir: [d[0] / n, d[1] / n, d[2] / n] };
+}
 
 /**
  * Lo que hay de bronquio con aire en el punto q del pulmón en espiración (x, y materiales y la z de `lungMapZ`), con el arco u: la cara
@@ -150,14 +195,15 @@ export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: 
     const L = Math.hypot(ab[0], ab[1], ab[2]);
     const w: Vec3 = [q[0] - T[o], q[1] - T[o + 1], q[2] - T[o + 2]];
     const s = clamp((w[0] * ab[0] + w[1] * ab[1] + w[2] * ab[2]) / L, 0, L);
-    for (let a = 0; a < 3; a++) w[a] -= (ab[a] * s) / L;
+    const ax = branchAxis([ab[0] / L, ab[1] / L, ab[2] / L], s, L, T[o + 2]);
+    for (let a = 0; a < 3; a++) w[a] -= (ab[a] * s) / L + ax.off[a];
     const e = P.elevationDiscount.value * (w[0] * elev[0] + w[1] * elev[1] + w[2] * elev[2]);
     for (let a = 0; a < 3; a++) w[a] -= elev[a] * e;
-    const cs = (dir[0] * ab[0] + dir[1] * ab[1] + dir[2] * ab[2]) / L;
+    const cs = dir[0] * ax.dir[0] + dir[1] * ax.dir[1] + dir[2] * ax.dir[2];
     const sn = Math.sqrt(Math.max(1 - cs * cs, 0));
     // hondura bajo el eje, en el plano perpendicular a él, y lo que queda de través
     let y = 0;
-    for (let a = 0; a < 3; a++) y += (w[a] * (dir[a] - (cs * ab[a]) / L)) / Math.max(sn, ALONG);
+    for (let a = 0; a < 3; a++) y += (w[a] * (dir[a] - cs * ax.dir[a])) / Math.max(sn, ALONG);
     const x2 = w[0] ** 2 + w[1] ** 2 + w[2] ** 2 - y * y;
     if (x2 > FAR2) continue;
     y += T[o + 3] * Math.min(sn / ALONG, 1);
@@ -165,11 +211,11 @@ export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: 
     const lit =
       Math.exp(-x2 / (2 * sigma * sigma)) *
       smoothstep(-FRONT_MM, FRONT_MM, s + adv - T[o + 7]) *
-      (1 + 0.25 * Math.sin(((s + adv) * 2 * Math.PI) / P.meniscusMm.value + T[o + 2]));
+      (1 + MENISCUS * Math.sin(((s + adv) * 2 * Math.PI) / P.meniscusMm.value + T[o + 2]));
     const face = Math.exp(-(y * y) / (2 * FACE_MM ** 2));
     const body = Math.exp(-((y - 0.5 * T[o + 3]) ** 2) / (2 * sigma * sigma));
-    // el lóbulo de una pared rugosa (y de la apertura): a 60° del haz queda un tercio y a 45°, nada
-    const lobe = sn ** 8;
+    // el lóbulo de una pared rugosa (y de la apertura): a 60° del haz queda el 42 % y a 45°, un octavo
+    const lobe = sn ** 6;
     out[0] = Math.max(out[0], lit * lobe * face);
     out[1] = Math.max(out[1], lit * body);
     if (y > 0) out[2] = Math.max(out[2], lit * lobe * Math.exp(-y / P.tailMm.value));
@@ -206,6 +252,19 @@ vec3 bronchogramAt(vec3 q, float u, vec3 d) {
     vec3 w = q - a.xyz;
     float s = clamp(dot(w, e), 0.0, len);
     w -= e * s;
+    // el eje ondula sin despegarse de sus extremos (branchAxis)
+    float h = length(e.xy) + 1e-4;
+    vec3 s1 = vec3(-e.y, e.x, 0.0) / h;
+    vec3 s2 = cross(e, s1);
+    float amp = ${f4(P.wanderMm.value)} * min(len * ${f4(1 / WANDER_FULL_MM)}, 1.0);
+    float kl = ${f4(Math.PI)} / len;
+    float ev = sin(kl * s);
+    float de = kl * cos(kl * s);
+    vec2 ph = vec2(${f4((2 * Math.PI) / P.wanderPeriodMm.value)}, ${f4((1.4 * Math.PI) / P.wanderPeriodMm.value)}) * s + vec2(1.7, 2.9) * a.z;
+    vec2 sp = sin(ph);
+    vec2 db = amp * (de * sp + ev * vec2(${f4((2 * Math.PI) / P.wanderPeriodMm.value)}, ${f4((1.4 * Math.PI) / P.wanderPeriodMm.value)}) * cos(ph));
+    w -= amp * ev * (s1 * sp.x + s2 * sp.y);
+    e = normalize(e + s1 * db.x + s2 * db.y);
     w -= uElev * (${f4(P.elevationDiscount.value)} * dot(w, uElev));
     float cs = dot(d, e);
     float sn = sqrt(max(1.0 - cs * cs, 0.0));
@@ -216,12 +275,11 @@ vec3 bronchogramAt(vec3 q, float u, vec3 d) {
     y += a.w * min(sn * ${f4(1 / ALONG)}, 1.0);
     float sg = ${f4(strokeSigma(0))} + ${f4(strokeSigma(1) - strokeSigma(0))} * a.w;
     float lit = exp(-x2 / (2.0 * sg * sg)) * smoothstep(${f4(-FRONT_MM)}, ${f4(FRONT_MM)}, s + adv - b.w)
-      * (1.0 + 0.25 * sin((s + adv) * ${f4((2 * Math.PI) / P.meniscusMm.value)} + a.z));
+      * (1.0 + ${f4(MENISCUS)} * sin((s + adv) * ${f4((2 * Math.PI) / P.meniscusMm.value)} + a.z));
     float face = exp(-y * y * ${f4(1 / (2 * FACE_MM ** 2))});
     float yb = y - 0.5 * a.w;
     float lobe = sn * sn;
-    lobe *= lobe;
-    lobe *= lobe;
+    lobe *= lobe * lobe;
     g = max(g, lit * vec3(lobe * face, exp(-yb * yb / (2.0 * sg * sg)), y > 0.0 ? lobe * exp(-y * ${f4(1 / P.tailMm.value)}) : 0.0));
   }
   return g;
