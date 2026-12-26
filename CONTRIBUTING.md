@@ -37,8 +37,9 @@ chore(ci): e2e en dos fragmentos
 npm run check
 ```
 
-Ejecuta formato, lint, tipos, **todas** las pruebas (rápidas y lentas) con umbrales de cobertura, build
-y presupuesto de bundle. No se acepta `npm run check | grep …`: el código de salida es lo que cuenta.
+Ejecuta a la vez formato, lint, tipos, **todas** las pruebas (con umbrales de cobertura, menos las pesadas),
+build y presupuesto de bundle. Con nombres, solo esas: `npx tsx tools/ci/check.ts lint tipos`. No se acepta
+`npm run check | grep …`: el código de salida es lo que cuenta.
 Si el cambio toca la imagen, además `npm run e2e`.
 
 ## Misión
@@ -67,9 +68,10 @@ qué objetivo mueve; lo que no mueve ninguno no se hace.
 ## Pruebas
 
 - Rápidas por defecto (`npm test`). Una prueba cuya primera línea es `// @tier slow` sale de la suite
-  rápida y entra en `test:slow` / `test:all`.
+  rápida y entra en `test:slow` / `test:all`. Con `// @tier heavy`, además, corre sin cobertura
+  (`test:heavy`): para la que tarda minutos y recorre código que otras ya cubren.
 - Sin WebGL ni DOM en las pruebas unitarias: lo físico se prueba en TypeScript puro. Lo que solo el
-  navegador puede ver va en `e2e/` (Playwright + SwiftShader).
+  navegador puede ver va en `e2e/` (Playwright).
 - Los umbrales de una aserción se justifican en un comentario (qué observable, de dónde sale).
 - Al añadir una guarda, se comprueba que falla con el defecto que pretende atrapar (mutación).
 
@@ -89,7 +91,8 @@ términos técnicos de programación (como en VExUS, para facilitar la unión); 
 
 ## Herramientas locales
 
-- `npm install` activa el hook `.githooks/pre-push` (tipos y pruebas rápidas antes de empujar).
+- `npm install` activa el hook `.githooks/pre-push`: los tipos y las pruebas rápidas que toca el cambio
+  (`tools/ci/pre-push.ts`). La suite entera la corre CI.
 - Dependabot abre cada lunes una PR agrupada por ecosistema; entra si CI está en verde.
 
 ## Plantilla de decisión

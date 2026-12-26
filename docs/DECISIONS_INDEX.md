@@ -91,3 +91,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [85](DECISIONS.md#L6676) | Lo que lee el alumno, en lenguaje médico | vigente |
 | [86](DECISIONS.md#L6698) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
 | [87](DECISIONS.md#L6733) | La base del cuello no es un pulmón consolidado | vigente |
+| [88](DECISIONS.md#L6752) | La e2e con GPU, y sin repetir lo que ya está en verde | vigente |

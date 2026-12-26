@@ -6748,3 +6748,41 @@ grado.
 
 **Verificación.** `exam.test.ts` (los dos lados del borde y las demás zonas), `e2e/examen.spec.ts` (18 sitios del paciente sano con la imagen de verdad) y el banco `e2e/peorEspacio.spec.ts`: las 12 zonas
 de los siete pacientes dan el grado esperado.
+
+## 88. La e2e con GPU, y sin repetir lo que ya está en verde
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Cada vuelta del CI tardaba unos 25 min, y al fusionar se repetía entera en `main`. La e2e ocupaba 26 trabajos: 392 min de máquina, porque sin GPU un cuadro del modo B cuesta de 2 a 4 s. Las pruebas
+unitarias tardaban 17 min, la mitad en dos archivos (`bLinesTwin.test.ts` y `fidelityInvariance.test.ts`) que la cobertura hace el doble de lentos.
+
+**Opciones.** (a) Más fragmentos en Linux: corren 20 trabajos a la vez, y ninguno baja de lo que dura su prueba más larga, 10 min. (b) Quitar pruebas o recortar más sus muestras. (c) Máquinas con GPU: las macOS de GitHub la tienen
+y no cuestan nada en un repositorio público.
+
+**Decisión.** (c), y no hacer dos veces lo mismo.
+
+1. **La e2e, en cinco máquinas macOS** (`macos-15`), con las muestras completas que en Linux se recortaban. Una prueba a la vez: con dos se pierde el contexto WebGL.
+2. **Sin GPU quedan dos trabajos** en Linux: el arranque y los gemelos con cada lesión. Son otro compilador de GLSL y otro redondeo.
+3. **Marcas** (`tools/ci/already-green.ts`). Una tanda en verde deja un artefacto con la huella del código que probó, y otra tanda del mismo código no lo repite. Hay una del repositorio entero y otra de lo que ve la e2e: todo menos
+   los documentos y las pruebas unitarias. No valen las marcas que vengan de una copia del repositorio. Ante la duda, se comprueba.
+4. **Nivel `// @tier heavy`**: esos dos archivos corren enteros, aparte y sin cobertura. Los umbrales no cambian; sin ellos se cubre el 92 % de las sentencias y el 86 % de las ramas.
+5. **En local**, `npm run check` lanza todo a la vez y el pre-push corre las pruebas rápidas que toca el cambio, más las que leen archivos del disco.
+
+**Medido.**
+
+| Qué                                             | Antes   | Ahora          |
+| ----------------------------------------------- | ------- | -------------- |
+| Un cuadro del modo B en el CI                   | 2–4 s   | 26 ms          |
+| La e2e entera, sumando las máquinas             | 392 min | 34–40 min      |
+| Una vuelta del CI (tres medidas)                | 25 min  | 9–10 min       |
+| Un cambio que solo toca documentos              | 25 min  | 6 min          |
+| `main` tras fusionar un PR al día               | 27 min  | menos de 1 min |
+| Pre-push: interfaz o documentos, medida, pleura | 27 s    | 4, 7 y 25 s    |
+
+**Lo que queda.** En esas máquinas cada prueba empieza con unos 5 s de espera, los del primer cuadro en la GPU virtual, y con el corazón son 18: un tercio de la e2e. En una Mac de escritorio no pasa. No lo quitan
+ni las opciones de Chromium (la caja de arena de la GPU, la caché de shaders, la compilación paralela) ni correr dos pruebas a la vez.
+
+**Consecuencias.** El CI depende de las máquinas macOS de GitHub: si el repositorio pasara a ser privado, se cobrarían, y a diez veces el precio de las Linux. Dos PR a la vez se reparten las cinco. Un fallo que solo se vea con
+SwiftShader fuera del arranque y de los gemelos ya no se detecta. Una prueba inestable que pasó una vez no se vuelve a probar con el mismo código; para eso el flujo se puede lanzar a mano.
+
+**Verificación.** `alreadyGreen.test.ts` (qué cambia cada huella, qué marcas no valen y que `check` espera a todos los trabajos) y `e2eShards.test.ts` (el reparto).
