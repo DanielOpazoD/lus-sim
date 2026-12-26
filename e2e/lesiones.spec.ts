@@ -10,7 +10,7 @@ import { lesionScene, pleuralPoint } from '../src/validation/support/lesionScene
 import { LINE_ERROR, patience } from './support/software';
 
 /**
- * Las lesiones del pulmón en la GPU (decisiones 62 y 63): consolidación, derrame y fibrosis (`physiology/lungLesions.ts`).
+ * Las lesiones del pulmón en la GPU (decisiones 62, 63, 79 y 80): consolidación, derrame, fibrosis, aire y fibrina (`physiology/lungLesions.ts`).
  *  - el mismo cuadro dibujado otra vez es bit a bit el mismo, con lesiones y sin ellas, en la mirada 0 y en las dirigidas: la GPU de
  *    Apple deja muestras al azar, sin ningún error, cuando el programa de la pasada B crece demasiado;
  *  - quitar una lesión devuelve la imagen de antes, bit a bit;
@@ -44,6 +44,15 @@ const CASES: Case[] = [
     position: 'sitting',
     lesions: { fibrosis: [{ u: -330, z: 10, radiusUMm: 120, radiusZMm: 90, severity: 0.8, gas: 0.58 }] },
   },
+  { id: 'neumotórax acostado', at: [-165, 60], lesions: { pneumothorax: { rightMl: 300, leftMl: 0 } } },
+  { id: 'neumotórax acostado, a lo largo', at: [-190, 60, Math.PI / 2], lesions: { pneumothorax: { rightMl: 600, leftMl: 0 } } },
+  { id: 'neumotórax sentado', at: [-95, 120], position: 'sitting', lesions: { pneumothorax: { rightMl: 300, leftMl: 0 } } },
+  {
+    id: 'derrame tabicado',
+    at: [-300, 0],
+    position: 'sitting',
+    lesions: { effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 1 } },
+  },
 ];
 
 async function boot(page: Page): Promise<string[]> {
@@ -73,6 +82,8 @@ for (const [id, gas, lesions] of [
   ['edema', 0.5, null],
   ['consolidación', null, LOBAR],
   ['atelectasia con derrame', null, CASES[3].lesions],
+  ['neumotórax', null, CASES[8].lesions],
+  ['derrame tabicado', null, CASES[11].lesions],
 ] as const)
   test(`el mismo cuadro sale bit a bit igual: ${id}`, async ({ page }) => {
     test.setTimeout(patience(300_000));
