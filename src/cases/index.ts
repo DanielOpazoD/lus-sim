@@ -3,7 +3,16 @@ import type { HemodynamicInput } from '../physiology/hemodynamics';
 import { defaultPatient, type PatientState } from '../physiology/patientState';
 import { CASE_LIST, type CaseEntry } from './catalog';
 import { EXPLAIN } from './explain';
-import { FIBROSIS_74, fibrosisLesions, PNEUMONIA_58, pneumoniaLesions } from './lesions';
+import {
+  EMPYEMA_47,
+  empyemaLesions,
+  FIBROSIS_74,
+  fibrosisLesions,
+  PNEUMONIA_58,
+  pneumoniaLesions,
+  PNEUMOTHORAX_23,
+  pneumothoraxLesions,
+} from './lesions';
 
 /**
  * Pacientes virtuales (decisión 58; el primero de la fase 4 con enfermedad). Un caso es una causa —el estado del paciente y su
@@ -26,17 +35,22 @@ export type GradeRange = readonly [min: Grade, max: Grade];
  */
 export interface ExpectedFinding {
   readonly zones: readonly string[];
-  /** El grado de la zona: el de su peor espacio. */
-  readonly grade: GradeRange;
+  /** El grado de la zona: el de su peor espacio; null si no hay pulmón que puntuar (el aire del neumotórax). */
+  readonly grade: GradeRange | null;
   /** Lo que da el centro, donde la sonda queda al tocar la zona, si puede no llegar a ese grado: ahí se ve menos de lo que hay. */
   readonly center?: GradeRange;
   readonly finding: string;
 }
 
+/** Lo que se ve en una zona y su grado no dice (los nombres de `SiteSign`, en `lus/protocols.ts`). */
+export type ProofSign = 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusion';
+
 /** Lo que hay que haber medido para afirmar el diagnóstico con la imagen; sin eso, acertar es haber leído la historia. */
 export interface Proof {
-  /** De esas zonas, cuántas con ese grado o más. Hacen falta todos los grupos. */
-  readonly needs: ReadonlyArray<{ readonly zones: readonly string[]; readonly grade: Grade; readonly count: number }>;
+  /** De esas zonas, cuántas con ese grado o más, o con ese signo. Hacen falta todos los grupos. */
+  readonly needs: ReadonlyArray<
+    { readonly zones: readonly string[]; readonly count: number } & ({ readonly grade: Grade } | { readonly sign: ProofSign })
+  >;
   /** Qué falta y dónde está; se lee después de responder. */
   readonly missing: string;
 }
@@ -131,14 +145,18 @@ export const DYSPNEA_66 = defineParameters('cases.dyspnea66', {
 const P2 = DYSPNEA_66.params;
 const P3 = PNEUMONIA_58.params;
 const P4 = FIBROSIS_74.params;
+const P5 = PNEUMOTHORAX_23.params;
+const P6 = EMPYEMA_47.params;
 
 const DIAGNOSES = [
   { id: 'normal', label: 'Pulmón normal' },
   { id: 'edema', label: 'Insuficiencia cardiaca con edema pulmonar' },
   { id: 'pneumonia', label: 'Neumonía bacteriana' },
   { id: 'fibrosis', label: 'Enfermedad pulmonar intersticial' },
+  { id: 'pneumothorax', label: 'Neumotórax' },
+  { id: 'empyema', label: 'Derrame pleural complicado' },
   // sin paciente propio: con una opción por paciente, el último saldría por descarte
-  { id: 'effusion', label: 'Derrame pleural aislado' },
+  { id: 'effusion', label: 'Derrame pleural simple' },
   { id: 'atelectasis', label: 'Atelectasia' },
 ] as const;
 /** La misma lista para todos los pacientes: el orden y las opciones no delatan la respuesta. */
@@ -405,6 +423,132 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         'fuentes no coinciden en si hay zonas respetadas; este caso las tiene. El examen solo marca «pleura irregular» en parte de las ' +
         'zonas que la tienen, y no más en las bases: que no la marque no la descarta. El modelo no reduce el deslizamiento de la pleura en las ' +
         'bases ni cambia las líneas B con la frecuencia de la sonda, y el corazón y la vena cava son los de un adulto sano.',
+    },
+  },
+  {
+    ...entry('patient-5'),
+    history: [
+      'Varón, delgado y alto (1,88 m, 66 kg). Fuma desde los 17 años.',
+      'Hace 5 horas, sentado en clase, un dolor punzante de golpe en el lado derecho; desde entonces le falta un poco el aire.',
+      'Sin fiebre, tos ni golpes. Nunca le había pasado.',
+    ],
+    examination: 'Murmullo vesicular quizá más débil arriba a la derecha; percusión normal. Tráquea centrada, sin ingurgitación yugular.',
+    vitals: [
+      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '96 %' },
+      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P5.respiratoryRateMin.value}/min` },
+      { short: 'PA', name: 'Presión arterial', value: '126/78 mmHg' },
+      { short: 'T', name: 'Temperatura', value: '36,6 °C' },
+      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P5.heartRateBpm.value} lpm` },
+    ],
+    task: 'Está acostado. Explora por delante y de lado, y compara los dos lados.',
+    question: QUESTION('¿Qué explica su dolor?', 'pneumothorax'),
+    expected: [
+      {
+        zones: ['right-ant-sup', 'right-ant-inf'],
+        grade: null,
+        finding:
+          'La pleura no se desliza y hay líneas A sin ninguna línea B. En modo M, franjas quietas de arriba abajo. Aquí no hay pulmón que puntuar: ' +
+          'un 0 diría que está sano. Al girar la sonda a lo largo del espacio, hacia la axila aparece el punto pulmonar.',
+      },
+      {
+        zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas', ...ALL.filter((z) => z.startsWith('left-'))],
+        grade: [0, 0],
+        finding: 'La pleura se desliza, con líneas A: aquí el pulmón toca la pared.',
+      },
+    ],
+    proof: {
+      needs: [{ zones: ALL.filter((z) => z.startsWith('right-')), sign: 'lungPoint', count: 1 }],
+      missing:
+        'El punto pulmonar. Que la pleura no se deslice lo hace pensar, pero también pasa con adherencias, en una apnea o con el bronquio tapado: ' +
+        'lo que lo confirma es ver, en la misma imagen, dónde vuelve a deslizarse. Está en D2, junto a la línea axilar anterior: gira la sonda a ' +
+        'lo largo del espacio y avanza hacia la axila.',
+    },
+    patient: () => ({
+      ...defaultPatient(),
+      id: 'patient-5',
+      label: 'Paciente 5',
+      heartRateBpm: P5.heartRateBpm.value,
+      respiratoryRateMin: P5.respiratoryRateMin.value,
+      position: 'supine',
+      lesions: pneumothoraxLesions(),
+    }),
+    filling: null,
+    answer: {
+      diagnosis: 'Neumotórax espontáneo primario derecho, parcial.',
+      findings:
+        'Por delante, a la derecha, la pleura está quieta, solo hay líneas A y falta el pulso pulmonar; en el lado izquierdo se desliza. El aire sube: ' +
+        'acostado se junta por delante. Hacia la axila está el punto pulmonar, donde el pulmón vuelve a tocar la pared en cada inspiración: ' +
+        'con él, el diagnóstico es seguro. Su lugar habla del tamaño: cuanto más atrás, mayor; aquí, en la línea axilar anterior, es parcial.',
+      limits:
+        'el tamaño que da el punto pulmonar es aproximado, y no decide solo el tratamiento: cuentan los síntomas. El modelo no tiene adherencias, ' +
+        'enfisema subcutáneo ni bullas, que imitan o esconden este cuadro, ni un neumotórax a tensión, y el pulmón colapsado conserva todo su aire. ' +
+        'El corazón y la vena cava son los de un adulto sano.',
+    },
+  },
+  {
+    ...entry('patient-6'),
+    history: [
+      'Mujer con diabetes. Hace 9 días, fiebre y tos: la radiografía mostró una mancha en la base derecha.',
+      'Lleva una semana de tratamiento, bien tomado, y la fiebre vuelve cada tarde, con sudores y dolor en el costado derecho.',
+      'Come poco y ha perdido 3 kg.',
+    ],
+    examination:
+      'Base derecha: matidez y murmullo abolido; por encima, un soplo. Dientes en mal estado. Sin edema ni ingurgitación yugular.',
+    vitals: [
+      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '93 %' },
+      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P6.respiratoryRateMin.value}/min` },
+      { short: 'PA', name: 'Presión arterial', value: '112/68 mmHg' },
+      { short: 'T', name: 'Temperatura', value: '38,6 °C' },
+      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P6.heartRateBpm.value} lpm` },
+    ],
+    task: 'Explora las 12 zonas y decide por qué sigue con fiebre.',
+    question: QUESTION('¿Por qué sigue con fiebre?', 'empyema'),
+    expected: [
+      {
+        zones: ['right-post-bas', 'right-lat-bas'],
+        grade: [3, 3],
+        center: [0, 3],
+        finding:
+          'Una banda oscura entre la pared y el pulmón que no es negra del todo: lleva ecos finos, y tabiques que la cruzan y se mueven al respirar. ' +
+          'El pulmón de debajo, comprimido, ha perdido el aire. Gira la sonda a lo largo del espacio: se ven mejor las celdas.',
+      },
+      {
+        zones: ['right-post-sup'],
+        grade: [0, 3],
+        finding: 'Arriba, líneas A. En los espacios más bajos llega el borde de arriba del líquido.',
+      },
+      {
+        zones: ['right-ant-sup', 'right-ant-inf', 'right-lat-sup', ...ALL.filter((z) => z.startsWith('left-'))],
+        grade: [0, 0],
+        finding: 'La pleura se desliza, con líneas A.',
+      },
+    ],
+    proof: {
+      needs: [{ zones: ['right-lat-bas', 'right-post-sup', 'right-post-bas'], sign: 'complexEffusion', count: 1 }],
+      missing:
+        'Lo que lleva dentro el líquido. En D6 y en D4 hay un derrame: míralo a lo largo del espacio, con la sonda girada, hasta ver los tabiques ' +
+        'o los ecos finos. Son los que dicen que no es un derrame simple.',
+    },
+    patient: () => ({
+      ...defaultPatient(),
+      id: 'patient-6',
+      label: 'Paciente 6',
+      heartRateBpm: P6.heartRateBpm.value,
+      respiratoryRateMin: P6.respiratoryRateMin.value,
+      position: 'sitting',
+      lesions: empyemaLesions(),
+    }),
+    filling: null,
+    answer: {
+      diagnosis: 'Derrame paraneumónico complicado, probable empiema.',
+      findings:
+        'En la base derecha, de lado y por detrás, un derrame con tabiques de fibrina y ecos en suspensión, y debajo el pulmón comprimido, sin aire. Un ' +
+        'líquido así es un exudado: un trasudado, como el de la insuficiencia cardiaca, es negro y sin tabiques. Con fiebre que no cede, hay que ' +
+        'puncionarlo ya y casi siempre drenarlo: el antibiótico solo no basta. El resto del pulmón es normal.',
+      limits:
+        'la ecografía dice que el derrame es complejo, no que tenga pus: eso lo dicen la punción, el pH y el cultivo. Que un derrame sea negro tampoco ' +
+        'asegura que sea simple. El modelo no engrosa la pleura, no reparte el líquido en bolsas separadas lejos de la base ni le quita el movimiento al pulmón, ' +
+        'y la consolidación de la neumonía se confunde aquí con el pulmón comprimido. El corazón y la vena cava son los de un adulto sano.',
     },
   },
 ];

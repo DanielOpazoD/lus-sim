@@ -36,8 +36,7 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
     range: [1.5, 6],
     evidence: 'estimado',
     sources: ['yang-derrame-1992'],
-    note:
-      'Eco de una lámina de frente al haz: se ve clara sobre el líquido negro y por debajo de la línea pleural [ESTIMACIÓN PROPIA, a la vista]',
+    note: 'Eco de una lámina de frente al haz: se ve clara sobre el líquido negro y por debajo de la línea pleural [ESTIMACIÓN PROPIA, a la vista]',
   },
   grazingEcho: {
     value: 0.3,
@@ -48,13 +47,13 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
     note: 'Parte de ese eco que queda con la lámina de canto: la fibrina es áspera y dispersa en todas direcciones [ESTIMACIÓN PROPIA]',
   },
   debrisEcho: {
-    value: 0.1,
+    value: 0.08,
     unit: 'amplitud relativa al moteado del hígado',
     range: [0.05, 0.2],
     evidence: 'estimado',
     sources: ['yang-derrame-1992'],
     note:
-      'Moteado del líquido turbio donde es más denso: 20 dB por debajo del hígado, ecos finos que se distinguen del negro sin parecer tejido ' +
+      'Moteado del líquido turbio donde es más denso: 22 dB por debajo del hígado, ecos finos que se distinguen del negro sin parecer tejido ' +
       '[ESTIMACIÓN PROPIA]',
   },
   cloudMm: {
@@ -158,7 +157,7 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
   // el detrito, en nubes
   float cloud = valueNoise(m * ${f4(1 / P.cloudMm.value)}, uSeed + 58.0);
-  field += grain * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.35 + 0.65 * smoothstep(0.25, 0.75, cloud)));
+  field += grain * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
   // las láminas
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;

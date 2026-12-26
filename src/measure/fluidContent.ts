@@ -67,6 +67,8 @@ export interface FluidContent {
 export interface FluidRun {
   top: number;
   end: number;
+  /** Donde acaba lo negro antes de la primera lámina. */
+  first: number;
   sheets: number[];
 }
 
@@ -78,7 +80,8 @@ export function fluidRun(c: Grid, k: { dark: number; strong: number }, top: numb
     return j;
   };
   const sheets: number[] = [];
-  let end = darkTo(top);
+  const first = darkTo(top);
+  let end = first;
   for (;;) {
     let j = end;
     let bright = -Infinity;
@@ -98,7 +101,7 @@ export function fluidRun(c: Grid, k: { dark: number; strong: number }, top: numb
     sheets.push((end + j - 1) / 2);
     end = next;
   }
-  return { top, end, sheets };
+  return { top, end, first, sheets };
 }
 
 /** Los niveles del líquido de una línea, sin las láminas. */

@@ -2,7 +2,7 @@ import { defineParameters } from '../core/evidence';
 import type { LungLesions } from '../physiology/lungLesions';
 
 /**
- * Las lesiones de los pacientes 3 y 4: dónde están y cuánto aire les queda, nunca cómo se ven ni qué puntaje dan. La posición y el
+ * Las lesiones de los pacientes 3 a 6: dónde están y cuánto aire les queda, nunca cómo se ven ni qué puntaje dan. La posición y el
  * tamaño se eligieron con la GPU real, midiendo cada zona con el detector del examen en su centro (`zoneCenter`), donde se ve menos que en su
  * peor espacio: lo que da la zona entera lo mide `e2e/peorEspacio.spec.ts`, y de ahí sale `expected`.
  */
@@ -161,6 +161,89 @@ export const FIBROSIS_74 = defineParameters('cases.fibrosis74', {
     note: 'Caso ficticio',
   },
 });
+
+export const PNEUMOTHORAX_23 = defineParameters('cases.pneumothorax23', {
+  volumeMl: {
+    value: 300,
+    unit: 'mL',
+    range: [250, 400],
+    evidence: 'estimado',
+    sources: ['lichtenstein-puntopulmonar-2000', 'volpicelli-neumotorax-2013'],
+    note:
+      'Aire en el lado derecho, elegido para que acostado el punto pulmonar quede en la línea axilar anterior: un neumotórax parcial, de los ' +
+      'que la radiografía en decúbito no ve',
+  },
+  heartRateBpm: {
+    value: 96,
+    unit: 'lpm',
+    range: [80, 115],
+    evidence: 'estimado',
+    sources: ['volpicelli-neumotorax-2013'],
+    note: 'Dolor y ansiedad en un caso ficticio; no es a tensión',
+  },
+  respiratoryRateMin: {
+    value: 22,
+    unit: 'resp/min',
+    range: [18, 26],
+    evidence: 'estimado',
+    sources: ['volpicelli-neumotorax-2013'],
+    note: 'Caso ficticio',
+  },
+});
+
+export const EMPYEMA_47 = defineParameters('cases.empyema47', {
+  volumeMl: {
+    value: 900,
+    unit: 'mL',
+    range: [500, 1400],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992', 'balik-derrame-2006'],
+    note: 'Líquido en el lado derecho: bastante para verse de lado y por detrás y colapsar el pulmón que queda debajo',
+  },
+  septation: {
+    value: 1,
+    unit: '1',
+    range: [0.7, 1],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note: 'Fase fibrinopurulenta: el líquido, partido en celdas en todo su volumen',
+  },
+  debris: {
+    value: 1,
+    unit: '1',
+    range: [0.5, 1],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note: 'Líquido turbio, con células y detrito',
+  },
+  heartRateBpm: {
+    value: 104,
+    unit: 'lpm',
+    range: [90, 120],
+    evidence: 'estimado',
+    sources: ['ebell-nac-2020'],
+    note: 'Taquicardia de la fiebre, en un caso ficticio',
+  },
+  respiratoryRateMin: {
+    value: 24,
+    unit: 'resp/min',
+    range: [20, 28],
+    evidence: 'estimado',
+    sources: ['ebell-nac-2020'],
+    note: 'Caso ficticio',
+  },
+});
+
+/** El neumotórax del paciente 5: parcial, en el lado derecho. */
+export function pneumothoraxLesions(): LungLesions {
+  return { pneumothorax: { rightMl: PNEUMOTHORAX_23.params.volumeMl.value, leftMl: 0 } };
+}
+
+/** El derrame complejo del paciente 6, en el lado derecho. */
+export function empyemaLesions(): LungLesions {
+  const p = EMPYEMA_47.params;
+  return { effusion: { rightMl: p.volumeMl.value, leftMl: 0, septation: p.septation.value, debris: p.debris.value } };
+}
 
 /** La neumonía del paciente 3: el lóbulo inferior derecho, con sus bronquios llenos de aire. */
 export function pneumoniaLesions(): LungLesions {

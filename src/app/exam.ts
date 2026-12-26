@@ -7,10 +7,12 @@ import {
   sitePositive,
   siteReadable,
   siteScore,
+  siteSigns,
   type Protocol,
   type ProtocolId,
   type ProtocolResult,
   type SiteObservation,
+  type SiteSign,
   type Zone,
   type ZoneResult,
 } from '../lus/protocols';
@@ -52,6 +54,7 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
     consolidation: !!a.consolidation || !!b.consolidation,
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
+    complexEffusion: !!a.complexEffusion || !!b.complexEffusion,
     ...worseSliding(a.sliding, b.sliding),
   };
 }
@@ -69,7 +72,10 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   const n = Math.min(SITE_CAP, NaNsafe(o.count));
   const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
   const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la pleura`;
-  const signs = [...(o.effusion ? ['derrame'] : []), ...(o.irregularPleura ? ['pleura irregular'] : [])];
+  const signs = [
+    ...(o.effusion ? [o.complexEffusion ? 'derrame complejo' : 'derrame'] : []),
+    ...(o.irregularPleura ? ['pleura irregular'] : []),
+  ];
   // sin líneas B ni consolidación, lo que manda es lo que sí se ve: el líquido o la pleura
   const [main, ...rest] = score === 0 ? signs : [];
   const finding = main
@@ -112,7 +118,13 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
             detail: 'Líneas A quietas y ninguna línea B. Sigue hacia la axila hasta ver dónde vuelve a deslizarse.',
           };
     case 'effusion':
-      return { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
+      return o.complexEffusion
+        ? {
+            finding: 'Derrame complejo',
+            detail:
+              'El líquido lleva tabiques o ecos: no es un trasudado. Tampoco deja contar las líneas B: busca otro espacio de la zona.',
+          }
+        : { finding: 'Derrame', detail: 'El líquido no deja contar las líneas B aquí: busca otro espacio de la zona.' };
     case 'tissue':
       // «encima» y «debajo» se leen en la pantalla como hondura: en el cuerpo se dice hacia la cabeza y hacia los pies
       if (organBehind(zone) && leftFront)
@@ -148,6 +160,8 @@ export class Exam {
    * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
    */
   private readonly onTwelve = new Map<string, SiteObservation>();
+  /** Lo que se vio en cada una de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
+  private readonly seen = new Map<string, Set<SiteSign>>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
 
@@ -185,6 +199,7 @@ export class Exam {
   clear(): void {
     this.student.clear();
     this.onTwelve.clear();
+    this.seen.clear();
     this.truth = null;
     this.publish(null);
   }
@@ -208,6 +223,11 @@ export class Exam {
     return evaluateProtocol(LUS12, this.onTwelve);
   }
 
+  /** Los signos vistos en una de las 12 zonas. */
+  signs(zoneId: string): ReadonlySet<SiteSign> {
+    return this.seen.get(zoneId) ?? new Set();
+  }
+
   truthResult(): ProtocolResult | null {
     return this.truth ? evaluateProtocol(this.protocol, this.truth) : null;
   }
@@ -228,6 +248,9 @@ export class Exam {
     const reading = { zone, observation, value: null, next: null };
     const unread = !observation.consolidation && !siteReadable(observation);
     const counts = this.protocol.value !== 'score';
+    const twelve = nearestSite(this.sim(), LUS12);
+    const at = twelve && LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === siteKey(twelve)));
+    if (at) this.seen.set(at.id, new Set([...this.signs(at.id), ...siteSigns(observation)]));
     // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
     // y una pleura quieta es un hallazgo en todos: la zona queda medida, sin grado
     if (unread && observation.unread !== 'air' && !(counts && observation.effusion)) {
@@ -236,8 +259,8 @@ export class Exam {
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
     this.student.set(key, worse(this.student.get(key), observation));
-    const twelve = unread && observation.unread !== 'air' ? null : nearestSite(this.sim(), LUS12);
-    if (twelve) this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
+    if (twelve && (!unread || observation.unread === 'air'))
+      this.onTwelve.set(siteKey(twelve), worse(this.onTwelve.get(siteKey(twelve)), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;

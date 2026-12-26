@@ -266,9 +266,7 @@ describe('los lóbulos laterales de una línea ven lo de al lado a través de su
     expect(pedestalShadowFactor(0.2, 0)).toBe(1);
     expect(PEDESTAL_SHADOW_GLSL).toContain('return tSource > tDest ? tDest / tSource : 1.0;');
     // en D, solo el pedestal se atenúa; el principal, no
-    expect(FRAG_LATERAL).toContain(
-      'float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, uv).z) : 0.0;',
-    );
+    expect(FRAG_LATERAL).toContain('float sh = pedOn ? pedestalShadow(tDest, texture(uTransDrawn, uv).z) : 0.0;');
     expect(FRAG_LATERAL).toContain('innerP += gp * sh * turned(fi, ph);');
     expect(FRAG_LATERAL).toContain('outerP += gp * sh * turned(fo, ph);');
     expect(FRAG_LATERAL).toContain('innerM += gm * fi;');

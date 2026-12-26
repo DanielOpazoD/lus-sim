@@ -242,14 +242,20 @@ const COVERED_SHARE = LUNG_SOLID.params.coveredShare.value;
  * ventana estrecha son un hallazgo, pero ninguna en menos de `LEGIBLE_MM` de pleura no es una pleura sin líneas B. Tampoco si el líquido
  * tapa más de `COVERED_SHARE`: del pulmón de detrás asoma muy poco.
  */
-export function observe({ clip, solid, sliding = null }: Pick<BLineClip, 'clip' | 'solid'> & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
+export function observe({
+  clip,
+  solid,
+  sliding = null,
+}: Pick<BLineClip, 'clip' | 'solid'> & Partial<Pick<BLineClip, 'sliding'>>): SiteObservation {
   const zero = !solid.consolidation && clip.count < 3 && !clip.confluent;
   // con líquido o tejido llenando la ventana, esa pleura ha de tener aire: un tejido cuya línea no convence no es pulmón sano
   const filled = solid.effusion || solid.tissueMm >= LEGIBLE_MM;
   const covered = solid.effusion && solid.fluidMm > COVERED_SHARE * (solid.fluidMm + clip.visibleMm);
   const blind = zero && (clip.visibleMm < LEGIBLE_MM || (filled && solid.airMm < LEGIBLE_MM) || covered);
   // el deslizamiento se mira en la pleura del pulmón aireado: con líquido o tejido delante, lo que se mueve o no es otra cosa
-  const slides = solid.effusion || solid.consolidation || solid.tissueOnly || solid.unreadable ? null : (sliding?.state ?? null);
+  const seen = solid.effusion || solid.consolidation || solid.tissueOnly || solid.unreadable ? null : (sliding?.state ?? null);
+  // y una línea B nace de la pleura del pulmón: donde la hay no hay aire delante, por quieta que parezca una pleura muy blanca
+  const slides = zero || seen === 'present' ? seen : null;
   const unread: SiteObservation['unread'] =
     clip.saturated || solid.unreadable === 'bright'
       ? 'bright'
@@ -279,6 +285,7 @@ export function observe({ clip, solid, sliding = null }: Pick<BLineClip, 'clip' 
     consolidation: solid.consolidation,
     irregularPleura: solid.irregularPleura,
     effusion: solid.effusion,
+    complexEffusion: solid.complexEffusion,
     ...(slides ? { sliding: slides } : {}),
     ...(unread ? { unread } : {}),
   };
@@ -355,9 +362,12 @@ export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement
   const s = nearestSite(sim, protocol);
   if (!s) return null;
   const c = bLineClip(sim, { frames: 3, intervalS: 0.4, sliding: true });
+  // en lo alto de la axila y de la espalda el pulmón sano casi no se desliza: ahí una pleura quieta no dice nada
+  const at = locateProbe(sim.scene, sim.pose);
+  const apex = at.region !== 'anterior' && (at.ics ?? 1) <= (at.region === 'lateral' ? 2 : 3);
   return {
     site: s,
-    observation: observe(c),
+    observation: observe(apex && c.sliding?.state !== 'present' ? { ...c, sliding: null } : c),
     counts: c.counts,
   };
 }

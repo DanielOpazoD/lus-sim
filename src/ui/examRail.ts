@@ -386,7 +386,7 @@ export class ExamRail {
       const pill = this.pills.get(zone.id)!;
       const here = zone === this.here;
       const next = zone.id === target && !here;
-      const state = value === null ? 'sin medir' : value === 'NE' ? 'no se pudo leer' : this.scored ? `grado ${value}` : `${value}`;
+      const state = value === null ? 'sin medir' : value === 'NE' ? 'medida, sin grado' : this.scored ? `grado ${value}` : `${value}`;
       pill.setAttribute('aria-label', [zone.label, ...(next ? ['siguiente'] : []), state].join(', '));
       if (here) pill.setAttribute('aria-current', 'location');
       else pill.removeAttribute('aria-current');

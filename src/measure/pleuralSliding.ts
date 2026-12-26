@@ -30,7 +30,14 @@ export const PLEURAL_SLIDING = defineParameters('measure.pleuralSliding', {
     sources: [],
     note: 'Ancho de cada tramo de pleura: varios granos de moteado, y menos que lo que recorre el punto pulmonar en una respiración',
   },
-  fromMm: { value: 1.5, unit: 'mm', range: [1, 3], evidence: 'estimado', sources: [], note: 'Inicio de la banda, ya fuera del eco de la línea' },
+  fromMm: {
+    value: 1.5,
+    unit: 'mm',
+    range: [1, 3],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Inicio de la banda, ya fuera del eco de la línea',
+  },
   bandMm: {
     value: 9,
     unit: 'mm',
@@ -50,7 +57,7 @@ export const PLEURAL_SLIDING = defineParameters('measure.pleuralSliding', {
       'en el gemelo da 0,79–0,96, y el pulmón que se desliza, entre −0,9 y 0,58 [ESTIMACIÓN PROPIA]',
   },
   minimumMm: {
-    value: 12,
+    value: 10,
     unit: 'mm',
     range: [8, 20],
     evidence: 'estimado',
@@ -136,13 +143,13 @@ export function pleuralSliding(clip: readonly SlidingFrame[]): PleuralSliding {
   const votes = Array.from({ length: f.lines }, (_, l) => clip.reduce((n, k) => n + (k.pleuraMm[l] > 0 ? 1 : 0), 0));
   const seen = votes.map((n) => 2 * n > clip.length);
   const blocks: { line: number; likeness: number; mm: number }[] = [];
-  for (let l = 0; l < f.lines; ) {
+  for (let l = 0; l < f.lines;) {
     if (!seen[l]) {
       l++;
       continue;
     }
     const at = depthAt(clip, l, l + 1)!;
-    const pitch = (f.apexMm + at) * f.lineStepRad;
+    const pitch = f.apexMm > 0 ? (f.apexMm + at) * f.lineStepRad : f.lineStepRad;
     const cols = Math.max(4, Math.round(P.blockMm.value / pitch));
     const gap = seen.slice(l, l + cols).lastIndexOf(false);
     if (l + cols > f.lines) break;
@@ -167,13 +174,11 @@ export function pleuralSliding(clip: readonly SlidingFrame[]): PleuralSliding {
   const slidingMm = sum(false);
   const stillMm = sum(true);
   const need = P.minimumMm.value;
+  // el lado quieto del punto pulmonar es uno: dos tramos sueltos, cada uno por su lado, son el azar del moteado
+  let run = 0;
+  let longest = 0;
+  blocks.forEach((b, i) => (longest = Math.max(longest, (run = still[i] ? run + b.mm : 0))));
   const state =
-    slidingMm + stillMm < need
-      ? null
-      : stillMm < need
-        ? 'present'
-        : slidingMm < need
-          ? 'absent'
-          : 'lungPoint';
+    slidingMm + stillMm < need ? null : slidingMm < need && stillMm >= need ? 'absent' : longest < need ? 'present' : 'lungPoint';
   return { state, slidingMm, stillMm, blocks: blocks.map(({ line, likeness: k }) => ({ line, likeness: k })) };
 }

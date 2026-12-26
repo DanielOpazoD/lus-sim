@@ -14,4 +14,6 @@ export const CASE_LIST: readonly CaseEntry[] = [
   { id: 'patient-2', name: 'Paciente 2', reason: '66 años, falta de aire' },
   { id: 'patient-3', name: 'Paciente 3', reason: '58 años, tos y dolor al respirar' },
   { id: 'patient-4', name: 'Paciente 4', reason: '74 años, falta de aire al caminar' },
+  { id: 'patient-5', name: 'Paciente 5', reason: '23 años, dolor brusco de costado' },
+  { id: 'patient-6', name: 'Paciente 6', reason: '47 años, fiebre que no cede' },
 ];

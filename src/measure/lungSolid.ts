@@ -356,6 +356,16 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     sources: ['balik-derrame-2006'],
     note: 'Tejido tras la banda, frente a la pared: el líquido no atenúa y el órgano de detrás se ve más claro',
   },
+  turbidMm: {
+    value: 10,
+    unit: 'mm',
+    range: [8, 14],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note:
+      'Grosor desde el que un líquido que no es negro del todo cuenta como derrame turbio: junto al esternón, la grasa de delante del ' +
+      'corazón da bandas grises de 6–7 mm (decisión 80) [ESTIMACIÓN PROPIA, medida con el gemelo]',
+  },
   turbidBehindDb: {
     value: 10,
     unit: 'dB',
@@ -876,25 +886,36 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
     for (let j = 6; j <= start; j++) above = Math.max(above, pk(j));
     if (above >= k.strong) return null;
     const run = fluidRun(c, k, start, l);
-    const { end } = run;
+    // entre dos líneas: la parietal justo encima; debajo, un eco o tejido
+    const parietal = Math.max(pk(start), pk(start - 1), pk(start - 2), pk(start - 3));
+    const farAt = (end: number): number => Math.max(pk(end - 1), pk(end), pk(end + 1), pk(end + 2));
+    const behindAt = (end: number): number => {
+      const v: number[] = [];
+      for (let j = end + 3; j < Math.min(rows, end + 13); j++) v.push(lv(j));
+      return median(v);
+    };
+    const levelTo = (end: number): number => median(fluidLevels(c, k, { ...run, end }, l));
+    const end = run.first;
     const thick = end - start;
     if (end >= rows - 6) return out('none');
     if (thick < P.fluidMm.value) return out('unclear', start, end);
-    // entre dos líneas: la parietal justo encima; debajo, un eco o tejido
-    const parietal = Math.max(pk(start), pk(start - 1), pk(start - 2), pk(start - 3));
-    const far = Math.max(pk(end - 1), pk(end), pk(end + 1), pk(end + 2));
-    const behind: number[] = [];
-    for (let j = end + 3; j < Math.min(rows, end + 13); j++) behind.push(lv(j));
-    const inside = median(fluidLevels(c, k, run, l));
     const lined = parietal >= k.wall + P.parietalDb.value;
-    const backed = far >= k.wall + P.farDb.value || median(behind) >= k.wall + P.farTissueDb.value;
-    const black = inside <= k.floor + P.fluidFloorDb.value;
-    // el turbio no es negro del todo: se reconoce por lo que se ve detrás, el espejo del pulmón o tejido bastante más claro que él
-    const turbid =
-      thick >= P.fluidSureMm.value && (far >= k.strong || median(behind) >= Math.max(inside + P.turbidBehindDb.value, k.wall + P.farTissueDb.value));
+    const backed = farAt(end) >= k.wall + P.farDb.value || behindAt(end) >= k.wall + P.farTissueDb.value;
+    const black = levelTo(end) <= k.floor + P.fluidFloorDb.value;
     // tras una lámina fina ha de verse algo: el borde de la sombra de un hueso también tiene una rendija negra y un eco debajo
-    const through = thick >= P.fluidSureMm.value || median(behind) > k.dark;
-    return lined && backed && (black || turbid) && through ? { ...out('fluid', start, end, thick), run } : out('unclear', start, end);
+    const through = thick >= P.fluidSureMm.value || behindAt(end) > k.dark;
+    // gris hasta el fondo: el borde del pulmón sobre el corazón es una cuña gris que acaba en la sangre negra
+    const levels = fluidLevels(c, k, run, l);
+    const grey = median(levels) > k.floor + P.fluidFloorDb.value && median(levels.slice(-4)) > k.floor + 0.5 * P.fluidFloorDb.value;
+    // el turbio no es negro del todo: se reconoce por su grosor y por lo que se ve detrás, el espejo del pulmón o tejido bastante más claro
+    const turbid =
+      grey &&
+      run.end - start >= P.turbidMm.value &&
+      (farAt(run.end) >= k.strong ||
+        behindAt(run.end) >= Math.max(levelTo(run.end) + P.turbidBehindDb.value, k.wall + P.farTissueDb.value));
+    return lined && ((backed && black && through) || turbid)
+      ? { ...out('fluid', start, run.end, run.end - start), run }
+      : out('unclear', start, end);
   };
   // la línea que se siguió puede ser la superficie del pulmón, con el derrame encima
   for (let j = Math.max(8, D - P.fluidAboveMm.value); j < D - 4; j++) {

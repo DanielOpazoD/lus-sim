@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
+import { FIBRIN_HEADER, fibrinAt, fluidContent as contentOf, PLEURAL_FIBRIN, PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
+import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
+import { observe } from '../app/heartFailure';
+import type { Vec3 } from '../core/vec3';
+import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation } from '../lus/protocols';
+import type { PolarFrame } from '../measure/bLines';
+import { fluidContent, fluidRun, isComplexFluid } from '../measure/fluidContent';
+import { PLEURAL_SLIDING, pleuralSliding, type SlidingFrame } from '../measure/pleuralSliding';
+import { hasLesions, validateLesions } from '../physiology/lungLesions';
+import { LUNG_SURFACE_GLSL } from '../ultrasound/lungSurface';
+import { transmissionHitsLine } from '../ultrasound/transmission';
+import { lesionScene, pleuralPoint, rayAt, sceneQuery } from './support/lesionScene';
+
+/**
+ * El neumotórax (decisión 79) y el derrame complejo (decisión 80): dónde queda el aire, qué separa, y las dos medidas que los reconocen en
+ * la imagen, sobre cuadros sintéticos. La imagen real, en `e2e/neumotorax.spec.ts`.
+ */
+const AIR = { pneumothorax: { rightMl: 300, leftMl: 0 } };
+const airAt = (scene: AnatomyScene, u: number, z: number, caudal = 0): number =>
+  scene.pleuralAirMm(pleuralPoint(scene, u, z, 0), { ...BASELINE_INSTANT, diaphragmCaudalMm: caudal });
+/** Hasta qué arco de la piel llega el aire, desde la línea media de delante (mm). */
+const reach = (scene: AnatomyScene, z: number, caudal = 0): number => {
+  let u = 40;
+  while (u < 330 && airAt(scene, -u, z, caudal) > 0) u += 2;
+  return u;
+};
+
+describe('El aire del neumotórax', () => {
+  const supine = lesionScene(AIR, 'supine');
+  it('acostado se junta por delante, en su lado y sin tocar el otro; sentado sube al vértice', () => {
+    expect(airAt(supine, -95, 60)).toBeGreaterThan(3);
+    expect(airAt(supine, -300, 60)).toBe(0);
+    expect(airAt(supine, 95, 60)).toBe(0);
+    const sitting = lesionScene(AIR, 'sitting');
+    expect(airAt(sitting, -95, 130)).toBeGreaterThan(airAt(sitting, -95, 40));
+  });
+  it('con 300 mL el punto pulmonar queda en la línea axilar anterior, más atrás cuanto más aire, y retrocede al inspirar', () => {
+    const at = reach(supine, 70);
+    expect(at).toBeGreaterThan(150);
+    expect(at).toBeLessThan(200);
+    expect(reach(lesionScene({ pneumothorax: { rightMl: 700, leftMl: 0 } }, 'supine'), 70)).toBeGreaterThan(at + 25);
+    expect(reach(supine, 70, 15)).toBeLessThan(at - 6);
+  });
+  it('sin aire la tabla no dice nada, y el líquido y el aire en el mismo lado se rechazan', () => {
+    expect(airAt(lesionScene({ effusion: { rightMl: 500, leftMl: 0 } }, 'supine'), -95, 60)).toBe(0);
+    expect(hasLesions({ pneumothorax: { rightMl: 0, leftMl: 0 } })).toBe(false);
+    expect(hasLesions(AIR)).toBe(true);
+    expect(() => validateLesions({ ...AIR, effusion: { rightMl: 200, leftMl: 0 } })).toThrow(/mismo lado/);
+    expect(() => validateLesions({ ...AIR, effusion: { rightMl: 0, leftMl: 200 } })).not.toThrow();
+    expect(() => validateLesions({ pneumothorax: { rightMl: 9000, leftMl: 0 } })).toThrow();
+  });
+  it('la línea que lo encuentra acaba en la pleura parietal, con el espesor del aire; y nada del pulmón la toca', () => {
+    const line = (u: number) => {
+      const { origin, dir } = rayAt(supine, u, 60);
+      return transmissionHitsLine(sceneQuery(supine, BASELINE_INSTANT), origin, dir, 120, 160);
+    };
+    expect(line(-95).pleura).toMatchObject({ kind: 3 });
+    expect(line(-95).pleura!.airMm).toBeGreaterThan(3);
+    expect(line(-260).pleura!.airMm).toBe(0);
+    expect(LUNG_SURFACE_GLSL).toContain('lungTouch');
+  });
+  it('el espesor crece con la altura sobre el borde con la pendiente del parámetro', () => {
+    const f = supine.lungFill!.fill;
+    const m: Vec3 = pleuralPoint(supine, -95, 60, 0);
+    const up = pleuralAirMm(f, [m[0], m[1] + 10, m[2]], 0) - pleuralAirMm(f, m, 0);
+    expect(Math.abs(up)).toBeCloseTo(10 * LUNG_FILL.params.airSlope.value, 0);
+  });
+});
+
+/** Un cuadro con la pleura a 20 mm y, debajo, arena sembrada por línea: `seed` la cambia. */
+function sand(seed: (l: number) => number, noiseDb = 0): SlidingFrame {
+  const lines = 128;
+  const samples = 512;
+  const level = new Float32Array(lines * samples);
+  const grain = (s: number, l: number, k: number): number => {
+    const h = Math.sin(Math.floor(s / 6) * 12.9898 + Math.floor(l / 3) * 78.233 + k * 37.719) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  for (let s = 0; s < samples; s++)
+    for (let l = 0; l < lines; l++)
+      level[s * lines + l] = s < 100 ? -40 : s < 104 ? -5 : -55 + 14 * grain(s, l, seed(l)) + noiseDb * grain(s, l, 1000 * Math.random());
+  const frame: PolarFrame = { lines, samples, sampleMm: 0.2, level, apexMm: 0, lineStepRad: 0.45, whiteDb: 0 };
+  return { frame, pleuraMm: new Array<number>(lines).fill(20.4) };
+}
+const clip = (seed: (k: number, l: number) => number, noiseDb = 0): SlidingFrame[] =>
+  Array.from({ length: PLEURAL_SLIDING.params.frames.value }, (_, k) => sand((l) => seed(k, l), noiseDb));
+
+describe('El deslizamiento, medido en la imagen', () => {
+  it('arena que cambia de un cuadro a otro, se desliza; la misma, con el ruido del receptor, no; y las dos cosas, punto pulmonar', () => {
+    expect(pleuralSliding(clip((k) => k)).state).toBe('present');
+    expect(pleuralSliding(clip(() => 3, 2)).state).toBe('absent');
+    expect(pleuralSliding(clip((k, l) => (l < 64 ? 3 : k))).state).toBe('lungPoint');
+  });
+  it('un tramo suelto no es un punto pulmonar, y sin pleura no se dice nada', () => {
+    expect(pleuralSliding(clip((k, l) => (l < 12 ? 3 : k))).state).toBe('present');
+    const blind = clip((k) => k).map((f) => ({ ...f, pleuraMm: f.pleuraMm.map(() => 0) }));
+    expect(pleuralSliding(blind).state).toBeNull();
+  });
+  it('se desliza aunque el pulmón se pare en parte del clip: la pausa del final de la espiración no es un neumotórax', () => {
+    expect(pleuralSliding(clip((k) => Math.max(0, k - 4))).state).toBe('present');
+  });
+});
+
+describe('Lo que el examen hace con ello', () => {
+  const lus = protocolById('lus12');
+  const quiet: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+  const D1 = lus.zones[0];
+  it('la zona queda medida y sin grado: un 0 diría que el pulmón está sano', () => {
+    const [z] = evaluateProtocol(lus, new Map([[siteKey(D1.sites[0]), quiet]])).zones;
+    expect(z).toMatchObject({ value: 'NE', partial: false, measured: 1 });
+    // en otro espacio de la zona el pulmón toca la pared: vale lo que da ahí
+    const both = new Map([
+      [siteKey(D1.sites[0]), quiet],
+      [siteKey(D1.sites[1]), { count: 0, confluent: false }],
+    ]);
+    expect(evaluateProtocol(lus, both).zones[0]).toMatchObject({ value: 0, partial: false });
+  });
+  it('los signos salen de lo medido: el punto pulmonar también es una pleura que no se desliza', () => {
+    expect(siteSigns(quiet)).toEqual(['noSliding']);
+    expect(siteSigns({ ...quiet, sliding: 'lungPoint' })).toEqual(['noSliding', 'lungPoint']);
+    expect(siteSigns({ count: NaN, confluent: false, unread: 'effusion', effusion: true, complexEffusion: true })).toEqual([
+      'effusion',
+      'complexEffusion',
+    ]);
+    // una pleura sana que se desliza no es ningún signo
+    expect(siteSigns({ count: 0, confluent: false, sliding: 'present' })).toEqual([]);
+  });
+  it('con una línea B no hay aire delante, por quieta que parezca la pleura', () => {
+    const solid = { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 };
+    const seen = (count: number) =>
+      observe({
+        clip: { count, confluent: false, visibleMm: 50, whiteFraction: 0.2, saturated: false },
+        solid,
+        sliding: { state: 'absent', slidingMm: 0, stillMm: 40, blocks: [] },
+      } as unknown as Parameters<typeof observe>[0]);
+    expect(seen(0)).toMatchObject({ unread: 'air', sliding: 'absent' });
+    expect(seen(4).unread).toBeUndefined();
+    expect(seen(4).sliding).toBeUndefined();
+  });
+});
+
+describe('Los tabiques de fibrina', () => {
+  it('la distancia a la lámina es la de su cero: avanzar por la normal la anula', () => {
+    for (let i = 0; i < 60; i++) {
+      const m: Vec3 = [-90 + 3.1 * i, 20 - 1.7 * i, -30 + 2.3 * i];
+      const h = fibrinAt(m, 1);
+      expect(Math.hypot(...h.normal)).toBeLessThanOrEqual(1 + 1e-9);
+      if (Math.abs(h.distance) > 1.5) continue;
+      const q = m.map((x, k) => x - h.distance * h.normal[k]) as unknown as Vec3;
+      expect(Math.abs(fibrinAt(q, 1).distance)).toBeLessThan(0.35);
+    }
+  });
+  it('sin tabicación no hay fibrina; con más, ocupa más líquido', () => {
+    const share = (s: number): number => {
+      let n = 0;
+      for (let i = 0; i < 400; i++) n += fibrinAt([-150 + i * 0.7, -40 + i * 0.31, 20 - i * 0.43], s).amount;
+      return n / 400;
+    };
+    expect(share(0)).toBe(0);
+    expect(share(0.4)).toBeLessThan(share(0.8));
+    expect(share(1)).toBeGreaterThan(0.75);
+  });
+  it('lo que lleva el líquido llega a la tabla de la GPU, y un derrame simple no lleva nada', () => {
+    const complex = lesionScene({ effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 0.8 } }, 'sitting').lungFill!.fill;
+    expect(contentOf(complex, -1)[0]).toBe(1);
+    expect(contentOf(complex, -1)[1]).toBeCloseTo(0.8, 6);
+    expect(contentOf(lesionScene({ effusion: { rightMl: 900, leftMl: 0 } }, 'sitting').lungFill!.fill, -1)).toEqual([0, 0]);
+    expect(PLEURAL_FIBRIN_GLSL).toContain(`sceneTexel(${LUNG_FILL_BASE + FIBRIN_HEADER} + (m.x < 0.0 ? 0 : 1))`);
+    expect(() => validateLesions({ effusion: { rightMl: 1, leftMl: 0, septation: 2 } })).toThrow();
+    expect(PLEURAL_FIBRIN.params.debrisEcho.value).toBeLessThan(PLEURAL_FIBRIN.params.sheetEcho.value);
+  });
+});
+
+describe('Lo que lleva el derrame, medido en la imagen', () => {
+  const ROWS = 80;
+  const L = 60;
+  const K = { dark: -56, strong: -13, floor: -70 };
+  /** Líquido de la celda 20 a la 50 con tejido detrás, y lo que `extra` ponga encima. */
+  const grid = (extra: (j: number, l: number) => number | null, fluid = -70) => {
+    const level = new Float32Array(ROWS * L);
+    for (let j = 0; j < ROWS; j++) for (let l = 0; l < L; l++) level[j * L + l] = extra(j, l) ?? (j < 20 ? -41 : j < 50 ? fluid : -40);
+    return { rows: ROWS, lines: L, level, peak: level };
+  };
+  const read = (c: ReturnType<typeof grid>) =>
+    fluidContent(
+      c,
+      K,
+      Array.from({ length: L }, (_, l) => (c.level[20 * L + l] <= K.dark ? fluidRun(c, K, 20, l) : null)),
+      new Array<boolean>(L).fill(true),
+      () => 0.6,
+    );
+  const inFluid = (j: number): boolean => j >= 20 && j < 50;
+  it('limpio: ni tabiques ni ecos', () => {
+    const r = read(grid(() => null));
+    expect(r).toEqual({ septa: 0, echoDb: 0 });
+    expect(isComplexFluid(r)).toBe(false);
+  });
+  it('una lámina que cruza el líquido, y la que corre con el haz, son tabiques; y el líquido sigue detrás', () => {
+    const across = grid((j, l) => (inFluid(j) && Math.abs(j - 34 - 0.1 * l) < 1 ? -30 : null));
+    expect(read(across).septa).toBe(1);
+    expect(fluidRun(across, K, 20, 10).end).toBe(50);
+    expect(read(grid((j, l) => (inFluid(j) && Math.abs(l - 30) < 2 ? -30 : null))).septa).toBe(1);
+  });
+  it('un punto suelto no lo es, ni lo es un espejo con negro detrás: eso es el pulmón', () => {
+    expect(read(grid((j, l) => (Math.abs(j - 34) < 1 && Math.abs(l - 30) < 3 ? -30 : null))).septa).toBe(0);
+    expect(read(grid((j) => (j === 34 ? -8 : null))).septa).toBe(0);
+  });
+  it('turbio: más claro que el negro de la pantalla', () => {
+    const r = read(grid(() => null, -62));
+    expect(r.echoDb).toBe(8);
+    expect(isComplexFluid(r)).toBe(true);
+  });
+});
