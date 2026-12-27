@@ -60,8 +60,8 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
   sim.advance(0.5);
   const breath = opts.frames === undefined;
   const n = opts.frames ?? BREATH_CLIP.params.frames.value;
-  // una respiración del paciente: lo que tarda en volver a verse lo mismo
-  const dt = breath ? 60 / sim.patient.respiratoryRateMin / n : (opts.intervalS ?? 0.5);
+  // una respiración del paciente, la que empieza ahora (decisión 100: no duran todas lo mismo)
+  const dt = breath ? sim.physiology.respiratory.breathSeconds(sim.sample.t) / n : (opts.intervalS ?? 0.5);
   const frames: BLineFrame[] = [];
   const solids: SolidFrame[] = [];
   const polar: PolarFrame[] = [];

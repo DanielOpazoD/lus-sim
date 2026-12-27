@@ -7024,3 +7024,26 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 **Consecuencias.** Los dos caminos acaban en «Neumonía»; lo que cambia es la letra del perfil. El gas de delante no se ha vuelto a ajustar: los cuatro puntos siguen dando líneas B sin deslizamiento.
 
 **Verificación.** `blue.test.ts` fija el orden de las dos preguntas. `e2e/blue.spec.ts`: el paciente 7 acaba en «Perfil B′» y el 4 en el aviso de la fibrosis. El banco de lo esperado.
+
+## 100. La respiración tranquila no es un metrónomo
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** Todas las respiraciones eran idénticas: la misma excursión del diafragma (16 mm) y el mismo periodo, al milisegundo. En el modo M del diafragma, en la cortina y en el deslizamiento se veía una señal que ningún paciente da. En sanos despiertos, el volumen corriente varía de una respiración a otra con un coeficiente de variación del 33 % y la frecuencia, del 21 % [@tobin-variabilidad-1988].
+
+**Opciones.**
+
+- (a) Ruido aleatorio sobre la excursión en cada paso del reloj. Descartada: la respiración dejaría de ser una función del tiempo, y el cine, las pruebas y el banco dejarían de ser repetibles.
+- (b) Una ley fija del tiempo: un reloj respiratorio que se adelanta y se atrasa con dos ondas lentas, y una profundidad por número de respiración. Elegida.
+
+**Decisión.** En la respiración tranquila y espontánea:
+
+- **El ritmo** se acelera y se frena hasta un 20 % con dos ondas lentas de 3,7 y 6,3 respiraciones (`breathRateSpread`): el reloj no retrocede y a la larga da la frecuencia del paciente.
+- **La profundidad** de cada respiración se aparta de la media hasta un 25 % (`breathDepthSpread`): el diafragma baja entre 12 y 20 mm, con respiraciones vecinas parecidas y sin repetirse a la vista.
+- **«Medir»** lee la respiración que empieza en ese momento, dure lo que dure (`RespiratoryModel.breathSeconds`); antes leía el periodo medio.
+
+La respiración profunda que se pide, la del ventilador y las apneas siguen siendo regulares. Las presiones pleural y abdominal siguen la fracción de volumen de cada ciclo, no su profundidad.
+
+**Consecuencias.** La variación es menos de la mitad de la medida en sanos, y las dos cifras son estimaciones. No hay suspiros, ni pausas, ni patrones patológicos (Cheyne-Stokes, Kussmaul), ni más variación en el anciano. La profundidad cambia de golpe entre una respiración y la siguiente, en la pausa espiratoria, donde el volumen es cero. Un grado de zona puede depender de la respiración que se lea: la más honda asoma algo más de base.
+
+**Verificación.** `physiologyUnits.test.ts`: el reloj no retrocede, la media de la profundidad no cambia, los picos van de 12 a 20 mm, una respiración después se repite la fase, y la profunda, la del ventilador y las apneas repiten el ciclo. La e2e completa y el banco de lo esperado de los siete pacientes.

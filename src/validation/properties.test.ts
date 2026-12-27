@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PhysiologyEngine, nonFiniteFields } from '../physiology/engine';
 import { defaultPatient, validatePatient, type PatientState } from '../physiology/patientState';
-import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
+import { breathClock, breathDepth, DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 
 /**
  * Propiedades del motor fisiológico sobre TODO el dominio que acepta `validatePatient`
@@ -59,9 +59,12 @@ describe('Propiedades del motor fisiológico (fast-check)', () => {
           // inspiratoria, la base en supino; en VExUS, 10 y 30)
           const E = DIAPHRAGM_EXCURSION.params;
           const max = p.respiratoryPattern === 'deep' || p.respiratoryPattern === 'apnea-inspiratory' ? E.deepMm.value : E.quietMm.value;
+          // la tranquila y espontánea cambia de profundidad de una respiración a otra (decisión 100)
+          const varies = p.respiratoryPattern === 'quiet' && p.ventilation === 'spontaneous';
+          const depth = varies ? breathDepth(Math.floor(breathClock(s.t, 60 / p.respiratoryRateMin))) : 1;
           expect(s.resp.diaphragmCaudalMm).toBeGreaterThanOrEqual(0);
-          expect(s.resp.diaphragmCaudalMm).toBeLessThanOrEqual(max);
-          expect(s.resp.diaphragmCaudalMm).toBeCloseTo(max * s.resp.volume, 9);
+          expect(s.resp.diaphragmCaudalMm).toBeLessThanOrEqual(max * (varies ? 1 + E.breathDepthSpread.value : 1));
+          expect(s.resp.diaphragmCaudalMm).toBeCloseTo(max * depth * s.resp.volume, 9);
         }
       }),
       { seed: SEED, numRuns: 40 },
