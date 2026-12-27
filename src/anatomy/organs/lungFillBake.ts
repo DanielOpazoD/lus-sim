@@ -184,15 +184,25 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       '150 mL menos hasta 150 más. Los derrames pequeños apenas lo comprimen. Sin cifra publicada del umbral [ESTIMACIÓN PROPIA]',
   },
   compressionPerMm: {
-    value: 2,
+    value: 3,
     unit: 'mm/mm',
-    range: [1, 3],
+    range: [1, 4],
     evidence: 'estimado',
     sources: ['balik-derrame-2006'],
     note: 'Pulmón sin aire por mm de líquido por encima de ese umbral: la lengua crece de la base hacia arriba [ESTIMACIÓN PROPIA]',
   },
+  compressionLateMm: {
+    value: 7,
+    unit: 'mm',
+    range: [0, 12],
+    evidence: 'estimado',
+    sources: ['balik-derrame-2006'],
+    note:
+      'Decisión 101: cuánto más líquido hace falta (sobre `compressionFromMm`) para que el pulmón pierda el aire bajo un derrame que ' +
+      'apenas empieza a comprimir; con el volumen, ese margen se va y la lengua nace con menos líquido encima [ESTIMACIÓN PROPIA]',
+  },
   compressionMaxMm: {
-    value: 40,
+    value: 50,
     unit: 'mm',
     range: [25, 60],
     evidence: 'estimado',
@@ -348,7 +358,7 @@ const compressionOf = (ml: number): number => smoothstep(B.compressionVolumeMl.v
 
 /** Espesor sin aire (mm) y brillo de la frontera del pulmón comprimido por una capa de líquido de `fluidMm` en (u, z). */
 function compressedAt(fluidMm: number, part: number, u: number, z: number): [number, number] {
-  const over = part * (fluidMm - F.compressionFromMm.value);
+  const over = part * (fluidMm - F.compressionFromMm.value - (1 - part) * B.compressionLateMm.value);
   if (over <= 0) return [0, 0];
   const cell = lobuleAt(u, z, B.lobuleMm.value, 401);
   // la frontera con el pulmón aireado también baja a escalones, menos que en una neumonía: aquí el aire falta por igual

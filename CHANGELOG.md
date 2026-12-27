@@ -142,6 +142,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - En el derrame complejo los tabiques de fibrina ondean y los ecos finos giran con la respiración y el latido (97).
 - La pleura de la fibrosis es gruesa y con relieve en toda la línea, no solo en los tramos rotos (98).
 - La pleura anterior del SDRA es irregular; el BLUE pregunta antes por el deslizamiento y el caso sigue enseñando el perfil B′ (99).
+- En el derrame grande el pulmón de la base pierde el aire en una cuña de más de 2 cm, con su broncograma, y no en un casquete fino (101).
 - La respiración tranquila ya no es un metrónomo: cada una baja el diafragma entre 12 y 20 mm y dura algo distinto; «Medir» lee la respiración que empieza, dure lo que dure (100).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).

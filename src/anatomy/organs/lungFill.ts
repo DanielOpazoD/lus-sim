@@ -108,14 +108,15 @@ export const LUNG_FILL = defineParameters('anatomy.lungFill', {
       '(el ángulo del seno lleno) [ESTIMACIÓN PROPIA]',
   },
   compressionFromMm: {
-    value: 15,
+    value: 8,
     unit: 'mm',
-    range: [10, 30],
+    range: [5, 30],
     evidence: 'estimado',
     sources: ['balik-derrame-2006'],
     note:
-      'Espesor de líquido desde el que, en un derrame que comprime (`compressionVolumeMl`), el pulmón de debajo se queda sin aire: ' +
-      'la lengua de atelectasia ocupa la parte sumergida, no todo el pulmón mojado [ESTIMACIÓN PROPIA]',
+      'Espesor de líquido desde el que, en un derrame que comprime del todo (`compressionVolumeMl`), el pulmón de debajo se queda sin ' +
+      'aire: la lengua de atelectasia ocupa la parte sumergida, no todo el pulmón mojado. Con 15 mm (hasta la decisión 101) un derrame de ' +
+      '900 mL, que deja 17 a 20 mm sobre la base, solo colapsaba un casquete de 4 mm [ESTIMACIÓN PROPIA]',
   },
 });
 

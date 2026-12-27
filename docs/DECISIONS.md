@@ -7047,3 +7047,21 @@ La respiración profunda que se pide, la del ventilador y las apneas siguen sien
 **Consecuencias.** La variación es menos de la mitad de la medida en sanos, y las dos cifras son estimaciones. No hay suspiros, ni pausas, ni patrones patológicos (Cheyne-Stokes, Kussmaul), ni más variación en el anciano. La profundidad cambia de golpe entre una respiración y la siguiente, en la pausa espiratoria, donde el volumen es cero. Un grado de zona puede depender de la respiración que se lea: la más honda asoma algo más de base.
 
 **Verificación.** `physiologyUnits.test.ts`: el reloj no retrocede, la media de la profundidad no cambia, los picos van de 12 a 20 mm, una respiración después se repite la fase, y la profunda, la del ventilador y las apneas repiten el ciclo. La e2e completa y el banco de lo esperado de los siete pacientes.
+
+## 101. La lengua de atelectasia del derrame grande es una cuña, no un casquete
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** En el paciente 6 (900 mL, complejo) casi todo el pulmón sumergido conservaba el aire: el pulmón sin aire era un casquete de unos 4 mm sobre la cara que mira a la pared, y detrás se veía la neblina del pulmón aireado. La ley pedía 15 mm de líquido para empezar a colapsar y daba 2 mm de pulmón sin aire por cada milímetro de más; con 900 mL el líquido sobre la base tiene de 17 a 20 mm. Un derrame de ese volumen colapsa los segmentos basales.
+
+**Opciones.**
+
+- (a) Bajar el umbral a secas. Descartada: con 500 mL, que apenas comprime, el pulmón de detrás del líquido también perdía el aire y dejaba de enseñar la superficie aireada bajo el líquido.
+- (b) Que el umbral baje con el volumen. Elegida.
+- (c) Además, hacer aletear la lengua con una onda sobre su cara. Probada y retirada: ver las consecuencias.
+
+**Decisión.** El pulmón pierde el aire desde 8 mm de líquido (`compressionFromMm`, antes 15) cuando el derrame comprime del todo (700 mL o más), y desde 15 cuando apenas empieza (`compressionLateMm`, 7 mm más); gana 3 mm sin aire por milímetro de líquido (`compressionPerMm`, antes 2) hasta 50 (`compressionMaxMm`, antes 40). Con 900 mL la lengua pasa de 25 mm de grosor en la base y sigue creciendo con el volumen.
+
+**Consecuencias.** En la base del paciente 6 se ve una cuña de tejido con su broncograma entre el líquido y el diafragma. Las cuatro cifras son estimaciones a la vista. La lengua se acerca a la pared y se aleja con la respiración (el signo de la sinusoide), pero **no aletea**: se probó una onda de hasta 8 mm sobre la cara que mira a la pared, con la respiración y el latido, y la comparación cuadro a cuadro con y sin ella quedó en el ruido (0,2 de 255). La capa de líquido que rodea la lengua tiene 1 o 2 cm; el pulmón que aletea flota en una bolsa de varios centímetros que este modelo de capa no forma. `effusion-simple` lo recoge.
+
+**Verificación.** `lungLesions.test.ts`: con 900 mL la lengua pasa de 25 mm, crece con el volumen, con 400 mL no la hay y con 500 el pulmón de detrás del líquido sigue aireado. La e2e completa y el banco de lo esperado de los siete pacientes.
