@@ -138,6 +138,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
   cortes longitudinales (93, 95).
 - Con aire delante del pulmón y la pared delgada, «Medir» ve la línea pleural entera; antes veía la mitad y a veces no podía decir si se
   deslizaba (95).
+- Bajo un derrame o una consolidación, la neblina del pulmón que queda detrás tampoco sale en rayas (96).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
 - El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden

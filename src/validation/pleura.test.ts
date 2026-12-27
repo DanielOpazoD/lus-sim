@@ -73,6 +73,8 @@ import {
   slidingLattice,
   hazeTurn,
   HAZE_TURN,
+  HAZE_INSIDE,
+  unrolledPleura,
 } from '../ultrasound/pleura';
 import { glslFloat } from '../ultrasound/receiver';
 import { MEDIUM_CURTAIN } from '../ultrasound/medium';
@@ -650,6 +652,17 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     const stall = (Rmm * SLIDING_AX_MM) / SLIDING_LAT_MM;
     expect(step(round, stall)).toBeLessThan(0.01);
     for (const h of [0, 10, stall, 40, 80]) expect(step(flat, h)).toBeCloseTo(1, 12);
+    // decisión 96: una cara del aire que se aleja de la pared (el pulmón bajo un derrame): a lo largo de ella el arco y z no cambian. Sin su
+    // hondura en el marco, dos puntos a 3 mm caían en la misma celda a cualquier h; con ella distan una, y ninguna h lo compensa
+    const gap = (withDepth: boolean, dh: number): number => {
+      const a0 = slidingLattice(unrolledPleura(40, withDepth ? 12 : 0, 0), [0, 1, 0], 0, 5);
+      const a1 = slidingLattice(unrolledPleura(40, withDepth ? 12 + SLIDING_LAT_MM : 0, 0), [0, 1, 0], 0, 5 + dh);
+      return Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]);
+    };
+    expect(gap(false, 0)).toBe(0);
+    for (const dh of [-1, -0.5, 0, 0.5, 1]) expect(gap(true, dh)).toBeGreaterThanOrEqual(1 - 1e-12);
+    expect(Math.hypot(...HAZE_INSIDE)).toBeCloseTo(1, 12);
+    expect(unrolledPleura(40, 0, 7)).toEqual([40, 0, 7]);
     // el giro de la retícula es un giro (no cambia distancias) y deja la profundidad fuera de sus ejes: bajar una celda bajo la pleura
     // cruza los tres, y ninguno de sus planos de nodos es paralelo a ella
     for (let i = 0; i < 3; i++)
@@ -671,7 +684,9 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
       'float slide = lungGlideMm(m) * touch;',
       'vec3 l = m + vec3(0.0, 0.0, slide);',
       // decisión 95: en el marco desenrollado de la pared (arco, profundidad, z), no con la posición y la normal del tórax
-      'vec3 pU = vec3(wallArc(m), 0.0, m.z);',
+      // decisión 96: con algo entre la pared y el aire, la hondura de la cara del aire bajo la pared entra en el arco y en z
+      'float w = LF_MAX_FLUID + LF_MAX_AIRLESS > 0.0 ? max(insideWallMm(m), 0.0) : 0.0;',
+      `vec3 pU = vec3(wallArc(m) + ${glslFloat(HAZE_INSIDE[0])} * w, 0.0, m.z + ${glslFloat(HAZE_INSIDE[1])} * w);`,
       'vec3 nU = vec3(0.0, 1.0, 0.0);',
       'vec3 eU = vec3(dot(uElev, wallTangentXY(m)), 0.0, uElev.z);',
       'vec3 q = (pU + vec3(0.0, 0.0, slide)) / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM) + eU * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',

@@ -6962,3 +6962,17 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 **Comprobado.** `npm run check`, las pruebas lentas y pesadas, la e2e completa tres veces seguidas (119 pasan) y el banco de lo esperado de los siete pacientes (7 de 7). En el banco, de 2 952 sitios, los que quedan sin grado bajan de 352 (antes de la decisión 94) a 249 (con ella) y a 214 (con esta). El peor grado de una zona cambia en tres de 84 (paciente 3, anterior superior derecha, de 0 a 1; paciente 6, lateral basal derecha, de 0 a 1; paciente 7, anterior superior derecha, de 1 a 2), todas dentro de lo esperado.
 
 **Límites.** El gemelo de pared plana ya no mide el nivel de la neblina del tórax, sino 1,9 dB menos. Entre dos pasadas del banco con la misma retícula cambian de grado unos 80 sitios (el moteado y el momento de la respiración); con esta decisión, 209: la retícula es otra y el medidor ve más pleura.
+
+## 96. La hondura de la cara del pulmón entra en la retícula de la neblina: sin rayas bajo un derrame
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** La decisión 95 puso la retícula de la neblina en el marco desenrollado de la pared (arco, profundidad, z). Ese marco supone que la cara del aire es paralela a la pared. Con un derrame o con pulmón sin aire delante no lo es: el pulmón flota en el líquido y tiene caras que se alejan de la pared. A lo largo de una de esas caras el arco y z no cambian, así que todos sus puntos caían en la misma celda y el grano se estiraba en rayas paralelas a la cara. Se veía en el derrame complejo del paciente 6 con la sonda transversal: con la 95 las rayas habían bajado mucho, pero quedaba un resto junto a la cara del pulmón que mira al líquido.
+
+**Opciones.** (a) Poner la hondura de la cara del aire bajo la pared en el eje de la profundidad del marco, que valía 0. Probado: las rayas no desaparecen, solo se inclinan, porque esa hondura y la distancia bajo la pleura se compensan a lo largo de una dirección. (b) Sumarla al arco o a z: se anula en las caras a 45° de un plano de corte habitual. (c) Repartirla entre el arco y z.
+
+**Decisión.** (c). El punto de la pleura en el marco es `(arco + 0,8·hondura, 0, z − 0,6·hondura)`, con la hondura del punto de la cara del aire bajo la cara interna de la pared (`insideWallMm`). Solo se calcula si la escena tiene líquido o pulmón sin aire; si no, vale 0 y la imagen es la de la decisión 95, muestra a muestra.
+
+**Consecuencias.** Con el pulmón pegado a la pared la hondura es 0 y nada cambia. Bajo un derrame o una consolidación, dos puntos de la cara del aire a 3 mm distan una celda, y la neblina es grano. Queda una orientación de la cara en la que la hondura se compensa con el arco y con z a la vez; es una sola dirección del espacio y no se ha visto en ningún corte.
+
+**Verificación.** `pleura.test.ts`: a lo largo de una cara que se aleja de la pared, dos puntos a 3 mm distan 0 celdas sin la hondura y al menos 1 con ella, a cualquier distancia bajo la pleura; el GLSL lleva la misma fórmula. La e2e completa (119 pasan) y el banco de lo esperado de los siete pacientes (7 de 7): de 2 952 sitios cambian de grado 80, lo mismo que entre dos pasadas sin cambio alguno, y quedan sin grado 218 (antes, 214).
