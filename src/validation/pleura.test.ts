@@ -71,7 +71,10 @@ import {
   pleuraRoughness,
   slidingField,
   slidingLattice,
+  hazeTurn,
+  HAZE_TURN,
 } from '../ultrasound/pleura';
+import { glslFloat } from '../ultrasound/receiver';
 import { MEDIUM_CURTAIN } from '../ultrasound/medium';
 import {
   FRAG_MEDIUM_CORE,
@@ -629,6 +632,34 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     const deeper = pts.map((p) => env(p, 0, 3.5));
     expect(corr(base, alongZ)).toBeGreaterThan(0.8);
     expect(corr(base, deeper)).toBeLessThan(0.5);
+    // decisión 95: con la posición y la normal del tórax, que gira al rodearlo (radio R), dos puntos a 3 mm a lo largo de la pleura
+    // caían en la misma celda a R·SLIDING_AX_MM/SLIDING_LAT_MM bajo ella; en el marco desenrollado distan una celda a cualquier hondura
+    const Rmm = 150;
+    const round = (arc: number, h: number): Vec3 => {
+      const th = arc / Rmm;
+      const nrm: Vec3 = [Math.cos(th), Math.sin(th), 0];
+      // el punto es el de la pleura de la línea, el mismo a cualquier hondura
+      return slidingLattice([Rmm * nrm[0], Rmm * nrm[1], 0], nrm, 0, h);
+    };
+    const flat = (arc: number, h: number): Vec3 => slidingLattice([arc, 0, 0], [0, 1, 0], 0, h);
+    const step = (f: (arc: number, h: number) => Vec3, h: number): number => {
+      const a0 = f(0, h);
+      const a1 = f(SLIDING_LAT_MM, h);
+      return Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]);
+    };
+    const stall = (Rmm * SLIDING_AX_MM) / SLIDING_LAT_MM;
+    expect(step(round, stall)).toBeLessThan(0.01);
+    for (const h of [0, 10, stall, 40, 80]) expect(step(flat, h)).toBeCloseTo(1, 12);
+    // el giro de la retícula es un giro (no cambia distancias) y deja la profundidad fuera de sus ejes: bajar una celda bajo la pleura
+    // cruza los tres, y ninguno de sus planos de nodos es paralelo a ella
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) expect(HAZE_TURN[i].reduce((sum, x, k) => sum + x * HAZE_TURN[j][k], 0)).toBeCloseTo(i === j ? 1 : 0, 12);
+    const down = hazeTurn([0, 1, 0]);
+    for (const x of down) expect(Math.abs(x)).toBeGreaterThan(0.25);
+    expect(Math.hypot(...hazeTurn([3, -4, 12]))).toBeCloseTo(13, 12);
+    expect(PLEURA_GLSL).toContain(
+      `const mat3 HAZE_TURN = mat3(${[0, 1, 2].map((c) => HAZE_TURN.map((row) => glslFloat(row[c])).join(', ')).join(', ')});`,
+    );
     // la retícula: la z del pulmón (z + descenso) a escala del grano lateral y h hacia dentro a la del axial
     const q = slidingLattice([-120, 10, 5], [-1, 0, 0], 7, 2);
     expect(q[0]).toBeCloseTo(-120 / SLIDING_LAT_MM + 2 / SLIDING_AX_MM, 12);
@@ -639,7 +670,14 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
       // con aire del neumotórax en medio nada se desliza (`touch` 0, decisión 79)
       'float slide = lungGlideMm(m) * touch;',
       'vec3 l = m + vec3(0.0, 0.0, slide);',
-      'vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',
+      // decisión 95: en el marco desenrollado de la pared (arco, profundidad, z), no con la posición y la normal del tórax
+      'vec3 pU = vec3(wallArc(m), 0.0, m.z);',
+      'vec3 nU = vec3(0.0, 1.0, 0.0);',
+      'vec3 eU = vec3(dot(uElev, wallTangentXY(m)), 0.0, uElev.z);',
+      'vec3 q = (pU + vec3(0.0, 0.0, slide)) / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM) + eU * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));',
+      // y el campo, con la retícula girada: ningún plano de nodos es paralelo a la pleura
+      'vec2 moving = scattererField(HAZE_TURN * q, 1.0, uSeed + SLIDING_SALT + salt);',
+      'scattererField(HAZE_TURN * (pU / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM)), 1.0, uSeed + HAZE_STILL_SALT + salt)',
     ])
       expect(PLEURA_GLSL, line).toContain(line);
   });
@@ -651,8 +689,9 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
     const at = (caudal: number, dz = 0, e?: Vec3) =>
       pts.map((p) => Math.hypot(...slidingField([p[0], p[1], p[2] + dz], n, caudal, 3, 3.1, 0, e)));
     const base = at(4, 0, elev);
-    // trasladada con el pulmón (sin salir del plano) 0,5 mm conservan la arena; con el hervido, no: la mitad ya se ha perdido
-    expect(corr(at(4), at(4.5))).toBeGreaterThan(0.9);
+    // trasladada con el pulmón (sin salir del plano) 0,5 mm conservan la arena; con el hervido, no: la mitad ya se ha perdido. Decisión 95:
+    // con la retícula girada la traslación ya no va por un eje suyo y la interpolación la conserva algo menos (0,87; por el eje pasa de 0,9)
+    expect(corr(at(4), at(4.5))).toBeGreaterThan(0.85);
     expect(corr(base, at(4.5, 0, elev))).toBeLessThan(0.5);
     expect(corr(base, at(4.8, 0, elev))).toBeLessThan(0.2);
     // quieto (apnea) es la misma, y con el pulmón en espiración (0) no hay nada que añadir
@@ -751,7 +790,7 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
       'float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));',
       'float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));',
       'if (LF_MAX_ROUGH > 0.0 && touch > 0.0) {',
-      'vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);',
+      'vec2 moving = scattererField(HAZE_TURN * q, 1.0, uSeed + SLIDING_SALT + salt);',
       'return vec2(eP * chiL / chi * min(grain, 1.0), 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL) + band);',
     ])
       expect(PLEURA_GLSL, line).toContain(line);

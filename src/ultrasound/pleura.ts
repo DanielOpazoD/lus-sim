@@ -101,7 +101,9 @@ export const SLIDING_DB_RANGE = [-12, 0] as const;
  * hígado: su grano es más largo que la PSF (3 mm a lo largo de la pleura frente a ~1,4 mm de FWHM lateral),
  * así que se suma casi en fase dentro de los núcleos de energía unidad [MEDIDO con el gemelo B → C → D,
  * `pleuraTwin.test.ts`: 8,9 dB a 1–3 mm bajo la pleura]. El campo va a SLIDING_DB − esto para que la imagen
- * lo muestre a SLIDING_DB.
+ * lo muestre a SLIDING_DB. Decisión 95: esa medida es con la profundidad en un eje de la retícula (la pared plana del gemelo); girada
+ * (`HAZE_TURN`), el gemelo da 7,5 dB y la neblina queda 1,9 dB bajo SLIDING_DB. El valor no se toca: el tórax real ya leía la retícula
+ * en oblicuo casi en todas partes y su imagen es la que está validada.
  */
 export const SLIDING_PSF_GAIN_DB = 9;
 /** Deslizamiento: caída con la profundidad bajo la pleura (e-fold, mm) [ESTIMADO 10–20]. */
@@ -389,6 +391,11 @@ export function slidingAmplitude(h: number): number {
  * se decorrela, sin moverse de sitio ni cambiar de tamaño. Decisión 73: más deprisa cuanto más honda (`SLIDING_BOIL_DEPTH_MM`); al mismo
  * paso, toda la columna cruzaba a la vez los nodos de la retícula, donde el campo es más fuerte, y el modo M salía a franjas verticales.
  * Quieto no cambia nada. Sin `elevation`, solo se traslada.
+ *
+ * Decisión 95: el punto, la normal y el eje de elevación van en el marco desenrollado de la pared (arco a lo largo de la piel,
+ * profundidad, z), donde la normal es la misma en todo el tórax: en la GPU, `pU`, `nU` y `eU` de `pleuraAndSliding`. Con la posición
+ * y la normal del mundo, que gira al rodear el tórax, el término de la profundidad cancelaba la variación lateral a
+ * R·`SLIDING_AX_MM`/`SLIDING_LAT_MM` bajo la pleura (≈ 25 mm) y en los cortes transversales el grano se estiraba en arcos de lado a lado.
  */
 export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number, elevation: Vec3 = [0, 0, 0]): Vec3 {
   const a = h / SLIDING_AX_MM;
@@ -405,6 +412,29 @@ export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, 
  * la retícula al punto del pulmón antes del latido (`lungPulseInverse`, decisión 32): aquí `pD` llega ya invertido (junto al
  * corazón), o es la pleura misma lejos de él, donde el pulso es 0.
  */
+/**
+ * Decisión 95: giro fijo de la retícula respecto del marco desenrollado (`HAZE_TURN_RAD` en torno a la diagonal del cubo). El campo
+ * interpola los nodos de una retícula cúbica y es más fuerte en ellos (decisión 73): con la profundidad en un eje de la retícula, la
+ * pleura entera (h = 0) caía en un plano de nodos y su línea salía más brillante, con bandas paralelas a ella cada `SLIDING_AX_MM`.
+ * Girada, ningún plano de nodos es paralelo a la pleura y el refuerzo se reparte a lo largo de ella. Es un giro: no cambia el tamaño
+ * del grano ni lo que lo decorrela.
+ */
+export const HAZE_TURN_RAD = 0.7;
+export const HAZE_TURN: readonly [Vec3, Vec3, Vec3] = ((): [Vec3, Vec3, Vec3] => {
+  const c = Math.cos(HAZE_TURN_RAD);
+  const s = Math.sin(HAZE_TURN_RAD) / Math.sqrt(3);
+  const k = (1 - c) / 3;
+  return [
+    [c + k, k - s, k + s],
+    [k + s, c + k, k - s],
+    [k - s, k + s, c + k],
+  ];
+})();
+/** La coordenada de retícula `q` (la de `slidingLattice`) girada con `HAZE_TURN`: donde se lee el campo. */
+export function hazeTurn(q: Vec3): Vec3 {
+  return [0, 1, 2].map((i) => HAZE_TURN[i][0] * q[0] + HAZE_TURN[i][1] * q[1] + HAZE_TURN[i][2] * q[2]) as Vec3;
+}
+
 export function slidingScatter(
   pD: Vec3,
   outwardNormal: Vec3,
@@ -414,7 +444,7 @@ export function slidingScatter(
   salt = 0,
   elevation?: Vec3,
 ): [number, number] {
-  return scattererField(slidingLattice(pD, outwardNormal, caudalMm, h, elevation), 1, seed + SLIDING_SALT + salt);
+  return scattererField(hazeTurn(slidingLattice(pD, outwardNormal, caudalMm, h, elevation)), 1, seed + SLIDING_SALT + salt);
 }
 
 /** La arena sola (toda la energía de la neblina en la parte que va con el pulmón) con su amplitud a h mm bajo la pleura, sin transmisión. */
@@ -448,7 +478,7 @@ export function hazeField(
   stillFraction = HAZE_STILL,
 ): [number, number] {
   const moving = slidingScatter(pD, outwardNormal, caudalMm, h, seed, salt, elevation);
-  const still = scattererField(slidingLattice(pD, outwardNormal, 0, h), 1, seed + HAZE_STILL_SALT + salt);
+  const still = scattererField(hazeTurn(slidingLattice(pD, outwardNormal, 0, h)), 1, seed + HAZE_STILL_SALT + salt);
   const a = slidingAmplitude(h);
   const s = Math.sqrt(stillFraction) * a;
   const m = Math.sqrt(1 - stillFraction) * a;
@@ -534,6 +564,8 @@ uniform vec4 uSeriesParts; // espejo, directa, deslizamiento y línea pleural co
 const float SLIDING_AMP = ${glslFloat(slidingAmplitude(0))};
 const float SLIDING_EFOLD_MM = ${glslFloat(SLIDING_EFOLD_MM)};
 const float SLIDING_LAT_MM = ${glslFloat(SLIDING_LAT_MM)};
+// por columnas: la matriz de hazeTurn
+const mat3 HAZE_TURN = mat3(${[0, 1, 2].map((c) => HAZE_TURN.map((row) => glslFloat(row[c])).join(', ')).join(', ')});
 const float SLIDING_AX_MM = ${glslFloat(SLIDING_AX_MM)};
 const float SLIDING_SALT = ${glslFloat(SLIDING_SALT)};
 const float SLIDING_BOIL_MM = ${glslFloat(SLIDING_BOIL_MM)};
@@ -580,11 +612,18 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
-  vec3 q = l / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM) + uElev * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
+  // decisión 95: la retícula va en el marco desenrollado de la pared (arco, profundidad, z), el de slidingLattice. Con la posición y la
+  // normal del tórax, que gira al rodearlo, la variación lateral se anulaba a R·SLIDING_AX_MM/SLIDING_LAT_MM bajo la pleura (≈ 25 mm) y
+  // en los cortes transversales la neblina salía en arcos de lado a lado. El campo se lee con la retícula girada (HAZE_TURN): con la
+  // profundidad en un eje suyo, la pleura caía en un plano de nodos, donde el campo es más fuerte
+  vec3 pU = vec3(wallArc(m), 0.0, m.z);
+  vec3 nU = vec3(0.0, 1.0, 0.0);
+  vec3 eU = vec3(dot(uElev, wallTangentXY(m)), 0.0, uElev.z);
+  vec3 q = (pU + vec3(0.0, 0.0, slide)) / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM) + eU * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
   // decisión 89: la neblina es el eco de la pared devuelto por la pleura. La parte quieta (HAZE_STILL de su energía) está anclada a la pared;
   // solo el resto se mueve con el pulmón. La suma conserva la energía. El eco difuso de la propia pleura se mueve entero con él
-  vec2 moving = scattererField(q, 1.0, uSeed + SLIDING_SALT + salt);
-  vec2 still = aS > 0.0 ? scattererField(m / SLIDING_LAT_MM - torsoNormal(m) * (h / SLIDING_AX_MM), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
+  vec2 moving = scattererField(HAZE_TURN * q, 1.0, uSeed + SLIDING_SALT + salt);
+  vec2 still = aS > 0.0 ? scattererField(HAZE_TURN * (pU / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM)), 1.0, uSeed + HAZE_STILL_SALT + salt) : vec2(0.0);
   // decisión 90: el brillo de la línea cambia a lo largo de la pleura (anclado al pulmón: centellea al deslizarse) y, donde la fibrosis la
   // ha roto (lungFill, z), se fragmenta más y lleva debajo una banda difusa de espesor desigual: el intersticio subpleural engrosado
   float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));
