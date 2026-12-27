@@ -135,6 +135,9 @@
 // lectura del deslizamiento y del líquido, con el examen. El total queda en 1281,9: sube a 1300, y el inicial, a 380.
 // 2026-12-26 (decisiones 85 y 86): los textos en terminología médica son más largos, y las ramas del hígado y la barra de grises añaden lo suyo.
 // El total pasa de 1297,0 a 1303,1 kB y sube a 1310; el inicial (376,0) no cambia de límite.
+// 2026-12-27 (decisiones 94 a 97): la ley del deslizamiento, la retícula de la neblina en el marco de la pared y el vaivén del contenido del
+// derrame (su GLSL y las notas de sus parámetros) llevan el inicial de 376,0 a 380,9 kB y el total a 1308,5. Es física del primer cuadro. El
+// inicial (y su entrada) sube a 390 y el total a 1320.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -143,13 +146,13 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/^thorax-.*\.js$/, 640 * KB],
   [/^torax-.*\.bin$/, 800 * KB],
   [/^frozenReview-.*\.js$/, 24 * KB],
-  [/index-.*\.js$/, 380 * KB],
+  [/index-.*\.js$/, 390 * KB],
   [/^cardiacRuntime-.*\.js$/, 140 * KB],
   [/\.css$/, 20 * KB],
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
-const INITIAL_JS_BUDGET = 380 * KB;
-const TOTAL_JS_BUDGET = 1310 * KB;
+const INITIAL_JS_BUDGET = 390 * KB;
+const TOTAL_JS_BUDGET = 1320 * KB;
 const DEFERRED_JS =
   /^(?:thorax|frozenReview|coverage|blue|bluePanel|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */

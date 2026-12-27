@@ -6976,3 +6976,19 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 **Consecuencias.** Con el pulmón pegado a la pared la hondura es 0 y nada cambia. Bajo un derrame o una consolidación, dos puntos de la cara del aire a 3 mm distan una celda, y la neblina es grano. Queda una orientación de la cara en la que la hondura se compensa con el arco y con z a la vez; es una sola dirección del espacio y no se ha visto en ningún corte.
 
 **Verificación.** `pleura.test.ts`: a lo largo de una cara que se aleja de la pared, dos puntos a 3 mm distan 0 celdas sin la hondura y al menos 1 con ella, a cualquier distancia bajo la pleura; el GLSL lleva la misma fórmula. La e2e completa (119 pasan) y el banco de lo esperado de los siete pacientes (7 de 7): de 2 952 sitios cambian de grado 80, lo mismo que entre dos pasadas sin cambio alguno, y quedan sin grado 218 (antes, 214).
+
+## 97. El contenido del derrame complejo se mueve: los tabiques ondean y los ecos finos giran
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** Los tabiques y los ecos finos del derrame complejo (decisión 80) seguían al tejido que los rodea, pero rígidos: no ondeaban, y no había signo del plancton (`effusion-simple`). En un examen real es lo primero que se ve en un derrame tabicado: las láminas de fibrina se doblan con la respiración y con el latido, y el detrito gira.
+
+**Decisión.** El contenido del líquido se desplaza con dos señales que la escena ya tiene: lo que ha bajado el diafragma y la fracción del volumen latido ya expulsada.
+
+- **El vaivén** (`fluidSway`, en `pleuralFibrin.ts`) es una suma de ondas largas (38 mm) en tres direcciones sin eje común: cada punto se mueve en un sentido distinto, así que una lámina se dobla en lugar de trasladarse entera. Unos 3,5 mm en una respiración tranquila y 0,9 mm con cada latido.
+- **Los ecos finos** flotan sueltos y se mueven 2,5 veces más que las láminas; como el desplazamiento también sale del plano de la imagen, el moteado cambia mientras se mueve.
+- **En espiración y en telediástole el desplazamiento es cero**: las imágenes de referencia y las medidas en apnea son las de antes.
+
+**Consecuencias.** Las cuatro cifras son estimaciones a la vista: ninguna fuente de la base mide cuánto se mueve un tabique. El movimiento es un vaivén que se repite con cada respiración, no un flujo: el detrito vuelve a su sitio. El límite del JS inicial sube de 380 a 390 kB y el del total de 1310 a 1320 (`tools/ci/bundle-budget.ts`).
+
+**Verificación.** `pneumothorax.test.ts`: el vaivén es nulo en reposo, no pasa de su parámetro, dobla las láminas y el GLSL lleva la misma fórmula. La e2e completa y el banco de lo esperado de los siete pacientes.

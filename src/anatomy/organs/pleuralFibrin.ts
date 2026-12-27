@@ -57,6 +57,42 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
       'Moteado del líquido turbio donde es más denso: 22 dB por debajo del hígado, ecos finos que se distinguen del negro sin parecer tejido ' +
       '[ESTIMACIÓN PROPIA]',
   },
+  swayPerDescent: {
+    value: 0.22,
+    unit: 'mm por mm de descenso del diafragma',
+    range: [0.1, 0.4],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note:
+      'Cuánto se desplaza un tabique por cada milímetro que baja el diafragma: unos 3,5 mm en una respiración tranquila. Los tabiques de ' +
+      'fibrina ondean con la respiración; ninguna fuente mide cuánto [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  swayPulseMm: {
+    value: 0.9,
+    unit: 'mm',
+    range: [0.3, 1.5],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Desplazamiento de un tabique en la telesístole: el latido se transmite al líquido [ESTIMACIÓN PROPIA]',
+  },
+  swayCellMm: {
+    value: 38,
+    unit: 'mm',
+    range: [25, 60],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Distancia a la que el movimiento del líquido cambia de sentido: las láminas se doblan, no se trasladan enteras [ESTIMACIÓN PROPIA]',
+  },
+  debrisDrift: {
+    value: 2.5,
+    unit: 'veces el de los tabiques',
+    range: [1.5, 4],
+    evidence: 'estimado',
+    sources: [],
+    note:
+      'Cuánto más que los tabiques se mueven los ecos finos, que flotan sueltos: giran con la respiración y el latido (signo del plancton) ' +
+      '[ESTIMACIÓN PROPIA]',
+  },
   cloudMm: {
     value: 17,
     unit: 'mm',
@@ -93,6 +129,29 @@ const GAPS: ReadonlyArray<readonly [Vec3, number]> = [
   [[0.061, 0.083, 0.047], 0.4],
   [[-0.089, 0.052, 0.071], 2.9],
 ];
+
+/**
+ * Las ondas del vaivén del líquido (rad/mm, fase): tres para la respiración y, con otras fases, tres para el latido. Direcciones sin eje
+ * común: cada punto se mueve en un sentido distinto y las láminas se doblan.
+ */
+const SWAY: ReadonlyArray<readonly [Vec3, number, number]> = (
+  [
+    [[0.61, -0.35, 0.71], 0.6, 1.1],
+    [[-0.44, 0.78, 0.45], 2.3, 3.7],
+    [[0.52, 0.59, -0.62], 4.1, 5.2],
+  ] as const
+).map(([d, a, b]) => [d.map((x) => +((x * 2 * Math.PI) / P.swayCellMm.value).toFixed(6)) as unknown as Vec3, a, b] as const);
+
+/**
+ * Decisión 97: lo que se ha desplazado el contenido del líquido en el punto material m (mm), con el diafragma `descentMm` por debajo de su
+ * sitio en espiración y la fracción `ejection` del volumen latido ya expulsada. En espiración y en telediástole, nada. Gemelo GLSL `fluidSway`.
+ */
+export function fluidSway(m: Vec3, descentMm: number, ejection: number): Vec3 {
+  const r = P.swayPerDescent.value * descentMm;
+  const c = P.swayPulseMm.value * ejection;
+  const x = SWAY.map(([k]) => k[0] * m[0] + k[1] * m[1] + k[2] * m[2]);
+  return [0, 1, 2].map((i) => r * Math.sin(x[i] + SWAY[i][1]) + c * Math.sin(x[(i + 1) % 3] + SWAY[i][2])) as Vec3;
+}
 
 export interface FibrinHit {
   /** Distancia a la lámina más próxima (mm, con signo) y su normal unitaria. */
@@ -151,15 +210,23 @@ float fibrinAmount(vec3 m, float septation) {
   float gap = 0.5 * (${GAPS.map(([k, phase]) => `sin(${dotK(k)} + ${f4(phase)})`).join(' + ')});
   return septation > 0.0 ? smoothstep(-0.25, 0.25, gap + 2.0 * septation - 1.0) : 0.0;
 }
+// decisión 97: el vaivén del contenido con la respiración (uResp.x) y el latido (uLungPulse.x)
+vec3 fluidSway(vec3 m) {
+  vec3 x = vec3(${SWAY.map(([k]) => dotK(k)).join(', ')});
+  return ${f4(P.swayPerDescent.value)} * uResp.x * sin(x + vec3(${SWAY.map((w) => f4(w[1])).join(', ')})) + ${f4(P.swayPulseMm.value)} * uLungPulse.x * sin(x.yzx + vec3(${SWAY.map((w) => f4(w[2])).join(', ')}));
+}
 vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   vec4 c = sceneTexel(${LUNG_FILL_BASE + FIBRIN_HEADER} + (m.x < 0.0 ? 0 : 1));
   if (c.x + c.y <= 0.0) return field;
   float liver = tissueBack(T_LIVER);
-  vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
-  // el detrito, en nubes
-  float cloud = valueNoise(m * ${f4(1 / P.cloudMm.value)}, uSeed + 58.0);
-  field += grain * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
+  vec3 sway = fluidSway(m);
+  // el detrito, en nubes: flota suelto y se mueve más que las láminas
+  vec3 md = m - ${f4(P.debrisDrift.value)} * sway;
+  float cloud = valueNoise(md * ${f4(1 / P.cloudMm.value)}, uSeed + 58.0);
+  field += scattererField(md, uLattice, uSeed + 57.0) * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
   // las láminas
+  m -= sway;
+  vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;
   vec4 s = fibrinAt(m);
