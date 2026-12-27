@@ -7,6 +7,7 @@ import {
   BRONCHI_TEXELS,
   LUNG_FILL,
   lungFillAt,
+  lungInflammationAt,
   pleuralFluidMm,
   pleuralPocket,
   sulcusFluidMm,
@@ -20,6 +21,7 @@ import { tableGas } from '../anatomy/organs/subpleuralTraps';
 import { wallArc } from '../anatomy/organs/wall';
 import { BASELINE_INSTANT, type AnatomyScene, type SceneInstant } from '../anatomy/scene';
 import { Tissue } from '../anatomy/tissues';
+import { ardsLesions } from '../cases/lesions';
 import { HeartFailureModel } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
 import type { Vec3 } from '../core/vec3';
@@ -914,11 +916,33 @@ describe('la fibrosis', () => {
     expect(raised.filter((x) => x <= B.scarReliefMm.value + 0.05).length / raised.length).toBeGreaterThan(0.9);
     // y es desigual: de medio milímetro a milímetro y medio
     expect(Math.max(...raised) - Math.min(...raised)).toBeGreaterThan(0.6);
-    // es cosa de la cicatriz establecida: sin ella (gravedad 0) o con una inflamación aguda (0,5, la de delante del SDRA) no hay relieve,
-    // y lo conservado es la línea fina de un pulmón sano
+    // Sin cicatriz establecida no hay relieve. El grosor aparente del SDRA se mide aparte en la imagen.
     for (const severity of [0, 0.5]) {
       const none = kept(lesionScene({ fibrosis: [{ ...FIBROSIS.fibrosis![0], severity }] }).lungFill.fill);
       expect(none.filter((x) => x === 0).length / none.length, `gravedad ${severity}`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('decisión 105: el SDRA engrosa la línea en las áreas afectadas sin levantar una cicatriz, tampoco detrás', () => {
+    const lesions = ardsLesions();
+    const acute = lesionScene(lesions).lungFill.fill;
+    for (const r of lesions.fibrosis!) {
+      expect(r.acute).toBe(true);
+      let spared = 0;
+      let affected = 0;
+      for (let u = r.u - 40; u <= r.u + 40; u += 2)
+        for (let z = r.z - 60; z <= r.z + 60; z += 2) {
+          const [h, , loss, gas] = lungFillAt(acute, u, z);
+          const w = lungInflammationAt(acute, u, z);
+          if (gas > 0.999) {
+            expect(w).toBeLessThan(0.001);
+            spared++;
+          }
+          if (w > r.severity - 0.001 && loss === 0 && h === 0) affected++;
+          expect(lungInflammationAt(f, u, z)).toBe(0);
+        }
+      expect(spared).toBeGreaterThan(0);
+      expect(affected).toBeGreaterThan(0);
     }
   });
 

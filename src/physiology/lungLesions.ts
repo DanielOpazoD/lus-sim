@@ -70,8 +70,7 @@ export interface PleuralAdhesion {
 }
 
 /**
- * Enfermedad del intersticio de una región, a parches: su propio gas, que ni la postura ni el agua cambian, y la pleura visceral irregular. Es la
- * fibrosis; con `severity` 0, la pleura lisa de una inflamación sin cicatriz.
+ * Enfermedad del intersticio de una región, a parches: su propio gas, que ni la postura ni el agua cambian, y la pleura visceral irregular.
  */
 export interface FibrosisRegion {
   u: number;
@@ -80,6 +79,8 @@ export interface FibrosisRegion {
   radiusZMm: number;
   /** 0–1: cuánto de la línea pleural se pierde y cuántas consolidaciones milimétricas hay bajo ella. */
   severity: number;
+  /** Inflamación aguda sin el relieve de la cicatriz establecida. */
+  acute?: boolean;
   /** Fracción de gas subpleural donde hay fibrosis (0–1). */
   gas: number;
 }

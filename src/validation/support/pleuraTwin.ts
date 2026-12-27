@@ -10,8 +10,8 @@
  * planos (`anchoredSliceField`), los grumos y la heterogeneidad (`speckleField.ts`), el eco de las caras
  * (`interfaceEchoField`) y todo el modelo de la pleura (`pleura.ts`: línea pleural y réplicas, serie de la
  * pared, deslizamiento y fracción de aire). La transmisión es la analítica de las capas a la frecuencia B
- * efectiva; bajo la pleura, la del tejido de detrás (lo que la GPU aproxima con ΔL). C, D y la envolvente,
- * como `interfaceTwin.ts`; G, el gris con la compensación nominal del equipo y el hígado puro a 100.
+ * efectiva y bajo la pleura se prolonga por el tejido de detrás. C, D y la envolvente,
+ * como `interfaceTwin.ts`. El banco conserva el gris histórico y mide además con G y el preajuste pulmonar.
  * Lo usa `pleuraTwin.test.ts` (lento) para las métricas del banco de la decisión 61 antes de la GPU.
  */
 import { Interface } from '../../anatomy/interfaces';
@@ -20,7 +20,7 @@ import { TISSUES, Tissue, attenuationDbPerCm } from '../../anatomy/tissues';
 import type { Vec3 } from '../../core/vec3';
 import { lateralFwhmMm } from '../../ultrasound/beamModel';
 import { greyOfLevel, levelOfGrey } from '../../ultrasound/greyMap';
-import { HISTORIC_MAP } from './interfaceTwin';
+import { filteredEnvelope, HISTORIC_MAP } from './interfaceTwin';
 import { interfaceEchoField } from '../../ultrasound/interfaceEcho';
 import {
   CURTAIN_MIN_AIR,
@@ -29,7 +29,10 @@ import {
   curtainEdgeSigmaMm,
   elevSigmaMm,
   pleuraCoherence,
+  pleuraPulseEcho,
   pleuraSeriesEcho,
+  pleuraBandAmplitude,
+  CURTAIN_GAS_KIND,
   pleuraTerms,
   PLEURA_SERIES_FLOOR,
   hazeField,
@@ -37,10 +40,11 @@ import {
   pleuraLineGrain,
   pleuraRoughness,
   slidingScatter,
+  unrolledPleura,
 } from '../../ultrasound/pleura';
+import { surfaceGains } from '../../ultrasound/lungSurface';
 import { RECEIVER_NOISE } from '../../ultrasound/receiver';
-import { compoundedEnvelope, SUB_BAND_GAIN } from '../../ultrasound/frequencyCompound';
-import { axialSubBands } from './subBandTwin';
+import { SUB_BAND_GAIN } from '../../ultrasound/frequencyCompound';
 import { ALVEOLAR_SOURCE, B_LINES, TRAP_SOURCE } from '../../ultrasound/bLines';
 import {
   diffuseField,
@@ -127,6 +131,8 @@ export interface PleuraTwinOpts {
   seed?: number;
   /** Borde de la cortina en la coordenada lateral de la pleura (mm); −∞: cortina entera, +∞: sin cortina. */
   edgeMm: number;
+  /** Corte de una lesión sobre la pared plana. El cruce puede estar hundido y la línea, atenuada o inflamada. */
+  surfaceAt?: (z: number) => { inside: number; glow: number; loss: number; acute: number };
   /** Descenso del pulmón (mm): mueve el deslizamiento, no la pared. */
   caudalMm?: number;
   /** Semilla del ruido del receptor (cada cuadro, otra). */
@@ -154,6 +160,8 @@ export interface PleuraTwinOpts {
   evenPleura?: boolean;
   /** Sin la reirradiación de las trampas (solo su pérdida en la serie): la mutación de las pruebas. */
   noReradiation?: boolean;
+  /** Control de la decisión 105 sobre una pleura plana sana, solo el núcleo axial. */
+  noWings?: boolean;
   /**
    * Calibración (decisión 51): en lugar de la población, una sola trampa con κ = 1 en (u, z) = (0, `zMm`) del mapa, o el campo
    * difuso con ηa fijo en todo el pulmón; sin pérdida en la serie, para medir solo la reirradiación frente a la línea pleural.
@@ -323,8 +331,15 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     const th = thetaOf(u);
     const c = Math.cos(th);
     const sn = Math.sin(th);
-    const D = pleuraDepth(th);
     const xP = pleuraLateral(th);
+    const lesion = o.surfaceAt?.(xP + caudal);
+    const D = pleuraDepth(th) + (lesion?.inside ?? 0) / c;
+    const kind = lesion?.inside ? 1 : CURTAIN_GAS_KIND;
+    const rough = lesion?.loss ?? 0;
+    const acute = kind === CURTAIN_GAS_KIND ? (lesion?.acute ?? 0) : 0;
+    const cosI = kind === 1 ? 1 : c;
+    const surface = surfaceGains(kind, lesion?.glow ?? 0, rough, cosI);
+    const chi = pleuraCoherence(cosI, K0);
     const sigma = curtainEdgeSigmaMm(elevSigmaMm(D, ELEV_FOCUS) * Math.SQRT1_2, latSigmaMm(D, focus), 0, c);
     const fAir = curtainAirFraction(xP - o.edgeMm, sigma);
     const curtain = fAir >= CURTAIN_MIN_AIR;
@@ -332,7 +347,8 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     fAirs[u] = curtain ? fAir : 0;
     const tD = transmission(th, D);
     const T = (d: number) => transmission(th, Math.min(d, D));
-    const pD: Vec3 = [0, 0, xP];
+    const pD: Vec3 = [0, lesion?.inside ?? 0, xP];
+    const pU = unrolledPleura(0, pD[1], xP);
     // las trampas de la línea (decisión 51): el mapa (u, z) = (elevación, lateral + descenso); la dirección lateral de la línea
     // θ corre sobre la pleura con cos θ
     const geom: TrapGeometry | null =
@@ -370,27 +386,30 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
       if (wTissue >= CURTAIN_MIN_AIR && (parts.tissue || !under)) {
         const f = fieldAt(x, y, r, true);
         const tr = transmission(th, r);
-        re += (f[0] + capsuleEcho(y, c) + wallEcho(y, c)) * tr * wTissue;
+        re += (f[0] + (curtain && y >= WALL[2] && !under ? 0 : capsuleEcho(y, c)) + wallEcho(y, c)) * tr * wTissue;
         im += f[1] * tr * wTissue;
       }
       if (curtain) {
         let ar = 0;
         let ai = 0;
-        for (const term of pleuraTerms(r, D, tD, pleuraCoherence(c, K0), T, undefined, rho)) {
+        for (const term of pleuraTerms(r, D, tD, chi * surface.coherence, T, undefined, rho)) {
           if (term.family === 'pleura') {
             // con la rugosidad local de la pleura (decisión 69, `pleuraAndSliding` de la GPU): su parte especular y la difusa, con
             // el grano de la arena
             if (!parts.pleura) continue;
-            const echo = term.gain * pleuraSeriesEcho(c, term.depth, K0);
+            const profile =
+              o.noWings && kind === CURTAIN_GAS_KIND
+                ? pleuraSeriesEcho(cosI, term.depth, K0)
+                : pleuraPulseEcho(cosI, term.depth, K0, D, term.order, kind);
+            const echo = term.gain * surface.line * profile;
             if (!(echo > PLEURA_SERIES_FLOOR)) continue;
             if (o.evenPleura) {
               ar += echo;
               continue;
             }
-            const chi = pleuraCoherence(c, K0);
             const split = pleuraEchoSplit(chi, pleuraRoughness(pD, caudal, salt));
-            const s = slidingScatter(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
-            ar += echo * (split.specular * pleuraLineGrain(pD, caudal, salt) + split.diffuse * s[0]);
+            const s = slidingScatter(pU, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
+            ar += echo * (split.specular * pleuraLineGrain(pD, caudal, salt, rough) + split.diffuse * s[0]);
             ai += echo * split.diffuse * s[1];
             continue;
           }
@@ -404,14 +423,22 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
           ai += f[1] * term.gain;
         }
         if (under && parts.sliding) {
-          const s = hazeField(pD, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
+          const s = hazeField(pU, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
           ar += s[0] * tD;
           ai += s[1] * tD;
+          if (lesion) {
+            const band = pleuraBandAmplitude(pD, caudal, salt, r - D, rough, acute, cosI);
+            if (band > 0) {
+              const moving = slidingScatter(pU, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
+              ar += moving[0] * band * tD;
+              ai += moving[1] * band * tD;
+            }
+          }
         }
         if (under && (quad || forced) && !o.noReradiation) {
           const b = at(r - D)!;
-          ar += b.re * tD;
-          ai += b.im * tD;
+          ar += b.re * tD * surface.beam;
+          ai += b.im * tD * surface.beam;
         }
         re += fAir * ar;
         im += fAir * ai;
@@ -425,31 +452,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
       raw[i * 2 + 1] = im + rad * Math.sin(2 * Math.PI * n2);
     }
   }
-  // C: axial, energía unidad, por subbanda
-  const ax = axialSubBands(raw, nv, LINES, dr);
-  // D: lateral por profundidad y envolvente
-  const env = new Float32Array(nv * LINES);
-  for (let v = 0; v < nv; v++) {
-    const r = (v + 0.5) * dr;
-    const sT = Math.max(0.35, latSigmaMm(r, focus) / linePitch(r));
-    const RL = Math.min(14, Math.ceil(sT * 2.5));
-    const wL = Array.from({ length: 2 * RL + 1 }, (_, k) => Math.exp(-0.5 * ((k - RL) / sT) ** 2));
-    const nL = Math.hypot(...wL);
-    for (let u = 0; u < LINES; u++) {
-      env[v * LINES + u] = compoundedEnvelope(
-        ax.map((band) => {
-          let re = 0;
-          let im = 0;
-          for (let k = -RL; k <= RL; k++) {
-            const j = (v * LINES + Math.min(LINES - 1, Math.max(0, u + k))) * 2;
-            re += (wL[k + RL] / nL) * band[j];
-            im += (wL[k + RL] / nL) * band[j + 1];
-          }
-          return [re, im] as const;
-        }),
-      );
-    }
-  }
+  const env = filteredEnvelope(raw, nv, LINES, dr, focus);
   return { env, nv, dr, depth, D: Ds, fAir: fAirs, eta: etas, rho: rhos, traps: trapsBy };
 }
 
@@ -495,6 +498,18 @@ export function envAt(o: PleuraTwinOut, u: number, r: number): number {
   const i = Math.max(0, Math.min(o.nv - 2, Math.floor(x)));
   const f = Math.min(1, Math.max(0, x - i));
   return o.env[i * LINES + u] * (1 - f) + o.env[(i + 1) * LINES + u] * f;
+}
+
+/** Anchura del pico contiguo a media altura desde cero. Interpola ambos cruces, sin redondear al píxel. */
+export function halfPeakWidth(profile: readonly number[], dr: number, top = profile.indexOf(Math.max(...profile))): number {
+  const peak = profile[top];
+  const crossing = (step: number) => {
+    let i = top;
+    while (profile[i + step] >= peak / 2) i += step;
+    if (i + step < 0 || i + step >= profile.length) return Number.NaN;
+    return i + (step * (profile[i] - peak / 2)) / (profile[i] - profile[i + step]);
+  };
+  return dr * (crossing(1) - crossing(-1));
 }
 
 export const median = (a: readonly number[]): number => {

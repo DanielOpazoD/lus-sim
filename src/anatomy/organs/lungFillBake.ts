@@ -11,6 +11,7 @@ import {
   BRONCHI_CELLS_BASE,
   BRONCHI_GRID,
   BRONCHI_TEXELS,
+  INFLAMMATION_TABLE,
   LUNG_FILL,
   LUNG_FILL_GRID,
   LUNG_FILL_MAX_SLOPE,
@@ -292,14 +293,14 @@ function consolidationAt(c: Consolidation, u: number, z: number): [number, numbe
   return [h, base * cut];
 }
 
-/** Espesor, brillo de la frontera, pérdida de la línea pleural y parte respetada de la fibrosis en (u, z). */
-function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, number, number] {
+/** Espesor, brillo de la frontera, pérdida de la línea pleural, reparto del gas e inflamación aguda en (u, z). */
+function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, number, number, number] {
   const e = Math.hypot((u - f.u) / f.radiusUMm, (z - f.z) / f.radiusZMm);
   // zonas respetadas: manchas de pleura lisa y gas normal entre las enfermas, de un par de lobulillos: caben varias en una ventana
   const area = lobuleAt(u, z, B.sparedPatchMm.value, 201);
   const spared = u24(area.h) < LUNG_LESIONS.params.sparedFraction.value ? smoothstep(0, 3, area.edge) : 0;
   const w = (1 - smoothstep(0.85, 1.05, e + 0.08 * valueNoise(u, z, 20, 202))) * (1 - spared);
-  if (w <= 0.02) return [0, 0, 0, spared];
+  if (w <= 0.02) return [0, 0, 0, spared, 0];
   const L = B.fibrosisSegmentMm.value;
   const n = 0.65 * valueNoise(u, z, L, 203) + 0.35 * valueNoise(u, z, 0.45 * L, 204);
   // el contorno irregular (0–3 mm) y, en una de cada tres celdas, una consolidación subpleural pequeña y separada de las demás
@@ -316,8 +317,8 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   }
   // decisión 98: entre los tramos rotos la línea tampoco es la de un pulmón sano: el intersticio subpleural engrosado separa el gas de la
   // pared entre medio milímetro y milímetro y medio, de un sitio a otro. La línea se ve gruesa y con relieve. Es cosa de la cicatriz
-  // establecida: con la gravedad a la mitad o menos (una inflamación aguda) no lo hay
-  const scar = Math.max(0, 2 * Math.min(f.severity, 1) - 1);
+  // establecida. La inflamación aguda tampoco crea cicatriz al aumentar la gravedad en las bases (decisión 105)
+  const scar = f.acute ? 0 : Math.max(0, 2 * Math.min(f.severity, 1) - 1);
   const relief = w * scar * B.scarReliefMm.value * (0.675 + 0.325 * valueNoise(u, z, 6, 209));
   const thin = relief > h;
   h = Math.max(h, relief);
@@ -326,7 +327,7 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   // el gas de la región, repartido: el de alrededor en lo respetado y menos donde el tabique retrae la pleura; la media no cambia
   // bajo el tramo hundido, el gas empieza de golpe: un fragmento grueso y brillante, más o menos según el sitio
   const shine = (thin ? 1 + (B.scarReliefShine.value - 1) * scar : 1) * (1.15 + 0.75 * valueNoise(u, z, 5, 208));
-  return [h, shine, loss, spared - B.scarGasShift.value * loss];
+  return [h, shine, loss, spared - B.scarGasShift.value * loss, f.acute ? w * f.severity : 0];
 }
 
 /**
@@ -699,6 +700,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
         let glow = 0;
         let loss = 0;
         let spared = 0;
+        let inflammation = 0;
         for (const c of cons) {
           if (!near(c, u, z)) continue;
           const v = consolidationAt(c, u, z);
@@ -709,6 +711,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
           const v = fibrosisAt(f, u, z);
           if (v[0] > h) [h, glow] = v;
           loss = Math.max(loss, v[2]);
+          inflammation = Math.max(inflammation, v[4]);
           if (Math.abs(v[3]) > Math.abs(spared)) spared = v[3];
         }
         if (compressed) {
@@ -716,6 +719,10 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
           if (v[0] > h) [h, glow] = v;
         }
         if (h > 0 || loss > 0 || spared !== 0) T.set([h, glow, loss, spared], (LUNG_FILL_TABLE + i * G.NU + j) * 4);
+        if (inflammation > 0) {
+          T[INFLAMMATION_TABLE * 4 + i * G.NU + j] = inflammation;
+          out.maxRough = Math.max(out.maxRough, inflammation);
+        }
       }
     limitSlope(T, LUNG_FILL_TABLE, LUNG_FILL_MAX_SLOPE * G.D);
     // la frontera brilla donde mira al haz (las caras de los escalones, casi paralelas a él, no) y no se queda sin brillo donde
