@@ -441,10 +441,10 @@ conservan su identificador (decisiones 10 y 11).
   no le quitan volumen al pulmón. El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
-- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97 y 101): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
+- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101 y 102): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
   con los días. Los tabiques ondean y los ecos finos giran con la respiración y el latido, pero es un vaivén que se repite, no un flujo, y cuánto se
-  mueven es una estimación. No hay cámaras separadas ni engrosamiento de la pleura. La lengua de atelectasia (decisión 101) se acerca a la pared y se aleja con la respiración, pero no aletea: la capa de líquido que la rodea tiene 1 o 2 cm, no la bolsa de varios centímetros en la que el pulmón flota suelto, y una onda de hasta 8 mm sobre su cara no se distingue en la imagen. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
-  ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
+  mueven es una estimación. No hay cámaras separadas ni engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+  ocupa entre un 28 y un 40 % menos, salvo sentado con esa bolsa (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
   la lesión al inspirar, y no hay

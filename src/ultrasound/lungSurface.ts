@@ -217,7 +217,10 @@ vec4 surfaceHit(vec4 h, float kind, vec3 m, float theta) {
   if (kind < 2.5) {
     vec3 dn;
     float d = sdDome(m, dn);
-    vec3 n = normalize((insideWallMm(m) <= -d ? wallInnerNormal(m) : dn) + pleuralFluidSlope(m));
+    // la cara de la pared o la de la base, la más cercana (con la bolsa subpulmonar de la decisión 102, la base queda más lejos de la cúpula)
+    float fluid = pleuralFluidMm(m);
+    bool wall = insideWallMm(m) - fluid <= -d - subpulmonicFluidMm(m, fluid);
+    vec3 n = normalize((wall ? wallInnerNormal(m) : dn) + pleuralFluidSlope(m));
     return vec4(h.x, ${f4(SURFACE_EDGE_MM)} + dot(n, lineDir(theta)), dot(n, uLateral * cos(theta) - uAxial * sin(theta)), h.w);
   }
   if (LF_MAX_ROUGH > 0.0) h.w += 0.5 * clamp(lungFillTexel(wallArc(m), lungMapZ(m, 0.0)).z, 0.0, 1.0);

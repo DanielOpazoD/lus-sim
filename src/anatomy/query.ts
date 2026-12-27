@@ -53,7 +53,11 @@ export class AnatomyQuery {
    */
   instantFor(s: PhysiologySample): SceneInstant {
     if (s === this.lastSample && this.lastInstant) return this.lastInstant;
-    const instant: SceneInstant = { diaphragmCaudalMm: s.resp.diaphragmCaudalMm, heartPhase: heartFinePhase(s.heartPhase) };
+    const instant: SceneInstant = {
+      diaphragmCaudalMm: s.resp.diaphragmCaudalMm,
+      heartPhase: heartFinePhase(s.heartPhase),
+      beat: s.heartPhase,
+    };
     this.lastSample = s;
     this.lastInstant = instant;
     return instant;

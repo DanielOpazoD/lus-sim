@@ -11,6 +11,8 @@ import {
   LUNG_FLUID_LIP,
   lungFillAt,
   lungFillQuery,
+  pleuralPocket,
+  subpulmonicFluidMm,
   lungGlideMm,
   lungMapZ,
   pleuralAirMm,
@@ -782,7 +784,9 @@ export class AnatomyScene {
       // hay cúpula entre los dos líquidos
       const d = low ? sdDiaphragm(m, this.diaphragm, this.torso) : -1e3;
       const over = d < 0 && (fluid <= 0 || inside >= sulcusFluidMm(fluid, m[2], lungBorderAt(this.lungBorder, u)[1])) ? -d : 1e3;
-      const q = lungFillQuery(f, u, lungMapZ(m, this.lungGlideMm(m, caudal), inside), inside, over, fluid);
+      const tongue = { length: pleuralPocket(f, m)[1], caudalMm: caudal, beat: instant.beat ?? 0 };
+      const dome = subpulmonicFluidMm(f, m, fluid);
+      const q = lungFillQuery(f, u, lungMapZ(m, this.lungGlideMm(m, caudal), inside), inside, over, fluid, dome, tongue);
       const boundaryDistance = Math.max(0, Math.min(c.boundaryDistance, q.bd));
       if (q.kind === 0) return { ...c, boundaryDistance };
       return {
@@ -791,7 +795,7 @@ export class AnatomyScene {
         boundaryDistance,
         interface: Interface.PleuralFace,
         interfaceDistance: q.face,
-        boundaryNormal: this.fillNormal(m, inside, over),
+        boundaryNormal: this.fillNormal(m, q.wall),
       };
     }
     if (!wet || c.tissue === Tissue.Vertebra) return c;
@@ -827,8 +831,8 @@ export class AnatomyScene {
   }
 
   /** La normal de la cara del líquido o del pulmón sin aire: la de la pared o la de la cúpula, la más cercana. */
-  private fillNormal(m: Vec3, inside: number, overDome: number): Vec3 {
-    if (inside <= overDome) return wallInnerNormal(m, this.torso);
+  private fillNormal(m: Vec3, wall: boolean): Vec3 {
+    if (wall) return wallInnerNormal(m, this.torso);
     // la de la cúpula en la vertical de m (como `sdDome` en la GLSL), también lejos de ella: el líquido la separa del pulmón unos cm
     const h = 0.5;
     const at = (x: number, y: number): number => diaphragmHeight(x, y, this.diaphragm, this.torso);
@@ -841,10 +845,13 @@ export class AnatomyScene {
    * La normal (unitaria) de la superficie del pulmón bajo el líquido, en m: la de la pared o la cúpula, inclinada con el espesor de
    * la capa. Una cara casi paralela al haz apenas devuelve eco (gemelo GLSL en `surfaceHit`, A0).
    */
-  fluidSurfaceNormal(m: Vec3): Vec3 {
-    const inside = this.insideWallMm(m);
-    const n = this.fillNormal(m, inside, -sdDiaphragm(m, this.diaphragm, this.torso));
-    const g = pleuralFluidSlope(this.lungFill.fill, m);
+  fluidSurfaceNormal(m: Vec3, caudalMm = 0): Vec3 {
+    const f = this.lungFill.fill;
+    const fluid = pleuralFluidMm(f, m, caudalMm);
+    // la cara de la pared o la de la base, la que esté más cerca (con la bolsa subpulmonar de la decisión 102, la base queda más lejos de la cúpula)
+    const wall = this.insideWallMm(m) - fluid <= -sdDiaphragm(m, this.diaphragm, this.torso) - subpulmonicFluidMm(f, m, fluid);
+    const n = this.fillNormal(m, wall);
+    const g = pleuralFluidSlope(f, m);
     return normalize([n[0] + g[0], n[1] + g[1], n[2] + g[2]]);
   }
 
@@ -1358,6 +1365,8 @@ export interface SceneInstant {
    * del corazón). Sin ella, telediástole (0).
    */
   heartPhase?: number;
+  /** Fase del latido en [0, 1) (`PhysiologySample.heartPhase`): la de la onda que corre por la lengua del derrame (decisión 102). Sin ella, 0. */
+  beat?: number;
 }
 
 /**

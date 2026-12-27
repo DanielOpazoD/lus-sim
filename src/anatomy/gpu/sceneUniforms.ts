@@ -126,8 +126,10 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
   {
     name: 'uClavicleR',
     type: 'vec4',
-    doc: 'la clavícula: radio y profundidad del eje bajo la piel por la normal (mm), 0, 0',
-    value: (s) => [s.ribCage.clavicle.radius, s.ribCage.clavicle.depth, 0, 0],
+    doc:
+      'la clavícula: radio y profundidad del eje bajo la piel por la normal (mm); y (decisión 102, en la ranura libre) la fase del ' +
+      'latido en [0, 1), la de la onda que corre por la lengua del derrame (organs/lungFill.ts); 0',
+    value: (s, c) => [s.ribCage.clavicle.radius, s.ribCage.clavicle.depth, c.sample.heartPhase, 0],
   },
   {
     name: 'uScapula',

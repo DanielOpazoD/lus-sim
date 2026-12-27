@@ -15,6 +15,8 @@ import {
   LUNG_FILL_GRID,
   LUNG_FILL_MAX_SLOPE,
   LUNG_FILL_TABLE,
+  POCKET_HEADER,
+  POCKET_RAMP_MM,
   emptyLungFill,
   pleuralFluidMm,
   sulcusFluidMm,
@@ -548,6 +550,8 @@ interface FluidColumn {
   h: number;
   sulcus: { z: number; zR: number } | null;
   area: number;
+  /** Sobre la cúpula: ahí cabe además la bolsa subpulmonar (decisión 102). */
+  dome?: true;
 }
 
 /** Las columnas de un lado: la pared (con el seno bajo el borde del pulmón) y, para el líquido, la cúpula. */
@@ -572,7 +576,7 @@ function fluidColumns(side: -1 | 1, g: LungFillGeometry, up: (m: Vec3) => number
       const m: Vec3 = [side * x, y, zd];
       // lejos de la pared: junto a ella ya cuenta la capa de la pared
       if (g.insideWallMm(m) < 15) continue;
-      out.push({ h: up(m), sulcus: null, area: D * D });
+      out.push({ h: up(m), sulcus: null, area: D * D, dome: true });
     }
   return out;
 }
@@ -582,6 +586,22 @@ function columnMm(c: FluidColumn, level: number): number {
   const layer = Math.min(F.maxFluidMm.value, Math.max(0, F.fluidSlope.value * (level - c.h)));
   return c.sulcus ? sulcusFluidMm(layer, c.sulcus.z, c.sulcus.zR) : layer;
 }
+
+/** Lo que añade la bolsa subpulmonar (mL) sobre las columnas de la cúpula, con el líquido a ese nivel (decisión 102). */
+function pocketVolumeMl(cols: readonly FluidColumn[], level: number, pocket: number): number {
+  let v = 0;
+  for (const c of cols)
+    if (c.dome) v += c.area * pocket * smoothstep(POCKET_RAMP_MM[0], POCKET_RAMP_MM[1], F.fluidSlope.value * (level - c.h));
+  return v / 1000;
+}
+
+/**
+ * Hondura (mm) de la bolsa de líquido bajo el pulmón (decisión 102): con el tronco erguido y un derrame que comprime, el pulmón
+ * colapsado se levanta de la cúpula. Acostado no: el líquido se reparte por la espalda (y ahí vale la regla de Balik). Es líquido de más:
+ * la capa de la pared no cambia, y la escena, que tenía menos líquido que el volumen clínico, se acerca a él (`LungFill.pocketMl`).
+ */
+export const pocketOf = (ml: number, position: 'supine' | 'sitting'): number =>
+  F.pocketMm.value * compressionOf(ml) * smoothstep(0.3, 0.6, bodyUp(position).z);
 
 /** El nivel (en la altura de la gravedad) con el que las columnas guardan `volumeMl`. */
 export function fluidLevel(cols: readonly FluidColumn[], volumeMl: number): number {
@@ -653,11 +673,16 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
     ] as const) {
       if (!(ml > 0)) continue;
       const cols = fluidColumns(side, g, up);
+      // la bolsa no cambia el nivel: la capa de la pared es la misma sentado y con ella (decisión 102)
+      const pocket = pocketOf(ml, position);
       const level = fluidLevel(cols, ml);
       const a = F.fluidSlope.value;
-      const max = Math.max(...cols.map((c) => columnMm(c, level)));
+      const max = Math.max(...cols.map((c) => columnMm(c, level))) + pocket;
       T.set([a * level, a * w.y, a * w.z, max], k * 4);
+      // la bolsa y la lengua, en las ranuras libres de lo que lleva el líquido
+      T.set([pocket, F.tongueLengthMm.value * compressionOf(ml)], (POCKET_HEADER + k) * 4 + 2);
       out.maxFluid = Math.max(out.maxFluid, max);
+      out.pocketMl += pocketVolumeMl(cols, level, pocket);
     }
   }
   const squeeze = e ? [compressionOf(e.rightMl), compressionOf(e.leftMl)] : [0, 0];
@@ -721,6 +746,8 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
     });
     if (bronchi.length) writeBronchi(T, bronchi, g.arc);
   }
+  // la base que pierde el aire sobre la bolsa (decisión 102) queda dentro de la cota
+  if (out.maxAirless > 0) out.maxAirless += F.pocketSqueeze.value * Math.max(T[POCKET_HEADER * 4 + 2], T[(POCKET_HEADER + 1) * 4 + 2]);
   return out;
 }
 
