@@ -10,7 +10,8 @@ import { sitePositive, siteReadable, type Side, type SiteLine, type SiteObservat
  *
  *  - [SUPUESTO] El medio perfil de cada pulmón sale de sus dos puntos de delante, y vale el peor: las fuentes dicen «predominio», sin contar
  *    puntos.
- *  - Una pleura irregular por delante equivale al perfil C [@lichtenstein-luci-2014].
+ *  - Una pleura irregular por delante que se desliza equivale al perfil C [@lichtenstein-luci-2014]; quieta y con líneas B, el árbol ya ha
+ *    contestado antes: perfil B′ (decisión 99).
  *  - El PLAPS extendido: si en el punto no hay nada, se baja un espacio [@lichtenstein-libro-2016]. Sentado, el líquido queda más abajo.
  *  - Las líneas B del PLAPS no cuentan: atrás pueden ser de la gravedad.
  *  - Las venas no se exploran aquí: se dan por libres, y la interfaz lo dice.
@@ -75,9 +76,10 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
   if (o.consolidation) return 'C';
   if (still) return 'A′';
   if (!siteReadable(o)) return null;
-  if (o.irregularPleura) return 'C';
-  // quieta y con alguna línea B, aunque sean menos de tres: el pulmón toca la pared, y no es un neumotórax
+  // quieta y con alguna línea B, aunque sean menos de tres: el pulmón toca la pared, y no es un neumotórax. El árbol pregunta antes por el
+  // deslizamiento que por la pleura (decisión 99): quieta y además irregular, como en el SDRA, sigue siendo B′
   if (o.sliding === 'absent') return 'B′';
+  if (o.irregularPleura) return 'C';
   if (sitePositive(o)) return 'B';
   return o.sliding === 'present' ? 'A' : null;
 }

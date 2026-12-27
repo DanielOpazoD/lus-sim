@@ -826,6 +826,33 @@ describe('la fibrosis', () => {
     expect(b).toBeLessThan(0.7 * a);
   });
 
+  it('decisión 98: donde la línea se conserva, el gas tampoco toca la pared: toda la línea es gruesa y con relieve', () => {
+    const B = LUNG_FILL_BAKE.params;
+    const kept = (fill: typeof f): number[] => {
+      const out: number[] = [];
+      for (let u = -400; u <= -260; u += 2)
+        for (let z = -35; z <= 55; z += 2) {
+          const [h, , l, spared] = lungFillAt(fill, u, z);
+          if (l < 0.05 && spared < 0.05) out.push(h);
+        }
+      return out;
+    };
+    const h = kept(f);
+    expect(h.length).toBeGreaterThan(200);
+    // la mayor parte de lo conservado lleva relieve, y no es el de una consolidación
+    const raised = h.filter((x) => x >= 0.5);
+    expect(raised.length / h.length).toBeGreaterThan(0.6);
+    expect(raised.filter((x) => x <= B.scarReliefMm.value + 0.05).length / raised.length).toBeGreaterThan(0.9);
+    // y es desigual: de medio milímetro a milímetro y medio
+    expect(Math.max(...raised) - Math.min(...raised)).toBeGreaterThan(0.6);
+    // es cosa de la cicatriz establecida: sin ella (gravedad 0) o con una inflamación aguda (0,5, la de delante del SDRA) no hay relieve,
+    // y lo conservado es la línea fina de un pulmón sano
+    for (const severity of [0, 0.5]) {
+      const none = kept(lesionScene({ fibrosis: [{ ...FIBROSIS.fibrosis![0], severity }] }).lungFill.fill);
+      expect(none.filter((x) => x === 0).length / none.length, `gravedad ${severity}`).toBeGreaterThan(0.9);
+    }
+  });
+
   it('su gas y su pleura son los mismos sentado y acostado, y el agua no los cambia', () => {
     const sit = lesionScene(FIBROSIS, 'sitting');
     expect(sit.lungFill.fill.data).toEqual(f.data);

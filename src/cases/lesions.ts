@@ -254,7 +254,17 @@ export const ARDS_52 = defineParameters('cases.ards52', {
     sources: ['copetti-sdra-2008'],
     note:
       'Gas bajo la pleura por delante, elegido con la GPU para que los cuatro puntos del BLUE den tres o más líneas B, separadas, con un cuarto ' +
-      'del pulmón respetado entre ellas. Su pleura va lisa: rota, el BLUE la leería como perfil C, y en este síndrome lo está casi siempre',
+      'del pulmón respetado entre ellas. Su pleura es irregular (`frontSeverity`); como está quieta, el BLUE la lee como perfil B′ (decisión 99)',
+  },
+  frontSeverity: {
+    value: 0.5,
+    unit: '1',
+    range: [0.2, 0.8],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note:
+      'Cuánta línea pleural se rompe por delante: anormal (gruesa, irregular) en los 18 pacientes de Copetti 2008, sin medir cuánto. Menos que ' +
+      'por detrás: el daño es mayor en lo declive',
   },
   backArcMm: {
     value: 340,
@@ -411,7 +421,7 @@ export function ardsLesions(): LungLesions {
         z: p.frontHeightMm.value,
         radiusUMm: p.frontWidthMm.value,
         radiusZMm: p.frontLengthMm.value,
-        severity: 0,
+        severity: p.frontSeverity.value,
         gas: p.frontGas.value,
       },
       {

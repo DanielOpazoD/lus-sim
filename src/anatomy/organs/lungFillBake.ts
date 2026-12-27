@@ -145,6 +145,26 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       'Longitud típica de los tramos conservados y perdidos de la línea pleural fibrótica (irregular, fragmentada): sin cifra ' +
       'publicada del periodo [ESTIMACIÓN PROPIA]',
   },
+  scarReliefMm: {
+    value: 1.6,
+    unit: 'mm',
+    range: [1, 2.5],
+    evidence: 'estimado',
+    sources: ['buda-frecuencia-2021', 'manolescu-fibrosis-2018'],
+    note:
+      'Espesor mayor del intersticio subpleural engrosado en los tramos conservados de una región fibrótica: en la fibrosis establecida toda ' +
+      'la línea pleural está engrosada y es irregular (Buda 2021: más de 3 mm con sonda lineal, contando la línea) [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  scarReliefShine: {
+    value: 2.2,
+    unit: 'veces el de un tramo roto',
+    range: [1, 4],
+    evidence: 'estimado',
+    sources: ['buda-frecuencia-2021'],
+    note:
+      'Brillo de la frontera del gas en esos tramos, con la gravedad entera (con menos, en proporción): la línea engrosada queda tan ' +
+      'brillante como la de un pulmón sano, no más [ESTIMACIÓN PROPIA, a la vista]',
+  },
   fibrosisDepthMm: {
     value: 4,
     unit: 'mm',
@@ -282,11 +302,18 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
     const x = (Math.hypot(u - nod.cu, z - nod.cz) / r) * (1 + 0.55 * valueNoise(u, z, 3.5, 206));
     if (x < 1) h = Math.max(h, w * B.fibrosisDepthMm.value * (0.6 + 0.4 * u24(pcgHash((nod.h ^ 77) >>> 0))) * (1 - x * x) ** 0.7);
   }
+  // decisión 98: entre los tramos rotos la línea tampoco es la de un pulmón sano: el intersticio subpleural engrosado separa el gas de la
+  // pared entre medio milímetro y milímetro y medio, de un sitio a otro. La línea se ve gruesa y con relieve. Es cosa de la cicatriz
+  // establecida: con la gravedad a la mitad o menos (una inflamación aguda) no lo hay
+  const scar = Math.max(0, 2 * Math.min(f.severity, 1) - 1);
+  const relief = w * scar * B.scarReliefMm.value * (0.675 + 0.325 * valueNoise(u, z, 6, 209));
+  const thin = relief > h;
+  h = Math.max(h, relief);
   if (h < 0.5) h = 0;
   const loss = w * smoothstep(at - 0.1, at + 0.1, n);
   // el gas de la región, repartido: el de alrededor en lo respetado y menos donde el tabique retrae la pleura; la media no cambia
   // bajo el tramo hundido, el gas empieza de golpe: un fragmento grueso y brillante, más o menos según el sitio
-  const shine = 1.15 + 0.75 * valueNoise(u, z, 5, 208);
+  const shine = (thin ? 1 + (B.scarReliefShine.value - 1) * scar : 1) * (1.15 + 0.75 * valueNoise(u, z, 5, 208));
   return [h, shine, loss, spared - B.scarGasShift.value * loss];
 }
 

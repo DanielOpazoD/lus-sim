@@ -140,6 +140,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
   deslizaba (95).
 - Bajo un derrame o una consolidación, la neblina del pulmón que queda detrás tampoco sale en rayas (96).
 - En el derrame complejo los tabiques de fibrina ondean y los ecos finos giran con la respiración y el latido (97).
+- La pleura de la fibrosis es gruesa y con relieve en toda la línea, no solo en los tramos rotos (98).
+- La pleura anterior del SDRA es irregular; el BLUE pregunta antes por el deslizamiento y el caso sigue enseñando el perfil B′ (99).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
 - El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden
