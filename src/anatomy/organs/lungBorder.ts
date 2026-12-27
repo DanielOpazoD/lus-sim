@@ -180,8 +180,8 @@ export const LUNG_BORDER = defineParameters('anatomy.lungBorder', {
 });
 
 /**
- * Deslizamiento por región (lus-sim, decisión 19; meta F-T12): el pulmón bajo la pleura baja con la inspiración lo que el
- * borde de su columna en la base y menos hacia arriba, en recta con la altura (la expansión del pulmón es proporcional a la
+ * Deslizamiento por región (lus-sim, decisiones 19 y 94; meta F-T12): el pulmón bajo la pleura baja con la inspiración lo que el
+ * borde de su columna en la base y menos hacia arriba, hasta apagarse en la clavícula (la expansión del pulmón crece con la
  * distancia a su vértice), sin pasar de lo que baja de verdad el borde (que se detiene en la reflexión). En VExUS, el
  * descenso del diafragma en todo el tórax (`sliding-uniform-caudal`).
  */
@@ -219,7 +219,7 @@ export const LUNG_BD_CAP_MM = 10;
 
 /**
  * Tabla por columna de |u| (la de la pared torácica: mismas columnas y paso): (zL, zR, Wrim, zTop), un téxel; zTop es la
- * altura a la que se apaga el deslizamiento (decisión 19). La inserción de la ZOA, zR − `zoaBelowReflectionMm`.
+ * altura a la que se apaga el deslizamiento (decisiones 19 y 94: la clavícula, en todas las columnas). La inserción de la ZOA, zR − `zoaBelowReflectionMm`.
  */
 export const LUNG_BORDER_TEXELS_PER_COL = 1;
 export const LUNG_BORDER_TEXELS = CHEST_WALL_COLS * LUNG_BORDER_TEXELS_PER_COL;
@@ -243,10 +243,16 @@ export interface LungBorder extends LungBorderLookup {
   /** El borde más alto de la tabla (la cúpula no pasa de él ni de sus vértices: la rampa va del borde a la de VExUS). */
   zLMax: number;
   /**
-   * Altura del deslizamiento (mm): de la base de cada columna a donde se apaga, calibrada con el cociente de Briganti entre el
-   * EIC2 de la LMC y la base (decisión 19).
+   * Altura de la recta de la decisión 19 (mm): de la base de una columna a donde llegaría a cero la recta que pasa por los dos
+   * puntos de Briganti (el EIC2 de la LMC y la base). Desde la decisión 94 el deslizamiento no la usa (se apaga en la
+   * clavícula); la sigue usando la ley de altura del campo respiratorio (decisión 22).
    */
   slideSpanMm: number;
+  /**
+   * Exponente de la ley del deslizamiento (decisión 94): la fracción es la altura que falta hasta zTop, sobre la que hay de la
+   * base de la columna a zTop, elevada a él; lo fija el cociente de Briganti (≈ 1,1: casi una recta).
+   */
+  slidePower: number;
   stations: LungBorderStations;
 }
 
@@ -287,15 +293,18 @@ export function buildLungBorder(t: Torso, cage: RibCage, cw: ChestWall): LungBor
     vertebraZ(P.reflectionPosteriorVertebra.value),
     vertebraZ(P.reflectionPosteriorVertebra.value),
   ]);
-  // deslizamiento (decisión 19): la recta sube de la base de la columna (su borde + baseAboveBorderMm) a zTop = base + H, con
-  // H tal que en el ápex de Briganti (el centro del EIC2 de la LMC) la fracción es apexRatio
+  // deslizamiento (decisiones 19 y 94): la fracción baja de 1 en la base de la columna (su borde + baseAboveBorderMm) a 0 en
+  // zTop, la clavícula en todas las columnas (Lichtenstein 2017: «usually null at the apex»), como una potencia de la altura
+  // que falta hasta ella; el exponente, el que da apexRatio en el ápex de Briganti (el centro del EIC2 de la LMC). `span` es la
+  // altura de la recta de la decisión 19 (la que pasaba por los dos puntos de Briganti): la sigue usando la ley de altura del
+  // campo respiratorio (decisión 22)
   const S = LUNG_SLIDING.params;
   const mcl = st.midclavicular;
   const apexZ = 0.5 * (ribZ(cage, 2, mcl) + ribZ(cage, 3, mcl));
-  const span = (apexZ - (zL(mcl) + S.baseAboveBorderMm.value)) / (1 - S.apexRatio.value);
-  // y ninguna columna desliza por encima de la clavícula (Lichtenstein 2017: «usually null at the apex»): junto al esternón, donde
-  // el borde está más alto, la recta pasaría de ella
+  const baseMcl = zL(mcl) + S.baseAboveBorderMm.value;
+  const span = (apexZ - baseMcl) / (1 - S.apexRatio.value);
   const zStill = clavicleMedialTopZ(cage);
+  const power = Math.log(S.apexRatio.value) / Math.log((zStill - apexZ) / (zStill - baseMcl));
   const table = new Float32Array(LUNG_BORDER_TEXELS * 4);
   let rimMax = 0;
   let zLMax = -Infinity;
@@ -306,13 +315,14 @@ export function buildLungBorder(t: Torso, cage: RibCage, cw: ChestWall): LungBor
     const W = cw.total(u, l);
     rimMax = Math.max(rimMax, W);
     zLMax = Math.max(zLMax, Math.fround(l));
-    table.set([l, r, W, Math.min(l + S.baseAboveBorderMm.value + span, zStill)], j * LUNG_BORDER_TEXELS_PER_COL * 4);
+    table.set([l, r, W, zStill], j * LUNG_BORDER_TEXELS_PER_COL * 4);
   }
   const lb: LungBorder = {
     table,
     rimFarMm: rimMax + P.rimBlendMm.value,
     zLMax,
     slideSpanMm: span,
+    slidePower: power,
     stations: st,
     at: (u) => lungBorderAt(lb, u),
     rim: (x, y, D) => diaphragmRim(lb, x, y, D, t),
@@ -403,15 +413,16 @@ export function zoaGap(lb: Pick<LungBorder, 'table'>, m: Vec3, insideWallMm: num
 /**
  * Lo que ha bajado el pulmón bajo la pleura en m (mm) con el diafragma bajado `caudalMm` (lus-sim, decisión 19; gemelo GLSL
  * con el mismo nombre): el descenso del borde de su columna (el del diafragma por `curtainDescentRatio`, sin pasar de la
- * reflexión) por la fracción de su altura: 1 hasta la base de la columna (su borde + `baseAboveBorderMm`), 0 desde zTop, en
- * recta entre las dos. Ancla la retícula del deslizamiento (`ultrasound/pleura.ts`).
+ * reflexión) por la fracción de su altura: 1 hasta la base de la columna (su borde + `baseAboveBorderMm`), 0 desde zTop, y
+ * entre las dos la altura que falta hasta zTop elevada a `slidePower` (decisión 94). Ancla la retícula del deslizamiento
+ * (`ultrasound/pleura.ts`).
  */
-export function lungSlideMm(lb: Pick<LungBorder, 'table'>, m: Vec3, t: Torso, caudalMm: number): number {
+export function lungSlideMm(lb: Pick<LungBorder, 'table' | 'slidePower'>, m: Vec3, t: Torso, caudalMm: number): number {
   const b = lungBorderAt(lb, wallArc(m, t));
   const descent = Math.min(LUNG_BORDER.params.curtainDescentRatio.value * Math.max(caudalMm, 0), b[0] - b[1]);
   const base = b[0] + LUNG_SLIDING.params.baseAboveBorderMm.value;
   const g = Math.min(1, Math.max(0, (b[3] - m[2]) / (b[3] - base)));
-  return descent * g;
+  return descent * Math.pow(g, lb.slidePower);
 }
 
 const f4 = (x: number): string => x.toFixed(4);
@@ -420,7 +431,7 @@ const PL = LUNG_BORDER.params;
 /**
  * Gemelo GLSL. La tabla en la textura de escena (`sceneTexel`, desde `LB_BASE`), con las columnas de la pared torácica
  * (`cwColumn`); `uCurtain.x`, el descenso del borde (el del diafragma por `curtainDescentRatio`); `uCurtain.z`, la cota
- * `rimFarMm`; `uResp.x`, el descenso del diafragma. `domeRim` la usa `domeHeight` (declarada antes de los módulos).
+ * `rimFarMm`; `uResp.x`, el descenso del diafragma; `uLungPulse.z`, el exponente del deslizamiento (decisión 94). `domeRim` la usa `domeHeight` (declarada antes de los módulos).
  */
 export const LUNG_BORDER_GLSL = /* glsl */ `
 #define LB_BASE ${LUNG_BORDER_BASE}
@@ -455,7 +466,7 @@ float lungEdgeZ(float u) { vec4 b = lungBorderAt(u); return max(b.y, b.x - uCurt
 float lungSlideMm(vec3 m) {
   vec4 b = lungBorderAt(wallArc(m));
   float base = b.x + LB_SLIDE_BASE;
-  return min(uCurtain.x, b.x - b.y) * clamp((b.w - m.z) / (b.w - base), 0.0, 1.0);
+  return min(uCurtain.x, b.x - b.y) * pow(clamp((b.w - m.z) / (b.w - base), 0.0, 1.0), uLungPulse.z);
 }
 float zoaThicknessMm(float caudal) {
   return LB_ZOA_FRC + (LB_ZOA_TLC - LB_ZOA_FRC) * min(max(caudal, 0.0) / LB_ZOA_TLC_CAUDAL, 1.0);

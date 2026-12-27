@@ -185,11 +185,12 @@ conservan su identificador (decisiones 10 y 11).
   calibra con ella); antes, 1,1 DE más honda, con la pared de delante y su pectoral. Ahí
   el deslizamiento es nulo (`sliding-linear-height`). Desde la decisión 27, en el vértice y en lo que se ve por la fosa supraclavicular el deslizamiento es nulo,
   como lo da la base en el ápex: Lichtenstein 2017 lo describe «discreto» o «mínimo» en el punto BLUE superior y «habitualmente
-  nulo» en el ápex (`physics.md` D4 y D5a; la decisión 27 lo citó al revés). Por debajo de la clavícula el cero sale de la
-  forma de la recta, un supuesto: se apaga en z ≈ 173 en la paraesternal, 163 en la LMC, 144 en la LAM y 140 en la paravertebral, y deja sin
-  deslizar el pulmón alto de detrás (el segmento posterior del lóbulo superior, que en Wang 2013 está entre los tumores más
-  móviles). Lo que el modelo no tiene es el «habitualmente»: en el paciente a veces desliza algo y aquí nunca. Que el vértice no
-  deslice es lo normal, no un neumotórax: un alumno no debería leerlo como tal.
+  nulo» en el ápex (`physics.md` D4 y D5a; la decisión 27 lo citó al revés). Desde la decisión 94 el cero está en la
+  clavícula en todo el contorno (z ≈ 173): antes salía de la forma de la recta, un supuesto, y se apagaba en z ≈ 163 en la LMC, 144
+  en la LAM y 140 en la paravertebral, con lo que dejaba sin deslizar el pulmón alto de detrás (el segmento posterior del lóbulo
+  superior, que en Wang 2013 está entre los tumores más móviles). Lo que el modelo no tiene es el «habitualmente»: en el
+  paciente a veces desliza algo sobre la clavícula y aquí nunca. Que el vértice no deslice es lo normal, no un neumotórax: un
+  alumno no debería leerlo como tal.
 - **El techo de la cúpula es horizontal y se dibuja como pleura** (`wall-cupola-transition`, decisiones 42 y 44): desde la
   decisión 44 la ladera anterior de la cúpula sale de la pared sin esquina y sube con pendiente acotada (|∇W| ≤ 1,9 mm por mm por
   delante y ≤ 4,3 junto a la línea media posterior, donde la cúpula pasa al cuello; antes, ≈ 16 junto al techo, 37 delante y 45
@@ -376,14 +377,18 @@ conservan su identificador (decisiones 10 y 11).
 - **En inspiración honda con derrame, el diafragma hace un gancho junto a la pared** (`diaphragm-hook-deep-inspiration`, decisión 73): unos 20 mm.
   Cuando hay líquido, la lámina pegada a la pared no baja con el pulmón, y la cúpula sí. Sin derrame, el diafragma se ve, pero más fino (1,3–1,9 mm;
   3,0 donde la cúpula se inclina) y más recto que en un ecógrafo.
-- **El deslizamiento es una traslación caudal, lineal con la altura** (`sliding-linear-height`, decisión 19): el pulmón bajo
-  la pleura baja lo que el borde de su columna (sin pasar de la reflexión) hasta 15,5 mm sobre él y menos hacia arriba, en la
-  recta que da el cociente de Briganti entre el EIC2 de la LMC y la base (0,42), y se apaga ≈ 160 mm sobre la base (antes de la decisión 71, 147). En la
-  respiración tranquila del modelo (16 mm, decisión 22): 16 mm en la base, 9,5 en la vista de medida del BLUE inferior, 9,2 en la del PLAPS y
-  6,8 en la del superior; la media en 12 campos, 9,3, es de antes de la 71. La base de conocimiento: 8,6 ±
+- **El deslizamiento es una traslación caudal que decrece con la altura** (`sliding-linear-height`, decisiones 19 y 94): el pulmón bajo
+  la pleura baja lo que el borde de su columna (sin pasar de la reflexión) hasta 15,5 mm sobre él y menos hacia arriba, hasta
+  apagarse en la clavícula: la fracción es la altura que falta hasta ella, sobre la que hay desde la base de la columna, elevada
+  a un exponente (1,10: casi una recta) que da el cociente de Briganti entre el EIC2 de la LMC y la base (0,42). Antes de la
+  decisión 94 era una recta de la misma pendiente en todas las columnas, que se apagaba ≈ 160 mm sobre la base de cada una: por
+  debajo de la clavícula en la axila y en la espalda. En la
+  respiración tranquila del modelo (16 mm, decisión 22): 16 mm en la base, 9,9 en la vista de medida del BLUE inferior, 9,8 en la del PLAPS y
+  6,7 en la del superior; en lo alto de la espalda, 2,5 en el EIC3 paravertebral y 0,7 en el EIC2 (antes, 0,2 y 0); la media en 12
+  campos, 10,1 (antes de la 94, 9,6). La base de conocimiento: 8,6 ±
   4,3 en la base en ventilación mecánica (D1, Briganti; el modelo, +1,7 DE, porque la excursión no depende de la ventilación);
-  5,4 ± 2,5 en 12 campos en sanos respirando tranquilos (D5, Costamagna; el modelo, +1,5 DE, antes +0,2); ≈ 15 ± 5 en el
-  punto BLUE inferior en respiración espontánea (D4, opinión de experto; −1,3 DE, antes −1,9). El deslizamiento de la base es
+  5,4 ± 2,5 en 12 campos en sanos respirando tranquilos (D5, Costamagna; el modelo, +1,9 DE, antes de la 94 +1,7); ≈ 15 ± 5 en el
+  punto BLUE inferior en respiración espontánea (D4, opinión de experto; −1,0 DE, antes −1,1). El deslizamiento de la base es
   el descenso del borde, y quizá solo una fracción de él (≈ 0,6 casaría con D5 y alejaría D4). En la inspiración profunda (53,
   31,3, 28,0 y 22,6 mm) es una extrapolación: la base solo da la respiración tranquila. No depende del modo ventilatorio (la
   ventilación mecánica no se alcanza desde la interfaz), de la ventilación

@@ -6903,3 +6903,37 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 - El nivel de la neblina que calibra `SLIDING_PSF_GAIN_DB` es el de ese caso alineado (el del gemelo). Con la retícula en oblicuo el gemelo mide 7,5 dB de ganancia coherente, no 8,9.
 
 **Dónde está el código.** El intento 2 completo, con su gemelo y sus pruebas, en la rama `imagen/ola-4`, sin fusionar.
+
+## 94. El deslizamiento llega hasta la clavícula en todo el contorno
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** La ley de la decisión 19 era una recta: el pulmón bajo la pleura baja lo que el borde de su columna en la base y menos hacia arriba, con la pendiente que da el cociente de Briganti entre el EIC2 de la LMC y la base (0,42). La pendiente era la misma en todas las columnas, de modo que la recta llegaba a cero ≈ 160 mm sobre la base de cada una: en z ≈ 163 en la LMC, pero en 144 en la LAM y en 140 junto a la columna, donde el borde del pulmón está más bajo. Lo alto de la axila y de la espalda (el segmento posterior del lóbulo superior, de los más móviles en Wang 2013) no deslizaba nada, y ese cero no venía de ningún dato: salía de la forma de la recta (`sliding-linear-height`). La decisión 93 lo dejó anotado como una de las cosas que hay que arreglar antes de cambiar la retícula de la neblina.
+
+**Decisión.** La fracción del descenso es la altura que falta hasta la clavícula, sobre la que hay de la base de la columna a la clavícula, elevada a un exponente: g = ((z_clavícula − z) / (z_clavícula − z_base))^p. El cero queda en el borde superior de la clavícula en todas las columnas (Lichtenstein 2017: «habitualmente nulo» en el ápex; decisión 27), y p es el que da el cociente de Briganti en su ápex: 1,10 en el paciente por omisión, casi una recta. Los dos puntos de Briganti quedan donde estaban por construcción (F-T12).
+
+**Lo que cambia** (respiración tranquila, 16 mm de excursión):
+
+| Sitio                           | Antes   | Ahora   |
+| ------------------------------- | ------- | ------- |
+| Base (LAM, EIC7)                | 16,0 mm | 16,0 mm |
+| BLUE superior (LMC, EIC2)       | 6,7     | 6,7     |
+| BLUE inferior                   | 9,4     | 9,9     |
+| PLAPS                           | 9,2     | 9,8     |
+| LAM, EIC3                       | 4,1     | 5,4     |
+| LAM, EIC2                       | 1,2     | 3,0     |
+| Línea axilar posterior, EIC3    | 2,4     | 4,1     |
+| Paravertebral, EIC4             | 2,6     | 4,4     |
+| Paravertebral, EIC3             | 0,2     | 2,5     |
+| Paravertebral, EIC2             | 0,0     | 0,7     |
+| Media en 12 campos (Costamagna) | 9,6     | 10,1    |
+
+Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de la espalda y de la axila, que pasa de no deslizar a un deslizamiento discreto.
+
+**Frente a la base de conocimiento.** D4 (BLUE inferior, ≈ 15 ± 5 mm, opinión de experto): de −1,1 a −1,0 DE. D5 (Costamagna, 5,4 ± 2,5 mm en 12 campos): de +1,7 a +1,9 DE; se aleja algo, sin salirse de 2 DE, por lo mismo que en la decisión 71: el borde baja la excursión entera y quizá el pulmón solo una fracción. D5a y D8 (más deformación detrás que delante): la espalda alta deja de ser el sitio que menos desliza del tórax.
+
+**Cómo está hecho.** `lungSlideMm` (`anatomy/organs/lungBorder.ts`) y su gemela GLSL elevan la fracción al exponente. La tabla del borde guarda en su cuarto valor la altura de la clavícula (antes, la altura a la que se apagaba la recta de cada columna). El exponente viaja en la ranura libre de `uLungPulse` (sin sumar ranuras de uniforms). `slideSpanMm`, la altura de la recta antigua, sigue fijando la ley de altura del campo respiratorio de la pared (decisión 22), que no cambia.
+
+**Comprobado.** Con la retícula actual las lecturas del examen no cambian: D3 del paciente 4 da el mismo grado a +0, +15 y +30 mm. El detector ya daba «presente» en lo alto del tórax con la ley antigua, también donde el deslizamiento era cero (por qué, no se ha medido); lo que cambia es que ahora el pulmón se mueve de verdad bajo la pleura.
+
+**Límites.** Sigue siendo una traslación caudal sin deformación, igual en todos los modos ventilatorios, y la inspiración profunda es una extrapolación (`sliding-linear-height`).
