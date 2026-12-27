@@ -396,6 +396,8 @@ export function slidingAmplitude(h: number): number {
  * profundidad, z), donde la normal es la misma en todo el tórax: en la GPU, `pU`, `nU` y `eU` de `pleuraAndSliding`. Con la posición
  * y la normal del mundo, que gira al rodear el tórax, el término de la profundidad cancelaba la variación lateral a
  * R·`SLIDING_AX_MM`/`SLIDING_LAT_MM` bajo la pleura (≈ 25 mm) y en los cortes transversales el grano se estiraba en arcos de lado a lado.
+ *
+ * Decisión 96: `pD` es el punto de `unrolledPleura`, que reparte en el arco y en z la hondura de la cara del aire bajo la pared.
  */
 export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, h: number, elevation: Vec3 = [0, 0, 0]): Vec3 {
   const a = h / SLIDING_AX_MM;
@@ -405,6 +407,19 @@ export function slidingLattice(pD: Vec3, outwardNormal: Vec3, caudalMm: number, 
     pD[1] / SLIDING_LAT_MM - outwardNormal[1] * a + elevation[1] * b,
     (pD[2] + caudalMm) / SLIDING_LAT_MM - outwardNormal[2] * a + elevation[2] * b,
   ];
+}
+
+/**
+ * Decisión 96: cómo entra en el marco desenrollado la hondura de la cara del aire bajo la cara interna de la pared (0 con el pulmón pegado
+ * a ella; lo que haya delante, líquido o pulmón sin aire, si no): un vector unidad repartido entre el arco y z. Con un derrame, el pulmón
+ * tiene caras que se alejan de la pared, y a lo largo de ellas el arco y z no cambian: el grano se estiraba en rayas paralelas a la cara.
+ * En el eje de la profundidad no sirve (se compensa con h: las rayas solo se inclinan), y en uno solo de los otros dos se anula en las caras
+ * a 45° de un plano de corte habitual.
+ */
+export const HAZE_INSIDE: readonly [number, number] = [0.8, -0.6];
+/** El punto de la pleura en el marco desenrollado (gemelo de `pU` en `pleuraAndSliding`): arco, 0, z, con la hondura repartida. */
+export function unrolledPleura(arcMm: number, insideMm: number, z: number): Vec3 {
+  return [arcMm + HAZE_INSIDE[0] * insideMm, 0, z + HAZE_INSIDE[1] * insideMm];
 }
 
 /**
@@ -616,7 +631,9 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   // normal del tórax, que gira al rodearlo, la variación lateral se anulaba a R·SLIDING_AX_MM/SLIDING_LAT_MM bajo la pleura (≈ 25 mm) y
   // en los cortes transversales la neblina salía en arcos de lado a lado. El campo se lee con la retícula girada (HAZE_TURN): con la
   // profundidad en un eje suyo, la pleura caía en un plano de nodos, donde el campo es más fuerte
-  vec3 pU = vec3(wallArc(m), 0.0, m.z);
+  // decisión 96 (HAZE_INSIDE): w, la hondura de la cara del aire bajo la pared, repartida entre el arco y z
+  float w = LF_MAX_FLUID + LF_MAX_AIRLESS > 0.0 ? max(insideWallMm(m), 0.0) : 0.0;
+  vec3 pU = vec3(wallArc(m) + ${glslFloat(HAZE_INSIDE[0])} * w, 0.0, m.z + ${glslFloat(HAZE_INSIDE[1])} * w);
   vec3 nU = vec3(0.0, 1.0, 0.0);
   vec3 eU = vec3(dot(uElev, wallTangentXY(m)), 0.0, uElev.z);
   vec3 q = (pU + vec3(0.0, 0.0, slide)) / SLIDING_LAT_MM - nU * (h / SLIDING_AX_MM) + eU * (slide / SLIDING_BOIL_MM * (1.0 + h / SLIDING_BOIL_DEPTH_MM));
