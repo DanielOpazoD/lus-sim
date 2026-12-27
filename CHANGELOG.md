@@ -34,6 +34,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - La imagen en modo B del tórax, calculada en cada cuadro: pared, costillas con su sombra, línea pleural que se desliza y líneas A (12, 13, 15, 20).
 - El modo M a la cadencia del reloj, hasta 250 columnas por segundo, con la orilla del mar y el código de barras (54).
 - Las líneas B, que salen del agua del pulmón: nacen en la pleura, llegan al fondo y borran las líneas A (51, 61).
+- Entre las líneas B septales y la confluencia aparece el patrón en vidrio deslustrado (B3), con 5–10 líneas finas separadas unos 3 mm (104).
 - La consolidación, con el signo del desgarro en su borde y un broncograma aéreo ramificado y dinámico (62, 70, 86).
 - El derrame pleural: busca la parte baja según la postura y se adelgaza al inspirar. Si es grande, el pulmón de dentro se queda sin aire (62, 63).
 - El neumotórax: la pleura quieta, solo líneas A y el punto pulmonar, que se mueve con la respiración. Está delante si el paciente está acostado y

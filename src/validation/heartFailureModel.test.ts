@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
+import { fineOpenFraction, septalOpenFraction } from '../anatomy/organs/subpleuralTraps';
+import { caseById } from '../cases';
 import { HeartFailureModel, nearestSite, sitePose } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
 import { zoneCenter, zoneSpan } from '../app/probeLocation';
@@ -16,7 +18,7 @@ import {
 } from '../physiology/hemodynamics';
 import { phiAtWallArc, wallTotalMm } from '../anatomy/organs/wall';
 import { torsoSkinPoint } from '../anatomy/primitives';
-import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, subpleuralNode } from '../physiology/lungAeration';
+import { gasFractionAt, SUBPLEURAL_GRID, SUBPLEURAL_NODES, subpleuralNode } from '../physiology/lungAeration';
 import { defaultPatient } from '../physiology/patientState';
 import { clampPose, defaultPose, type ProbePose } from '../probe/probe';
 
@@ -67,6 +69,23 @@ function depths(sim: Simulator, donde: 'pleura' | 'piel'): RegionDepth[] {
 }
 
 describe('El mando hemodinámico lleva el agua a la aireación del paciente (decisión 52)', () => {
+  it('la aireación del paciente 2 en sedestación atraviesa B3 en ambas bases laterales y posteriores', () => {
+    const c = caseById('patient-2');
+    const patient = c.patient();
+    expect(patient.position).toBe('sitting');
+    const sim = { patient, scene: new AnatomyScene(patient) } as Simulator;
+    new HeartFailureModel(() => sim).setInput(c.filling!, true);
+    for (const side of [-1, 1]) {
+      const gas = (u: number, z: number) => gasFractionAt(patient.lung, side * u, z);
+      // Puntos del mapa pleural en mm. Aquí se verifica el sustrato, el banco con GPU verifica cada ventana.
+      expect(septalOpenFraction(gas(98, 54))).toBeGreaterThan(0);
+      expect(fineOpenFraction(gas(98, 54))).toBe(0);
+      expect(fineOpenFraction(gas(216, -21))).toBeGreaterThan(0.5); // tercio inferior de D4/I4
+      expect(fineOpenFraction(gas(318, 6))).toBeGreaterThan(0.5); // D6/I6
+      expect(gas(318, -36)).toBeLessThan(SUBPLEURAL_TRAPS.params.fineMergeGas.value);
+    }
+  });
+
   it('bajo la bisagra el pulmón queda normal; por encima, pierde aire, y la escena sube su tabla', () => {
     const sim = fakeSim();
     const m = new HeartFailureModel(() => sim);

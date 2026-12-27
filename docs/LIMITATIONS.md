@@ -492,6 +492,10 @@ conservan su identificador (decisiones 10 y 11).
   F-T21 (2 frente a 6 MHz). Hoy es invisible: solo hay una sonda convexa de 3,5 MHz; llega con la sonda lineal.
 - **Solo agua en las trampas** (`blines-water-only`, decisión 51): el contenido de la trampa no cambia (agua del edema). La fibrosis (62) quita
   gas y rompe la pleura, pero sus trampas reirradian como las del edema: no acorta ni apaga los artefactos (F-T19) ni convierte las B en Z.
+- **Separación de las líneas B** (`blines-b3-spacing`, decisión 104). Los 7 y 3 mm son objetivos de la mediana de cortes
+  simulados con el foco en la pleura. El espesor del corte y la distribución de los accesos pueden dejar más de diez
+  líneas, intervalos anchos o confluencia focal en una misma fracción de gas. Los umbrales de gas son estimaciones docentes.
+  La distancia por sí sola no identifica la microestructura ni permite diagnosticar vidrio deslustrado en la TC.
 - **Las líneas B, solo en la mirada 0** (`blines-look0-only`, decisión 51): bajo la pleura K pesa las miradas dirigidas con
   1 − fAir (decisión 61 de VExUS), así que con la composición encendida una trampa no se desdobla en varias líneas (F-T25), y
   la línea pleural de las miradas dirigidas no pierde lo que entra en las trampas. La armónica no cambia la reirradiación

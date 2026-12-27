@@ -83,9 +83,9 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   ];
   // sin líneas B ni consolidación, lo que manda es lo que sí se ve: el líquido o la pleura
   const [main, ...rest] = score === 0 ? signs : [];
-  const finding = main
-    ? main[0].toUpperCase() + main.slice(1)
-    : ['Sin patrón intersticial', 'Líneas B separadas', 'Líneas B coalescentes', 'Consolidación'][score];
+  // El grado depende de la cobertura. También las B3 separadas pueden ocupar más de la mitad de la pleura.
+  const pattern = o.confluent ? 'Líneas B coalescentes' : 'Líneas B separadas';
+  const finding = main ? main[0].toUpperCase() + main.slice(1) : ['Sin patrón intersticial', pattern, pattern, 'Consolidación'][score];
   const slides = o.sliding === 'present' ? ['deslizamiento presente'] : o.sliding === 'absent' ? ['deslizamiento abolido'] : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
   const some = [`${lines}, ${share}`, ...(o.sliding === 'absent' ? slides : [])].join(' · ');

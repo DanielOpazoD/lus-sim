@@ -12,10 +12,28 @@ import {
 } from '../physiology/lungAeration';
 import { defaultPatient, validatePatient } from '../physiology/patientState';
 import { SUBPLEURAL_SUMMARY_TEXEL, SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TRAPS, subpleuralTable } from '../anatomy/organs/subpleural';
-import { alveolarAccessFraction, pcgHash, seedBits, septalOpenFraction, tableGas, trapCell, u24 } from '../anatomy/organs/subpleuralTraps';
+import {
+  alveolarAccessFraction,
+  fineOpenFraction,
+  pcgHash,
+  seedBits,
+  septalOpenFraction,
+  tableGas,
+  trapCell,
+  u24,
+} from '../anatomy/organs/subpleuralTraps';
 import { AnatomyScene } from '../anatomy/scene';
 import { SCENE_TEX_H, SCENE_TEX_W } from '../anatomy/gpu/anatomy.glsl';
-import { B_LINES, B_LINES_GLSL, DIFFUSE_WEIGHTS, ETA_MAX, RING_LATTICE_MM, RING_WEIGHTS } from '../ultrasound/bLines';
+import {
+  ALVEOLAR_SOURCE,
+  B_LINES,
+  B_LINES_GLSL,
+  DIFFUSE_WEIGHTS,
+  ETA_MAX,
+  RING_LATTICE_MM,
+  RING_WEIGHTS,
+  TRAP_SOURCE,
+} from '../ultrasound/bLines';
 import {
   diffuseField,
   lungMayOpen,
@@ -118,6 +136,18 @@ describe('Trampas subpleurales (estado físico)', () => {
     expect(alveolarAccessFraction(0.25)).toBeCloseTo(TP.alveolarAccess.value, 12);
   });
 
+  it('la red fina se abre tras la septal y se incorpora al campo difuso al perder sus paredes de aire', () => {
+    expect([0.8, 0.62, 0.5, 0.45, 0.4, 0.35].map(fineOpenFraction)).toEqual([0, 0, 0, 1, 0, 0]);
+    expect(fineOpenFraction(0.475)).toBeCloseTo(0.5, 12);
+    expect(fineOpenFraction(0.425)).toBeCloseTo(0.5, 12);
+    expect(alveolarAccessFraction(0.5)).toBe(0);
+    expect(alveolarAccessFraction(0.45)).toBeCloseTo(0.1496, 12);
+    expect(alveolarAccessFraction(0.4)).toBeCloseTo(0.5508, 12);
+    const c = trapCell(0, 0, 921, true);
+    expect(c.hash).not.toBe(trapCell(0, 0, 921).hash);
+    expect(Math.max(Math.abs(c.u), Math.abs(c.z))).toBeLessThan(TP.fineCellMm.value / 2);
+  });
+
   it('el hash de las celdas es entero (exacto en TS y GLSL), determinista y uniforme', () => {
     expect(pcgHash(0)).toBe(pcgHash(0));
     expect(pcgHash(1)).not.toBe(pcgHash(2));
@@ -163,7 +193,32 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(trapScan(geom(), quadOf(0.8), 0.8, 921, tau)).toMatchObject({ re: 0, im: 0, rho: 1, eta: 0, traps: 0 });
   });
 
-  it('η crece al perder aire, con su tope; ρ = (1 − η)(1 − ηa) y sobre la pleura solo ρ', () => {
+  it('una trampa fina aislada resta reflexión especular y reirradia con la fase y la elongación del deslizamiento', () => {
+    const c = trapCell(0, 0, 921, true);
+    // Haz estrecho centrado en el acceso, sin tabiques vecinos. Se sigue el mismo punto material del pulmón.
+    const g = trapGeometry(c.u, c.z, 0, 1, 1, 0, 0.26, 0.55, 0.55)!;
+    const tau = 4;
+    const bp = B_LINES.params;
+    const eta = (c.size * TP.fineAccessMm2.value) / (2 * Math.PI * g.sigmaPhysMm * g.sigmaElevMm);
+    expect(trapScan(g, quadOf(0.5), 0.5, 921, tau).eta).toBe(0);
+    expect(trapScan(g, quadOf(0.4), 0.4, 921, tau).eta).toBe(0);
+    for (const slide of [0, 6]) {
+      const d = trapScan(g, quadOf(0.45), 0.45, 921, tau, slide);
+      expect(d.traps).toBe(1);
+      expect(d.eta).toBeCloseTo(eta, 12);
+      expect(d.rho).toBeCloseTo((1 - eta) * (1 - d.alveolar), 12);
+      const tr = tau * (1 + bp.breathStrainPerMm.value * slide);
+      const source = ringDown(c.hash, tr, slide);
+      const background = diffuseField(c.u, c.z, tr, 921);
+      const amplitude = TRAP_SOURCE * eta * (1 + bp.beamSkirtAmplitude.value) * ringReach(c.hash, tau);
+      for (const [i, value] of [d.re, d.im].entries()) {
+        const field = amplitude * source[i] + ALVEOLAR_SOURCE * d.alveolar * background[i];
+        expect(value).toBeCloseTo(field * Math.exp(-tau / bp.ringDownEfoldMm.value), 10);
+      }
+    }
+  });
+
+  it('η septal crece al perder aire, con su tope; ρ = (1 − η)(1 − ηa) y sobre la pleura solo ρ', () => {
     const etaOf = (gas: number): number => {
       let s = 0;
       for (let z = 0; z < 300; z += 0.7) s += trapScan(geom(0, z), quadOf(gas), gas, 921, -1).eta;
@@ -370,7 +425,11 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     expect(FRAG_RAWFIELD).toContain('air += bl.xy * (tD * surf.z);');
     // las expresiones de la GLSL que el gemelo TS replica (una mutación en una sola de las dos la atrapa la e2e; estas, aquí)
     for (const line of [
-      'float kappa0 = min(1.0, BL_ACCESS / (6.2831853 * sPhys * sElev));',
+      'if (fine && (lo - margin >= SP_SEPTAL.y || hi + margin <= SP_FINE.y)) break;',
+      'for (int di = 0; di < 4; di++)',
+      'for (int dj = 0; dj < 4; dj++)',
+      'fine ? fineOpenFraction(gas) : septalOpenFraction(gas)',
+      'float kappa0 = min(1.0, BL_ACCESS[population] / (6.2831853 * sPhys * sElev));',
       'float slide = lungGlideMm(m);',
       'float zc = m.z + slide;',
       'float tr = tau * (1.0 + BL_STRAIN * slide);',

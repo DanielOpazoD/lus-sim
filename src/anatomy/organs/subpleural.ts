@@ -19,9 +19,12 @@ import { HEART_VOL_BASE, HEART_VOL_TEXELS } from './heart';
  *    los dos [la forma es un SUPUESTO]. Así, al perder aire, primero aparecen líneas aisladas, luego varias por espacio
  *    intercostal (las B1 «espaciadas unos 7 mm», Lopes 2025; los «cohetes septales» de Lichtenstein) y a la vez la serie de la pleura pierde energía en sus
  *    columnas. El tamaño de cada canal (su área de acceso) varía de una trampa a otra.
+ *  - **Trampas intralobulillares (decisión 104).** Al terminar de abrirse los tabiques aparecen accesos más pequeños dentro
+ *    del lobulillo. Una segunda retícula, más densa y con su propia semilla, da las líneas B3 aún separables. Con la inundación
+ *    se pierden las paredes de aire que las delimitan y su contribución pasa al campo medio. Es una hipótesis docente.
  *  - **Inundación alveolar, como campo medio.** Cuando el agua llena los espacios aéreos (los de ~0,1–0,3 mm, muy por debajo
  *    de la resolución), la superficie accesible deja de ser un conjunto de puntos: es una fracción `alveolarAccess`·q(φ) de
- *    la pleura, con q(φ) la misma rampa entre `alveolarOnsetGas` y `alveolarFullGas`. Esa fracción no se resuelve en fuentes
+ *    la pleura, con q(φ) la fracción inundada por la que ya comunica con sus vecinas. Esa fracción no se resuelve en fuentes
  *    sueltas: quita reflexión especular a toda la pleura de la región y reirradia como un campo difuso (las líneas B
  *    coalescentes y el «pulmón blanco»). Es la escala negro → negro y blanco → blanco de Picano.
  *
@@ -90,7 +93,39 @@ export const SUBPLEURAL_TRAPS = defineParameters('anatomy.subpleuralTraps', {
     range: [0.2, 0.8],
     evidence: 'estimado',
     sources: ['soldati-trampas-2020'],
-    note: 'Dispersión del tamaño del acceso entre trampas: el área va de (1 − esto) a 1 veces `septalAccessMm2` (uniforme)',
+    note: 'Dispersión del tamaño del acceso entre trampas: el área va de (1 − esto) a 1 veces el máximo de su población (uniforme)',
+  },
+  fineFullGas: {
+    value: 0.45,
+    unit: 'fracción',
+    range: [0.42, 0.48],
+    evidence: 'estimado',
+    sources: ['ostras-histopatologia-2023', 'lichtenstein-luci-2014'],
+    note: 'Máximo de las trampas intralobulillares discretas. Se abren desde septalFullGas. Al 44,8 % Ostras aún da grado 1. Se calibra con la separación y la cobertura de F-T27.',
+  },
+  fineMergeGas: {
+    value: 0.4,
+    unit: 'fracción',
+    range: [0.35, 0.41],
+    evidence: 'estimado',
+    sources: ['mongodi-qlus-2024', 'ostras-histopatologia-2023'],
+    note: 'Gas al que la inundación comunica todos los accesos finos y ya solo aportan al campo difuso. Dentro del intervalo de coalescencia de Mongodi, conserva el pulmón blanco de F-T27.',
+  },
+  fineCellMm: {
+    value: 3.9,
+    unit: 'mm',
+    range: [3.5, 5.9],
+    evidence: 'estimado',
+    sources: ['lichtenstein-luci-2014', 'lyzniak-lineas-2023'],
+    note: 'Paso de la retícula intralobulillar. La densidad de las dos redes en un corte debe duplicar aproximadamente las líneas septales visibles. Se calibra a unos 3 mm entre máximos de la imagen en F-T27.',
+  },
+  fineAccessMm2: {
+    value: 0.65,
+    unit: 'mm²',
+    range: [0.5, 1.8],
+    evidence: 'estimado',
+    sources: ['soldati-trampas-2020', 'lyzniak-lineas-2023'],
+    note: 'Área de acceso máxima intralobulillar. Una abertura menor capta menos haz que la septal. Se calibra para distinguir los máximos sin llenar de blanco los intervalos en F-T27.',
   },
   alveolarOnsetGas: {
     value: 0.55,
@@ -139,6 +174,8 @@ export const SUBPLEURAL_SUMMARY_TEXEL = SUBPLEURAL_TABLE_BASE + SUBPLEURAL_NODES
 export const CELL_INDEX_OFFSET = 4096;
 /** Sal de la población septal en el hash de las celdas. */
 export const SEPTAL_SALT = 0x5e97a1;
+/** Sal independiente de la red intralobulillar. */
+export const FINE_SALT = 0x1f83d9ab;
 
 /** La tabla de la aireación del paciente: `SUBPLEURAL_TABLE_TEXELS` téxeles RGBA (float32, como en la GPU). */
 export function subpleuralTable(lung: LungAeration | undefined): Float32Array {
@@ -168,6 +205,7 @@ export const SUBPLEURAL_GLSL = /* glsl */ `
 #define SP_NZ ${G.NZ}
 const vec4 SP_GRID = vec4(${f4(G.U0)}, ${f4(G.DU)}, ${f4(G.Z0)}, ${f4(G.DZ)});
 const vec4 SP_SEPTAL = vec4(${f4(TP.septalOnsetGas.value)}, ${f4(TP.septalFullGas.value)}, ${f4(TP.septalCellMm.value)}, ${f4(TP.siteJitter.value)});
+const vec3 SP_FINE = vec3(${f4(TP.fineFullGas.value)}, ${f4(TP.fineMergeGas.value)}, ${f4(TP.fineCellMm.value)});
 const vec4 SP_ALVEOLAR = vec4(${f4(TP.alveolarOnsetGas.value)}, ${f4(TP.alveolarFullGas.value)}, ${f4(TP.alveolarAccess.value)}, ${f4(TP.accessSpread.value)});
 struct SpQuad { vec2 corner; vec4 g; };
 SpQuad subpleuralQuad(float u, float z) {
@@ -192,21 +230,28 @@ float quadGas(SpQuad q, float u, float z) {
 }
 float openingRamp(float gas, float onset, float full) { return smoothstep(0.0, 1.0, clamp((onset - gas) / (onset - full), 0.0, 1.0)); }
 float septalOpenFraction(float gas) { return openingRamp(gas, SP_SEPTAL.x, SP_SEPTAL.y); }
-float alveolarAccessFraction(float gas) { return SP_ALVEOLAR.z * openingRamp(gas, SP_ALVEOLAR.x, SP_ALVEOLAR.y); }
+float fineOpenFraction(float gas) {
+  return openingRamp(gas, SP_SEPTAL.y, SP_FINE.x) * (1.0 - openingRamp(gas, SP_FINE.x, SP_FINE.y));
+}
+float alveolarAccessFraction(float gas) {
+  return SP_ALVEOLAR.z * openingRamp(gas, SP_ALVEOLAR.x, SP_ALVEOLAR.y) * openingRamp(gas, SP_SEPTAL.y, SP_FINE.y);
+}
 uint pcgHash(uint v) {
   uint s = v * 747796405u + 2891336453u;
   uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
   return (w >> 22u) ^ w;
 }
 float u24(uint h) { return float(h >> 8u) * (1.0 / 16777216.0); }
-// la celda (i, j) de la retícula septal: (u, z) de la trampa, susceptibilidad, tamaño; y su hash
-vec4 trapCell(int i, int j, uint seedU, out uint hash) {
-  uint h0 = pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET}) + ${SEPTAL_SALT}u)));
+// la celda (i, j) de una de las dos retículas: (u, z) de la trampa, susceptibilidad, tamaño y su hash
+vec4 trapCell(int i, int j, uint seedU, bool fine, out uint hash) {
+  uint salt = fine ? ${FINE_SALT}u : ${SEPTAL_SALT}u;
+  uint h0 = pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET}) + salt)));
   uint h1 = pcgHash(h0);
   uint h2 = pcgHash(h1);
   hash = pcgHash(h2);
-  float a = SP_SEPTAL.z;
-  return vec4((float(i) + 0.5 + SP_SEPTAL.w * (u24(h0) - 0.5)) * a, (float(j) + 0.5 + SP_SEPTAL.w * (u24(h1) - 0.5)) * a, u24(h2),
+  float a = fine ? SP_FINE.z : SP_SEPTAL.z;
+  float center = fine ? 0.0 : 0.5;
+  return vec4((float(i) + center + SP_SEPTAL.w * (u24(h0) - 0.5)) * a, (float(j) + center + SP_SEPTAL.w * (u24(h1) - 0.5)) * a, u24(h2),
     1.0 - SP_ALVEOLAR.w * u24(hash));
 }
 `;

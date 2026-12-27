@@ -245,13 +245,14 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       {
         zones: ZONES('ant-inf', 'lat-bas'),
         grade: [1, 2],
-        finding: 'Líneas B múltiples y separadas (3–7 por campo), bilaterales, con gradiente apicobasal.',
+        finding:
+          'Líneas B múltiples y separadas, bilaterales, con gradiente apicobasal. Desde el patrón septal (B7, separación de unos 7 mm) pueden progresar en las bases laterales al patrón en vidrio deslustrado (B3, 5–10 líneas finas por espacio a unos 3 mm entre sí).',
       },
       {
         zones: ZONES('post-bas'),
         grade: [1, 2],
         finding:
-          'Zona con mayor agua pulmonar extravascular: líneas B múltiples, coalescentes en algún espacio, y derrame pleural declive, mayor a la derecha, con el pulmón flotando en su interior. Explórala en sedestación.',
+          'En sedestación pueden distinguirse líneas B finas y separadas (B3) por encima del derrame pleural. En los espacios más declives pueden ser coalescentes. El derrame es mayor a la derecha, con pulmón flotante.',
       },
     ],
     proof: {

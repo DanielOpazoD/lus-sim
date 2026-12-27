@@ -27,9 +27,10 @@ test('líneas B: el gemelo GLSL de las trampas y el patrón que emerge al perder
   test.setTimeout(patience(300_000));
   const errors = await boot(page);
   // el gemelo, en el BLUE inferior: con un pulmón a medio camino (trampas que se abren o no según su susceptibilidad: φ 0,62),
-  // con todos los tabiques abiertos y el campo difuso (φ 0,5) y con un mapa no uniforme (de 0,45 en la base a 0,75 en el vértice:
+  // con todos los tabiques abiertos (φ 0,5), con la red fina parcial y completa (0,47 y 0,45) y con un mapa no uniforme
+  // (de 0,45 en la base a 0,75 en el vértice:
   // las trampas vecinas se deciden con la bilineal del cuadrilátero de cada línea)
-  for (const gas of [0.62, 0.5, { top: 0.75, bottom: 0.45 }] as const) {
+  for (const gas of [0.62, 0.5, 0.47, 0.45, { top: 0.75, bottom: 0.45 }] as const) {
     const eq = await page.evaluate((gas) => {
       const t = window.__lusTest!;
       t.goToMeasurementView('blueLower');
