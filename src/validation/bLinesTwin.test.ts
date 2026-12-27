@@ -1,7 +1,8 @@
 // @tier heavy
 import { beforeAll, describe, expect, it } from 'vitest';
 import { B_LINES } from '../ultrasound/bLines';
-import { detectBLines, type BLineFrame } from '../measure/bLines';
+import { B_LINE_DETECTOR, detectBLines, type BLineFrame } from '../measure/bLines';
+import { siteScore } from '../lus/protocols';
 import {
   HALF,
   LINES,
@@ -115,6 +116,32 @@ function detect(o: PleuraTwinOut): BLineFrame {
   return { ...d, positions: d.positions.map((k) => WINDOW[k]) };
 }
 
+/** Separación de los máximos medidos en la imagen a la altura de la pleura plana, en mm. Cada corte pesa lo mismo. */
+function spacingMm(d: BLineFrame): number {
+  const z = d.positions.map((u) => pleuraLateral(thetaOf(u)));
+  expect(z.length).toBeGreaterThan(1);
+  return median(z.slice(1).map((v, i) => v - z[i]));
+}
+
+/** Caída entre máximos vecinos respecto al menor de los dos, en la banda que lee el contador. */
+function valleysDb(o: PleuraTwinOut, d: BLineFrame): number[] {
+  const { startMm, bandMm } = B_LINE_DETECTOR.params;
+  const columns = WINDOW.map((u, k) => {
+    // Una columna sin pleura visible no puede acreditar un valle oscuro.
+    if (d.pleuraMm[k] < 0) return Infinity;
+    const first = d.pleuraMm[k] + startMm.value;
+    const band: number[] = [];
+    for (let v = Math.ceil(first / o.dr); v < (first + bandMm.value) / o.dr; v++)
+      band.push(displayLevelAt(o.env[v * LINES + u], (v + 0.5) * o.dr, liver, white));
+    return median(band);
+  });
+  const peaks = d.positions.map((u) => u - WINDOW[0]);
+  return peaks.slice(1).map((b, i) => {
+    const a = peaks[i];
+    return Math.min(columns[a], columns[b]) - Math.min(...columns.slice(a, b + 1));
+  });
+}
+
 /** Energía media de la envolvente bajo la pleura (τ 2–30 mm) sin la de `ref`, llevada a τ = 4 mm con la caída. */
 function excess(o: PleuraTwinOut, ref: PleuraTwinOut, u: number): number {
   const L = B_LINES.params.ringDownEfoldMm.value;
@@ -206,29 +233,49 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
   }, 600_000);
 
   it('F-T27: aireación y patrón (medianas de 5 realizaciones)', () => {
-    const gases = [0.8, 0.7, 0.62, 0.54, 0.45, 0.35];
-    const runs = gases.map((gas) => SEEDS.map((ts) => detect(twin({ gas, trapSeed: ts }))));
-    const med = (i: number, f: (d: BLineFrame) => number) => median(runs[i].map(f));
+    const gases = [0.8, 0.7, 0.62, 0.54, 0.47, 0.45, 0.35];
+    const runs = new Map(gases.map((gas) => [gas, SEEDS.map((ts) => detect(twin({ gas, trapSeed: ts })))]));
+    const med = (gas: number, f: (d: BLineFrame) => number) => median(runs.get(gas)!.map(f));
     // ≥ 70 %: solo líneas A, a lo sumo una vertical aislada
-    expect(runs[0].every((d) => d.count === 0)).toBe(true);
-    expect(med(1, (d) => d.count)).toBeLessThanOrEqual(1);
-    expect(runs[1].every((d) => d.count <= 2 && !d.confluent)).toBe(true);
-    // 45–64 %: verticales que cubren < 50 %
-    for (const i of [2, 3]) {
-      expect(med(i, (d) => d.discrete)).toBeGreaterThanOrEqual(2);
-      expect(med(i, (d) => d.whiteFraction)).toBeLessThan(0.5);
+    expect(runs.get(0.8)!.every((d) => d.count === 0)).toBe(true);
+    expect(med(0.7, (d) => d.count)).toBeLessThanOrEqual(1);
+    expect(runs.get(0.7)!.every((d) => d.count <= 2 && !d.confluent)).toBe(true);
+    // 45–64 %: sigue vigente el límite de blanco en todo el tramo, incluido el vidrio deslustrado.
+    for (const gas of [0.62, 0.54, 0.47, 0.45]) {
+      expect(med(gas, (d) => d.discrete)).toBeGreaterThanOrEqual(2);
+      expect(med(gas, (d) => d.whiteFraction)).toBeLessThan(0.5);
     }
+    // Decisión 104: B7 y B3 en el mismo espacio y con el mismo haz. El paso de la retícula no es la separación en la imagen.
+    expect(med(0.62, (d) => d.discrete)).toBeGreaterThanOrEqual(3);
+    expect(med(0.62, (d) => d.discrete)).toBeLessThanOrEqual(4);
+    expect(med(0.62, spacingMm)).toBeGreaterThanOrEqual(6);
+    expect(med(0.62, spacingMm)).toBeLessThanOrEqual(8);
+    for (const gas of [0.47, 0.45]) {
+      const frames = runs.get(gas)!;
+      expect(med(gas, spacingMm)).toBeGreaterThanOrEqual(2.5);
+      expect(med(gas, spacingMm)).toBeLessThanOrEqual(4);
+      for (const [i, d] of frames.entries()) {
+        const tag = `φ ${gas}, trampas ${SEEDS[i]}`;
+        expect(d.confluent, tag).toBe(false);
+        expect(d.discrete, tag).toBeGreaterThanOrEqual(5);
+        expect(d.discrete, tag).toBeLessThanOrEqual(10);
+        if (gas === 0.47) expect(siteScore({ ...d, coverage: d.whiteFraction }), tag).toBe(1);
+      }
+      const dips = frames.flatMap((d, i) => valleysDb(twin({ gas, trapSeed: SEEDS[i] }), d));
+      expect(median(dips)).toBeGreaterThan(2 * B_LINE_DETECTOR.params.valleyDb.value);
+      const contrast = frames.flatMap((d, i) => d.positions.map((u) => aLineContrast(twin({ gas, trapSeed: SEEDS[i] }), u)));
+      expect(median(contrast)).toBeLessThanOrEqual(3);
+    }
+    expect(med(0.45, (d) => d.discrete)).toBeGreaterThan(med(0.54, (d) => d.discrete));
     // ≤ 35 %: confluentes en toda la ventana, en cada realización (la meta; medido 1,00 en las cinco)
-    for (const d of runs[5]) expect(d.confluent && d.whiteFraction > 0.9).toBe(true);
-    // 45 %: la meta aún deja a las verticales (45–64 %, < 50 % de la ventana). Con el campo difuso a −20 dB de la pleura y sin
-    // caída con la hondura salía ya blanca (0,88–0,99), por exceso de brillo: con la inundación a medias el campo difuso queda
-    // bajo el umbral del contador y se cuentan las líneas (medido 4–7 líneas y 0,21–0,25)
-    expect(med(4, (d) => d.discrete)).toBeGreaterThanOrEqual(med(3, (d) => d.discrete));
-    expect(med(4, (d) => d.whiteFraction)).toBeLessThan(0.5);
+    for (const d of runs.get(0.35)!) {
+      expect(d.confluent && d.whiteFraction > 0.9).toBe(true);
+      expect(siteScore({ ...d, coverage: d.whiteFraction })).toBe(2);
+    }
     // el número del sitio (con el tope de 10 de la regla) y el blanco crecen al perder aire
     for (let i = 1; i < gases.length; i++) {
-      expect(med(i, (d) => Math.min(10, d.count))).toBeGreaterThanOrEqual(med(i - 1, (d) => Math.min(10, d.count)));
-      expect(med(i, (d) => d.whiteFraction)).toBeGreaterThanOrEqual(med(i - 1, (d) => d.whiteFraction) - 0.03);
+      expect(med(gases[i], (d) => Math.min(10, d.count))).toBeGreaterThanOrEqual(med(gases[i - 1], (d) => Math.min(10, d.count)));
+      expect(med(gases[i], (d) => d.whiteFraction)).toBeGreaterThanOrEqual(med(gases[i - 1], (d) => d.whiteFraction) - 0.03);
     }
     // con ≤ 35 % de aire no quedan líneas A: la réplica de orden 2 no destaca (mediana de líneas y semillas)
     const c35 = SEEDS.flatMap((ts) => WINDOW.map((u) => aLineContrast(twin({ gas: 0.35, trapSeed: ts }), u)));
@@ -334,6 +381,24 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
     for (const s of shift) expect(Math.abs(s / 6 - 1)).toBeLessThan(0.05);
   }, 900_000);
 
+  it('F-T13: los accesos finos de B3 acompañan los 6 mm de deslizamiento (±5 %)', () => {
+    for (const trapSeed of SEEDS) {
+      // Con el 45 y el 35 % están abiertos todos los tabiques. La diferencia de η aísla los accesos finos.
+      const profile = (caudalMm?: number) => {
+        const b3 = twin({ gas: 0.45, trapSeed, caudalMm });
+        const septal = twin({ gas: 0.35, trapSeed, caudalMm });
+        return b3.eta.map((value, u) => value - septal.eta[u]);
+      };
+      const origin = profile();
+      const moved = profile(6);
+      // Desplazamiento de menor error cuadrático en la ventana central. La coordenada del mapa es z + descenso.
+      const error = Array.from({ length: 21 }, (_, shift) => WINDOW.reduce((sum, u) => sum + (origin[u] - moved[u - shift]) ** 2, 0));
+      const best = error.indexOf(Math.min(...error));
+      const mm = median(WINDOW.map((u) => pleuraLateral(thetaOf(u)) - pleuraLateral(thetaOf(u - best))));
+      expect(Math.abs(mm / 6 - 1), `semilla ${trapSeed}`).toBeLessThan(0.05);
+    }
+  }, 900_000);
+
   it('F-T22: con el foco hondo la línea B de una trampa es más ancha y más tenue (cada realización)', () => {
     // la trampa con la fracción del haz que entra de la física (κ0 ∝ 1/(σl·σe)): con el foco a 60 mm el haz es más ancho en la
     // pleura, entra menos en ella y su línea B se ensancha. La meta pide además que la gCNR baje ≈ 0,10; en el gemelo satura
@@ -392,6 +457,7 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
       for (const [name, o] of [
         ['normal', normalOf(ts)],
         ['φ 0,54', twin({ gas: 0.54, trapSeed: ts })],
+        ['φ 0,45', twin({ gas: 0.45, trapSeed: ts })],
         ['φ 0,35', twin({ gas: 0.35, trapSeed: ts })],
       ] as const) {
         const base = signal(o, 0);

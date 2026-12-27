@@ -1,4 +1,6 @@
 import { gainOverPresetDb } from '../app/bLineClip';
+import { describeSite } from '../app/exam';
+import { siteScore } from '../lus/protocols';
 import { DEFAULT_BMODE } from '../ultrasound/renderer';
 import { describe, expect, it } from 'vitest';
 import { B_LINE_DETECTOR, clipBLines, detectBLines, type PolarFrame } from '../measure/bLines';
@@ -66,6 +68,26 @@ function syntheticFrame(
 }
 
 describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos', () => {
+  it('B3 a 3 mm conserva los ocho máximos mientras haya valles. El grado depende de la cobertura y el texto de la confluencia', () => {
+    // Ocho ejes en 24 mm de pleura. Solo varía la anchura de cada línea.
+    const positions = Array.from({ length: 8 }, (_, i) => 3 + 6 * i);
+    const read = (width: number) => {
+      const d = detectBLines(
+        syntheticFrame(
+          positions.map((at) => ({ at, width, db: 15 })),
+          { lines: 48, noise: 0 },
+        ),
+      );
+      const site = { count: d.count, confluent: d.confluent, coverage: d.whiteFraction };
+      return { ...site, positions: d.positions, grade: siteScore(site), finding: describeSite(site).finding };
+    };
+    const separate = { positions, count: 8, confluent: false, finding: 'Líneas B separadas' };
+    expect(read(1)).toMatchObject({ ...separate, grade: 1 });
+    expect(read(1.5)).toMatchObject({ ...separate, grade: 1, coverage: 0.5 });
+    expect(read(2.5)).toMatchObject({ ...separate, grade: 2 });
+    expect(read(10)).toMatchObject({ confluent: true, grade: 2, finding: 'Líneas B coalescentes' });
+  });
+
   it('halla la pleura en la imagen; un pulmón con solo líneas A no tiene ninguna', () => {
     const d = detectBLines(syntheticFrame([]));
     expect(d.count).toBe(0);

@@ -62,6 +62,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'no-lung-comet-tails',
   'blines-no-frequency-selectivity',
   'blines-water-only',
+  'blines-b3-spacing',
   'blines-look0-only',
   'blines-drawn-width',
   'blines-static-ringdown',

@@ -90,10 +90,10 @@ export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
     unit: 'mm',
     range: [4, 10],
     evidence: 'estimado',
-    sources: ['gargani-eacvi-2023', 'zhao-revision-2022'],
+    sources: ['gargani-eacvi-2023', 'zhao-revision-2022', 'lyzniak-lineas-2023'],
     note:
-      'Un tramo de columnas de línea B más ancho que esto en la pleura es confluente (el «blanco» que se mide en %): dos líneas a ' +
-      '≤ 3 mm se tienen por coalescentes (Zhao, definición) y una línea aislada mide 1–3 mm',
+      'Ancho continuo de blanco en la pleura por encima del cual se considera confluencia. Una línea aislada mide 1–3 mm. ' +
+      'En B3 los ejes pueden distar 3 mm y conservar valles oscuros. Si se resuelven, se cuentan por separado (decisión 104).',
   },
   wallContrastDb: {
     value: 6,

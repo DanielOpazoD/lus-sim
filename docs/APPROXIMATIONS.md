@@ -307,16 +307,27 @@ hoy con las metas F de la base en el gemelo B → C → D (`src/validation/bLine
 | `measure.lungSolid.trackGapMm`, `measure.lungSolid.trackSlope`, `measure.lungSolid.deepShare`                                                                                    | 4 mm, 0,75 mm/mm y 0,3 (1–5; 0,5–1; 0,2–0,5)                  | Cómo se sigue la línea pleural de una línea de la sonda a la siguiente cuando no va a una sola profundidad (la sonda paralela a las costillas, el borde de la escápula): cortes elegidos sobre el banco                                                                                                                                                                                    |
 | `measure.lungSolid.coveredShare`                                                                                                                                                 | 0,33 (0,2–0,5)                                                | Cuánto puede tapar un derrame, de lo que se mira, sin que un 0 deje de valer: las líneas B de detrás se cuentan, pero entre el líquido y el diafragma asoma poco pulmón. Sin la regla quedan 7 ceros en los 385 clips con derrame de las tres rejillas; con ella, 1                                                                                                                        |
 
+Trampas intralobulillares (decisión 104). Estimaciones propias para reproducir en la imagen las separaciones clásicas
+[@lichtenstein-luci-2014] [@lyzniak-lineas-2023]. La prueba F-T27 mide la distancia entre los máximos que resuelve el detector.
+
+| Parámetro                               | Valor (intervalo)  | Justificación y comprobación                                                                                                                                         |
+| --------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anatomy.subpleuralTraps.fineFullGas`   | 0,45 (0,42–0,48)   | Apertura máxima tras completarse la septal al 50 % de gas. Al 44,8 % aún hay verticales distinguibles en la simulación de Ostras [@ostras-histopatologia-2023].      |
+| `anatomy.subpleuralTraps.fineMergeGas`  | 0,40 (0,35–0,41)   | Las paredes de aire dejan de individualizar los accesos dentro de la banda de coalescencia [@mongodi-qlus-2024]. Se recupera el campo difuso íntegro antes del 35 %. |
+| `anatomy.subpleuralTraps.fineCellMm`    | 3,9 mm (3,5–5,9)   | Paso en la superficie pleural, calibrado con el espesor y la resolución del haz para obtener 5–10 máximos a 2,5–4 mm en el corte.                                    |
+| `anatomy.subpleuralTraps.fineAccessMm2` | 0,65 mm² (0,5–1,8) | El acceso puntual capta menos energía que el septal. Conserva valles oscuros y una cobertura mediana inferior al 50 % en B3.                                         |
+
 Aproximaciones del modelo, además de los parámetros:
 
-- **Puntos y campo medio.** Los tabiques son puntos en una retícula sorteada y no una red de polígonos; la inundación alveolar,
-  un campo medio (una fracción de la pleura y un campo difuso) y no fuentes sueltas.
+- **Puntos y campo medio.** Las dos retículas representan accesos discretos. La fracción inundada que ya comunica con los
+  espacios vecinos determina el campo difuso. La inundación empieza al 55 % de gas y la conexión crece entre el 50 y el 40 %.
 - **La aireación de las trampas vecinas.** Cada línea lee una vez los cuatro nodos de la rejilla que rodean su pleura y decide
   con ellos las trampas de su ventana (la bilineal prolongada unos mm): en el borde entre dos cuadriláteros, una trampa con su
   susceptibilidad justo en el umbral puede abrirse para una línea y no para la vecina.
 - **La rampa de apertura.** `smoothstep` entre la fracción de gas de inicio y la de apertura completa: la forma no tiene fuente.
 - **Por muestra, no por línea.** η, ρ y las trampas de una línea dependen solo de la línea, pero la pasada B los calcula en cada
-  muestra desde la pleura (un fragmento no comparte nada con sus vecinos). Medido con la GPU real (M4): + 0,9 ms por cuadro con
+  muestra desde la pleura (un fragmento no comparte nada con sus vecinos). La red fina añade como máximo 4 × 4 celdas y se
+  omite si el intervalo local de gas excluye su apertura. Medido antes de la decisión 104 con la GPU real (M4): + 0,9 ms por cuadro con
   φ 0,6 y + 2 ms con φ 0,38 (de 5,1–5,5 ms); una pasada por línea (decisión 51, opción c) lo quitaría si hiciera falta.
 - **El parpadeo de las líneas B con la respiración** (`ringBeatMm`, `breathStrainPerMm`, derivados). El pulmón se alarga al llenarse
   ≈ 0,4 % por mm que baja, y con él todos los caminos de una trampa: el tono gira una vuelta cada 3,2 mm (entre 0,5 y 1,5 veces según

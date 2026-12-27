@@ -20,7 +20,7 @@ import {
   WINDOW_SIGMAS,
 } from './bLines';
 import { CELL_INDEX_OFFSET, SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
-import { alveolarAccessFraction, pcgHash, septalOpenFraction, trapCell, u24 } from '../anatomy/organs/subpleuralTraps';
+import { alveolarAccessFraction, pcgHash, septalOpenFraction, trapCell, trapOpen, u24 } from '../anatomy/organs/subpleuralTraps';
 import { quadGas, type SubpleuralQuad } from '../physiology/lungAeration';
 
 /**
@@ -224,44 +224,53 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
   let traps = 0;
   const lo = Math.min(...q.g);
   const hi = Math.max(...q.g);
-  if (g && septalOpenFraction(lo - 0.5 * (hi - lo)) > 0) {
-    const a = TP.septalCellMm.value;
-    const kappa0 = Math.min(1, TP.septalAccessMm2.value / (2 * Math.PI * g.sigmaPhysMm * g.sigmaElevMm));
-    const skirtMax = SKIRT_CELL_FRACTION * a;
-    const rl = WINDOW_SIGMAS * Math.min(BP.beamSkirtWidth.value * g.sigmaDrawMm * (1 + BP.trapExtentSpread.value), skirtMax);
+  const margin = 0.5 * (hi - lo);
+  if (g && septalOpenFraction(lo - margin) > 0) {
     const rel = WINDOW_SIGMAS * g.sigmaElevMm;
-    // la caja en el mapa de la ventana |Δlat| ≤ rl, |Δelev| ≤ rel: (Δu, Δz) = M·(Δlat, Δelev), M = k⁻¹
     const det = g.k[0] * g.k[3] - g.k[1] * g.k[2];
     const M = [g.k[3] / det, -g.k[1] / det, -g.k[2] / det, g.k[0] / det];
-    const hu = Math.min(Math.hypot(rl * M[0], rel * M[1]), 1.5 * a);
-    const hz = Math.min(Math.hypot(rl * M[2], rel * M[3]), 1.5 * a);
-    const i0 = Math.floor((g.u - hu) / a);
-    const j0 = Math.floor((g.z - hz) / a);
-    const ni = Math.min(Math.floor((g.u + hu) / a) - i0, 3);
-    const nj = Math.min(Math.floor((g.z + hz) / a) - j0, 3);
-    for (let di = 0; di <= ni; di++)
-      for (let dj = 0; dj <= nj; dj++) {
-        const c = trapCell(i0 + di, j0 + dj, seedU);
-        if (!(c.xi < septalOpenFraction(quadGas(q, c.u, c.z)))) continue;
-        const du = c.u - g.u;
-        const dz = c.z - g.z;
-        const [dl, de] = trapOffset(g, du, dz);
-        // decisión 103: la extensión propia de la trampa y el faldón del haz
-        const sL = trapSigmaMm(c.hash, g.sigmaDrawMm);
-        const sK = Math.min(BP.beamSkirtWidth.value * sL, skirtMax);
-        const ge = Math.exp((-0.5 * de * de) / (g.sigmaElevMm * g.sigmaElevMm));
-        const w = ge * Math.exp((-0.5 * dl * dl) / (sL * sL));
-        const ws = BP.beamSkirtAmplitude.value * ge * Math.exp((-0.5 * dl * dl) / (sK * sK));
-        if (w + ws < MIN_TRAP_WEIGHT) continue;
-        eta += kappa0 * c.size * w;
-        if (w >= MIN_TRAP_WEIGHT) traps++;
-        if (tau >= 0) {
-          const s = ringDown(c.hash, stretched, slideMm, dl);
-          const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, tau);
-          re += kr * s[0];
-          im += kr * s[1];
+    // El mismo haz en las dos redes. La bilineal se prolonga un poco más allá de los cuatro nodos de la línea.
+    for (let population = 0; population < 2; population++) {
+      const fine = population === 1;
+      if (fine && (lo - margin >= TP.septalFullGas.value || hi + margin <= TP.fineMergeGas.value)) break;
+      const a = fine ? TP.fineCellMm.value : TP.septalCellMm.value;
+      const access = fine ? TP.fineAccessMm2.value : TP.septalAccessMm2.value;
+      const kappa0 = Math.min(1, access / (2 * Math.PI * g.sigmaPhysMm * g.sigmaElevMm));
+      const skirtMax = SKIRT_CELL_FRACTION * a;
+      const spread = fine ? 0 : BP.trapExtentSpread.value;
+      const rl = WINDOW_SIGMAS * Math.min(BP.beamSkirtWidth.value * g.sigmaDrawMm * (1 + spread), skirtMax);
+      // la caja en el mapa de la ventana: (Δu, Δz) = M·(Δlat, Δelev), M = k⁻¹
+      const hu = Math.min(Math.hypot(rl * M[0], rel * M[1]), 1.5 * a);
+      const hz = Math.min(Math.hypot(rl * M[2], rel * M[3]), 1.5 * a);
+      const offset = fine ? 0.5 : 0;
+      const i0 = Math.floor((g.u - hu) / a + offset);
+      const j0 = Math.floor((g.z - hz) / a + offset);
+      const ni = Math.min(Math.floor((g.u + hu) / a + offset) - i0, 3);
+      const nj = Math.min(Math.floor((g.z + hz) / a + offset) - j0, 3);
+      for (let di = 0; di <= ni; di++)
+        for (let dj = 0; dj <= nj; dj++) {
+          const c = trapCell(i0 + di, j0 + dj, seedU, fine);
+          if (!trapOpen(c, q, fine)) continue;
+          const du = c.u - g.u;
+          const dz = c.z - g.z;
+          const [dl, de] = trapOffset(g, du, dz);
+          // decisión 103: la extensión propia de la trampa y el faldón del haz
+          const sL = fine ? g.sigmaDrawMm : trapSigmaMm(c.hash, g.sigmaDrawMm);
+          const sK = Math.min(BP.beamSkirtWidth.value * sL, skirtMax);
+          const ge = Math.exp((-0.5 * de * de) / (g.sigmaElevMm * g.sigmaElevMm));
+          const w = ge * Math.exp((-0.5 * dl * dl) / (sL * sL));
+          const ws = BP.beamSkirtAmplitude.value * ge * Math.exp((-0.5 * dl * dl) / (sK * sK));
+          if (w + ws < MIN_TRAP_WEIGHT) continue;
+          eta += kappa0 * c.size * w;
+          if (w >= MIN_TRAP_WEIGHT) traps++;
+          if (tau >= 0) {
+            const s = ringDown(c.hash, stretched, slideMm, dl);
+            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, tau);
+            re += kr * s[0];
+            im += kr * s[1];
+          }
         }
-      }
+    }
   }
   eta = Math.min(eta, ETA_MAX);
   const decay = tau >= 0 ? Math.exp(-tau / BP.ringDownEfoldMm.value) : 0;

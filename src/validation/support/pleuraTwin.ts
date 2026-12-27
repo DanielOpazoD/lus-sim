@@ -352,7 +352,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     const forced = o.forced;
     const at = (tau: number): BLineSample | null => {
       if (forced && geom) return forcedSample(geom, forced, tau, seedU);
-      return quad && curtain ? trapScan(geom, quad, gas!, seedU, tau) : null;
+      return quad && curtain ? trapScan(geom, quad, gas!, seedU, tau, caudal) : null;
     };
     const top = at(-1);
     const rho = top?.rho ?? 1;
