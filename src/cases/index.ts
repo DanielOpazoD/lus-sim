@@ -569,7 +569,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('ant-sup', 'ant-inf', 'lat-sup'),
         grade: [1, 2],
         finding:
-          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural irregular, con interrupciones segmentarias y el deslizamiento abolido por adherencias inflamatorias.',
+          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural engrosada e irregular, con interrupciones segmentarias y deslizamiento abolido por adherencias inflamatorias.',
       },
       {
         zones: ZONES('lat-bas'),
@@ -609,9 +609,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Síndrome de dificultad respiratoria aguda (SDRA) secundario a sepsis de origen urinario.',
       findings:
-        'Líneas B bilaterales de distribución parcheada, con áreas respetadas; deslizamiento pleural abolido en la región anterior y consolidación en ambas bases. El edema cardiogénico también cursa con líneas B bilaterales, pero conserva el deslizamiento y una línea pleural habitualmente fina. Las líneas B descartan neumotórax donde están presentes: aquí la abolición del deslizamiento se debe a adherencias pleurales inflamatorias. En el protocolo BLUE corresponde al perfil B′, que orienta a neumonía: el algoritmo no incluye una rama para el SDRA, y la etiología la establece el contexto clínico.',
+        'Líneas B bilaterales de distribución parcheada, con áreas respetadas. En las regiones afectadas la línea pleural está engrosada, es irregular y presenta interrupciones segmentarias. Hay abolición del deslizamiento pleural anterior y consolidación en ambas bases. En el edema cardiogénico también hay líneas B bilaterales, pero suelen conservarse el deslizamiento y una línea pleural fina y regular. Las líneas B descartan neumotórax donde están presentes. En este caso las adherencias pleurales inflamatorias explican la ausencia de deslizamiento. El perfil B′ del protocolo BLUE orienta a neumonía. El algoritmo no incluye una rama para el SDRA y la etiología la establece el contexto clínico.',
       limits:
-        'la ecografía no establece el diagnóstico por sí sola: se requieren un inicio en menos de una semana, un factor desencadenante, el grado de hipoxemia y descartar el origen cardiaco. El modelo aplica las adherencias a un área fija de cada hemitórax y representa la línea pleural irregular, con interrupciones segmentarias, sin el engrosamiento mayor de 2 mm descrito en estos pacientes. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
+        'la ecografía no establece el diagnóstico por sí sola. Se requieren un inicio en menos de una semana, un factor desencadenante, la valoración del grado de hipoxemia y descartar el origen cardiaco. El grosor aparente de la línea pleural depende de la sonda y de la profundidad. El modelo aplica las adherencias a un área fija de cada hemitórax. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
 ];

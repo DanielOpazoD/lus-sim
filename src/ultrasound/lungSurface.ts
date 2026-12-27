@@ -123,16 +123,19 @@ export interface SurfaceGains {
   beam: number;
 }
 
+/** Lóbulo angular de la cara pleural, normalizado en incidencia perpendicular. */
+export function pleuralLobe(cosI: number): number {
+  const c2 = cosI * cosI;
+  return Math.exp((-(1 - c2) / Math.max(c2, 1e-4)) * PLEURA_LOBE);
+}
+
 /**
  * Gemelo de `lungSurface`: `kind`, el tipo de A0; `glow` y `loss`, los de la tabla fina en el punto del pulmón (`lungFillAt`); `cosI`, la
  * incidencia de la línea en la superficie.
  */
 export function surfaceGains(kind: number, glow: number, loss: number, cosI = 1): SurfaceGains {
   if (kind > 2.5) return { coherence: 1 - loss, line: 1 - (1 - P.lostLineFloor.value) * loss, beam: 1 };
-  if (kind > 1.5) {
-    const c2 = cosI * cosI;
-    return { coherence: Math.exp((-(1 - c2) / Math.max(c2, 1e-4)) * PLEURA_LOBE), line: 1, beam: 1 };
-  }
+  if (kind > 1.5) return { coherence: pleuralLobe(cosI), line: 1, beam: 1 };
   return {
     coherence: 0,
     line: P.shredLine.value * glow,
@@ -233,11 +236,14 @@ export const LUNG_SURFACE_GLSL = /* glsl */ `
 float surfaceKind(vec4 h2) { return h2.w - 4.0 * floor(h2.w / 4.0); }
 // 1 si el pulmón toca la pared en la línea; 0 con el aire de un neumotórax entre las pleuras
 float lungTouch(vec4 h2, float kind) { return kind > 2.5 && h2.z > 0.0 ? 0.0 : 1.0; }
+float pleuralLobe(float cosI) {
+  return exp(-(1.0 - cosI * cosI) / max(cosI * cosI, 1e-4) * uIface[IF_PLEURA_WALL].z);
+}
 // (coherencia, línea, haces) de la superficie del aire de la línea
 vec3 lungSurface(vec4 h2, float kind, float cosI) {
   if (kind > 2.5) return vec3(1.0, 1.0, 1.0) - 2.0 * (kind - 3.0) * vec3(1.0, ${f4(1 - P.lostLineFloor.value)}, 0.0);
   // bajo el líquido, inclinada, no devuelve al haz su propia reflexión: el lóbulo de Kirchhoff de la cara de la pleura
-  if (kind > 1.5) return vec3(exp(-(1.0 - cosI * cosI) / max(cosI * cosI, 1e-4) * uIface[IF_PLEURA_WALL].z), 1.0, 1.0);
+  if (kind > 1.5) return vec3(pleuralLobe(cosI), 1.0, 1.0);
   float glow = h2.y - ${f4(SURFACE_EDGE_MM)};
   return vec3(0.0, ${f4(P.shredLine.value)} * glow, mix(${f4(P.shredBeamMin.value)}, ${f4(P.shredBeamMax.value)}, min(glow, 1.0)));
 }

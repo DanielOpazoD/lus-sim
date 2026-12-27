@@ -32,6 +32,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 #### Lo que se ve
 
 - La imagen en modo B del tórax, calculada en cada cuadro: pared, costillas con su sombra, línea pleural que se desliza y líneas A (12, 13, 15, 20).
+- Con la convexa, la línea pleural sana mide cerca de 2 mm en pantalla y sigue fina y regular en el edema cardiogénico. En el SDRA se engrosa por tramos, menos que en la fibrosis (105).
 - El modo M a la cadencia del reloj, hasta 250 columnas por segundo, con la orilla del mar y el código de barras (54).
 - Las líneas B, que salen del agua del pulmón: nacen en la pleura, llegan al fondo y borran las líneas A (51, 61).
 - Entre las líneas B septales y la confluencia aparece el patrón en vidrio deslustrado (B3), con 5–10 líneas finas separadas unos 3 mm (104).

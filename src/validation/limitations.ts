@@ -55,6 +55,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'fibrosis-simple',
   // sonda
   'convex-probe-only',
+  'pleural-width-convex',
   'probe-compression-kinematic',
   'probe-compression-in-plane',
   'operator-hand-rigid',

@@ -62,6 +62,8 @@ import {
   pleuraRoundTrip,
   pleuraSeriesDepths,
   pleuraSeriesEcho,
+  pleuraPulseEcho,
+  pleuraBandAmplitude,
   pleuraTerms,
   slidingAmplitude,
   hazeField,
@@ -137,6 +139,33 @@ const db = (x: number) => 20 * Math.log10(x);
 const deg = Math.PI / 180;
 
 describe('la cara de la pleura parietal (decisión 61)', () => {
+  it('decisión 105: el eco directo se ensancha a ambos lados de D, sin ensanchar ni amplificar las réplicas', () => {
+    for (const d of [15, 28, 60, 120]) {
+      const echo = (delta: number, order = 1, kind = CURTAIN_GAS_KIND) => pleuraPulseEcho(1, delta, K0, d, order, kind);
+      expect(echo(CONVEX_BEAM.lambdaMm)).toBeGreaterThan(pleuraSeriesEcho(1, CONVEX_BEAM.lambdaMm, K0));
+      for (let i = 0; i <= 60; i++) {
+        const delta = i / 50;
+        expect(echo(delta)).toBeCloseTo(echo(-delta), 10);
+        expect(echo(delta)).toBeLessThanOrEqual(echo(0));
+        for (const k of [2, 3, 4]) expect(echo(delta, k)).toBe(pleuraSeriesEcho(1, delta, K0));
+        expect(echo(delta, 1, 2)).toBe(pleuraSeriesEcho(1, delta, K0));
+      }
+    }
+    expect(PLEURA_GLSL).toContain('k != 1.0 || kind < 2.5 || abs(delta) > PLEURA_REACH');
+    expect(PLEURA_GLSL).toContain('pleuraSeriesEcho(cosI, delta - d) + pleuraSeriesEcho(cosI, delta + d)');
+  });
+
+  it('la banda aguda queda detrás del cruce, se atenúa de lado y respeta las áreas indemnes', () => {
+    const band = (h: number, acute: number, cosI = 1) => pleuraBandAmplitude([0, 0, 0], 0, 1, h, 0, acute, cosI);
+    expect(band(0, 0.5)).toBe(0);
+    expect(band(1, 0)).toBe(0);
+    expect(band(1, 0.5)).toBeGreaterThan(0);
+    expect(band(1, 0.5, Math.cos(30 * deg))).toBeLessThan(0.1 * band(1, 0.5));
+    expect(band(2, 0.7)).toBe(0);
+    expect(PLEURA_GLSL).toContain('kind > 2.5 ? lungInflammation(u, l.z) : 0.0');
+    expect(PLEURA_GLSL).toContain('PLEURA_ACUTE_MM * sqrt(acute)');
+  });
+
   it('entrada de la tabla: Fresnel músculo/gas, un lado (la dibuja el músculo), s 0,10–0,15, con su fuente', () => {
     const p = INTERFACES[Interface.PleuraWall];
     expect(p.sides).toEqual([Tissue.Muscle, Tissue.Lung]);
@@ -180,7 +209,7 @@ describe('la cara de la pleura parietal (decisión 61)', () => {
     expect(at(IFACE_SHIFT_MM)).toBeGreaterThan(at(0));
     expect(at(IFACE_SHIFT_MM)).toBeGreaterThan(at(2 * IFACE_SHIFT_MM));
     // lus-sim (decisión 15): la línea pleural y sus réplicas, que la rama del pulmón dibuja a los dos lados de k·D, con
-    // el mismo perfil centrado en el cruce (`pleuraSeriesEcho`): pico en δ = 0, simétrico y con la misma altura
+    // el mismo núcleo centrado en el cruce (`pleuraSeriesEcho`): pico en δ = 0, simétrico y con la misma altura
     expect(p.twoSided).toBe(false);
     for (const cosI of [1, Math.cos(15 * deg)]) {
       const series = (delta: number) => pleuraSeriesEcho(cosI, delta, K0);
@@ -309,8 +338,8 @@ describe('serie de reverberaciones bajo la pleura: amplitudes frente a los camin
       let unit = 0;
       for (let s = k * D - 2; s <= k * D + 2; s += dr / 16) {
         for (const x of pleuraTerms(s, D, tD, chi, T, Infinity))
-          if (x.family === 'pleura') sum += x.gain * pleuraSeriesEcho(1, x.depth, K0) * (dr / 16);
-        unit += pleuraSeriesEcho(1, k * D - s, K0) * (dr / 16);
+          if (x.family === 'pleura') sum += x.gain * pleuraPulseEcho(1, x.depth, K0, D, k, CURTAIN_GAS_KIND) * (dr / 16);
+        unit += pleuraPulseEcho(1, k * D - s, K0, D, k, CURTAIN_GAS_KIND) * (dr / 16);
       }
       expect(sum / (unit * tD * G ** (k - 1))).toBeCloseTo(1, 6);
     }
@@ -329,9 +358,7 @@ describe('serie de reverberaciones bajo la pleura: amplitudes frente a los camin
       // y el lóbulo de la superficie del pulmón bajo el líquido (lungSurface.ts)
       expect(code.match(/IF_PLEURA_WALL/g)?.length).toBe(5);
       expect(code.match(/interfaceProfileEcho\(IF_PLEURA_WALL,/g)?.length).toBe(1);
-      expect(code.match(/pleuraSeriesEcho\(seriesIncidence\(cosI, k, kind\), surfaceDelta\(k \* (D|sD) - (r|s), kind\)\)/g)?.length).toBe(
-        1,
-      );
+      expect(code.match(/pleuraPulseEcho\(cosI, k \* (D|sD) - (r|s), \1, k, kind\)/g)?.length).toBe(1);
     }
     // el gemelo GLSL de pleuraSeriesEcho: el desplazamiento de la cara de un lado, deshecho
     expect(PLEURA_GLSL).toContain(
@@ -1176,7 +1203,7 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
       'float tD = curtain ? texture(uTrans0, vec2(vUv.x, rCap / uDepth)).x : 0.0;',
       'float T = (curtain && !under ? texture(uTrans0, vec2(vUv.x, min(r, rCap) / uDepth)).x : t0.x) * coupling;',
       'float k = aLineOrder(r, D);',
-      'float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * D - r, kind));',
+      'float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraPulseEcho(cosI, k * D - r, D, k, kind);',
       'vec3 ser = under ? pleuraSeriesDepths(r, D) : vec3(0.0);',
       'bool series = under && gn * tD * PLEURA_WALL_FIELD_BOUND * coupling > PLEURA_SERIES_FLOOR;',
       'int nWall = series ? 2 : 0;',
@@ -1184,7 +1211,7 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
       'float td = texture(uTrans0, vec2(vUv.x, min(d, rCap) / uDepth)).x;',
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
       'float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;',
-      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0, touch);',
+      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind);',
       // lus-sim (decisión 51): las trampas de la línea (su reirradiación y ρ) y el punto material de la pleura, una vez
       'vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);',
       'vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);',

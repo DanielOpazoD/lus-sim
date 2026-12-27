@@ -27,8 +27,8 @@ import { PhysiologyEngine } from '../physiology/engine';
 import { HEART, heartSd } from '../anatomy/organs/heart';
 import { LUNG_PULSE, lungPulseInverse } from '../anatomy/organs/lungPulse';
 import { CONVEX_C35, pointOnLine, type ProbePose } from '../probe/probe';
-import { AXIAL_SIGMA_MM } from '../ultrasound/beamModel';
-import { pleuraCoherence, pleuraSeriesEcho, pleuraTerms } from '../ultrasound/pleura';
+import { AXIAL_SIGMA_MM, CONVEX_BEAM } from '../ultrasound/beamModel';
+import { pleuraCoherence, pleuraPulseEcho, CURTAIN_GAS_KIND, pleuraTerms } from '../ultrasound/pleura';
 import { START_POINTS } from '../app/startPoints';
 import { MEASUREMENT_VIEWS, measurementViewPose } from '../app/measurementViews';
 import {
@@ -51,7 +51,11 @@ import {
   scanView,
   type ChestView,
 } from './support/chestView';
-import { median, simulate, type Scene } from './support/interfaceTwin';
+import { filteredEnvelope } from './support/interfaceTwin';
+import { median, halfPeakWidth, FINE, LINES, RC, thetaOf } from './support/pleuraTwin';
+import { DEFAULT_BMODE, displayLevelDb, nominalTgcDbPerCm } from '../ultrasound/renderer';
+import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
+import { greyOfLevel } from '../ultrasound/greyMap';
 
 /**
  * Metas de anatomía (docs/KNOWLEDGE.md §4: A-T1–A-T11, A-T13 y A-T19, de docs/knowledge/anatomy.md §3), medidas con
@@ -257,7 +261,7 @@ describe('A-T6: líneas A a múltiplos de la profundidad de la pleura', () => {
     const tD = 0.5;
     const amp = (s: number): number => {
       const p = pleuraTerms(s, D, tD, chi, () => tD).find((t) => t.family === 'pleura')!;
-      return p.gain * pleuraSeriesEcho(1, p.depth, k0);
+      return p.gain * pleuraPulseEcho(1, p.depth, k0, D, p.order, CURTAIN_GAS_KIND);
     };
     const peak = (lo: number, hi: number): number => {
       let best = lo;
@@ -1116,53 +1120,54 @@ describe('F-T12: deslizamiento por región (paso C4, decisión 19)', () => {
 });
 
 describe('A-T11: grosor de la línea pleural frente a la profundidad', () => {
-  /**
-   * PLT: anchura a media altura de la envolvente de la línea pleural en las líneas centrales del convexo, con el
-   * gemelo B → C → D de los ecos de interfaz (`support/interfaceTwin.ts`): una pleura plana a D mm bajo la cara
-   * (la cara `Interface.PleuraWall`, que dibuja el músculo de encima) sin moteado, el pulso axial de la pasada C
-   * y la PSF lateral de la D. El modelo no tiene grosor pleural anatómico: la línea sale de la PSF
-   * (recomendación 2 de anatomy.md §3, que la segunda mitad de la meta pide). La imagen dibuja la línea pleural
-   * centrada en el cruce (`pleuraSeriesEcho`, decisión 15) y aquí la dibuja el músculo con el perfil de un lado,
-   * 0,35 mm por encima: la anchura, que es lo que se mide, es la misma.
-   */
-  function plt(D: number): number {
-    const plane: Scene = {
-      classify(p) {
-        const s = p[1] - D;
-        if (s < 0) return { back: 0.35, het: false, kind: 'muscle', n: [0, 1], bd: -s, specOld: 0, face: Interface.PleuraWall, ifd: -s };
-        return { back: 0, het: false, kind: 'lung', n: [0, 1], bd: s, specOld: 0 };
-      },
-    };
-    const o = simulate(plane, { model: 'echo', depth: 80, r0: D - 5, r1: D + 5, speckleGain: 0 });
-    const widths: number[] = [];
-    for (let u = o.lines / 2 - 10; u < o.lines / 2 + 10; u++) {
-      let peak = 0;
-      for (let v = 0; v < o.nv; v++) peak = Math.max(peak, o.env[v * o.lines + u]);
-      let n = 0;
-      for (let v = 0; v < o.nv; v++) if (o.env[v * o.lines + u] >= 0.5 * peak) n++;
-      widths.push(n * o.dr);
+  // Decisión 105. Aislamos el reflector pleural plano, con pérdida nominal en el trayecto y el mismo
+  // muestreo, foco, subbandas, filtro lateral y compresión que en el preajuste pulmonar. Así la profundidad
+  // no cambia la ganancia efectiva. Medimos por separado la envolvente (F-T05) y lo que se ve (A-T11).
+  function plt(D: number) {
+    const b = DEFAULT_BMODE;
+    const f = CONVEX_C35_PROFILE.bEffectiveMHz;
+    const dr = b.depthMm / FINE;
+    const k0 = (2 * Math.PI) / CONVEX_BEAM.lambdaMm;
+    const v0 = Math.floor((D - 5) / dr);
+    const nv = Math.ceil(10 / dr);
+    const r = (v: number) => (v0 + v + 0.5) * dr;
+    const raw = new Float32Array(nv * LINES * 2);
+    for (let u = 0; u < LINES; u++) {
+      const c = Math.cos(thetaOf(u));
+      const d = (RC + D) / c - RC;
+      const t = 10 ** ((-nominalTgcDbPerCm(f) * d) / 200);
+      for (let v = 0; v < nv; v++) raw[2 * (v * LINES + u)] = t * pleuraPulseEcho(c, d - r(v), k0, d, 1, CURTAIN_GAS_KIND);
     }
-    return median(widths);
+    const env = filteredEnvelope(raw, nv, LINES, dr, b.focusMm, v0);
+    const envelope: number[] = [];
+    const screen: number[] = [];
+    for (let u = LINES / 2 - 10; u < LINES / 2 + 10; u++) {
+      const line = Array.from({ length: nv }, (_, v) => env[v * LINES + u]);
+      const grey = line.map((a, v) => greyOfLevel(1 + displayLevelDb(20 * Math.log10(Math.max(1e-12, a)), r(v), b, f) / b.dynamicRangeDb));
+      envelope.push(halfPeakWidth(line, dr));
+      screen.push(halfPeakWidth(grey, dr));
+    }
+    return { envelope: median(envelope), screen: median(screen) };
   }
-
-  // F-T05 (`docs/knowledge/physics.md` §3.3): la anchura a media altura de la envolvente del eco pleural, a ±20 % de la FWHM
-  // axial de la PSF (el pulso de la pasada C, 2,355·σ = 0,61 mm), e invariable con el grosor anatómico de la pleura (el modelo
-  // no lo tiene: es una cara). En la GPU (ciclo 2, decisión 20), en las líneas intercostales de los tres puntos de partida, la
-  // mediana es 0,69–0,73 mm y las líneas oblicuas llegan a 0,85 (la incidencia y la PSF lateral). No depende de la ganancia: la
-  // saturación engrosaba la línea en la pantalla (1,71–2,00 mm con 0 dB; 1,29–1,46 con el preajuste), no su envolvente
-  it('F-T05: la línea pleural tiene la anchura del pulso axial (±20 %) a 20 y a 60 mm', () => {
+  const near = plt(20);
+  const middle = plt(40);
+  const far = plt(60);
+  it('F-T05: la envolvente de la línea pleural conserva la anchura del pulso axial (±20 %) a 20, 40 y 60 mm', () => {
     const axialFwhm = 2 * Math.sqrt(2 * Math.LN2) * AXIAL_SIGMA_MM;
-    for (const D of [20, 60]) {
-      const w = plt(D);
-      expect(w / axialFwhm, `${D} mm: ${w.toFixed(3)} mm`).toBeGreaterThanOrEqual(0.8);
-      expect(w / axialFwhm, `${D} mm: ${w.toFixed(3)} mm`).toBeLessThanOrEqual(1.2);
+    for (const { envelope } of [near, middle, far]) {
+      expect(envelope / axialFwhm).toBeGreaterThanOrEqual(0.8);
+      expect(envelope / axialFwhm).toBeLessThanOrEqual(1.2);
     }
   });
 
-  notYetMet('A-T11: la PLT crece 0,67 ± 0,12 mm por cm de profundidad con una sonda de sector (hoy 0: 0,70 mm de 15 a 60 mm)', () => {
-    // el pulso axial (σ fija, AXIAL_SIGMA_MM) y el perfil de la cara no dependen de la profundidad, y en las
-    // líneas centrales la pleura plana es normal al haz: la PSF lateral no la engruesa
-    const slopePerCm = (plt(60) - plt(20)) / 4;
+  it('A-T11: el grosor aparente crece con la profundidad en la convexa de 3,5 MHz', () => {
+    expect(middle.screen).toBeGreaterThan(near.screen);
+    expect(far.screen).toBeGreaterThan(middle.screen);
+  });
+
+  // Fox midió esta pendiente con una sectorial de matriz en fase. En la convexa la variación de 20 a 60 mm es de 0,05 mm/cm.
+  notYetMet('A-T11: la PLT crece 0,67 ± 0,12 mm por cm de profundidad con una sonda sectorial', () => {
+    const slopePerCm = (far.screen - near.screen) / 4;
     expect(slopePerCm).toBeGreaterThanOrEqual(0.67 - 0.12);
     expect(slopePerCm).toBeLessThanOrEqual(0.67 + 0.12);
   });

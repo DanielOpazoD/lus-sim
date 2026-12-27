@@ -422,6 +422,7 @@ export function ardsLesions(): LungLesions {
         radiusUMm: p.frontWidthMm.value,
         radiusZMm: p.frontLengthMm.value,
         severity: p.frontSeverity.value,
+        acute: true,
         gas: p.frontGas.value,
       },
       {
@@ -430,6 +431,7 @@ export function ardsLesions(): LungLesions {
         radiusUMm: p.backWidthMm.value,
         radiusZMm: p.backLengthMm.value,
         severity: p.backSeverity.value,
+        acute: true,
         gas: p.backGas.value,
       },
     ]),

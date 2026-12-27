@@ -745,10 +745,10 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
     // el pulmón con la incidencia de esta mirada; el deslizamiento con su sal (cada mirada, otro disparo)
     float touch = lungTouch(h2, kind);
     float k = aLineOrder(s, sD);
-    float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * sD - s, kind));
+    float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraPulseEcho(cosI, k * sD - s, sD, k, kind);
     float aS = under ? uSeriesParts.z * slidingAmplitude(s - sD) * tD : 0.0;
     if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR)
-      air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), pleuraCoherence(cosI), eP, aS, s - sD, uLookSalt, touch);
+      air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), cosI, eP, aS, s - sD, uLookSalt, touch, kind);
     out2 += air * (fAir * coupling);
   }
   // la acumulación del armónico (decisión 77) es del eco del tejido, no del transitorio ni del ruido
@@ -968,11 +968,11 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
   float cosI = curtain ? abs(dot(normalize(warpNormal(wD, wallInnerNormal(toMaterial(pD)))), dir0)) : 1.0;
   // lus-sim (decisión 51): las trampas subpleurales que ve la línea (bLines.ts) reirradian bajo la pleura y le quitan a cada
   // reflexión en ella la fracción del haz que entra (ρ); el punto material de la pleura antes del latido, una vez, para ellas,
-  // para el deslizamiento y para la rugosidad local de la pleura. Sobre la pleura solo cuentan donde llega su eco (IFACE_REACH): más arriba la línea pleural es 0
+  // para el deslizamiento y para la rugosidad local de la pleura. Sobre la pleura solo cuentan donde llega su eco con sus lóbulos (PLEURA_REACH): más arriba la línea pleural es 0
   // Con el aire de un neumotórax delante no hay pulmón que ver: ni trampas, ni pulso, ni deslizamiento (lungTouch)
   float kind = surfaceKind(h2);
   float touch = lungTouch(h2, kind);
-  bool traps = curtain && touch > 0.0 && r > D - ${IFACE_REACH_MM.toFixed(4)} && lungMayOpen();
+  bool traps = curtain && touch > 0.0 && r >= D - PLEURA_REACH && lungMayOpen();
   vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);
   if (curtain && touch > 0.0) mD = lungBeat(mD);
   if (traps) mD = shredTrapPoint(mD, h2, kind);
@@ -1034,9 +1034,9 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
     // El pulmón, con peso fAir: línea pleural y réplicas (líneas A), la serie (arriba), el deslizamiento y, lus-sim (decisión
     // 50), la reirradiación de las trampas (las líneas B)
     float k = aLineOrder(r, D);
-    float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(k * D - r, kind));
+    float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraPulseEcho(cosI, k * D - r, D, k, kind);
     float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;
-    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, pleuraCoherence(cosI), eP, aS, r - D, 0.0, touch);
+    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind);
     air += bl.xy * (tD * surf.z);
     out2 += air * (fAir * coupling);
   }

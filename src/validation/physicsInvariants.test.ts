@@ -17,7 +17,8 @@ import {
   aLineGain,
   pleuraCoherence,
   pleuraRoundTrip,
-  pleuraSeriesEcho,
+  pleuraPulseEcho,
+  CURTAIN_GAS_KIND,
   pleuraTerms,
   slidingField,
 } from '../ultrasound/pleura';
@@ -56,7 +57,7 @@ describe('líneas A: la serie de reverberaciones las pone a múltiplos exactos d
   });
 
   it('los picos de la línea pleural y de las líneas A caen en k·D exactos (la pleura medida en la escena)', () => {
-    // La amplitud de la réplica (ganancia × el perfil que dibuja la pasada B, `pleuraSeriesEcho`, centrado en el cruce:
+    // La amplitud de la réplica (ganancia × el perfil que dibuja la pasada B, `pleuraPulseEcho`, centrado en el cruce:
     // decisión 15): sus picos a lo largo de la línea central, con la pleura de dos vistas del tórax que la tienen a
     // otra profundidad. La línea pleural cae en D y cada línea A en k·D, venga D de donde venga: no es una textura, y
     // es la meta F-T01 en el gemelo (con el perfil de un lado, toda la serie caía 0,35 mm por encima: `IFACE_SHIFT_MM`).
@@ -65,7 +66,7 @@ describe('líneas A: la serie de reverberaciones las pone a múltiplos exactos d
       const D = scanLine(chestView(scene, pose), 0).pleuraMm!;
       const amp = (s: number): number => {
         const p = pleuraTerms(s, D, 0.4, pleuraCoherence(1, k0), () => 0.4)[0];
-        return p.gain * pleuraSeriesEcho(1, p.depth, k0);
+        return p.gain * pleuraPulseEcho(1, p.depth, k0, D, p.order, CURTAIN_GAS_KIND);
       };
       const peaks: number[] = [];
       for (let k = 1; k <= 4; k++) {

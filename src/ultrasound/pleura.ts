@@ -1,13 +1,14 @@
 import { INTERFACES, Interface, interfaceReflectivity } from '../anatomy/interfaces';
-import { cross, normalize, type Vec3 } from '../core/vec3';
-import { IFACE_SHIFT_MM, interfaceEchoField, roughnessCoherence } from './interfaceEcho';
+import { cross, normalize, smoothstep, type Vec3 } from '../core/vec3';
+import { CONVEX_BEAM } from './beamModel';
+import { IFACE_REACH_MM, IFACE_SHIFT_MM, IFACE_SIGMA_H_MM, interfaceEchoField, roughnessCoherence } from './interfaceEcho';
 import { NORMAL_CALIBRATION } from './normalCalibration';
 import { PLEURA_TEXTURE } from './pleuraTexture';
 import { glslFloat } from './receiver';
 import { scattererField, valueNoise } from './speckleField';
 import { SUBPLEURAL_GLSL } from '../anatomy/organs/subpleural';
 import { B_LINES_GLSL } from './bLines';
-import { LUNG_SURFACE_GLSL } from './lungSurface';
+import { LUNG_SURFACE_GLSL, pleuralLobe, seriesIncidence, surfaceDelta } from './lungSurface';
 
 /**
  * Pleura parietal y cortina pulmonar (decisión 61): lo que la pasada B dibuja bajo la pared cuando el haz
@@ -23,7 +24,8 @@ import { LUNG_SURFACE_GLSL } from './lungSurface';
  * d (f, el campo de la pasada B: moteado anclado, grumos y ecos de interfaz de la pared):
  *
  *  - línea pleural: eco especular de la cara `Interface.PleuraWall` (Fresnel músculo/gas, lóbulo de
- *    Kirchhoff, rugosidad de Ament, perfil de integral unidad centrado en el cruce, `pleuraSeriesEcho`) por T(D);
+ *    Kirchhoff, rugosidad de Ament, perfil de integral unidad centrado en el cruce, `pleuraSeriesEcho`) por T(D), con
+ *    los lóbulos axiales débiles del eco directo (`pleuraPulseEcho`, decisión 105);
  *  - cada reflexión especular en la pleura dentro de la serie vale R_p·χ, su reflexión COHERENTE: el
  *    Fresnel por la misma coherencia de Ament que da el nivel de la línea pleural, χ = exp(−2(k0·σz·cosθ)²)
  *    (la parte difusa de la superficie rugosa se va en otras direcciones). Con R_p ≈ 1 a secas, como el
@@ -329,6 +331,24 @@ export function pleuraSeriesEcho(cosI: number, delta: number, k0: number): numbe
   return interfaceEchoField(Interface.PleuraWall, cosI, 1, delta + shift, k0);
 }
 
+const WING_AMPLITUDE = 10 ** (PLEURA_TEXTURE.params.pulseWingDb.value / 20);
+const WING_LIMIT_MM = CONVEX_BEAM.lambdaMm + IFACE_SIGMA_H_MM;
+/** Alcance de la cara con sus lóbulos. Las trampas sustraen su parte de todo el eco, también por encima de D. */
+export const PLEURA_REACH_MM = WING_LIMIT_MM + IFACE_REACH_MM;
+
+/**
+ * Decisión 105, physics.md §2.2. Aproximación de la respuesta de banda limitada centrada en el máximo, antes de C.
+ * Dos ciclos de ida y vuelta equivalen a λ en la imagen. El retardo efectivo crece con la dispersión de los caminos
+ * en la pared, hasta una σ de la cara adicional para que los lóbulos sigan sin resolverse. Se conservan solo donde
+ * emergen del fondo, en el eco directo de la pleura parietal. Las réplicas conservan el núcleo y su ley de pérdidas.
+ */
+export function pleuraPulseEcho(cosI: number, delta: number, k0: number, D: number, k: number, kind: number): number {
+  const core = pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(delta, kind), k0);
+  if (k !== 1 || kind < 2.5 || Math.abs(delta) > PLEURA_REACH_MM) return core;
+  const d = Math.min(WING_LIMIT_MM, Math.hypot(CONVEX_BEAM.lambdaMm, D * PLEURA_TEXTURE.params.pulsePathSpread.value));
+  return core + WING_AMPLITUDE * (pleuraSeriesEcho(cosI, delta - d, k0) + pleuraSeriesEcho(cosI, delta + d, k0));
+}
+
 /**
  * Un término de lo que la pasada B suma bajo la pleura a la distancia s del camino, sobre el campo de la
  * pared f en `depth` (espejo y directa) o sobre el perfil de la pleura en δ = `depth` (líneas A): la
@@ -344,7 +364,7 @@ export interface PleuraTerm {
 /**
  * Los términos del pulmón a la distancia s del camino (gemelo de la rama de la cortina de la pasada B): la
  * réplica del eco pleural más cercana (siempre; k = 1 es la línea pleural, que esta rama dibuja también por encima
- * de D: `pleuraSeriesEcho`, centrado en el cruce) y, bajo la pleura, las dos copias de la pared con su orden, salvo si
+ * de D: `pleuraPulseEcho`, centrado en el cruce) y, bajo la pleura, las dos copias de la pared con su orden, salvo si
  * la serie ya cae bajo la décima del ruido (`fieldBound`: cota de |f|·acoplamiento). `chi`: la coherencia de la pleura con la
  * incidencia de la línea (`pleuraCoherence`); `tAt(d)`: T(d) sin acoplamiento, con la fila de la pleura por
  * tope (`pleuraCapMm`).
@@ -516,11 +536,47 @@ export function pleuraRoughness(pD: Vec3, caudalMm: number, seed: number): numbe
  * 10^(−(1 − `LINE_GRAIN_BIAS`)·`lineGrainDb`/20) y 1. Solo apaga: ningún tramo brilla más que la pleura de la decisión 69. Anclado al pulmón,
  * como la rugosidad: baja con él.
  */
-export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number): number {
+export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number, rough = 0): number {
   const P = PLEURA_TEXTURE.params;
   const L = P.lineGrainMm.value;
   const n = valueNoise([pD[0] / L, pD[1] / L, (pD[2] + caudalMm) / L], seed + PLEURA_GRAIN_SALT);
-  return Math.min(Math.exp(P.lineGrainDb.value * DB_TO_NEPER * (2 * n - 1 + LINE_GRAIN_BIAS)), 1);
+  let grain = Math.exp(P.lineGrainDb.value * DB_TO_NEPER * (2 * n - 1 + LINE_GRAIN_BIAS));
+  if (rough > 0) {
+    const s = P.scarGrainMm.value;
+    const fragment = valueNoise([pD[0] / s, pD[1] / s, (pD[2] + caudalMm) / s], seed + PLEURA_GRAIN_SALT + 3);
+    grain *= Math.exp(rough * P.scarGrainDb.value * DB_TO_NEPER * (2 * fragment - 1));
+  }
+  return Math.min(grain, 1);
+}
+
+const BAND_GAIN = 10 ** (PLEURA_TEXTURE.params.scarBandDb.value / 20);
+
+/**
+ * Campo difuso subpleural en unidades de la arena junto a la pleura, antes de la transmisión.
+ * En la inflamación los ecos se distribuyen en profundidad bajo el cruce, sin desplazarlo, con la directividad de la cara
+ * que los ilumina. A incidencia rasante no deben suplir el pico perdido. La cicatriz
+ * tiene la caída exponencial más larga y desigual de la decisión 90. Ambos comparten el anclaje del pulmón.
+ */
+export function pleuraBandAmplitude(
+  pD: Vec3,
+  caudalMm: number,
+  seed: number,
+  h: number,
+  rough: number,
+  acute: number,
+  cosI: number,
+): number {
+  if (h <= 0 || h >= SCAR_BAND_REACH_MM) return 0;
+  const P = PLEURA_TEXTURE.params;
+  const a = BAND_GAIN * slidingAmplitude(0);
+  if (acute > 0) {
+    const end = P.acuteBandMm.value * Math.sqrt(acute);
+    return a * pleuralLobe(cosI) * (1 - smoothstep(end - IFACE_SIGMA_H_MM, end, h));
+  }
+  if (rough <= 0) return 0;
+  const L = P.roughnessScaleMm.value;
+  const n = valueNoise([pD[0] / L, pD[1] / L, (pD[2] + caudalMm) / L], seed + PLEURA_GRAIN_SALT + 7);
+  return a * rough * Math.exp(-h / (P.scarBandMm.value * (0.35 + 1.3 * n)));
 }
 
 /**
@@ -594,7 +650,8 @@ const float PLEURA_ROUGH_SALT = ${glslFloat(PLEURA_ROUGH_SALT)};
 const float PLEURA_DIFFUSE = ${glslFloat(PLEURA_TEXTURE.params.diffuseAmplitude.value)};
 const float PLEURA_SERIES_FLOOR = ${glslFloat(PLEURA_SERIES_FLOOR)};
 const vec3 PLEURA_GRAIN = vec3(${glslFloat(PLEURA_TEXTURE.params.lineGrainMm.value)}, ${glslFloat(PLEURA_TEXTURE.params.lineGrainDb.value * DB_TO_NEPER)}, ${glslFloat(PLEURA_GRAIN_SALT)});
-const vec4 PLEURA_SCAR = vec4(${glslFloat(PLEURA_TEXTURE.params.scarGrainDb.value * DB_TO_NEPER)}, ${glslFloat(PLEURA_TEXTURE.params.scarGrainMm.value)}, ${glslFloat(10 ** (PLEURA_TEXTURE.params.scarBandDb.value / 20))}, ${glslFloat(PLEURA_TEXTURE.params.scarBandMm.value)});
+const vec4 PLEURA_SCAR = vec4(${glslFloat(PLEURA_TEXTURE.params.scarGrainDb.value * DB_TO_NEPER)}, ${glslFloat(PLEURA_TEXTURE.params.scarGrainMm.value)}, ${glslFloat(BAND_GAIN)}, ${glslFloat(PLEURA_TEXTURE.params.scarBandMm.value)});
+const float PLEURA_ACUTE_MM = ${glslFloat(PLEURA_TEXTURE.params.acuteBandMm.value)};
 const float LINE_GRAIN_BIAS = ${glslFloat(LINE_GRAIN_BIAS)};
 const float PLEURA_SCAR_REACH_MM = ${glslFloat(SCAR_BAND_REACH_MM)};
 const float PLEURA_WALL_FIELD_BOUND = ${glslFloat(PLEURA_WALL_FIELD_BOUND)};
@@ -614,6 +671,13 @@ float aLineOrder(float s, float D) { return max(1.0, floor(s / D + 0.5)); }
 float pleuraSeriesEcho(float cosI, float delta) {
   return interfaceProfileEcho(IF_PLEURA_WALL, cosI, 1.0, delta + (uIface[IF_PLEURA_WALL].w > 0.5 ? 0.0 : IFACE_SHIFT));
 }
+const float PLEURA_REACH = ${glslFloat(PLEURA_REACH_MM)};
+float pleuraPulseEcho(float cosI, float delta, float D, float k, float kind) {
+  float core = pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(delta, kind));
+  if (k != 1.0 || kind < 2.5 || abs(delta) > PLEURA_REACH) return core;
+  float d = min(${glslFloat(WING_LIMIT_MM)}, length(vec2(${glslFloat(CONVEX_BEAM.lambdaMm)}, D * ${glslFloat(PLEURA_TEXTURE.params.pulsePathSpread.value)})));
+  return core + ${glslFloat(WING_AMPLITUDE)} * (pleuraSeriesEcho(cosI, delta - d) + pleuraSeriesEcho(cosI, delta + d));
+}
 float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM); }
 // Deslizamiento anclado al pulmón (bajado lo que ha bajado el pulmón de su altura y su columna, lungGlideMm: decisiones 19 y 83;
 // y, junto al corazón, lo que lo ha deslizado el latido, lungPulseInverse: decisión 32), grano alargado a lo largo de la pleura
@@ -622,10 +686,11 @@ float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM
 // la arena. El grano sale además del plano (uElev) una celda cada SLIDING_BOIL_MM de deslizamiento: hierve al deslizarse, quieto no
 // (pleuraRoughness, pleuraEchoSplit, slidingLattice)
 // touch: 1 con el pulmón pegado; 0 con el aire de un neumotórax delante, que deja la arena anclada a la pared (lungTouch)
-vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt, float touch) {
+vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float salt, float touch, float kind) {
   float slide = lungGlideMm(m) * touch;
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
+  float chi = pleuraCoherence(cosI);
   float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));
   // decisión 95: la retícula va en el marco desenrollado de la pared (arco, profundidad, z), el de slidingLattice. Con la posición y la
   // normal del tórax, que gira al rodearlo, la variación lateral se anulaba a R·SLIDING_AX_MM/SLIDING_LAT_MM bajo la pleura (≈ 25 mm) y
@@ -646,10 +711,18 @@ vec2 pleuraAndSliding(vec3 m, float chi, float eP, float aS, float h, float salt
   float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));
   float band = 0.0;
   if (LF_MAX_ROUGH > 0.0 && touch > 0.0) {
-    float rough = clamp(lungFillTexel(wallArc(m), lungMapZ(m, 0.0)).z, 0.0, 1.0);
-    if (rough > 0.0) {
+    float u = wallArc(m);
+    float rough = clamp(lungFillTexel(u, l.z).z, 0.0, 1.0);
+    if (rough > 0.0)
       grain *= exp(rough * PLEURA_SCAR.x * (2.0 * valueNoise(l / PLEURA_SCAR.y, uSeed + PLEURA_GRAIN.z + 3.0) - 1.0));
-      if (aS > 0.0 && h < PLEURA_SCAR_REACH_MM)
+    // Decisión 105: la inflamación engrosa el eco de la pleura en contacto, sin interponer una cicatriz
+    // ni engrosar la frontera profunda de una consolidación. aS ya incluye transmisión y caída de la arena.
+    if (aS > 0.0 && h < PLEURA_SCAR_REACH_MM) {
+      float acute = kind > 2.5 ? lungInflammation(u, l.z) : 0.0;
+      if (acute > 0.0) {
+        float endMm = PLEURA_ACUTE_MM * sqrt(acute);
+        band = PLEURA_SCAR.z * pleuralLobe(cosI) * aS * exp(h / SLIDING_EFOLD_MM) * (1.0 - smoothstep(endMm - IFACE_SIGMA_H, endMm, h));
+      } else if (rough > 0.0)
         band = rough * PLEURA_SCAR.z * aS * exp(h / SLIDING_EFOLD_MM - h / (PLEURA_SCAR.w * (0.35 + 1.3 * valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_GRAIN.z + 7.0))));
     }
   }

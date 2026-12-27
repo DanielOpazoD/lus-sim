@@ -168,7 +168,7 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
     type: 'vec4',
     doc:
       'descenso diafragmático (mm); lus-sim (decisión 22): el campo baja en −z, y en yz su ley de altura (la altura a la que ' +
-      'se apaga y la inversa de su tramo); y la mayor pérdida de la línea pleural fibrótica (organs/lungFill.ts; 0 sin ella)',
+      'se apaga y la inversa de su tramo); y la máxima alteración pleural por pérdida de la línea o inflamación (organs/lungFill.ts)',
     value: (s, c) => [
       c.sample.resp.diaphragmCaudalMm,
       s.respiratoryHeight.topZ,

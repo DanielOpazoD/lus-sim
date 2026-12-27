@@ -6,6 +6,28 @@ import { defineParameters } from '../core/evidence';
  * partes la línea salía trazada con regla (variación lateral 0,01–0,02; los clips, 0,13–0,40) y sin centelleo (0,003; 0,02–0,14).
  */
 export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
+  pulseWingDb: {
+    value: -19,
+    unit: 'dB',
+    range: [-24, -14],
+    evidence: 'estimado',
+    sources: ['loi-pleura-2024', 'soldati-trampas-2020'],
+    note:
+      'Amplitud de los lóbulos axiales secundarios respecto al eco directo del gas. A dos ciclos del centro ensanchan la base ' +
+      'visible tras la compresión sin resolver otro máximo. Calibrar con la anchura en gris de la convexa (≈2 mm, dato secundario ' +
+      'de Loi) y la media altura de la envolvente (F-T05). No hay una respuesta impulsional medida de esta sonda',
+  },
+  pulsePathSpread: {
+    value: 0.006,
+    unit: 'mm/mm',
+    range: [0, 0.01],
+    evidence: 'estimado',
+    sources: ['fox-lineapleural-2024', 'loi-pleura-2024'],
+    note:
+      'Dispersión efectiva de los recorridos de los ecos débiles en la pared por mm de profundidad, en distancia de ida. Se suma ' +
+      'en cuadratura al retardo de los lóbulos. Fox respalda la tendencia con la profundidad en otras sondas. Ajustar con ' +
+      'medidas a varias profundidades en una convexa de 3,5 MHz',
+  },
   roughnessScaleMm: {
     value: 4,
     unit: 'mm',
@@ -144,11 +166,22 @@ export const PLEURA_TEXTURE = defineParameters('ultrasound.pleuraTexture', {
     unit: 'dB',
     range: [12, 34],
     evidence: 'estimado',
-    sources: ['manolescu-fibrosis-2018', 'buda-frecuencia-2021'],
+    sources: ['manolescu-fibrosis-2018', 'buda-frecuencia-2021', 'copetti-sdra-2008'],
     note:
       'Eco difuso del intersticio subpleural engrosado de la fibrosis, sobre la neblina que hay justo bajo la pleura: la línea se ve ' +
       'gruesa y de borde profundo borroso (Buda 2021: engrosada por encima de 3 mm con sonda lineal). Ha de superar el campo de las ' +
-      'líneas B para verse y quedar bajo la línea pleural. Sin cifra del nivel [ESTIMACIÓN PROPIA, a la vista]',
+      'líneas B para verse y quedar bajo la línea pleural. Se usa también como nivel inicial de la dispersión subpleural aguda. Sin cifra del nivel [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  acuteBandMm: {
+    value: 2.15,
+    unit: 'mm',
+    range: [1, 3],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note:
+      'Alcance axial máximo del eco difuso del intersticio inflamado. Se supone que la varianza del retardo crece con la afectación local y el alcance con su raíz cuadrada. ' +
+      'Copetti describe alteraciones pleurales, entre ellas el engrosamiento por encima de 2 mm. Calibrar el grosor en gris ' +
+      'frente a la línea regular en el edema cardiogénico y la línea más gruesa de la fibrosis',
   },
   scarBandMm: {
     value: 2.2,

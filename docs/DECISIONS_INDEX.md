@@ -108,3 +108,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [102](DECISIONS.md#L7069) | Sentado, el pulmón colapsado flota sobre una bolsa de líquido y su lengua aletea | vigente |
 | [103](DECISIONS.md#L7088) | Las líneas B dejan de ser raíles idénticos: anchura propia y borde suave, sin perder el ideal de libro | vigente |
 | [104](DECISIONS.md#L7109) | Líneas B en vidrio deslustrado entre el patrón septal y la confluencia | vigente |
+| [105](DECISIONS.md#L7131) | Grosor aparente de la línea pleural con la convexa y en el SDRA | vigente |

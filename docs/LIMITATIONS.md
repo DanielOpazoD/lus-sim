@@ -437,8 +437,8 @@ conservan su identificador (decisiones 10 y 11).
   en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante que se desliza cuenta como perfil C, así que
   una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
-- **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. No hay bridas, ni un deslizamiento solo reducido, ni engrosamiento, y
-  no le quitan volumen al pulmón. El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
+- **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. La adherencia por sí sola no engrosa la línea ni reduce el volumen pulmonar.
+  No hay bridas ni una reducción parcial del deslizamiento. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
 - **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101 y 102): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
@@ -462,6 +462,10 @@ conservan su identificador (decisiones 10 y 11).
 - **Solo la sonda convexa de 3,5 MHz** (`convex-probe-only`): la de VExUS (radio 60 mm, ±34°, 192 líneas).
   Las metas de anatomía de la base son para una sonda lineal de 38–40 mm y se miden, por ahora, con esta.
   La lineal de alta frecuencia llega en la fase 2.
+- **Grosor aparente de la línea pleural** (`pleural-width-convex`, decisión 105). Los lóbulos del pulso y la banda del SDRA se han ajustado
+  en el gemelo de la convexa de 3,5 MHz. Falta medir la respuesta impulsional del equipo y la pendiente del grosor con la profundidad.
+  La cifra de A-T11 corresponde a una sectorial [@fox-lineapleural-2024]. En presencia de líneas B confluentes o de consolidaciones
+  puede perderse el borde profundo. La anchura en gris depende del fondo local y no mide el espesor anatómico.
 - **La compresión de la sonda es cinemática, no elástica** (`probe-compression-kinematic`): no hay
   rigideces ni fuerza. La sonda se hunde a lo largo de su eje lo que haga falta para que apoye toda la cara,
   con un tope de presión [ESTIMADO] que depende de la blandura de la pared; la pared entera, con las

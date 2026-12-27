@@ -16,7 +16,8 @@ import type { Torso } from '../primitives';
  *    El volumen de cada lado fija el nivel. Bajo el borde del pulmón abre el seno costofrénico: separa el diafragma de la pared
  *    en cuña, desde la reflexión pleural; sobre la cúpula es subpulmonar.
  *  - **El pulmón sin aire**, una tabla fina sobre el mapa pleural (u, z) con su espesor (con los escalones de su frontera), el
- *    brillo de cada tramo de esa frontera y la parte de la línea pleural que se pierde donde hay fibrosis.
+ *    brillo de cada tramo de esa frontera y la parte perdida de la línea pleural. La inflamación aguda ocupa una tabla
+ *    contigua con la misma malla y modifica solo el eco.
  *  - **Los bronquios con aire** dentro de él (`bronchogram.ts`): segmentos en el espacio, indexados por celdas del mapa.
  *
  *  - **El aire del neumotórax**, analítico y al revés que el líquido: su espesor en la cara interna de la pared es pendiente · (altura −
@@ -196,7 +197,10 @@ export const POCKET_HEADER = 4;
 export const BRONCHI_CELLS_BASE = LUNG_FILL_HEADER;
 export const BRONCHI_BASE = BRONCHI_CELLS_BASE + BRONCHI_GRID.NU * BRONCHI_GRID.NZ;
 export const LUNG_FILL_TABLE = BRONCHI_BASE + BRONCHI_TEXELS;
-export const LUNG_FILL_TEXELS = LUNG_FILL_TABLE + LUNG_FILL_GRID.NU * LUNG_FILL_GRID.NZ;
+const FILL_NODES = LUNG_FILL_GRID.NU * LUNG_FILL_GRID.NZ;
+/** Inflamación aguda en la misma rejilla fina, cuatro nodos por téxel. No modifica el espesor sin aire. */
+export const INFLAMMATION_TABLE = LUNG_FILL_TABLE + FILL_NODES;
+export const LUNG_FILL_TEXELS = INFLAMMATION_TABLE + Math.ceil(FILL_NODES / 4);
 
 /**
  * Cota de la norma del gradiente de «profundidad − espesor»: una distancia a la frontera es al menos esa diferencia partida por
@@ -254,8 +258,8 @@ export interface LungFill {
   /** El bloque de la textura (`LUNG_FILL_TEXELS` téxeles RGBA). */
   data: Float32Array;
   /**
-   * Los máximos del pulmón, para salir pronto: espesor sin aire, espesor de líquido (los dos lados) y parte de la línea pleural
-   * perdida. Van en las ranuras libres de `uCupola` y `uResp` (`gpu/sceneUniforms.ts`): sin lesiones, 0, y nada cambia.
+   * Los máximos del pulmón, para salir pronto: espesor sin aire, espesor de líquido (los dos lados) y alteración pleural
+   * (pérdida o inflamación). Van en las ranuras libres de `uCupola` y `uResp` (`gpu/sceneUniforms.ts`): sin lesiones, 0, y nada cambia.
    */
   maxAirless: number;
   maxFluid: number;
@@ -276,24 +280,36 @@ export const emptyLungFill = (): LungFill => ({
   pocketMl: 0,
 });
 
-/**
- * Lectura bilineal de la tabla fina en (u, z) (gemelo GLSL `lungFillTexel`): espesor sin aire (mm), brillo de la frontera (0–1,5) y
- * parte de la línea pleural perdida (0–1) y reparto del gas de la fibrosis (1, el de alrededor; 0, el de la región; negativo, menos).
- */
-export function lungFillAt(f: LungFill, u: number, z: number): [number, number, number, number] {
+/** Celda de la tabla fina y pesos bilineales. */
+function lungCell(u: number, z: number): [number, number, number] {
   const G = LUNG_FILL_GRID;
   const x = clamp((u - G.U0) / G.D, 0, G.NU - 1);
   const y = clamp((z - G.Z0) / G.D, 0, G.NZ - 1);
   const j = Math.min(Math.floor(x), G.NU - 2);
   const i = Math.min(Math.floor(y), G.NZ - 2);
-  const fx = x - j;
-  const fy = y - i;
-  const at = (ii: number, jj: number, c: number): number => f.data[(LUNG_FILL_TABLE + ii * G.NU + jj) * 4 + c];
-  const mix = (c: number): number => {
-    const a = at(i, j, c) + (at(i, j + 1, c) - at(i, j, c)) * fx;
-    const b = at(i + 1, j, c) + (at(i + 1, j + 1, c) - at(i + 1, j, c)) * fx;
-    return a + (b - a) * fy;
-  };
+  return [i * G.NU + j, x - j, y - i];
+}
+
+function bilinear(data: Float32Array, i: number, stride: number, fx: number, fy: number): number {
+  const j = i + LUNG_FILL_GRID.NU * stride;
+  const a = data[i] + (data[i + stride] - data[i]) * fx;
+  const b = data[j] + (data[j + stride] - data[j]) * fx;
+  return a + (b - a) * fy;
+}
+
+/** Peso local de la inflamación subpleural, cero en las áreas respetadas (gemelo de `lungInflammation`). */
+export function lungInflammationAt(f: LungFill, u: number, z: number): number {
+  const [k, fx, fy] = lungCell(u, z);
+  return bilinear(f.data, INFLAMMATION_TABLE * 4 + k, 1, fx, fy);
+}
+
+/**
+ * Lectura bilineal de la tabla fina en (u, z) (gemelo GLSL `lungFillTexel`): espesor sin aire (mm), brillo de la frontera (0–1,5) y
+ * parte de la línea pleural perdida (0–1) y reparto del gas de la fibrosis (1, el de alrededor; 0, el de la región; negativo, menos).
+ */
+export function lungFillAt(f: LungFill, u: number, z: number): [number, number, number, number] {
+  const [k, fx, fy] = lungCell(u, z);
+  const mix = (c: number) => bilinear(f.data, (LUNG_FILL_TABLE + k) * 4 + c, 4, fx, fy);
   return [mix(0), mix(1), mix(2), mix(3)];
 }
 
@@ -500,15 +516,27 @@ const float LF_SULCUS = ${f4(P.sulcusSlope.value)};
 const float LF_AIR_RETREAT = ${f4(P.airRetreatPerMm.value)};
 const float LF_COMPRESSED = ${f4(P.compressionFromMm.value)};
 const float LF_TONGUE_LIP = ${f4(LUNG_TONGUE_LIP)};
-// (espesor sin aire, brillo de la frontera, línea pleural perdida, reparto del gas de la fibrosis)
-vec4 lungFillTexel(float u, float z) {
+int lungCell(float u, float z, out vec2 f) {
   float x = clamp((u - LF_GRID.x) / LF_GRID.z, 0.0, float(LF_NU - 1));
   float y = clamp((z - LF_GRID.y) / LF_GRID.z, 0.0, float(LF_NZ - 1));
   int j = min(int(floor(x)), LF_NU - 2);
   int i = min(int(floor(y)), LF_NZ - 2);
-  int k = LF_TABLE + i * LF_NU + j;
-  vec2 f = vec2(x - float(j), y - float(i));
+  f = vec2(x - float(j), y - float(i));
+  return i * LF_NU + j;
+}
+// (espesor sin aire, brillo de la frontera, línea pleural perdida, reparto del gas de la fibrosis)
+vec4 lungFillTexel(float u, float z) {
+  vec2 f;
+  int k = LF_TABLE + lungCell(u, z, f);
   return mix(mix(sceneTexel(k), sceneTexel(k + 1), f.x), mix(sceneTexel(k + LF_NU), sceneTexel(k + LF_NU + 1), f.x), f.y);
+}
+float inflammationNode(int k) {
+  return sceneTexel(${LUNG_FILL_BASE + INFLAMMATION_TABLE} + k / 4)[k % 4];
+}
+float lungInflammation(float u, float z) {
+  vec2 f;
+  int k = lungCell(u, z, f);
+  return mix(mix(inflammationNode(k), inflammationNode(k + 1), f.x), mix(inflammationNode(k + LF_NU), inflammationNode(k + LF_NU + 1), f.x), f.y);
 }
 // cuánto se mueve la pleura visceral bajo la parietal en m: nada donde la inflamación las ha pegado
 float lungLoose(vec3 m) {

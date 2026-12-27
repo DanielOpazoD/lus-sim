@@ -1,8 +1,27 @@
 // @tier slow
 import { beforeAll, describe, expect, it } from 'vitest';
+import { lungFillAt, lungInflammationAt, type LungFill } from '../anatomy/organs/lungFill';
+import { polarFrame } from '../app/bLineClip';
+import { ARDS_52, FIBROSIS_74, ardsLesions, fibrosisLesions } from '../cases/lesions';
+import { siteScore } from '../lus/protocols';
+import { detectBLines } from '../measure/bLines';
+import { frameMetrics } from '../measure/fidelity/metrics';
+import { detectStructures } from '../measure/fidelity/structures';
+import { detectSolid } from '../measure/lungSolid';
+import { pleuralSliding } from '../measure/pleuralSliding';
+import { CLUTTER } from '../ultrasound/clutter';
+import { greyOfLevel } from '../ultrasound/greyMap';
+import { shardLight } from '../ultrasound/lungSurface';
+import { DEFAULT_BMODE } from '../ultrasound/renderer';
+import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
+import { lesionScene } from './support/lesionScene';
 import { PLEURA_RT, SLIDING_DB, SLIDING_EFOLD_MM, WALL_COPY_FACE_GAIN_RANGE, edgeWidth1090Mm } from '../ultrasound/pleura';
 import {
   LINES,
+  HALF,
+  RC,
+  halfPeakWidth,
+  type PleuraTwinOpts,
   envAt,
   greyAt,
   levelDbAt,
@@ -22,8 +41,8 @@ import {
  * bajo la pleura no había eco de la pleura parietal, ni neblina (el camino reflejado volvía a la pared y salía
  * al gel: negro) y las líneas A eran tres gaussianas de 1,2 mm.
  *
- * lus-sim (decisión 10): idéntica salvo la anisotropía de la neblina, que mide con `envelopeTexture` de
- * `app/fidelity.ts` (el banco de fidelidad, que llega en la fase 2: decisión 12).
+ * Las primeras pruebas conservan el mapa de grises histórico. La decisión 105 añade el preajuste pulmonar y
+ * verifica el medidor de la aplicación con el sector completo y los cortes del mapa de lesiones.
  */
 const deg = Math.PI / 180;
 const central = [...Array(LINES).keys()].filter((u) => Math.abs(thetaOf(u)) <= 15 * deg);
@@ -53,7 +72,7 @@ function band(
 }
 
 describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)', () => {
-  it('la línea pleural satura ≥ 0,8 mm (mediana) a 0–15° (la más brillante de la imagen) y se apaga a 30°', () => {
+  it('solo en el mapa histórico, la línea pleural satura ≥ 0,8 mm (mediana) a 0–15° (la más brillante de la imagen) y se apaga a 30°', () => {
     // decisión 69: la mediana, y no el mínimo, porque la rugosidad de la pleura cambia de un punto a otro; donde es más rugosa
     // la línea sigue, más fina: nunca falta
     const widths = central.map((u) => {
@@ -61,7 +80,7 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
       for (let r = full.D[u] - 3; r <= full.D[u] + 3; r += 0.02) if (greyAt(envAt(full, u, r), r, liver) >= 250) w += 0.02;
       return w;
     });
-    // gemelo: 1,26–1,34 mm (1,24–1,30 antes de las capas de la decisión 62)
+    // Esta saturación pertenece al banco antiguo con el hígado a gris 100. El preajuste actual se mide aparte.
     expect(median(widths)).toBeGreaterThanOrEqual(0.8);
     expect(Math.min(...widths)).toBeGreaterThan(0.3);
     const edge = [...Array(LINES).keys()].filter((u) => Math.abs(Math.abs(thetaOf(u)) - 30 * deg) < 0.4 * deg);
@@ -298,13 +317,173 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
     const none = simulatePleura({ edgeMm: Infinity, seed: 1, noiseSeed: 5 });
     let lines = 0;
     for (let u = 0; u < LINES; u++) {
-      // la línea y las que la PSF lateral de D mezcla con ella (±14)
+      // Incluye el pedestal del filtro de D. Fuera del soporte completo, la igualdad sigue siendo bit a bit.
+      const radius = CLUTTER.lateralMaxLines;
       let clear = true;
-      for (let q = Math.max(0, u - 14); q <= Math.min(LINES - 1, u + 14); q++) if (edge.fAir[q] > 0) clear = false;
+      for (let q = Math.max(0, u - radius); q <= Math.min(LINES - 1, u + radius); q++) if (edge.fAir[q] > 0) clear = false;
       if (!clear) continue;
       lines++;
       for (let v = 0; v < edge.nv; v += 7) expect(edge.env[v * LINES + u]).toBe(none.env[v * LINES + u]);
     }
     expect(lines).toBeGreaterThan(80);
   });
+});
+
+/** Mismo preajuste y misma entrada polar que en un clip de la aplicación. */
+function preset(o: Partial<PleuraTwinOpts> = {}) {
+  const b = DEFAULT_BMODE;
+  const image = simulatePleura({ edgeMm: -Infinity, depth: b.depthMm, focusMm: b.focusMm, ...o });
+  const lineStepRad = (2 * HALF) / (LINES - 1);
+  const frame = polarFrame({ lines: LINES, samples: image.nv, data: image.env }, b, {
+    fMHz: CONVEX_C35_PROFILE.bEffectiveMHz,
+    apexMm: RC,
+    lineStepRad,
+  });
+  // El medidor recibe el sector completo. Para la metrología de la línea usamos una ventana intercostal de ±15°.
+  const lines = detectBLines(frame);
+  const solid = detectSolid(frame);
+  const clip = { frame, pleuraMm: lines.pleuraMm.map((d, j) => (solid.lines[j] === 'air' ? d : 0)) };
+  const cols = central.length;
+  const data = Float64Array.from({ length: image.nv * cols }, (_, i) => {
+    const level = frame.level[Math.floor(i / cols) * LINES + central[i % cols]];
+    return Math.round(255 * greyOfLevel(1 + level / b.dynamicRangeDb));
+  });
+  const grey = { data, cols, rows: image.nv };
+  const structure = detectStructures(grey);
+  const { P2 } = frameMetrics(grey, { lateralPx: (r) => (RC / image.dr + r) * lineStepRad }, undefined, image.dr, structure);
+  // Grado del cuadro aislado. La exploración por zonas toma el peor espacio de varios clips.
+  const score = siteScore({
+    count: lines.count,
+    confluent: lines.confluent,
+    coverage: lines.whiteFraction,
+    consolidation: solid.consolidation,
+  });
+  return { image, lines, solid, clip, grey, structure, P2, score };
+}
+
+/** Calibre desde el negro en los haces donde se distinguen los dos bordes. Si el eco se
+ * une a una vertical no se le asigna el largo de esa vertical. P2 usa el fondo local y se calcula aparte. */
+function visibleWidth({ image, grey }: ReturnType<typeof preset>): number {
+  const widths = central
+    .map((u, j) => {
+      const centre = Math.round(image.D[u] / image.dr - 0.5);
+      const reach = Math.round((0.25 * image.D[u]) / image.dr);
+      const column = Array.from({ length: 2 * reach + 1 }, (_, k) => grey.data[(centre + k - reach) * grey.cols + j]);
+      const radius = Math.round(1 / image.dr);
+      const peak = Math.max(...column.slice(reach - radius, reach + radius + 1));
+      expect(peak).toBeLessThan(255);
+      return halfPeakWidth(column, image.dr, column.indexOf(peak, reach - radius));
+    })
+    .filter(Number.isFinite);
+  expect(widths.length).toBeGreaterThan(central.length / 2);
+  return median(widths);
+}
+
+/** Un corte craneocaudal del mapa real de la lesión sobre la pared plana. El gas es uniforme para poder aislar la banda. */
+function lesionCut(fill: LungFill, u: number, z: number): NonNullable<PleuraTwinOpts['surfaceAt']> {
+  return (dz) => {
+    const [inside, glow, loss] = lungFillAt(fill, u, z + dz);
+    return { inside, glow: glow * shardLight(u, z + dz, inside), loss, acute: lungInflammationAt(fill, u, z + dz) };
+  };
+}
+
+describe('decisión 105: grosor en pantalla con la convexa de 3,5 MHz', () => {
+  let healthy: ReturnType<typeof preset>;
+  beforeAll(() => {
+    healthy = preset();
+  }, 180_000);
+
+  it('línea sana continua de 1,7–2,3 mm, sin recorte, con la primera A en 2D y sin ganancia relativa', () => {
+    expect(DEFAULT_BMODE).toMatchObject({ gainDb: -10, dynamicRangeDb: 70, depthMm: 120 });
+    const { P2, lines, solid, image, structure } = healthy;
+    expect(P2.mm).toBeGreaterThanOrEqual(1.7);
+    expect(P2.mm).toBeLessThanOrEqual(2.3);
+    expect(P2.clippedPeaks).toBe(0);
+    expect(lines.count).toBe(0);
+    expect(healthy.score).toBe(0);
+    expect(solid.irregularPleura).toBe(false);
+    expect(solid.consolidation).toBe(false);
+    for (const u of central) expect(Math.abs(lines.pleuraMm[u] - image.D[u])).toBeLessThan(0.5);
+    const width = visibleWidth(healthy);
+    expect(width).toBeGreaterThanOrEqual(1.7);
+    expect(width).toBeLessThanOrEqual(2.3);
+
+    const control = preset({ noWings: true });
+    const a = structure.aLines[1];
+    expect(a.visible).toBe(true);
+    expect(Math.abs(a.u - 2) * structure.dPlPx * image.dr).toBeLessThan(0.5);
+    expect(a.ratio).toBeLessThanOrEqual(control.structure.aLines[1].ratio);
+    // Ni cambios de textura en la pared ni luz añadida a ninguna réplica. Se excluye el soporte del pulso de todo el sector.
+    let maxChange = 0;
+    const lo = Math.min(...image.D) - 3;
+    const hi = Math.max(...image.D) + 3;
+    for (let i = 0; i < image.env.length; i++) {
+      const r = (Math.floor(i / LINES) + 0.5) * image.dr;
+      if (r < lo || r > hi) maxChange = Math.max(maxChange, Math.abs(image.env[i] - control.image.env[i]));
+    }
+    expect(maxChange).toBe(0);
+  }, 180_000);
+
+  it('SDRA anterior y posterior más grueso que la pleura sana y el edema cardiogénico, menos que la fibrosis', () => {
+    const ards = lesionScene(ardsLesions()).lungFill.fill;
+    const chronic = lesionScene(fibrosisLesions()).lungFill.fill;
+    const edema = preset({ gas: 0.54 });
+    const front = preset({ gas: ARDS_52.params.frontGas.value, surfaceAt: lesionCut(ards, -170, 30) });
+    const back = preset({ gas: ARDS_52.params.backGas.value, surfaceAt: lesionCut(ards, -280, 110) });
+    const fibrosis = preset({ gas: FIBROSIS_74.params.frontGas.value, surfaceAt: lesionCut(chronic, -230, -8) });
+    expect(visibleWidth(edema)).toBeLessThan(2.3);
+    const chronicWidth = visibleWidth(fibrosis);
+    expect(chronicWidth).toBeGreaterThanOrEqual(3);
+    expect(chronicWidth).toBeLessThanOrEqual(5);
+    expect(edema.lines.count).toBeGreaterThanOrEqual(3);
+    expect(edema.score).toBe(1);
+    expect(front.score).toBe(1);
+    expect(back.score).toBe(2);
+    expect(edema.solid.irregularPleura).toBe(false);
+    expect(edema.solid.consolidation).toBe(false);
+    expect(edema.P2.mm).toBeLessThan(2.3);
+    expect(front.solid.irregularPleura).toBe(true);
+    expect(fibrosis.solid.irregularPleura).toBe(true);
+    for (const frame of [front, back]) {
+      expect(frame.lines.count).toBeGreaterThanOrEqual(3);
+      expect(frame.P2.mm).toBeGreaterThan(2);
+      expect(frame.P2.mm).toBeLessThanOrEqual(3);
+      expect(frame.P2.mm).toBeGreaterThan(healthy.P2.mm!);
+      expect(frame.P2.mm).toBeGreaterThan(edema.P2.mm!);
+      expect(frame.P2.mm).toBeLessThan(fibrosis.P2.mm!);
+    }
+  }, 180_000);
+
+  it('el engrosamiento anterior no crea deslizamiento en la pleura adherida ni convierte las B separadas en confluentes', () => {
+    const fill = lesionScene(ardsLesions()).lungFill.fill;
+    const surfaceAt = lesionCut(fill, -120, 60);
+    const gas = ARDS_52.params.frontGas.value;
+    const control = preset({ gas, noWings: true, surfaceAt: (dz) => ({ ...surfaceAt(dz), acute: 0 }) });
+    const series = [7, 77, 78].map((noiseSeed) => preset({ gas, surfaceAt, noiseSeed }));
+    const width = visibleWidth(series[0]);
+    expect(width).toBeGreaterThan(2);
+    expect(width).toBeLessThanOrEqual(3);
+    expect(series[0].lines.count).toBeGreaterThanOrEqual(3);
+    expect(series[0].lines.count).toBe(control.lines.count);
+    expect(series[0].score).toBe(control.score);
+    expect(series[0].P2.mm).toBeGreaterThan(control.P2.mm!);
+    // El sector completo incluye un tramo confluente en la periferia ya en el control. En el centro las B están separadas.
+    expect(series[0].lines.confluent).toBe(control.lines.confluent);
+    const windowLines = ({ clip: { frame } }: ReturnType<typeof preset>) =>
+      detectBLines({
+        ...frame,
+        lines: central.length,
+        level: Float32Array.from(
+          { length: frame.samples * central.length },
+          (_, i) => frame.level[Math.floor(i / central.length) * LINES + central[i % central.length]],
+        ),
+      });
+    const before = windowLines(control);
+    const after = windowLines(series[0]);
+    expect(before.discrete).toBeGreaterThanOrEqual(3);
+    expect(after.discrete).toBe(before.discrete);
+    expect(after.confluent).toBe(false);
+    expect(pleuralSliding(series.map((s) => s.clip)).state).toBe('absent');
+    expect(pleuralSliding([healthy.clip, preset({ caudalMm: 2 }).clip, preset({ caudalMm: 4 }).clip]).state).toBe('present');
+  }, 180_000);
 });

@@ -6,7 +6,7 @@
  *    `interfaceEcho.ts` (`interfaceEchoField`, gemelo exacto de la GLSL, con `curvatureCoherence` en las
  *    caras de tubo); el espejo de A0 en el cruce exacto (`mirrorCrossing`) y la pleura desde él;
  *  - C: gaussiana axial de σ = max(0,6; AXIAL_SIGMA_MM/dr) muestras, truncada a ±12 y de energía unidad;
- *  - D: gaussiana lateral de σ = max(0,35; σ_PSF/paso de línea) líneas (`lateralFwhmMm`), ±14, energía
+ *  - D: gaussiana lateral de σ = max(0,35; σ_PSF/paso de línea) líneas (`lateralFwhmMm`) y pedestal de lóbulos laterales hasta ±40, energía
  *    unidad, y envolvente ×2/√π;
  *  - G: gris de `greyMap.ts` con el mapa histórico (`HISTORIC_MAP`), el hígado a 100 y 70 dB de rango.
  * El modelo `today` es la regla de antes (spec·cos⁴ en la muestra con bd < max(cosθ; 0,15)·dr, con el
@@ -228,6 +228,12 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
       reflected[i] = refl ? 1 : 0;
     }
   }
+  const env = filteredEnvelope(raw, nv, L, dr, focus, v0);
+  return { env, v0, nv, dr, lines: L, cls, reflected };
+}
+
+/** Pasadas C y D comunes a los gemelos de las interfaces y de la pleura plana, incluido el pedestal lateral. */
+export function filteredEnvelope(raw: Float32Array, nv: number, L: number, dr: number, focus: number, v0 = 0): Float32Array {
   // C: axial, energía unidad, por subbanda
   const ax = axialSubBands(raw, nv, L, dr);
   // D: lateral por profundidad y envolvente
@@ -247,7 +253,7 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
       );
     }
   }
-  return { env, v0, nv, dr, lines: L, cls, reflected };
+  return env;
 }
 
 export const median = (a: readonly number[]): number => {
