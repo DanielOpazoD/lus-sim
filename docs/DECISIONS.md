@@ -6904,6 +6904,8 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 
 **Dónde está el código.** El intento 2 completo, con su gemelo y sus pruebas, en la rama `imagen/ola-4`, sin fusionar.
 
+**Nota (decisión 95, 2026-12-27).** Sustituida: con la ley del deslizamiento de la decisión 94 y el medidor recalibrado, el intento 2 se adopta.
+
 ## 94. El deslizamiento llega hasta la clavícula en todo el contorno
 
 **Fecha.** 2026-12-26.
@@ -6937,3 +6939,26 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 **Comprobado.** Con la retícula actual las lecturas del examen no cambian: D3 del paciente 4 da el mismo grado a +0, +15 y +30 mm. El detector ya daba «presente» en lo alto del tórax con la ley antigua, también donde el deslizamiento era cero (por qué, no se ha medido); lo que cambia es que ahora el pulmón se mueve de verdad bajo la pleura.
 
 **Límites.** Sigue siendo una traslación caudal sin deformación, igual en todos los modos ventilatorios, y la inspiración profunda es una extrapolación (`sliding-linear-height`).
+
+## 95. La retícula de la neblina va girada en el marco de la pared: sin arcos en los cortes transversales
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** La decisión 93 dejó los arcos de la neblina como limitación (`haze-arcs-transverse`): quitarlos movía lecturas validadas, y pedía recalibrar a la vez la ley del deslizamiento en lo alto del pulmón, el medidor y el nivel de la neblina. La decisión 94 hizo lo primero. Esta hace el resto y adopta la retícula del intento 2 de la 93.
+
+**Decisión.**
+
+1. **La retícula.** Se calcula en el marco desenrollado de la pared (arco a lo largo de la piel, profundidad, z), donde la normal es la misma en todo el tórax, y se lee girada 0,7 rad en torno a la diagonal del cubo (`HAZE_TURN`), para que ningún plano de nodos sea paralelo a la pleura. Los arcos desaparecen: en los cortes transversales la neblina es grano, como en los longitudinales.
+2. **El medidor.** `reverbDb` pasa de 40 a 46 dB: una línea da la pleura por vista si a doble profundidad hay un eco a menos de eso de su pico.
+3. **La sombra costal.** El criterio interno de F-T08 que compara el núcleo de la sombra con la ventana de neblina pasa de −60 a −57 dB. La meta (−20 dB bajo el eco pleural) no cambia.
+4. **El nivel de la neblina.** `SLIDING_PSF_GAIN_DB` no se toca: en la imagen del tórax el nivel cambia 0,3 dB. El gemelo de pared plana, que medía el caso alineado, da ahora 1,9 dB bajo `SLIDING_DB`; sus dos tolerancias se abren (nivel, de 1,5 a 2,5 dB; parecido a 0,5 mm, de 0,9 a 0,85).
+
+**Lo que se encontró al recalibrar.**
+
+- **D3 del paciente 4.** Con la retícula girada y la ley antigua, la mitad alta de la zona daba «Deslizamiento no valorable». Con la ley de la decisión 94 da grado: 0, 0, 0 y 1 a +40, +30, +22 y +14 mm, con deslizamiento presente.
+- **El punto BLUE inferior izquierdo con aire en los dos lados (paciente 5).** Con la pared delgada la pleura está a 11 mm y su línea A queda de −33 a −46 dB bajo el pico: el umbral de 40 dB partía la pleura por la mitad, y qué líneas caían a cada lado lo decidía el dibujo del moteado, que sin deslizamiento no se mueve. Con la retícula de antes el medidor juntaba 12 mm de pleura quieta de 55 (el mínimo es 10) y siempre decía «abolido»; con la girada, 6 o 12 según el momento, y dos de cada tres veces no decía nada. No era un defecto de la retícula nueva: la de antes caía del lado bueno por 2 mm. Con 46 dB ve 54 de los 55 mm, junta 42 en tramos y dice «abolido» las 12 veces de 12.
+- **La sombra costal.** El núcleo de la sombra mide lo mismo (−35,4 frente a −35,6 dB). Lo que cambia es la referencia, la ventana de neblina de las líneas libres, que es una muestra de moteado: ±3 dB con el dibujo de la retícula y 0,7 entre dos medidas. Con −60 el BLUE inferior quedaba a 0,1 dB del umbral.
+
+**Comprobado.** `npm run check`, las pruebas lentas y pesadas, la e2e completa tres veces seguidas (119 pasan) y el banco de lo esperado de los siete pacientes (7 de 7). En el banco, de 2 952 sitios, los que quedan sin grado bajan de 352 (antes de la decisión 94) a 249 (con ella) y a 214 (con esta). El peor grado de una zona cambia en tres de 84 (paciente 3, anterior superior derecha, de 0 a 1; paciente 6, lateral basal derecha, de 0 a 1; paciente 7, anterior superior derecha, de 1 a 2), todas dentro de lo esperado.
+
+**Límites.** El gemelo de pared plana ya no mide el nivel de la neblina del tórax, sino 1,9 dB menos. Entre dos pasadas del banco con la misma retícula cambian de grado unos 80 sitios (el moteado y el momento de la respiración); con esta decisión, 209: la retícula es otra y el medidor ve más pleura.

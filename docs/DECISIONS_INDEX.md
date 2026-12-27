@@ -97,4 +97,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [91](DECISIONS.md#L6847) | La pared del tórax es la del hábito que describe la historia | vigente |
 | [92](DECISIONS.md#L6865) | La pared de las ramas portales se ve ecogénica | vigente |
 | [93](DECISIONS.md#L6877) | La retícula de la neblina se queda como está: los arcos de los cortes transversales no se corrigen | vigente |
-| [94](DECISIONS.md#L6907) | El deslizamiento llega hasta la clavícula en todo el contorno | vigente |
+| [94](DECISIONS.md#L6909) | El deslizamiento llega hasta la clavícula en todo el contorno | vigente |
+| [95](DECISIONS.md#L6943) | La retícula de la neblina va girada en el marco de la pared: sin arcos en los cortes transversales | vigente |

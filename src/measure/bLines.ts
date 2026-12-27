@@ -136,14 +136,16 @@ export const B_LINE_DETECTOR = defineParameters('measure.bLineDetector', {
     note: 'Una línea cuya pleura queda más de esto bajo la del cuadro está en sombra (la cortical o el cartílago de una costilla)',
   },
   reverbDb: {
-    value: 40,
+    value: 46,
     unit: 'dB',
     range: [30, 50],
     evidence: 'estimado',
     sources: ['demi-guias-2023'],
     note:
       'Bajo una pleura visible, a su doble distancia, hay su reverberación (línea A, línea B o blanco) a menos de esto de ella: en ' +
-      'el gemelo la línea A de orden 2 queda ≈ 28 dB bajo la pleura; bajo una costilla no hay más que sombra',
+      'el gemelo la línea A de orden 2 queda ≈ 28 dB bajo la pleura; bajo una costilla no hay más que sombra (≤ −57 dB, F-T08). ' +
+      'Decisión 95: con la pared delgada y aire delante (paciente 5, pleura a 11 mm) la línea A queda de −33 a −46 dB y con 40 la ' +
+      'mitad de la pleura caía a cada lado del umbral, según el dibujo del moteado; con 46 se ve entera (54 de 55 mm)',
   },
   maxGainOverPresetDb: {
     value: 25,
