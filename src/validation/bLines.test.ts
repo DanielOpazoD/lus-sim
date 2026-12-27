@@ -374,7 +374,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float slide = lungGlideMm(m);',
       'float zc = m.z + slide;',
       'float tr = tau * (1.0 + BL_STRAIN * slide);',
-      'if (tau >= 0.0) f += kw * ringReach(h, tau) * ringDown(h, tr, slide, dl);',
+      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, tau) * ringDown(h, tr, slide, dl);',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
       'f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);',

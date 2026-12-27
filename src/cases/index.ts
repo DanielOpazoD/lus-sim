@@ -568,7 +568,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('ant-sup', 'ant-inf', 'lat-sup'),
         grade: [1, 2],
         finding:
-          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural fina, con el deslizamiento abolido por adherencias inflamatorias.',
+          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural irregular, con interrupciones segmentarias y el deslizamiento abolido por adherencias inflamatorias.',
       },
       {
         zones: ZONES('lat-bas'),
@@ -610,7 +610,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       findings:
         'Líneas B bilaterales de distribución parcheada, con áreas respetadas; deslizamiento pleural abolido en la región anterior y consolidación en ambas bases. El edema cardiogénico también cursa con líneas B bilaterales, pero conserva el deslizamiento y una línea pleural habitualmente fina. Las líneas B descartan neumotórax donde están presentes: aquí la abolición del deslizamiento se debe a adherencias pleurales inflamatorias. En el protocolo BLUE corresponde al perfil B′, que orienta a neumonía: el algoritmo no incluye una rama para el SDRA, y la etiología la establece el contexto clínico.',
       limits:
-        'la ecografía no establece el diagnóstico por sí sola: se requieren un inicio en menos de una semana, un factor desencadenante, el grado de hipoxemia y descartar el origen cardiaco. El modelo aplica las adherencias a un área fija de cada hemitórax y mantiene lisa la línea pleural anterior, que en la mayoría de los pacientes también es irregular. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
+        'la ecografía no establece el diagnóstico por sí sola: se requieren un inicio en menos de una semana, un factor desencadenante, el grado de hipoxemia y descartar el origen cardiaco. El modelo aplica las adherencias a un área fija de cada hemitórax y representa la línea pleural irregular, con interrupciones segmentarias, sin el engrosamiento mayor de 2 mm descrito en estos pacientes. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
 ];

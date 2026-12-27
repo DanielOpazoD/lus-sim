@@ -9,11 +9,13 @@ import {
   ETA_MAX,
   MIN_CHART_DET,
   MIN_TRAP_WEIGHT,
+  EXTENT_SALT,
   REACH_SALT,
   RING_COHERENCE_MM,
   RING_LATTICE_MM,
   RING_SALT,
   RING_WEIGHTS,
+  SKIRT_CELL_FRACTION,
   TRAP_SOURCE,
   WINDOW_SIGMAS,
 } from './bLines';
@@ -71,6 +73,15 @@ function ringGrain(h: number, x: number, dl: number): [number, number] {
   const a = ringScale((h ^ pcgHash(j + RING_SALT + 7)) >>> 0, x);
   const b = ringScale((h ^ pcgHash(j + RING_SALT + 8)) >>> 0, x);
   return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb];
+}
+
+/**
+ * σ lateral con la que se ve la trampa `h` (decisión 103): la del haz en la pleura por su extensión propia, de 1 a
+ * (1 + `trapExtentSpread`) veces, con el cuadrado de un sorteo uniforme (ninguna más fina que el haz). Gemelo del sorteo de `bLineField` (GLSL).
+ */
+export function trapSigmaMm(h: number, sigmaDrawMm: number): number {
+  const x = u24(pcgHash((h ^ EXTENT_SALT) >>> 0));
+  return sigmaDrawMm * (1 + BP.trapExtentSpread.value * x * x);
 }
 
 /**
@@ -216,7 +227,8 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
   if (g && septalOpenFraction(lo - 0.5 * (hi - lo)) > 0) {
     const a = TP.septalCellMm.value;
     const kappa0 = Math.min(1, TP.septalAccessMm2.value / (2 * Math.PI * g.sigmaPhysMm * g.sigmaElevMm));
-    const rl = WINDOW_SIGMAS * g.sigmaDrawMm;
+    const skirtMax = SKIRT_CELL_FRACTION * a;
+    const rl = WINDOW_SIGMAS * Math.min(BP.beamSkirtWidth.value * g.sigmaDrawMm * (1 + BP.trapExtentSpread.value), skirtMax);
     const rel = WINDOW_SIGMAS * g.sigmaElevMm;
     // la caja en el mapa de la ventana |Δlat| ≤ rl, |Δelev| ≤ rel: (Δu, Δz) = M·(Δlat, Δelev), M = k⁻¹
     const det = g.k[0] * g.k[3] - g.k[1] * g.k[2];
@@ -234,16 +246,20 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
         const du = c.u - g.u;
         const dz = c.z - g.z;
         const [dl, de] = trapOffset(g, du, dz);
-        const w = Math.exp(-0.5 * ((dl * dl) / (g.sigmaDrawMm * g.sigmaDrawMm) + (de * de) / (g.sigmaElevMm * g.sigmaElevMm)));
-        if (w < MIN_TRAP_WEIGHT) continue;
-        const kw = kappa0 * c.size * w;
-        eta += kw;
-        traps++;
+        // decisión 103: la extensión propia de la trampa y el faldón del haz
+        const sL = trapSigmaMm(c.hash, g.sigmaDrawMm);
+        const sK = Math.min(BP.beamSkirtWidth.value * sL, skirtMax);
+        const ge = Math.exp((-0.5 * de * de) / (g.sigmaElevMm * g.sigmaElevMm));
+        const w = ge * Math.exp((-0.5 * dl * dl) / (sL * sL));
+        const ws = BP.beamSkirtAmplitude.value * ge * Math.exp((-0.5 * dl * dl) / (sK * sK));
+        if (w + ws < MIN_TRAP_WEIGHT) continue;
+        eta += kappa0 * c.size * w;
+        if (w >= MIN_TRAP_WEIGHT) traps++;
         if (tau >= 0) {
           const s = ringDown(c.hash, stretched, slideMm, dl);
-          const reach = ringReach(c.hash, tau);
-          re += kw * reach * s[0];
-          im += kw * reach * s[1];
+          const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, tau);
+          re += kr * s[0];
+          im += kr * s[1];
         }
       }
   }

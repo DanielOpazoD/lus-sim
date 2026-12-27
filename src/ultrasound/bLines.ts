@@ -24,6 +24,9 @@ import { glslFloat } from './receiver';
  *    pleura»), la σ lateral de dos vías del equipo en D (`lateralSigmaMm`), con la elevacional de dos vías de la lente: con el
  *    foco en la pleura, una línea fina de anchura estable en ángulo (radial en la convexa); con el foco hondo, más ancha y
  *    tenue (F-T22). La pasada D la vuelve a filtrar con la PSF de su profundidad (`docs/APPROXIMATIONS.md`).
+ *  - **Haces, no raíles (decisión 103).** Cada trampa tiene su extensión a lo ancho (`trapExtentSpread`: de un punto a un tabique
+ *    que el corte roza) y el haz, un faldón (`beamSkirtWidth`, `beamSkirtAmplitude`): líneas de anchura distinta, brillantes en el
+ *    centro y apagadas hacia los lados, que se funden cuando están juntas, como en los clips reales.
  *  - **Borra las líneas A en su columna.** La fracción del haz que entra en las trampas, η = Σ κ·w, deja de reflejarse
  *    especularmente: cada reflexión en la pleura de esa línea vale (1 − η) de la de antes (la línea pleural, sus réplicas y
  *    las copias de la pared). Entre trampas, las líneas A siguen (coexisten, 2026: D1_3).
@@ -156,6 +159,42 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
       'sale de sitios distintos y cada línea del haz recibe otra mezcla. Con el mismo grano en todo el ancho, la línea B salía como una ' +
       'escalera de trazos horizontales, que los clips no enseñan [ESTIMACIÓN PROPIA, a la vista]',
   },
+  trapExtentSpread: {
+    value: 0.3,
+    unit: 'veces',
+    range: [0, 1],
+    evidence: 'estimado',
+    sources: ['soldati-trampas-2020', 'volpicelli-covid-2020', 'pocusatlas-bench-2026'],
+    note:
+      'Extensión propia de la trampa a lo ancho (decisión 103): su σ lateral va de 1 a (1 + esto) veces la del haz en la pleura, con ' +
+      'el cuadrado de un sorteo uniforme (la mayoría, finas; unas pocas, más anchas; ninguna más fina que el haz). Un tabique llega ' +
+      'a la pleura a lo largo de una línea (el borde del lobulillo, 1–2,5 cm): el corte que lo cruza de través ve un punto y el que ' +
+      'lo roza, un tramo. Con todas iguales el campo se veía como un peine de raíles. Con 0,5, el pulmón con un 45 % de aire pasaba ' +
+      'de 0,43 a 0,51 de la ventana en blanco (F-T27 pide menos de 0,5), y con 1,2 las líneas septales de un espacio se fundían en ' +
+      'una banda, lo que el libro reserva al vidrio deslustrado [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  beamSkirtWidth: {
+    value: 2.2,
+    unit: 'veces',
+    range: [1.5, 4],
+    evidence: 'estimado',
+    sources: ['volpicelli-covid-2020', 'pocusatlas-bench-2026'],
+    note:
+      'Anchura del faldón del haz frente a la σ de la trampa (decisión 103), con el tope de `SKIRT_CELL_FRACTION` celdas. El haz ' +
+      'de dos vías de una sonda real no es gaussiano: tiene lóbulos laterales y un pedestal por la aberración de la pared. Bajo la ' +
+      'compresión logarítmica una gaussiana sola se ve como una banda de borde seco; las líneas B reales nacen brillantes en el ' +
+      'centro y se apagan hacia los lados [ESTIMACIÓN PROPIA, a la vista frente a clips reales]',
+  },
+  beamSkirtAmplitude: {
+    value: 0.06,
+    unit: 'fracción',
+    range: [0, 0.3],
+    evidence: 'estimado',
+    sources: ['volpicelli-covid-2020', 'pocusatlas-bench-2026'],
+    note:
+      'Amplitud del faldón frente al centro del haz (−24 dB): suaviza el borde sin velar el espacio entre líneas septales, que el libro enseña separadas y contables. Solo ensancha lo que la trampa reirradia: la fracción del haz que ' +
+      'entra en ella (η, la que borra las líneas A) sigue saliendo del centro [ESTIMACIÓN PROPIA, a la vista frente a clips reales]',
+  },
   diffuseSlowFraction: {
     value: 0.25,
     unit: 'fracción',
@@ -234,6 +273,10 @@ export const RING_SALT = 0x2b1e5;
 export const DIFFUSE_SALT = 0x6a09e;
 /** Sal de la longitud de la caída de cada trampa (decisión 90). */
 export const REACH_SALT = 0x3c6ef372;
+/** Sal del sorteo de la extensión lateral de cada trampa (decisión 103). */
+export const EXTENT_SALT = 0x7f4a7c15;
+/** Tope de la σ del faldón, en celdas de la retícula septal: la ventana de trampas (1,5 celdas) lo cubre a 3 σ. */
+export const SKIRT_CELL_FRACTION = 0.5;
 /**
  * Gemelo GLSL (pasada B de la mirada 0 y consulta de puntos). Usa `SUBPLEURAL_GLSL`, `sceneTexel`, `wallArc`, `lungGlideMm`,
  * `elevSigma`, `lateralSigmaMm` (con sus uniforms del haz) y los de la geometría (`uElev`, `uCurvR`, `uHalfSector`,
@@ -244,6 +287,8 @@ export const B_LINES_GLSL = /* glsl */ `
 #define BL_SUMMARY ${SUBPLEURAL_SUMMARY_TEXEL}
 const vec4 BL_PARAMS = vec4(${glslFloat(BP.ringDownEfoldMm.value)}, ${glslFloat(TRAP_SOURCE)}, ${glslFloat(ALVEOLAR_SOURCE)}, ${glslFloat(BP.diffuseGrainMm.value)});
 const vec4 BL_DRAW = vec4(${glslFloat(DRAW_PITCH_FRACTION)}, ${glslFloat(DRAW_CELL_FRACTION)}, ${glslFloat(WINDOW_SIGMAS)}, ${glslFloat(MIN_TRAP_WEIGHT)});
+// decisión 103: extensión de la trampa (veces σ), faldón del haz: anchura (veces σ), amplitud y tope (celdas)
+const vec4 BL_BEAM = vec4(${glslFloat(BP.trapExtentSpread.value)}, ${glslFloat(BP.beamSkirtWidth.value)}, ${glslFloat(BP.beamSkirtAmplitude.value)}, ${glslFloat(SKIRT_CELL_FRACTION)});
 const float BL_ACCESS = ${glslFloat(TP.septalAccessMm2.value)};
 const float BL_ONSET = ${glslFloat(Math.max(TP.septalOnsetGas.value, TP.alveolarOnsetGas.value))};
 const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
@@ -337,7 +382,8 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   if (septalOpenFraction(lo - 0.5 * (hi - lo)) > 0.0) {
     float a = SP_SEPTAL.z;
     float kappa0 = min(1.0, BL_ACCESS / (6.2831853 * sPhys * sElev));
-    float rl = BL_DRAW.z * sDraw;
+    float sSkirt = min(BL_BEAM.y * sDraw * (1.0 + BL_BEAM.x), BL_BEAM.w * a);
+    float rl = BL_DRAW.z * sSkirt;
     float re = BL_DRAW.z * sElev;
     float hu = min(length(vec2(rl * M.x, re * M.y)), 1.5 * a);
     float hz = min(length(vec2(rl * M.z, re * M.w)), 1.5 * a);
@@ -355,12 +401,18 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
         vec2 d = c.xy - vec2(u, zc);
         float dl = k.x * d.x + k.y * d.y;
         float de = k.z * d.x + k.w * d.y;
-        float w = exp(-0.5 * (dl * dl / (sDraw * sDraw) + de * de / (sElev * sElev)));
-        if (w < BL_DRAW.w) continue;
+        // decisión 103: la trampa tiene extensión propia a lo ancho (de puntual a un tabique que el corte roza) y el haz, un faldón
+        float ex = u24(pcgHash(h ^ ${EXTENT_SALT}u));
+        float sL = sDraw * (1.0 + BL_BEAM.x * ex * ex);
+        float sK = min(BL_BEAM.y * sL, BL_BEAM.w * a);
+        float ge = exp(-0.5 * de * de / (sElev * sElev));
+        float w = ge * exp(-0.5 * dl * dl / (sL * sL));
+        float ws = BL_BEAM.z * ge * exp(-0.5 * dl * dl / (sK * sK));
+        if (w + ws < BL_DRAW.w) continue;
         float kw = kappa0 * c.w * w;
         eta += kw;
-        traps += 1.0;
-        if (tau >= 0.0) f += kw * ringReach(h, tau) * ringDown(h, tr, slide, dl);
+        if (w >= BL_DRAW.w) traps += 1.0;
+        if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, tau) * ringDown(h, tr, slide, dl);
       }
     }
   }

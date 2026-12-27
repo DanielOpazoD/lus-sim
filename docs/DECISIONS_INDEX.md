@@ -106,3 +106,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [100](DECISIONS.md#L7028) | La respiración tranquila no es un metrónomo | vigente |
 | [101](DECISIONS.md#L7051) | La lengua de atelectasia del derrame grande es una cuña, no un casquete | vigente |
 | [102](DECISIONS.md#L7069) | Sentado, el pulmón colapsado flota sobre una bolsa de líquido y su lengua aletea | vigente |
+| [103](DECISIONS.md#L7088) | Las líneas B dejan de ser raíles idénticos: anchura propia y borde suave, sin perder el ideal de libro | vigente |
