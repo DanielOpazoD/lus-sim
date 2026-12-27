@@ -12,6 +12,10 @@ import { BRONCHI_BASE, BRONCHI_CELLS_BASE, BRONCHI_GRID, LUNG_FILL_BASE, type Lu
  * bronquio: fuerte donde el haz la encuentra de frente, débil (solo lo que dispersa la pared) donde corre con él; y detrás de los tramos
  * casi perpendiculares, una reverberación corta. Un bronquio cortado de través queda en un punto.
  *
+ * El aire no llena todas las ramas finas de punta a punta (decisión 106): en parte de ellas las secreciones lo cortan en tramos de unos
+ * milímetros, que se ven como focos puntiformes o lenticulares y avanzan con la inspiración; las demás y los bronquios gruesos quedan
+ * continuos, el trazo lineal que se ramifica.
+ *
  * Cada segmento son dos téxeles: (A, radio) y (B, hasta dónde llega el aire desde A), con A en la periferia y B hacia el hilio, en el
  * espacio del pulmón en espiración.
  */
@@ -116,6 +120,30 @@ export const BRONCHOGRAM = defineParameters('anatomy.bronchogram', {
       'Paso con el que el brillo del aire sube y baja (± 35 %) a lo largo de un bronquio: el moco lo estrecha a trechos. Va con el aire: ' +
       'también se ve avanzar donde no hay un frente [ESTIMACIÓN PROPIA]',
   },
+  airSegmentFraction: {
+    value: 0.45,
+    unit: 'fracción',
+    range: [0.25, 0.7],
+    evidence: 'estimado',
+    sources: ['lichtenstein-broncograma-2009', 'reissig-nac-2012'],
+    note:
+      'Parte de la longitud de una rama a tramos que conserva aire (decisión 106): en la consolidación las secreciones cortan la columna ' +
+      'de aire en tramos, y el broncograma de libro son focos hiperecogénicos puntiformes o lenticulares además de trazos lineales ' +
+      'que se ramifican (Lichtenstein 2009; Reissig 2012: broncograma en el 86,7 % de las neumonías). Con el paso de `meniscusMm`, ' +
+      'tramos de unos 3–4 mm, desiguales. Van con el aire: avanzan con la inspiración. Con todas las ramas llenas de punta a punta ' +
+      'solo salían trazos largos [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  segmentedBranchFraction: {
+    value: 0.75,
+    unit: 'fracción',
+    range: [0.2, 0.8],
+    evidence: 'estimado',
+    sources: ['lichtenstein-broncograma-2009', 'reissig-nac-2012'],
+    note:
+      'Parte de las ramas finas con el aire a tramos (decisión 106); el resto lo conserva de punta a punta y da el trazo lineal que ' +
+      'se ramifica. El libro describe las dos formas en la misma consolidación: focos puntiformes o lenticulares y trazos ' +
+      'arboriformes. Los bronquios de más de `CONTINUOUS_RADIUS_MM` de radio no se cortan [ESTIMACIÓN PROPIA]',
+  },
   elevationDiscount: {
     value: 0.7,
     unit: 'fracción',
@@ -141,6 +169,37 @@ const FRONT_MM = 0.8;
 const WANDER_FULL_MM = 12;
 /** Cuánto sube y baja el brillo del aire a lo largo de una rama (±, fracción). */
 const MENISCUS = 0.35;
+/** Radios (mm) entre los que una rama deja de cortarse: los bronquios gruesos, que el exudado no ocluye, quedan continuos. */
+const SEGMENT_RADIUS_MM = 1.2;
+const CONTINUOUS_RADIUS_MM = 1.8;
+/** Media anchura (en seno de la fase) del borde de un tramo de aire. */
+const SEGMENT_EDGE = 0.25;
+/** Umbral del seno de la fase que deja con aire la fracción `airSegmentFraction` de la rama. */
+const SEGMENT_FINE = Math.sin(Math.PI * (0.5 - P.airSegmentFraction.value));
+/** Umbral con el que toda la rama tiene aire. */
+const SEGMENT_OPEN = -1 - SEGMENT_EDGE;
+/** Cuánto se adelanta y atrasa la fase de los tramos (rad) y con qué paso frente al de los tramos: que no salgan en hilera regular. */
+const SEGMENT_JITTER = 1.1;
+const SEGMENT_JITTER_RATE = 0.43;
+/** El sorteo de una rama, de su semilla: 0,5 + 0,5·sen(SEGMENT_DRAW·semilla); entera desde SEGMENT_PICK; a tramos cada vez más largos en los SEGMENT_PICK_EDGE de antes. */
+const SEGMENT_DRAW = 7.3;
+const SEGMENT_PICK = 0.5 + 0.5 * Math.sin(Math.PI * (P.segmentedBranchFraction.value - 0.5));
+const SEGMENT_PICK_EDGE = 0.2;
+
+/**
+ * Cuánto aire hay (0–1) en el punto de fase `phase` de una rama de radio `r` y semilla `seed` (decisión 106): a tramos desiguales en
+ * parte de las finas, seguido en las demás y en las gruesas (gemelo GLSL, dentro de `bronchogramAt`).
+ */
+export function airSegment(r: number, phase: number, seed: number): number {
+  const open = Math.max(
+    smoothstep(SEGMENT_RADIUS_MM, CONTINUOUS_RADIUS_MM, r),
+    smoothstep(SEGMENT_PICK - SEGMENT_PICK_EDGE, SEGMENT_PICK, 0.5 + 0.5 * Math.sin(SEGMENT_DRAW * seed)),
+  );
+  const c = SEGMENT_FINE + (SEGMENT_OPEN - SEGMENT_FINE) * open;
+  const p = phase + SEGMENT_JITTER * Math.sin(SEGMENT_JITTER_RATE * phase + 2.3 * seed);
+  return smoothstep(c - SEGMENT_EDGE, c + SEGMENT_EDGE, Math.sin(p));
+}
+
 /** Desde esta distancia² (mm²) al trazo no se mira la rama. */
 const FAR2 = 12;
 
@@ -208,10 +267,12 @@ export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: 
     if (x2 > FAR2) continue;
     y += T[o + 3] * Math.min(sn / ALONG, 1);
     const sigma = strokeSigma(T[o + 3]);
+    const phase = ((s + adv) * 2 * Math.PI) / P.meniscusMm.value + T[o + 2];
     const lit =
       Math.exp(-x2 / (2 * sigma * sigma)) *
       smoothstep(-FRONT_MM, FRONT_MM, s + adv - T[o + 7]) *
-      (1 + MENISCUS * Math.sin(((s + adv) * 2 * Math.PI) / P.meniscusMm.value + T[o + 2]));
+      (1 + MENISCUS * Math.sin(phase)) *
+      airSegment(T[o + 3], phase, T[o + 2]);
     const face = Math.exp(-(y * y) / (2 * FACE_MM ** 2));
     const body = Math.exp(-((y - 0.5 * T[o + 3]) ** 2) / (2 * sigma * sigma));
     // el lóbulo de una pared rugosa (y de la apertura): a 60° del haz queda el 42 % y a 45°, un octavo
@@ -274,8 +335,14 @@ vec3 bronchogramAt(vec3 q, float u, vec3 d) {
     if (x2 > ${f4(FAR2)}) continue;
     y += a.w * min(sn * ${f4(1 / ALONG)}, 1.0);
     float sg = ${f4(strokeSigma(0))} + ${f4(strokeSigma(1) - strokeSigma(0))} * a.w;
+    float phs = (s + adv) * ${f4((2 * Math.PI) / P.meniscusMm.value)} + a.z;
+    // decisión 106: el aire a tramos desiguales en parte de las ramas finas (airSegment)
+    float opn = max(smoothstep(${f4(SEGMENT_RADIUS_MM)}, ${f4(CONTINUOUS_RADIUS_MM)}, a.w),
+      smoothstep(${f4(SEGMENT_PICK - SEGMENT_PICK_EDGE)}, ${f4(SEGMENT_PICK)}, 0.5 + 0.5 * sin(${f4(SEGMENT_DRAW)} * a.z)));
+    float pc = mix(${f4(SEGMENT_FINE)}, ${f4(SEGMENT_OPEN)}, opn);
+    float seg = smoothstep(pc - ${f4(SEGMENT_EDGE)}, pc + ${f4(SEGMENT_EDGE)}, sin(phs + ${f4(SEGMENT_JITTER)} * sin(${f4(SEGMENT_JITTER_RATE)} * phs + 2.3 * a.z)));
     float lit = exp(-x2 / (2.0 * sg * sg)) * smoothstep(${f4(-FRONT_MM)}, ${f4(FRONT_MM)}, s + adv - b.w)
-      * (1.0 + ${f4(MENISCUS)} * sin((s + adv) * ${f4((2 * Math.PI) / P.meniscusMm.value)} + a.z));
+      * (1.0 + ${f4(MENISCUS)} * sin(phs)) * seg;
     float face = exp(-y * y * ${f4(1 / (2 * FACE_MM ** 2))});
     float yb = y - 0.5 * a.w;
     float lobe = sn * sn;

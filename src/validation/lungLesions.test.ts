@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRONCHI_PER_CELL, BRONCHOGRAM, branchAxis, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
+import { BRONCHI_PER_CELL, BRONCHOGRAM, airSegment, branchAxis, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
 import {
   BRONCHI_BASE,
   BRONCHI_CELLS_BASE,
@@ -459,7 +459,7 @@ describe('la consolidación', () => {
     }
   });
 
-  it('en la imagen salen ramas largas, no trozos: 1–6 por ventana de 3 cm, y las longitudinales, > 3,5 veces más largas que anchas', () => {
+  it('en la imagen salen ramas largas y focos de aire: 1–6 por ventana de 3 cm; las de más de 6 mm, > 3,5 veces más largas que anchas', () => {
     // el eco en una rejilla de 0,5 mm con la PSF de la sonda (σ 1 mm de través y 0,4 a lo largo), y sus manchas
     const NX = 60;
     const NY = 80;
@@ -477,6 +477,7 @@ describe('la consolidación', () => {
       });
     const count: number[] = [];
     const aspect: number[] = [];
+    let foci = 0;
     for (let k = 0; k < 12; k++) {
       const u = -360 + (k % 4) * 32;
       const z0 = -25 + Math.floor(k / 4) * 24;
@@ -523,7 +524,9 @@ describe('la consolidación', () => {
           return r;
         });
         const w = 2 * depth.sort((a, b) => b - a)[Math.floor(0.1 * depth.length)] - 1;
-        if (px.length / w > 8) aspect.push(px.length / (w * w));
+        // la rejilla es de 0,5 mm: área entre ancho, el largo en medios milímetros
+        if (px.length / w > 12) aspect.push(px.length / (w * w));
+        if (px.length / w <= 8) foci++;
       }
       count.push(n);
     }
@@ -533,14 +536,23 @@ describe('la consolidación', () => {
     expect(aspect.length).toBeGreaterThan(10);
     // decisión 86: la rama ondula y su brillo se corta, así que el trazo es algo más corto que con ramas rectas (4,2)
     expect(median(aspect)).toBeGreaterThan(3.5);
+    // decisión 106: además de los trazos, focos de hasta 4 mm (con todas las ramas llenas de punta a punta eran 9)
+    expect(foci).toBeGreaterThanOrEqual(12);
   });
 
   it('la cara de una rama brilla de frente al haz; la que corre con él queda en su pared, más tenue', () => {
     const b = branchesOf(f).find((x) => x[7] < 0 && Math.hypot(x[4] - x[0], x[5] - x[1], x[6] - x[2]) > 12)!;
     const L = Math.hypot(b[4] - b[0], b[5] - b[1], b[6] - b[2]);
     const chord: Vec3 = [(b[4] - b[0]) / L, (b[5] - b[1]) / L, (b[6] - b[2]) / L];
+    // decisión 106: se mira en un tramo con aire, el más cercano al medio de la rama
+    let at = 0.5 * L;
+    for (let k = 0; k < 400; k++) {
+      at = 0.5 * L + (k % 2 ? 1 : -1) * 0.01 * (k >> 1);
+      const phase = (at * 2 * Math.PI) / P.meniscusMm.value + b[2];
+      if (airSegment(b[3], phase, b[2]) > 0.99 && Math.sin(phase) > 0.3) break;
+    }
     // la rama ondula: se mira donde está su eje, y los ángulos son con él
-    const { off: mid, dir: e } = branchAxis(chord, 0.5 * L, L, b[2]);
+    const { off: mid, dir: e } = branchAxis(chord, at, L, b[2]);
     const side: Vec3 = [-e[1] / Math.hypot(e[0], e[1]), e[0] / Math.hypot(e[0], e[1]), 0];
     const elev: Vec3 = [side[1] * e[2] - side[2] * e[1], side[2] * e[0] - side[0] * e[2], side[0] * e[1] - side[1] * e[0]];
     const one = alone(b);
@@ -550,14 +562,14 @@ describe('la consolidación', () => {
       const d: Vec3 = [e[0] * c + side[0] * s, e[1] * c + side[1] * s, e[2] * c + side[2] * s];
       const most: Vec3 = [0, 0, 0];
       for (let t = -3; t <= 3; t += 0.1) {
-        const q: Vec3 = [0, 1, 2].map((a) => b[a] + 0.5 * L * chord[a] + mid[a] + t * side[a]) as Vec3;
+        const q: Vec3 = [0, 1, 2].map((a) => b[a] + at * chord[a] + mid[a] + t * side[a]) as Vec3;
         const g = bronchogramAt(one, q, wallArc(q, scene.torso), d, elev, 0);
         for (let a = 0; a < 3; a++) most[a] = Math.max(most[a], g[a]);
       }
       return most;
     };
     const [front, oblique, along] = [90, 45, 5].map(peak);
-    // en el medio de la rama el brillo del aire sube y baja ± 35 %
+    // a lo largo de la rama el brillo del aire sube y baja ± 35 %
     expect(front[0]).toBeGreaterThan(0.45);
     expect(oblique[0]).toBeLessThan(0.15 * front[0]);
     expect(along[0]).toBeLessThan(0.01);
@@ -565,6 +577,41 @@ describe('la consolidación', () => {
     expect(front[2]).toBeGreaterThan(0.5);
     expect(along[2]).toBeLessThan(0.01);
     expect(P.wallFaceEcho.value).toBeLessThan(P.specularEcho.value);
+  });
+
+  it('decisión 106: en parte de las ramas finas el aire va a tramos de 2–6 mm; las gruesas y el resto lo llevan seguido', () => {
+    const k = (2 * Math.PI) / P.meniscusMm.value;
+    const cut: number[] = [];
+    const runs: number[] = [];
+    let whole = 0;
+    for (let n = 0; n < 400; n++) {
+      const seed = -80 + 0.41 * n;
+      let lit = 0;
+      let run = 0;
+      for (let i = 0; i < 1600; i++) {
+        const on = airSegment(0.6, k * 0.05 * i + seed, seed) > 0.5;
+        lit += on ? 1 : 0;
+        if (on) run += 0.05;
+        else if (run > 0) {
+          runs.push(run);
+          run = 0;
+        }
+      }
+      if (lit === 1600) whole++;
+      else cut.push(lit / 1600);
+      // un bronquio grueso no se corta, sea cual sea su semilla
+      expect(airSegment(2, k * 3.7 * n + seed, seed)).toBe(1);
+    }
+    expect(1 - whole / 400).toBeGreaterThan(P.segmentedBranchFraction.value - 0.08);
+    expect(1 - whole / 400).toBeLessThan(P.segmentedBranchFraction.value + 0.08);
+    // las ramas a tramos conservan aire en la fracción declarada de su longitud
+    const full = cut.filter((x) => x < 0.6);
+    expect(Math.abs(full.reduce((a, x) => a + x, 0) / full.length - P.airSegmentFraction.value)).toBeLessThan(0.05);
+    expect(median(runs)).toBeGreaterThan(2);
+    expect(median(runs)).toBeLessThan(6);
+    // y los tramos son desiguales: no una hilera regular
+    const sorted = [...runs].sort((a, b) => a - b);
+    expect(sorted[Math.floor(0.9 * sorted.length)] / sorted[Math.floor(0.1 * sorted.length)]).toBeGreaterThan(1.5);
   });
 
   it('broncograma dinámico: al inspirar el aire avanza 1–5 mm hacia la periferia (Lichtenstein 2009)', () => {
