@@ -205,7 +205,7 @@ export function lungLoose(f: LungFill, m: Vec3, t: Torso): number {
  * Lo que ha bajado el pulmón bajo la pleura en m (`lungSlideMm`), que donde las pleuras están pegadas es nada (gemelo GLSL `lungGlideMm`); el
  * latido tampoco la mueve (`lungBeat`). El campo respiratorio de más adentro no cambia: el pulmón pegado se estira por debajo.
  */
-export const lungGlideMm = (f: LungFill, lb: Pick<LungBorder, 'table'>, m: Vec3, t: Torso, caudalMm: number): number =>
+export const lungGlideMm = (f: LungFill, lb: Pick<LungBorder, 'table' | 'slidePower'>, m: Vec3, t: Torso, caudalMm: number): number =>
   lungSlideMm(lb, m, t, caudalMm) * lungLoose(f, m, t);
 
 /** Espesor de la capa de líquido (mm) en el punto m, con el diafragma bajado `caudalMm` (gemelo GLSL `pleuralFluidMm`). */

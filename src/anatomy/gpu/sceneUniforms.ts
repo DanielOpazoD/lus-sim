@@ -176,13 +176,14 @@ export const SCENE_UNIFORMS: readonly UniformSpec[] = [
   },
   {
     name: 'uLungPulse',
-    type: 'vec2',
+    type: 'vec3',
     doc:
       'pulso pulmonar (decisión 32, organs/lungPulse.ts): la fracción del volumen latido expulsada en el instante (0 en la ' +
       'telediástole, 1 en la telesístole), que escala el campo del latido; y (fase 2 del corazón, en la misma ranura) la fase ' +
       'fina del latido (0–255; 0 mientras la escena no tiene el latido) que lee el volumen del corazón (heartVoxel): la misma ' +
-      'curva mueve el corazón y el pulmón',
-    value: (s, c) => [c.sample.cardiacEjection, s.heart.beat ? heartFinePhase(c.sample.heartPhase) : 0],
+      'curva mueve el corazón y el pulmón; y (decisión 94, en la ranura libre) el exponente de la ley del deslizamiento ' +
+      '(organs/lungBorder.ts: la fracción de la altura que falta hasta la clavícula, elevada a él)',
+    value: (s, c) => [c.sample.cardiacEjection, s.heart.beat ? heartFinePhase(c.sample.heartPhase) : 0, s.lungBorder.slidePower],
   },
   {
     name: 'uCompC',

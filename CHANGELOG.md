@@ -84,6 +84,8 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - El hígado tiene venas suprahepáticas y porta, con ramas segmentarias en el lóbulo derecho (86); el estómago y el colon, gas con su sombra sucia (68).
 - La fibrosis deja tramos sanos dentro de la misma ventana y se distingue mejor de un edema (70, 72).
 - El modo M de un pulmón sano muestra la orilla del mar también en las bases, donde el pulmón se desliza más (69, 73).
+- El pulmón se desliza también en lo alto de la axila y de la espalda, cada vez menos hasta la clavícula; antes se paraba en seco bastante más
+  abajo (94).
 
 #### Las costillas
 

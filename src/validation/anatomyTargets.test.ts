@@ -1073,6 +1073,25 @@ describe('F-T12: deslizamiento por región (paso C4, decisión 19)', () => {
       }
   });
 
+  it('decisión 94: bajo la clavícula desliza en todo el contorno, también en lo alto de la axila y de la espalda', () => {
+    // la recta de la decisión 19 se apagaba ≈ 160 mm sobre la base de cada columna: en la LAM y junto a la columna, 30 mm por
+    // debajo de la clavícula, y lo alto de la espalda no deslizaba. Ahora el cero está en la clavícula en todas las columnas
+    const zClav = lungBorderAt(scene.lungBorder, 0)[3];
+    for (const side of [-1, 1] as const)
+      for (const l of ['midclavicular', 'midaxillary', 'posteriorAxillary', 'scapular', 'paravertebral'] as const) {
+        const phi = line(l, side);
+        const at = (z: number) =>
+          slide(probeHitPoint(phi, scene.wallThicknessAt(torsoSkinPoint(phi, z, scene.torso)) + 1, scene.torso, z), quiet);
+        expect(at(zClav - 30), `${l}, 30 mm bajo la clavícula`).toBeGreaterThan(1);
+        expect(at(zClav - 30), l).toBeLessThan(4);
+        expect(at(zClav - 10), `${l}, 10 mm bajo la clavícula`).toBeGreaterThan(0);
+        expect(at(zClav + 1), `${l}, sobre la clavícula`).toBe(0);
+      }
+    // el exponente lo fija el cociente de Briganti: casi una recta
+    expect(scene.lungBorder.slidePower).toBeGreaterThan(1);
+    expect(scene.lungBorder.slidePower).toBeLessThan(1.3);
+  });
+
   it('D5a: en el punto BLUE superior desliza, menos que en la base, y en el vértice y la fosa supraclavicular no (Lichtenstein 2017)', () => {
     // Lichtenstein 2017 (Fig. 3): «minimal at the upper BLUE-point and usually null at the apex» (el cociente BLUE superior/base
     // lo fija F-T12). La decisión 27 lo citó al revés; esta prueba fija lo que dice la fuente: si el vértice desliza, falla
