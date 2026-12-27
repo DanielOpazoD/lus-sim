@@ -132,6 +132,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - La línea pleural tiene tramos más y menos brillantes que se desplazan con el pulmón, y en la fibrosis se ve gruesa, irregular y de borde borroso (90).
 - El paciente de hábito asténico tiene la pared del tórax delgada: la pleura queda más superficial (91).
 - Las ramas de la porta se ven con su pared ecogénica y se distinguen de las venas suprahepáticas (92).
+- Documentado por qué la neblina bajo la pleura sale en arcos con la sonda a lo largo del espacio intercostal, y por qué su retícula no se cambia todavía (93).
 - El tórax 3D ya no tiene un surco hondo bajo las clavículas: de la clavícula al pectoral la piel baja seguida, como en una persona con los brazos en
   alto. La espalda, el costado y la axila también están menos marcados (76).
 - El hombro del tórax 3D ya no es una bola que cuelga sobre la axila: el costado sube seguido hasta el brazo. El cuello y la espalda alta pierden

@@ -616,6 +616,8 @@ conservan su identificador (decisiones 10 y 11).
   engrosado, ni cuánto difiere la longitud de una línea B de la de otra. Se eligieron con la imagen.
 - **Las pacientes 6 y 7 conservan la pared y la parrilla de varón** (`cases-female-wall-pending`, decisión 91): con la parrilla femenina dos zonas dejaban de dar lo esperado; falta recolocar sus lesiones. El modelo
   en tres dimensiones del tórax tampoco cambia con el hábito: el del paciente 5 es el de complexión media.
+- **Con la sonda a lo largo del espacio intercostal la neblina sale en arcos** (`haze-arcs-transverse`, decisión 93): finos, de lado a lado, a unos 25 mm bajo la pleura; se notan sobre todo en el neumotórax. Su
+  retícula usa la normal del tórax, que gira al rodearlo. Corregirlo mueve lo que el medidor da por pleura y pide recalibrarlo.
 - **En la pausa espiratoria la línea pleural no centellea** (`pleura-no-twinkle-at-rest`, decisión 69): sin deslizamiento nada cambia, salvo el ruido.
 - **En la segunda zona izquierda la pleura no destaca sobre la costilla** (`pleura-dimmer-than-rib`, decisiones 69 y 72): 140 de gris frente a 143 a 12
   cm, y 110 frente a 136 a 16. La ventana es oblicua, junto al borde del corazón. En las otras once la pleura es lo más brillante.
