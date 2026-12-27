@@ -59,6 +59,9 @@ describe('Lo que dice un punto', () => {
     // con menos de tres también: una sola línea B dice que el pulmón toca la pared
     expect(sign({ count: 1, confluent: false, sliding: 'absent' })).toBe('B′');
     expect(sign({ ...A, irregularPleura: true })).toBe('C');
+    // decisión 99: el árbol pregunta antes por el deslizamiento; quieta, con líneas B y además irregular (el SDRA), sigue siendo B′
+    expect(sign({ ...B, sliding: 'absent', irregularPleura: true })).toBe('B′');
+    expect(sign({ ...B, irregularPleura: true })).toBe('C');
     expect(sign({ count: 2, confluent: false, sliding: 'present' })).toBe('A');
   });
   it('sin saber si la pleura se desliza, o sin haber podido leer el clip, no dice nada', () => {

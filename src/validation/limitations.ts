@@ -53,7 +53,6 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'bronchogram-air-only',
   'consolidation-veil-low',
   'fibrosis-simple',
-  'fibrosis-pleura-too-smooth',
   // sonda
   'convex-probe-only',
   'probe-compression-kinematic',

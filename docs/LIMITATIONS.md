@@ -433,12 +433,12 @@ conservan su identificador (decisiones 10 y 11).
   del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. Si entre dos costillas se ve tan poca pleura que no se sabe si se desliza, «Medir zona» puntúa igual y no dice que se deslice; el
   BLUE pide medir otra vez. En un
   paciente también dejan la pleura quieta una apnea o una intubación selectiva; el simulador no trae esos casos.
-- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisión 81): las venas de las piernas se dan por libres, así que el árbol nunca acaba
-  en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante cuenta como perfil C, así que
-  una fibrosis acaba en «Neumonía». Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
+- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisiones 81 y 99): las venas de las piernas se dan por libres, así que el árbol nunca acaba
+  en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante que se desliza cuenta como perfil C, así que
+  una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
 - **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. No hay bridas, ni un deslizamiento solo reducido, ni engrosamiento, y
-  no le quitan volumen al pulmón. El área y el sitio del paciente 7 son estimaciones. Su pleura de delante es lisa; en un SDRA casi siempre está también rota ahí, y no tiene el derrame que acompaña a dos de cada tres.
+  no le quitan volumen al pulmón. El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
 - **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80 y 97): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
@@ -456,8 +456,6 @@ conservan su identificador (decisiones 10 y 11).
   consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
 - **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
   rota a trechos. No tiene panal, y no reduce el deslizamiento ni el volumen del pulmón.
-- **La pleura fibrosa aún sale lisa en algunas ventanas** (`fibrosis-pleura-too-smooth`, decisiones 73 y 86): los tramos hundidos ya se ven gruesos y
-  desiguales, pero los conservados siguen siendo una línea fina y pareja, y en la fibrosis avanzada toda la línea suele estar engrosada.
 
 ## Sonda
 

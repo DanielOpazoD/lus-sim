@@ -6992,3 +6992,35 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 **Consecuencias.** Las cuatro cifras son estimaciones a la vista: ninguna fuente de la base mide cuánto se mueve un tabique. El movimiento es un vaivén que se repite con cada respiración, no un flujo: el detrito vuelve a su sitio. El límite del JS inicial sube de 380 a 390 kB y el del total de 1310 a 1320 (`tools/ci/bundle-budget.ts`).
 
 **Verificación.** `pneumothorax.test.ts`: el vaivén es nulo en reposo, no pasa de su parámetro, dobla las láminas y el GLSL lleva la misma fórmula. La e2e completa y el banco de lo esperado de los siete pacientes.
+
+## 98. La pleura fibrosa es gruesa y con relieve en toda la línea
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** En la fibrosis del paciente 4 los tramos hundidos de la línea pleural ya se veían gruesos y desiguales (decisiones 73 y 86), pero los conservados seguían siendo la línea fina y pareja de un pulmón sano (`fibrosis-pleura-too-smooth`). En la fibrosis establecida toda la línea está engrosada y es irregular.
+
+**Opciones.**
+
+- (a) Bajar el brillo de los tramos conservados. Se probó: la línea solo se apaga, no engorda. Descartada.
+- (b) Separar el gas de la pared también en los tramos conservados, un poco y de forma desigual. Elegida.
+
+**Decisión.** En una región fibrosa, donde la línea se conserva, el intersticio subpleural engrosado separa el gas de la pared entre 0,5 y 1,6 mm según el sitio (`scarReliefMm`, por la gravedad). Ese tramo deja de ser la cara lisa del pulmón sano y pasa a ser una frontera gruesa, con relieve, cuyo brillo (`scarReliefShine`) queda al nivel del de una línea pleural normal, no por encima. Las manchas respetadas siguen con su pleura fina. El relieve es de la cicatriz establecida: crece con la gravedad desde 0,5 y por debajo no lo hay.
+
+**Consecuencias.** `fibrosis-pleura-too-smooth` se cierra. El grosor es el de la frontera del gas, no una capa de pleura con ecos propios, y las dos cifras son estimaciones a la vista. Una capa tan fina cambia un poco de un cuadro a otro con el movimiento de la pared; en un pulmón que se desliza no se nota, pero sobre una pleura pegada el medidor lo leía como deslizamiento. Por eso, y porque no es una cicatriz, el SDRA no lo lleva (decisión 99).
+
+**Verificación.** `lungLesions.test.ts`: la mayor parte de la línea conservada lleva relieve desigual y sin cicatriz no hay ninguno. La e2e completa y el banco de lo esperado de los siete pacientes.
+
+## 99. La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** El paciente 7 enseña el perfil B′ (líneas B sin deslizamiento). Su pleura anterior iba lisa a propósito: el BLUE leía cualquier pleura irregular como perfil C, y el caso habría dejado de enseñar el B′. Pero en el SDRA la línea pleural es anormal en todos los pacientes de la serie de referencia.
+
+**Decisión.**
+
+- **La pleura anterior del paciente 7 es irregular** (`frontSeverity` 0,5): línea rota a tramos y alguna consolidación subpleural pequeña, menos que por detrás, y sin el relieve grueso de la fibrosis (decisión 98).
+- **El BLUE pregunta primero por el deslizamiento**, como el árbol publicado: una pleura quieta con líneas B es B′ aunque además sea irregular. La equivalencia entre pleura irregular y perfil C vale cuando la pleura se desliza; por eso la fibrosis del paciente 4 sigue acabando en «Neumonía» por el perfil C.
+
+**Consecuencias.** Los dos caminos acaban en «Neumonía»; lo que cambia es la letra del perfil. El gas de delante no se ha vuelto a ajustar: los cuatro puntos siguen dando líneas B sin deslizamiento.
+
+**Verificación.** `blue.test.ts` fija el orden de las dos preguntas. `e2e/blue.spec.ts`: el paciente 7 acaba en «Perfil B′» y el 4 en el aviso de la fibrosis. El banco de lo esperado.
