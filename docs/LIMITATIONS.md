@@ -450,8 +450,8 @@ conservan su identificador (decisiones 10 y 11).
   la lesión al inspirar, y no hay
   necrosis, absceso ni cavidad. El paciente 3 no tiene el derrame pequeño que acompaña a la mitad de las
   neumonías.
-- **El broncograma es solo aéreo** (`bronchogram-air-only`, decisiones 70 y 86): las ramas llenas de exudado y los vasos no se ven. La ondulación de las ramas
-  y los ecos de su pared y de su cola están ajustados a la vista.
+- **El broncograma es solo aéreo** (`bronchogram-air-only`, decisiones 70, 86 y 106): las ramas llenas de exudado y los vasos no se ven. La ondulación de las ramas,
+  los ecos de su pared y de su cola y el reparto del aire a tramos están ajustados a la vista. Los focos salen solo de bronquios: no hay aire alveolar residual.
 - **El velo tras una consolidación queda más oscuro que en los clips** (`consolidation-veil-low`, decisión 70): 0,53–0,99 del gris de la
   consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
 - **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
