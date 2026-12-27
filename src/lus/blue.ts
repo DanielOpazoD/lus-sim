@@ -79,7 +79,9 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
   // quieta y con alguna línea B, aunque sean menos de tres: el pulmón toca la pared, y no es un neumotórax. El árbol pregunta antes por el
   // deslizamiento que por la pleura (decisión 99): quieta y además irregular, como en el SDRA, sigue siendo B′
   if (o.sliding === 'absent') return 'B′';
-  if (o.irregularPleura) return 'C';
+  // la pleura irregular equivale al perfil C si se desliza: sin saber si lo hace (el clip no lo deja decidir), se queda en lo que digan sus
+  // líneas B, y no pasa por delante de un B′ del mismo pulmón (decisión 105: con la línea engrosada el SDRA da más pleura irregular)
+  if (o.irregularPleura && o.sliding === 'present') return 'C';
   if (sitePositive(o)) return 'B';
   return o.sliding === 'present' ? 'A' : null;
 }
