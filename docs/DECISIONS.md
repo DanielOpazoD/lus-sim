@@ -6873,3 +6873,33 @@ puntos). `lungSolid.test.ts` y `fidelityBench.test.ts` (la fascia brillante sobr
 **Consecuencias.** Las ramas de la porta se ven con un anillo brillante y las suprahepáticas, sin él, como en las imágenes publicadas. Cambia también la pared de los vasos del hilio, que usan el mismo tejido. El nivel general de la imagen no cambia.
 
 **Verificación.** `abdominalTubes.test.ts` (la pared portal, 12–14 dB sobre el hígado; la de la suprahepática, bajo él), la e2e completa y el banco de lo esperado de los pacientes con base visible.
+
+## 93. La retícula de la neblina se queda como está: los arcos de los cortes transversales no se corrigen
+
+**Fecha.** 2026-12-26.
+
+**Contexto.** Cuarta ola de mejoras de la imagen: lo que hace el equipo. De lo previsto, la regla de profundidad en centímetros con la marca del foco, el ruido del receptor (que solo asoma al subir la ganancia) y el transitorio del campo cercano ya estaban. Quedaba un defecto visible: con la sonda a lo largo del espacio intercostal, la neblina bajo la pleura sale en arcos finos de lado a lado, muy regulares, sobre todo en el neumotórax, donde nada se mueve.
+
+**Causa de los arcos.** No son las copias de las capas de la pared: apagarlas a tramos no cambia la imagen, y la descomposición de la serie (`seriesParts`) los sitúa en la parte de la neblina. Su retícula se calcula con la posición y la normal del tórax, q = p/`SLIDING_LAT_MM` − n·h/`SLIDING_AX_MM`. La normal gira al rodear el tórax (radio R), y a R·`SLIDING_AX_MM`/`SLIDING_LAT_MM` bajo la pleura (unos 25 mm) el término de la profundidad cancela la variación lateral: todos los puntos de un arco caen en la misma celda. En los cortes longitudinales no pasa, porque a lo largo del cuerpo la normal no gira.
+
+**Decisión.** La retícula no se cambia. Lo que el medidor de zonas da por pleura depende del dibujo de esa retícula, y cada cambio probado quitaba los arcos y movía lecturas ya validadas. Corregirlos pide recalibrar a la vez el medidor, el nivel de la neblina y la ley del deslizamiento en lo alto del pulmón: un trabajo propio, no un retoque de la imagen. Queda como limitación (`haze-arcs-transverse`).
+
+**Lo que se probó.** Todo con las pruebas de extremo a extremo con GPU y, donde se dice, el banco de lo esperado de los siete pacientes.
+
+1. _Retícula en el marco desenrollado de la pared_ (arco a lo largo de la piel, profundidad bajo la pleura, z). Los arcos desaparecen. Fallan cinco pruebas: el barrido de ganancia, dos del BLUE, el punto pulmonar y la tarjeta de la zona. El campo interpola los nodos de una retícula cúbica y es más fuerte en ellos (decisión 73); con la profundidad en un eje de la retícula, la pleura entera cae en un plano de nodos. El pico de la pleura satura antes (5,9 % de sus píxeles en el blanco a +3 dB; con la retícula actual, 0 %) y el medidor da por vista menos pleura en el neumotórax (21 líneas donde había 27), con lo que no junta los 10 mm que pide para decir «abolido».
+2. _Lo mismo con la retícula girada 0,7 rad respecto de la pleura_, para que ningún plano de nodos le sea paralelo. Pasan el barrido de ganancia (1,3 % a +3 dB), el neumotórax, el BLUE y el banco (7 de 7; los sitios sin grado pasan de 352 a 372 de 2 952). No pasa esto:
+   - En el paciente 4, la mitad alta de D3 (desde 22 mm sobre su centro) da «Deslizamiento no valorable»; hoy da grado 0 o 1. Allí la ventana más craneal casi no se desliza (`sliding-linear-height`). Con la retícula actual esa ventana no llega a medirse, también con el pulmón parado: el medidor no da por vistas bastantes líneas seguidas. Lo más probable es que sea porque en las paredes laterales la normal va por un eje de la retícula y la pleura queda alineada con sus nodos. Girada, la ve, y la ve quieta.
+   - La sombra costal (F-T08) en el punto inferior queda a −59,85 dB de la ventana intercostal y se piden −60; lo más probable es que baje la neblina, que es la referencia.
+   - En el gemelo de pared plana la neblina queda 1,9 dB bajo `SLIDING_DB` (hoy 0,5) y el grano trasladado 0,5 mm se parece a sí mismo 0,87 (hoy pasa de 0,9).
+3. _Girada 0,4 rad._ El BLUE con aire en los dos lados no acaba: el punto superior izquierdo no junta pleura.
+4. _Que el medidor busque la reverberación a doble profundidad también en las líneas vecinas_ (2 mm a cada lado), sin giro. Recupera el neumotórax y el BLUE, pero en las 12 zonas I5 queda medida y sin grado (también con el giro de 0,4 rad).
+5. _La profundidad bajo la piel a escala del grano axial_, sin giro. Vuelven a fallar el barrido de ganancia y el punto pulmonar.
+6. _Apagar a tramos las copias de las capas de la pared._ No se aprecia.
+
+**Lo que se aprendió.**
+
+- El medidor da una línea por vista si a doble profundidad hay un eco a menos de `reverbDb` del pico de la pleura. Sin deslizamiento el moteado no se mueve, y la línea que cae en uno de sus nulos no se da por vista en ningún cuadro: cuántos milímetros de pleura junta en un neumotórax depende del dibujo del moteado en ese sitio.
+- Donde la normal del tórax va por un eje de la retícula (zonas laterales, línea media), la neblina tiene hoy bandas paralelas a la pleura cada `SLIDING_AX_MM` y el brillo de la línea depende de en qué fracción de celda cae.
+- El nivel de la neblina que calibra `SLIDING_PSF_GAIN_DB` es el de ese caso alineado (el del gemelo). Con la retícula en oblicuo el gemelo mide 7,5 dB de ganancia coherente, no 8,9.
+
+**Dónde está el código.** El intento 2 completo, con su gemelo y sus pruebas, en la rama `imagen/ola-4`, sin fusionar.
