@@ -11,6 +11,7 @@ import { Store } from './app/store';
 import { ZoneGuide } from './app/zoneGuide';
 import { CASE_LIST } from './cases/catalog';
 import { NonFiniteStateError } from './physiology/engine';
+import { BREATHING } from './physiology/respiratory';
 import type { PatientPosition } from './probe/probe';
 import { Banner } from './ui/controllers/banner';
 import { bindCine } from './ui/controllers/cine';
@@ -248,6 +249,8 @@ const input = new ProbeInput(
 // apagan con `?e2e=1&corazon=0`: su horneado ocupa ≈ 46 s de SwiftShader en cada página (el CI no lo aguanta en todas), y sin él
 // ven la escena de antes de que llegue (en la ventana, el pulmón de la cortina). La e2e cerca del corazón lo tiene, como producción
 const query = new URLSearchParams(location.search);
+// decisión 100: las pruebas miden con la respiración media; `?e2e=1&respiracion=variable` deja la de la aplicación
+BREATHING.steady = query.has('e2e') && query.get('respiracion') !== 'variable';
 const cardiacReady = query.has('e2e') && query.get('corazon') === '0' ? Promise.resolve() : session.loadCardiac();
 registerDevtools(sim, dispatch, cardiacReady, (on) => (pacer.held = on));
 /**

@@ -225,8 +225,9 @@ vóxel guarda cinco cambios de tejido (los tramos más cortos se funden) y lo qu
 
 ## Fisiopatología y clínica
 
-| Parámetro | Valor y rango | Por qué | Cómo calibrar |
-| --------- | ------------- | ------- | ------------- |
+| Parámetro                                                                                           | Valor y rango              | Por qué                                                                                                                                                                                                                                                                                                                            | Cómo calibrar                                                                                         |
+| --------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `physiology.diaphragmExcursion.breathDepthSpread`, `physiology.diaphragmExcursion.breathRateSpread` | 0,25 y 0,1 (0–0,4; 0–0,15) | Variación de una respiración tranquila a otra (decisión 100): la profundidad, entre 12 y 20 mm (coeficiente de variación del 13 %), y el ritmo, hasta ± 20 % (10 %). Menos de la mitad de lo medido en sanos despiertos durante 15 min, con suspiros [@tobin-variabilidad-1988]: la de quien respira quieto mientras se le explora | Registros en modo M del diafragma durante la exploración: la dispersión de la excursión y del periodo |
 
 ## Medición (banco de fidelidad)
 

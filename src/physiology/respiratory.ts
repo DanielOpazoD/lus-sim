@@ -40,7 +40,62 @@ export const DIAPHRAGM_EXCURSION = defineParameters('physiology.diaphragmExcursi
       'Inspiración profunda en supino, mujeres: 4,7 ± 1,0 cm (Kantarci, vía Santana, tabla 2); el rango, la media ± 2 DE. El ' +
       'sexo cambia la excursión en todas las maniobras (Boussuges, tabla 3). La variante de mujer del tórax (`habitus.chest`)',
   },
+  breathDepthSpread: {
+    value: 0.25,
+    unit: 'fracción',
+    range: [0, 0.4],
+    evidence: 'estimado',
+    sources: ['tobin-variabilidad-1988'],
+    note:
+      'Decisión 100: cuánto se aparta, como mucho, la profundidad de una respiración tranquila de la media (16 mm: de 12 a 20). El ' +
+      'coeficiente de variación que resulta es del 13 %. Tobin midió 33 ± 15 % en el volumen corriente de 65 sanos despiertos durante ' +
+      '15 min, con suspiros; aquí, menos de la mitad, la de quien respira quieto mientras se le explora [ESTIMACIÓN PROPIA]',
+  },
+  breathRateSpread: {
+    value: 0.1,
+    unit: 'fracción',
+    range: [0, 0.15],
+    evidence: 'estimado',
+    sources: ['tobin-variabilidad-1988'],
+    note:
+      'Decisión 100: amplitud de cada una de las dos ondas lentas que aceleran y frenan el ritmo (hasta ± 20 % juntas; coeficiente de ' +
+      'variación del 10 %). Tobin midió 21 ± 12 % en la frecuencia; aquí, la mitad [ESTIMACIÓN PROPIA]',
+  },
 });
+
+/**
+ * Decisión 100: con `steady`, la respiración tranquila vuelve a ser regular. Lo activan las pruebas de extremo a extremo (`main.ts`): sus
+ * bancos miden con la respiración media, y lo que leen no puede depender de la respiración en la que caiga el arranque.
+ */
+export const BREATHING = { steady: false };
+
+/** Las dos ondas lentas del ritmo: lo que dura cada una, en respiraciones. Sin razón entera entre ellas, la serie no se repite a la vista. */
+const RATE_WAVES = [3.7, 6.3] as const;
+
+/**
+ * Decisión 100: el reloj de la respiración tranquila, en respiraciones, a los t segundos con `period` de media. Se adelanta y se atrasa
+ * con dos ondas lentas, sin dejar de avanzar; en t = 0 vale 0 y marcha al ritmo medio. Con `spread` 0, t / period.
+ */
+export function breathClock(t: number, period: number, spread = DIAPHRAGM_EXCURSION.params.breathRateSpread.value): number {
+  let c = t / period;
+  for (const w of RATE_WAVES) c += ((spread * w) / (2 * Math.PI)) * (1 - Math.cos((2 * Math.PI * t) / (period * w)));
+  return c;
+}
+
+/** El ritmo del reloj en t, respecto al medio (1 = el medio): la derivada de `breathClock` por `period`. */
+export function breathPace(t: number, period: number, spread = DIAPHRAGM_EXCURSION.params.breathRateSpread.value): number {
+  let r = 1;
+  for (const w of RATE_WAVES) r += spread * Math.sin((2 * Math.PI * t) / (period * w));
+  return r;
+}
+
+/**
+ * Decisión 100: la profundidad de la respiración número `k`, respecto a la media (1 = la media). Dos ondas sobre el número de respiración,
+ * con el ángulo áureo: vecinas parecidas, sin repetirse; la primera (k = 0) es la media.
+ */
+export function breathDepth(k: number, spread = DIAPHRAGM_EXCURSION.params.breathDepthSpread.value): number {
+  return 1 + spread * (0.6 * Math.sin(2.399963 * k) + 0.4 * Math.sin(0.71 * k));
+}
 
 /**
  * Modelo respiratorio (guía §15; base B.4 y D.6): una fase compartida que
@@ -107,10 +162,35 @@ export class RespiratoryModel {
     }
   }
 
+  /** La respiración tranquila y espontánea no es un metrónomo (decisión 100); la profunda que se pide y la del ventilador, sí. */
+  private get varies(): boolean {
+    return !BREATHING.steady && this.patient.respiratoryPattern === 'quiet' && this.patient.ventilation === 'spontaneous';
+  }
+
+  /** Lo que dura (s) la respiración que empieza en t: lo que tarda en volver a la misma fase. La media, donde el ritmo no varía. */
+  breathSeconds(t: number): number {
+    const period = 60 / this.patient.respiratoryRateMin;
+    if (!this.varies) return period;
+    const goal = breathClock(t, period) + 1;
+    let lo = 0.5 * period;
+    let hi = 2 * period;
+    for (let i = 0; i < 40; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (breathClock(t + mid, period) < goal) lo = mid;
+      else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
   sample(t: number): RespiratorySample {
     const p = this.patient;
-    const period = 60 / p.respiratoryRateMin;
-    const phase = (((t / period) % 1) + 1) % 1;
+    const mean = 60 / p.respiratoryRateMin;
+    const varies = this.varies;
+    const clock = varies ? breathClock(t, mean) : t / mean;
+    const phase = ((clock % 1) + 1) % 1;
+    // lo que dura un ciclo al ritmo de este instante, y la profundidad de esta respiración
+    const period = varies ? mean / breathPace(t, mean) : mean;
+    const depth = varies ? breathDepth(Math.floor(clock)) : 1;
     let volume: number;
     let volumeRate: number;
     const pattern = p.respiratoryPattern;
@@ -139,7 +219,7 @@ export class RespiratoryModel {
         volumeRate = 0;
       }
     }
-    const excursion = this.excursionMm();
+    const excursion = this.excursionMm() * depth;
     const spontaneous = p.ventilation === 'spontaneous';
     const pleural =
       PLEURAL_BASELINE_MMHG +

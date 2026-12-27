@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clonePatient, defaultPatient, validatePatient, type PatientState } from '../physiology/patientState';
-import { RespiratoryModel } from '../physiology/respiratory';
+import { breathClock, breathDepth, breathPace, BREATHING, RespiratoryModel } from '../physiology/respiratory';
 import { RhythmGenerator, type Beat } from '../physiology/rhythm';
 
 /**
@@ -141,9 +141,12 @@ describe('Respiración', () => {
     const m = new RespiratoryModel(clonePatient(NORMAL_ADULT));
     const T = 60 / NORMAL_ADULT.respiratoryRateMin;
     expect(m.sample(0).volume).toBe(0);
-    expect(m.sample(0.4 * T).volume).toBeCloseTo(1, 9);
-    expect(m.sample(0.95 * T).volume).toBe(0);
-    expect(m.sample(0.95 * T).volumeRate).toBe(0);
+    // el reparto del ciclo, en la respiración de ritmo fijo (la profunda): la tranquila se adelanta y se atrasa (decisión 100)
+    const deep = new RespiratoryModel({ ...clonePatient(NORMAL_ADULT), respiratoryPattern: 'deep' });
+    expect(deep.sample(0.4 * T).volume).toBeCloseTo(1, 9);
+    expect(deep.sample(0.95 * T).volume).toBe(0);
+    expect(deep.sample(0.95 * T).volumeRate).toBe(0);
+    expect(deep.sample(0.2 * T).volumeRate).toBeCloseTo((0.5 * Math.PI) / (0.4 * T), 6);
     for (let i = 0; i < 400; i++) {
       const t = -10 + (20 * i) / 399;
       const s = m.sample(t);
@@ -151,12 +154,11 @@ describe('Respiración', () => {
       expect(s.volume).toBeLessThanOrEqual(1);
       expect(s.phase).toBeGreaterThanOrEqual(0);
       expect(s.phase).toBeLessThan(1);
-      expect(s.diaphragmCaudalMm).toBeCloseTo(m.excursionMm() * s.volume, 9);
+      expect(s.diaphragmCaudalMm).toBeCloseTo(m.excursionMm() * breathDepth(Math.floor(breathClock(t, T))) * s.volume, 9);
       // derivada numérica ≈ volumeRate (continuidad C¹)
       const dv = (m.sample(t + 1e-4).volume - m.sample(t - 1e-4).volume) / 2e-4;
       expect(Math.abs(dv - s.volumeRate)).toBeLessThan(1e-3);
     }
-    expect(m.sample(0.2 * T).volumeRate).toBeCloseTo((0.5 * Math.PI) / (0.4 * T), 6);
     // lus-sim (decisión 22): la excursión de la base en supino, 16 mm tranquila y 53 profunda (en VExUS, 10 y 30)
     expect(m.excursionMm()).toBe(16);
     expect(new RespiratoryModel({ ...clonePatient(NORMAL_ADULT), respiratoryPattern: 'deep' }).excursionMm()).toBe(53);
@@ -190,6 +192,69 @@ describe('Respiración', () => {
     // la presión abdominal parte de la intraabdominal del paciente (5 mmHg por omisión) y sube al inspirar
     expect(m.sample(0).abdominalMmHg).toBe(NORMAL_ADULT.intraAbdominalPressureMmHg);
     expect(m.sample(0.4 * T).abdominalMmHg).toBeGreaterThan(NORMAL_ADULT.intraAbdominalPressureMmHg);
+  });
+
+  it('decisión 100: la respiración tranquila no es un metrónomo; la profunda, la del ventilador y las apneas, sí', () => {
+    const T = 60 / NORMAL_ADULT.respiratoryRateMin;
+    const m = new RespiratoryModel(clonePatient(NORMAL_ADULT));
+    // el reloj arranca en 0 al ritmo medio, no retrocede nunca y a la larga no se adelanta ni se atrasa
+    expect(breathClock(0, T)).toBe(0);
+    expect(breathPace(0, T)).toBe(1);
+    expect(breathClock(7.3, T, 0)).toBeCloseTo(7.3 / T, 12);
+    for (let t = 0; t < 300; t += 0.05) {
+      expect(breathPace(t, T)).toBeGreaterThan(0.79);
+      expect(breathPace(t, T)).toBeLessThan(1.21);
+      expect(breathClock(t + 0.05, T)).toBeGreaterThan(breathClock(t, T));
+    }
+    expect(Math.abs(breathClock(3600, T) - 3600 / T)).toBeLessThan(0.35);
+    // cada respiración tiene su profundidad: la media no cambia, ninguna se sale del margen y las vecinas no son iguales
+    const depths = Array.from({ length: 200 }, (_, k) => breathDepth(k));
+    const mean = depths.reduce((a, b) => a + b, 0) / depths.length;
+    const sd = Math.sqrt(depths.reduce((a, b) => a + (b - mean) ** 2, 0) / depths.length);
+    expect(breathDepth(0)).toBe(1);
+    expect(mean).toBeGreaterThan(0.98);
+    expect(mean).toBeLessThan(1.02);
+    expect(sd).toBeGreaterThan(0.1);
+    expect(sd).toBeLessThan(0.16);
+    expect(Math.min(...depths)).toBeGreaterThanOrEqual(0.75);
+    expect(Math.max(...depths)).toBeLessThanOrEqual(1.25);
+    expect(depths.slice(1).filter((d, k) => Math.abs(d - depths[k]) < 0.01).length).toBeLessThan(20);
+    // lo que baja el diafragma en cada una, y lo que dura: una respiración después, la misma fase
+    const peaks: number[] = [];
+    const lasts: number[] = [];
+    for (let t = 0.1; t < 120;) {
+      const d = m.breathSeconds(t);
+      expect(Math.abs(m.sample(t + d).phase - m.sample(t).phase)).toBeLessThan(1e-6);
+      let peak = 0;
+      for (let i = 0; i <= 200; i++) peak = Math.max(peak, m.sample(t + (d * i) / 200).diaphragmCaudalMm);
+      peaks.push(peak);
+      lasts.push(d);
+      t += d;
+    }
+    expect(Math.min(...peaks)).toBeGreaterThan(11.9);
+    expect(Math.max(...peaks)).toBeLessThan(20.1);
+    expect(Math.max(...peaks) - Math.min(...peaks)).toBeGreaterThan(4);
+    expect(Math.min(...lasts)).toBeGreaterThan(0.8 * T);
+    expect(Math.max(...lasts)).toBeLessThan(1.25 * T);
+    expect(Math.max(...lasts) - Math.min(...lasts)).toBeGreaterThan(0.15 * T);
+    // quien respira hondo a la orden, el ventilador y las apneas repiten el ciclo
+    for (const change of [
+      { respiratoryPattern: 'deep' },
+      { ventilation: 'positive-pressure' },
+      { respiratoryPattern: 'apnea-expiratory' },
+    ] as const) {
+      const r = new RespiratoryModel({ ...clonePatient(NORMAL_ADULT), ...change });
+      expect(r.breathSeconds(12.3)).toBe(T);
+      for (const t of [0.7, 3.1, 11.9]) expect(r.sample(t + 5 * T).diaphragmCaudalMm).toBeCloseTo(r.sample(t).diaphragmCaudalMm, 9);
+    }
+    // y la tranquila, en las pruebas de extremo a extremo (`BREATHING.steady`)
+    BREATHING.steady = true;
+    try {
+      expect(m.breathSeconds(12.3)).toBe(T);
+      expect(m.sample(0.4 * T + 7 * T).diaphragmCaudalMm).toBeCloseTo(16, 9);
+    } finally {
+      BREATHING.steady = false;
+    }
   });
 
   it('el motor lleva a la pleura la PEEP del paciente en cada paso, también si cambia en marcha (lus-sim, decisión 11)', async () => {

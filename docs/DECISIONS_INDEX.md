@@ -103,3 +103,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [97](DECISIONS.md#L6980) | El contenido del derrame complejo se mueve: los tabiques ondean y los ecos finos giran | vigente |
 | [98](DECISIONS.md#L6996) | La pleura fibrosa es gruesa y con relieve en toda la línea | vigente |
 | [99](DECISIONS.md#L7013) | La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento | vigente |
+| [100](DECISIONS.md#L7028) | La respiración tranquila no es un metrónomo | vigente |

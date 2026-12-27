@@ -295,8 +295,9 @@ describe('el deslizamiento se mueve con la fase respiratoria del reloj único', 
 
   it('la misma fase del ciclo da la misma neblina y otra fase, otra: el pulmón baja con el diafragma del reloj', () => {
     // 15 respiraciones por minuto: el periodo (4 s) es un número entero de pasos del reloj (1000 de 4 ms), así que
-    // un periodo después la fase es la misma salvo el redondeo de coma flotante
-    const p = { ...defaultPatient(), respiratoryRateMin: 15 };
+    // un periodo después la fase es la misma salvo el redondeo de coma flotante. Con ventilador: la respiración tranquila y
+    // espontánea no repite el ciclo (decisión 100)
+    const p: PatientState = { ...defaultPatient(), respiratoryRateMin: 15, ventilation: 'positive-pressure' };
     const T = 60 / p.respiratoryRateMin;
     const run = slidingOverTime(p, 2 * T + 0.2);
     const stepsPerCycle = Math.round(T / 0.004);
