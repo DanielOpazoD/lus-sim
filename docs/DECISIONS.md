@@ -7042,7 +7042,7 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 - **La profundidad** de cada respiración se aparta de la media hasta un 25 % (`breathDepthSpread`): el diafragma baja entre 12 y 20 mm, con respiraciones vecinas parecidas y sin repetirse a la vista.
 - **«Medir»** lee la respiración que empieza en ese momento, dure lo que dure (`RespiratoryModel.breathSeconds`); antes leía el periodo medio.
 
-La respiración profunda que se pide, la del ventilador y las apneas siguen siendo regulares. Las presiones pleural y abdominal siguen la fracción de volumen de cada ciclo, no su profundidad.
+La respiración profunda que se pide, la del ventilador y las apneas siguen siendo regulares. También la tranquila en las pruebas de extremo a extremo (`BREATHING.steady`; `?e2e=1&respiracion=variable` deja la de la aplicación): sus bancos miden con la respiración media, y lo que leen no puede depender de la respiración en la que caiga el arranque. Las presiones pleural y abdominal siguen la fracción de volumen de cada ciclo, no su profundidad.
 
 **Consecuencias.** La variación es menos de la mitad de la medida en sanos, y las dos cifras son estimaciones. No hay suspiros, ni pausas, ni patrones patológicos (Cheyne-Stokes, Kussmaul), ni más variación en el anciano. La profundidad cambia de golpe entre una respiración y la siguiente, en la pausa espiratoria, donde el volumen es cero. Un grado de zona puede depender de la respiración que se lea: la más honda asoma algo más de base.
 

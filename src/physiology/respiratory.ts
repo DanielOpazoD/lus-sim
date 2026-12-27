@@ -63,6 +63,12 @@ export const DIAPHRAGM_EXCURSION = defineParameters('physiology.diaphragmExcursi
   },
 });
 
+/**
+ * Decisión 100: con `steady`, la respiración tranquila vuelve a ser regular. Lo activan las pruebas de extremo a extremo (`main.ts`): sus
+ * bancos miden con la respiración media, y lo que leen no puede depender de la respiración en la que caiga el arranque.
+ */
+export const BREATHING = { steady: false };
+
 /** Las dos ondas lentas del ritmo: lo que dura cada una, en respiraciones. Sin razón entera entre ellas, la serie no se repite a la vista. */
 const RATE_WAVES = [3.7, 6.3] as const;
 
@@ -158,7 +164,7 @@ export class RespiratoryModel {
 
   /** La respiración tranquila y espontánea no es un metrónomo (decisión 100); la profunda que se pide y la del ventilador, sí. */
   private get varies(): boolean {
-    return this.patient.respiratoryPattern === 'quiet' && this.patient.ventilation === 'spontaneous';
+    return !BREATHING.steady && this.patient.respiratoryPattern === 'quiet' && this.patient.ventilation === 'spontaneous';
   }
 
   /** Lo que dura (s) la respiración que empieza en t: lo que tarda en volver a la misma fase. La media, donde el ritmo no varía. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clonePatient, defaultPatient, validatePatient, type PatientState } from '../physiology/patientState';
-import { breathClock, breathDepth, breathPace, RespiratoryModel } from '../physiology/respiratory';
+import { breathClock, breathDepth, breathPace, BREATHING, RespiratoryModel } from '../physiology/respiratory';
 import { RhythmGenerator, type Beat } from '../physiology/rhythm';
 
 /**
@@ -246,6 +246,14 @@ describe('Respiración', () => {
       const r = new RespiratoryModel({ ...clonePatient(NORMAL_ADULT), ...change });
       expect(r.breathSeconds(12.3)).toBe(T);
       for (const t of [0.7, 3.1, 11.9]) expect(r.sample(t + 5 * T).diaphragmCaudalMm).toBeCloseTo(r.sample(t).diaphragmCaudalMm, 9);
+    }
+    // y la tranquila, en las pruebas de extremo a extremo (`BREATHING.steady`)
+    BREATHING.steady = true;
+    try {
+      expect(m.breathSeconds(12.3)).toBe(T);
+      expect(m.sample(0.4 * T + 7 * T).diaphragmCaudalMm).toBeCloseTo(16, 9);
+    } finally {
+      BREATHING.steady = false;
     }
   });
 
