@@ -100,3 +100,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [94](DECISIONS.md#L6909) | El deslizamiento llega hasta la clavícula en todo el contorno | vigente |
 | [95](DECISIONS.md#L6943) | La retícula de la neblina va girada en el marco de la pared: sin arcos en los cortes transversales | vigente |
 | [96](DECISIONS.md#L6966) | La hondura de la cara del pulmón entra en la retícula de la neblina: sin rayas bajo un derrame | vigente |
+| [97](DECISIONS.md#L6980) | El contenido del derrame complejo se mueve: los tabiques ondean y los ecos finos giran | vigente |

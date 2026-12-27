@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
-import { FIBRIN_HEADER, fibrinAt, fluidContent as contentOf, PLEURAL_FIBRIN, PLEURAL_FIBRIN_GLSL } from '../anatomy/organs/pleuralFibrin';
+import {
+  FIBRIN_HEADER,
+  fibrinAt,
+  fluidContent as contentOf,
+  fluidSway,
+  PLEURAL_FIBRIN,
+  PLEURAL_FIBRIN_GLSL,
+} from '../anatomy/organs/pleuralFibrin';
 import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
 import { describeSite, describeUnread, worse } from '../app/exam';
 import { observe, observeAt } from '../app/heartFailure';
@@ -219,6 +226,31 @@ describe('Los tabiques de fibrina', () => {
     expect(share(0)).toBe(0);
     expect(share(0.4)).toBeLessThan(share(0.8));
     expect(share(1)).toBeGreaterThan(0.75);
+  });
+  it('decisión 97: el contenido del líquido se mueve con la respiración y el latido, y en espiración y telediástole está quieto', () => {
+    const S = PLEURAL_FIBRIN.params;
+    const pts = Array.from({ length: 200 }, (_, i): Vec3 => [-140 + 1.3 * i, -60 + 0.9 * i, -40 + 1.1 * i]);
+    for (const m of pts) expect(Math.hypot(...fluidSway(m, 0, 0))).toBe(0);
+    // nunca más que su parámetro por eje, y casi siempre algo: es un vaivén de milímetros
+    const breath = pts.map((m) => fluidSway(m, 16, 0));
+    const reach = S.swayPerDescent.value * 16;
+    for (const d of breath) for (const x of d) expect(Math.abs(x)).toBeLessThanOrEqual(reach + 1e-9);
+    expect(Math.max(...breath.map((d) => Math.hypot(...d)))).toBeGreaterThan(0.8 * reach);
+    for (const m of pts) for (const x of fluidSway(m, 0, 1)) expect(Math.abs(x)).toBeLessThanOrEqual(S.swayPulseMm.value + 1e-9);
+    // dos puntos a media celda se mueven en sentidos distintos: una lámina se dobla, no se traslada entera
+    const a = fluidSway([0, 0, 0], 16, 0);
+    const far = [0.5, 1, 1.5].map((k) => fluidSway([k * S.swayCellMm.value, 0, 0], 16, 0));
+    expect(Math.min(...far.map((b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))).toBeLessThan(0);
+    // los ecos finos flotan sueltos: se mueven más que las láminas
+    expect(S.debrisDrift.value).toBeGreaterThan(1);
+    for (const line of [
+      `${S.swayPerDescent.value.toFixed(4)} * uResp.x * sin(x + vec3(`,
+      `${S.swayPulseMm.value.toFixed(4)} * uLungPulse.x * sin(x.yzx + vec3(`,
+      'vec3 sway = fluidSway(m);',
+      `vec3 md = m - ${S.debrisDrift.value.toFixed(4)} * sway;`,
+      'm -= sway;',
+    ])
+      expect(PLEURAL_FIBRIN_GLSL, line).toContain(line);
   });
   it('lo que lleva el líquido llega a la tabla de la GPU, y un derrame simple no lleva nada', () => {
     const complex = lesionScene({ effusion: { rightMl: 900, leftMl: 0, septation: 1, debris: 0.8 } }, 'sitting').lungFill.fill;

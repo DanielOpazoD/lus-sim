@@ -441,9 +441,9 @@ conservan su identificador (decisiones 10 y 11).
   no le quitan volumen al pulmón. El área y el sitio del paciente 7 son estimaciones. Su pleura de delante es lisa; en un SDRA casi siempre está también rota ahí, y no tiene el derrame que acompaña a dos de cada tres.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
-- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63 y 80): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
-  con los días. Los tabiques siguen a lo que los rodea, quietos junto a la pared y más móviles cerca del pulmón, pero no ondean. No hay signo del
-  plancton, cámaras separadas ni engrosamiento de la pleura, y la lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80 y 97): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
+  con los días. Los tabiques ondean y los ecos finos giran con la respiración y el latido, pero es un vaivén que se repite, no un flujo, y cuánto se
+  mueven es una estimación. No hay cámaras separadas ni engrosamiento de la pleura, y la lengua de atelectasia no aletea. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
