@@ -737,11 +737,15 @@ describe('el derrame', () => {
       expect(big.topZ, position).toBeGreaterThan(some.topZ);
       expect(big.max).toBeLessThanOrEqual(LUNG_FILL_BAKE.params.compressionMaxMm.value + 0.35 * LUNG_FILL_BAKE.params.borderStepMm.value);
     }
+    // decisión 101: con 900 mL (el paciente 6) la lengua ya es una cuña de más de 2 cm, no un casquete, y aún crece con más líquido
+    const moderate = tongue(900, 'sitting');
+    expect(moderate.max).toBeGreaterThan(25);
+    expect(tongue(1400, 'sitting').topZ).toBeGreaterThan(moderate.topZ);
     // y se ve: pared, líquido y pulmón sin aire
     const s = lesionScene({ effusion: { rightMl: 1400, leftMl: 0 } }, 'sitting');
     const across = (z: number): Tissue[] => {
       const seen: Tissue[] = [];
-      for (let d = 1; d < 90; d += 1) {
+      for (let d = 1; d < 130; d += 1) {
         const t = s.classify(pleuralPoint(s, -345, z, d), BASELINE_INSTANT).tissue;
         if (seen[seen.length - 1] !== t) seen.push(t);
       }

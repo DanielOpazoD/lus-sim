@@ -104,3 +104,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [98](DECISIONS.md#L6996) | La pleura fibrosa es gruesa y con relieve en toda la línea | vigente |
 | [99](DECISIONS.md#L7013) | La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento | vigente |
 | [100](DECISIONS.md#L7028) | La respiración tranquila no es un metrónomo | vigente |
+| [101](DECISIONS.md#L7051) | La lengua de atelectasia del derrame grande es una cuña, no un casquete | vigente |
