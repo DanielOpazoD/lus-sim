@@ -38,7 +38,7 @@ export interface Consolidation {
 /**
  * Derrame pleural: el volumen de cada lado (mL). Dónde se acumula lo decide la gravedad con la postura del paciente. Es el volumen clínico, el
  * que daría la separación de las pleuras en la base (regla de Balik); el líquido que la escena llega a contener es entre un 28 y un 40 %
- * menor (`docs/APPROXIMATIONS.md`).
+ * menor, salvo sentado con la bolsa subpulmonar de la decisión 102 (`docs/APPROXIMATIONS.md`).
  */
 export interface PleuralEffusion {
   rightMl: number;

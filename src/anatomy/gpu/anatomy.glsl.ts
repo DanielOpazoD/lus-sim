@@ -531,12 +531,12 @@ void classifyFilled(vec3 m, inout Cls c) {
     // hay cúpula entre los dos líquidos
     float d = low ? sdDome(m, dn) : -1e3;
     float over = d < 0.0 && (fluid <= 0.0 || inside >= sulcusFluidMm(fluid, m.z, lungBorderAt(u).y)) ? -d : 1e3;
-    vec3 q = lungFillQuery(m, u, inside, over, fluid);
+    vec4 q = lungFillQuery(m, u, inside, over, fluid);
     c.bd = max(0.0, min(c.bd, q.y));
     if (q.x < 0.5) return;
     c.tissue = q.x > 1.5 ? T_PLEURAL_FLUID : T_AIRLESS;
     c.iface = IF_PLEURAL_FACE; c.ifd = q.z;
-    c.n = inside <= over ? wallInnerNormal(m) : dn;
+    c.n = q.w > 0.5 ? wallInnerNormal(m) : dn;
     return;
   }
   if (!wet || c.tissue == T_VERTEBRA) return;

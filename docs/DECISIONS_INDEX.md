@@ -105,3 +105,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [99](DECISIONS.md#L7013) | La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento | vigente |
 | [100](DECISIONS.md#L7028) | La respiración tranquila no es un metrónomo | vigente |
 | [101](DECISIONS.md#L7051) | La lengua de atelectasia del derrame grande es una cuña, no un casquete | vigente |
+| [102](DECISIONS.md#L7069) | Sentado, el pulmón colapsado flota sobre una bolsa de líquido y su lengua aletea | vigente |

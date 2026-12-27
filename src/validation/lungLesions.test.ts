@@ -8,14 +8,17 @@ import {
   LUNG_FILL,
   lungFillAt,
   pleuralFluidMm,
+  pleuralPocket,
   sulcusFluidMm,
   sulcusWeights,
+  tongueSwayMm,
+  tongueWidthMm,
 } from '../anatomy/organs/lungFill';
 import { lungBorderAt, lungSlideMm } from '../anatomy/organs/lungBorder';
-import { LUNG_FILL_BAKE } from '../anatomy/organs/lungFillBake';
+import { LUNG_FILL_BAKE, pocketOf } from '../anatomy/organs/lungFillBake';
 import { tableGas } from '../anatomy/organs/subpleuralTraps';
 import { wallArc } from '../anatomy/organs/wall';
-import { BASELINE_INSTANT, type AnatomyScene } from '../anatomy/scene';
+import { BASELINE_INSTANT, type AnatomyScene, type SceneInstant } from '../anatomy/scene';
 import { Tissue } from '../anatomy/tissues';
 import { HeartFailureModel } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
@@ -768,6 +771,68 @@ describe('el derrame', () => {
       if (t === Tissue.PleuralFluid && below !== Tissue.PleuralFluid) expect(below).toBe(Tissue.Diaphragm);
     }
     expect(fluid).toBeGreaterThan(3);
+  });
+
+  it('decisión 102: sentado, el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que aletea', () => {
+    const F = LUNG_FILL.params;
+    // la bolsa: solo con el tronco erguido y un derrame que comprime
+    expect(pocketOf(900, 'sitting')).toBe(F.pocketMm.value);
+    expect(pocketOf(900, 'supine')).toBe(0);
+    expect(pocketOf(300, 'sitting')).toBe(0);
+    const overDome = (s: AnatomyScene): number => {
+      let n = 0;
+      for (let z = -60; z < 80; z += 1) if (s.classify([-75, 0, z], BASELINE_INSTANT).tissue === Tissue.PleuralFluid) n++;
+      return n;
+    };
+    const big: LungLesions = { effusion: { rightMl: 900, leftMl: 0 } };
+    const sit = lesionScene(big, 'sitting');
+    expect(pleuralPocket(sit.lungFill.fill, [-1, 0, 0])).toEqual([F.pocketMm.value, F.tongueLengthMm.value]);
+    expect(pleuralPocket(sit.lungFill.fill, [1, 0, 0])).toEqual([0, 0]);
+    expect(overDome(sit)).toBeGreaterThan(overDome(lesionScene(big, 'supine')) + 5);
+    // la lengua: se afila hasta su punta roma y donde nace no se mueve
+    expect(tongueWidthMm(1)).toBe(0);
+    expect(tongueWidthMm(0.5)).toBeLessThan(tongueWidthMm(0.36));
+    expect(tongueSwayMm(0, 16, 0.3)).toBe(0);
+    expect(Math.abs(tongueSwayMm(1, 0, 0.85))).toBeGreaterThan(0.5 * F.tonguePulseMm.value);
+    // y flota: desde la pared, líquido, lengua y otra vez líquido; la cara que mira a la pared cambia de sitio con el latido y al inspirar
+    const face = (u: number, z: number, instant: SceneInstant): { floats: boolean; at: number } => {
+      const seen: Tissue[] = [];
+      let at = -1;
+      for (let d = 0.5; d < 70; d += 0.5) {
+        const t = sit.classify(pleuralPoint(sit, u, z, d), instant).tissue;
+        if (t === Tissue.AirlessLung && at < 0) at = d;
+        if (seen[seen.length - 1] !== t) seen.push(t);
+      }
+      const k = seen.indexOf(Tissue.AirlessLung);
+      return { floats: k > 0 && seen[k - 1] === Tissue.PleuralFluid && seen[k + 1] === Tissue.PleuralFluid, at };
+    };
+    let floating = 0;
+    let beat = 0;
+    let breath = 0;
+    for (let u = -400; u <= -260; u += 20)
+      for (let z = lungBorderAt(sit.lungBorder, u)[0] + 4; z < 60; z += 4) {
+        const rest = face(u, z, { diaphragmCaudalMm: 0, beat: 0.2 });
+        if (!rest.floats) continue;
+        floating++;
+        const late = face(u, z, { diaphragmCaudalMm: 0, beat: 0.7 });
+        if (late.at > 0) beat = Math.max(beat, Math.abs(late.at - rest.at));
+        const inspired = face(u, z, { diaphragmCaudalMm: 16, beat: 0.2 });
+        if (inspired.at > 0) breath = Math.max(breath, Math.abs(inspired.at - rest.at));
+      }
+    expect(floating).toBeGreaterThan(10);
+    // acostado no hay bolsa ni lengua: nada depende del latido
+    const sup = lesionScene(big, 'supine');
+    expect(pleuralPocket(sup.lungFill.fill, [-1, 0, 0])[0]).toBe(0);
+    for (let u = -400; u <= -260; u += 20)
+      for (let z = lungBorderAt(sup.lungBorder, u)[0] + 4; z < 60; z += 8)
+        for (let d = 0.5; d < 70; d += 1) {
+          const m = pleuralPoint(sup, u, z, d);
+          expect(sup.classify(m, { diaphragmCaudalMm: 0, beat: 0.7 }).tissue, `${u} ${z} ${d}`).toBe(
+            sup.classify(m, BASELINE_INSTANT).tissue,
+          );
+        }
+    expect(beat).toBeGreaterThan(2);
+    expect(breath).toBeGreaterThan(3);
   });
 
   it('abre la ventana a la columna, que el pulmón aireado tapa', () => {
