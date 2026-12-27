@@ -405,12 +405,19 @@ test('la tarjeta dice lo de este espacio y se retira cuando deja de ser cierta',
   expect(worst).toBeGreaterThan(0);
   const { z } = await patient(page);
   let lower = false;
-  for (const up of [40, 30, 50, 20]) {
+  for (const up of [40, 30, 20, 10]) {
     await move(page, { z: z + up });
     await expect(measure(page)).toHaveText('Medir zona D3');
     await measured(page);
     const here = Number(await reading(page).locator('.grade').textContent());
     const value = Number(await zone(page, 'D3').getAttribute('data-value'));
+    // decisión 93: en lo más alto de la zona el pulmón apenas se desliza, y si la ventana más craneal entra en la medida la lectura sale
+    // sin grado: lo dice, no cuenta para la zona y se baja un espacio
+    if (Number.isNaN(here)) {
+      await expect(reading(page)).toContainText('Deslizamiento no valorable');
+      expect(value).toBe(worst);
+      continue;
+    }
     expect(value).toBe(Math.max(worst, here));
     worst = value;
     await expect(reading(page).getByRole('img', { name: `Grado ${here}` })).toBeVisible();

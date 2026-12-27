@@ -196,12 +196,6 @@ export const SHALLOW_FRACTION = 0.6;
  */
 const CONTINUITY_LINES = 8;
 const CONTINUITY_MM = 1.5;
-/**
- * Decisión 93: la reverberación a 2D de una línea se busca también en las vecinas, hasta este semiancho (mm) a esa profundidad. Entre
- * las líneas A lo que hay es moteado, con nulos de unos milímetros a lo largo de la pleura: una línea que cae en uno no deja de
- * tener pleura. El semiancho es el del grano lateral del moteado bajo la pleura.
- */
-const REVERB_SIDE_MM = 2;
 /** La pared de una línea con derrame (mm): la misma franja que en `measure/lungSolid.ts`. */
 const WALL_FROM_MM = 4;
 const WALL_TO_MM = 9;
@@ -325,10 +319,8 @@ export function findPleura(f: PolarFrame): { mm: number[]; peak: number[]; level
     const a = Math.floor((2 * D - 1.5) / f.sampleMm);
     const b = Math.ceil((2 * D + 1.5) / f.sampleMm);
     if (b >= f.samples) return false;
-    const pitch = f.apexMm > 0 ? (f.apexMm + 2 * D) * f.lineStepRad : f.lineStepRad;
-    const side = Math.round(REVERB_SIDE_MM / pitch);
     let r = -Infinity;
-    for (let k = Math.max(0, l - side); k <= Math.min(f.lines - 1, l + side); k++) for (let s = a; s <= b; s++) r = Math.max(r, lv(k, s));
+    for (let s = a; s <= b; s++) r = Math.max(r, lv(l, s));
     return r >= peak[l] - P.reverbDb.value;
   });
   return { mm: mm.map((D, l) => (visible[l] ? D : -1)), peak, levelDb, visible };

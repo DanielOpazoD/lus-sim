@@ -205,8 +205,10 @@ describe('gemelo de la cortina: la imagen bajo la pleura parietal (decisión 61)
       (D) => D + 3,
       (u, r) => levelDbAt(envAt(o, u, r), r, liver) + (20 * (r - o.D[u])) / SLIDING_EFOLD_MM / Math.LN10,
     );
-    // gemelo: a 0,5 dB de SLIDING_DB (−7,5 con −8)
-    expect(Math.abs(median(v) - SLIDING_DB)).toBeLessThan(1.5);
+    // gemelo: a 1,9 dB por debajo de SLIDING_DB. Decisión 93: con la retícula girada el campo ya no se lee con la profundidad en un eje
+    // suyo, que era el caso de este gemelo (pared plana) y daba 0,5 dB; el tórax real lo leía ya en oblicuo casi en todas partes, y su
+    // imagen no cambia (0,3 dB en `e2e/fidelidad.spec.ts`). `SLIDING_PSF_GAIN_DB` se queda como está para no aclararla
+    expect(Math.abs(median(v) - SLIDING_DB)).toBeLessThan(2.5);
   });
 
   it('deslizamiento: la banda de 2–6 mm bajo la pleura se decorrela al bajar el pulmón 2 mm; la pared no', () => {
