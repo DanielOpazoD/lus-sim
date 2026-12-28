@@ -20,7 +20,7 @@ import { SCAPULAR_LINE, THORAX_LINES } from '../anatomy/thoraxLines';
 import { COVERAGE } from '../app/coverage';
 import { TORSO } from '../anatomy/scene';
 import { HANDS } from '../anatomy/hands';
-import { AIRLESS_LUNG, COSTAL_CARTILAGE, PLEURAL_FLUID } from '../anatomy/tissues';
+import { AIRLESS_LUNG, COSTAL_CARTILAGE, SPLENIC_TEXTURE, PLEURAL_FLUID } from '../anatomy/tissues';
 import { LUNG_FILL } from '../anatomy/organs/lungFill';
 import { LUNG_FILL_BAKE } from '../anatomy/organs/lungFillBake';
 import { BRONCHOGRAM } from '../anatomy/organs/bronchogram';
@@ -116,6 +116,7 @@ export const PARAMETER_SETS: readonly ParameterSet[] = [
   BRONCHOGRAM,
   LUNG_SURFACE,
   AIRLESS_LUNG,
+  SPLENIC_TEXTURE,
   PLEURAL_FLUID,
   HEMODYNAMICS,
   TRUNK_POSTURE,

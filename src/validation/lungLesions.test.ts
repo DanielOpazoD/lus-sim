@@ -890,12 +890,14 @@ describe('el derrame', () => {
   it('abre la ventana a la columna, que el pulmón aireado tapa', () => {
     // un haz en el PLAPS dirigido a los cuerpos vertebrales
     const seesSpine = (s: AnatomyScene): boolean => {
-      const { origin } = rayAt(s, -330, 0);
-      const to: Vec3 = [0, -55, 0];
+      // Decisión 115. El plano en z = 0 cruza el disco. Un haz algo craneal incide en T9.
+      const z = s.spine.levelZ - 2;
+      const { origin } = rayAt(s, -330, z);
+      const to: Vec3 = [0, -55, z];
       const L = Math.hypot(to[0] - origin[0], to[1] - origin[1]);
       const dir: Vec3 = [(to[0] - origin[0]) / L, (to[1] - origin[1]) / L, 0];
       for (let r = 0; r < L; r += 0.5) {
-        const t = s.classify([origin[0] + dir[0] * r, origin[1] + dir[1] * r, 0], BASELINE_INSTANT).tissue;
+        const t = s.classify([origin[0] + dir[0] * r, origin[1] + dir[1] * r, z], BASELINE_INSTANT).tissue;
         if (t === Tissue.Vertebra) return true;
         if (t === Tissue.Lung) return false;
       }

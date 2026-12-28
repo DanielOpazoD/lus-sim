@@ -263,11 +263,13 @@ describe('Límites del shader con margen para crecer', () => {
     // recompilar), 119 y 121; con el hígado y el bazo (decisión 37: sus uniforms y la cápsula del bazo en `uIface`), 125 y
     // 127; con los pesos de la descomposición de la neblina (decisión 38: `uSeriesParts`), 126 y 128; con el estómago (decisión 43:
     // `uStomach`, con lo que no cabe en las ranuras libres de `uLiverS` y `uLiverTip`; la y de los riñones sale de `uTorso`), 127
-    // y 129; con el reparto de los ecos rugosos y de la neblina (decisión 89: `uEchoSplit`, tres valores en una ranura), 128 y 130, el tope. Si el recuento dejara de ver los arrays (62
+    // y 129; con el reparto de los ecos rugosos y de la neblina (decisión 89: `uEchoSplit`, tres valores en una ranura), 128 y 130.
+    // 2026-12-28 (115): la cortical vertebral añade una cara en uIface. Medidas 129 y 131 ranuras.
+    // Si el recuento dejara de ver los arrays (63
     // ranuras de tejidos, caras y costillas) daría menos de 50
     const raw = uniformSlots(FRAG_RAWFIELD);
     const rawSteered = uniformSlots(FRAG_RAWFIELD_STEERED);
-    expect(raw.slots).toBe(128);
+    expect(raw.slots).toBe(129);
     expect(raw.arrays).toContain(`uTissueBack4[${TISSUE_VEC4}]`);
     expect(raw.arrays).toContain(`uTissueClump4[${TISSUE_VEC4}]`);
     expect(raw.arrays).toContain(`uIface[${INTERFACE_COUNT}]`);
@@ -276,7 +278,7 @@ describe('Límites del shader con margen para crecer', () => {
     expect(rawSteered.arrays).toEqual(raw.arrays);
     expect(rawSteered.slots).toBe(raw.slots + 2);
     expect(raw.slots).toBeGreaterThan(70);
-    expect(rawSteered.slots).toBeLessThanOrEqual(130);
+    expect(rawSteered.slots).toBeLessThanOrEqual(131);
   });
 
   // Composición espacial (decisión 58, T7): WebGL2 garantiza 16 unidades de textura por shader de

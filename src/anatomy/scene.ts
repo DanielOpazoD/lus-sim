@@ -105,7 +105,7 @@ import {
   wallTotalMm,
 } from './organs/wall';
 import { CUPOLA_CAP_MM, LUNG_APEX, lungApexColumns } from './organs/lungApex';
-import { SPINE, TRANSVERSE_HALF_HEIGHT_MM, spinousSd, type SpinousSpec } from './organs/spine';
+import { SPINE, TRANSVERSE_HALF_HEIGHT_MM, spinousSd, vertebralBody, type SpinousSpec } from './organs/spine';
 import {
   KIDNEY_NEAR_MARGIN_MM,
   KIDNEY_REACH_MM,
@@ -139,7 +139,7 @@ import {
 } from './organs/vessels';
 import { STOMACH, buildStomach, stomachCandidate, stomachSdf, type StomachShape } from './organs/stomach';
 import { thoraxLinePhi } from './thoraxLines';
-import { BOWEL_BD_CAP_MM, DIAPHRAGM_THICKNESS_MM, LIVER_CAPSULE_MM, Tissue } from './tissues';
+import { BOWEL_BD_CAP_MM, DIAPHRAGM_THICKNESS_MM, LIVER_CAPSULE_MM, Tissue, TISSUES } from './tissues';
 import { FACE_GRADIENT_EPS_MM, Interface, LAST_TUBE_INTERFACE, isRibInterface, isWallLayerInterface } from './interfaces';
 
 /**
@@ -507,7 +507,7 @@ export class AnatomyScene {
     const hilum = this.spleenHilum();
     // lus-sim (decisión 50): y los subclavios, sobre la pleura de la cúpula y tras la clavícula (`organs/vessels.ts`)
     this.vessels = [
-      ...buildHilumVessels(hilum.point, hilum.inward, this.kidneys, this.spine),
+      ...buildHilumVessels(hilum.point, hilum.inward, this.spleen, this.kidneys, this.spine),
       // decisión 68: los vasos del hígado y los ángulos del colon
       ...buildLiverVessels(this.liver),
       ...buildGutTubes(this.liver, this.spleenLowEnd(), (p) => this.organClearance(p)),
@@ -762,7 +762,18 @@ export class AnatomyScene {
     const c = this.classifyAired(m, instant, withCurtain);
     // mientras se construye la escena (el hilio del bazo se busca clasificando) aún no hay lesiones
     const f = this.lungFill?.fill;
-    return f && f.maxAirless + f.maxFluid > 0 ? this.classifyFilled(c, m, instant, f) : c;
+    const q = f && f.maxAirless + f.maxFluid > 0 ? this.classifyFilled(c, m, instant, f) : c;
+    // Decisión 115. El arco gana por detrás. Por delante de él, la envolvente de sdSpine contiene
+    // el cuerpo y el disco. Del eco se encarga el tejido que mira a la cortical, como en las costillas.
+    const sp = this.spine;
+    const reach = SPINE.params.bodyRoundMm.value;
+    if (m[1] <= sp.archY1 || Math.abs(m[0] - sp.x0) >= sp.r + reach || m[1] >= sp.y0 + sp.r + reach || TISSUES[q.tissue].gas) return q;
+    const { distance, normal } = vertebralBody(m, sp);
+    const envelope = q.tissue === Tissue.Vertebra;
+    const tissue = envelope && distance >= 0 ? Tissue.Cartilage : q.tissue;
+    const boundaryDistance = Math.min(q.boundaryDistance, Math.abs(distance));
+    if (distance < 0 || distance >= Math.min(reach, q.interfaceDistance)) return { ...q, tissue, boundaryDistance };
+    return { ...q, tissue, boundaryDistance, interface: Interface.VertebralCortex, interfaceDistance: distance, boundaryNormal: normal };
   }
 
   /**
@@ -1189,6 +1200,9 @@ export class AnatomyScene {
     if (face === undefined) {
       // las caras de la pared y de las costillas (decisión 62) no tienen geometría de faceSdf
       const iface = this.classify(m, instant).interface;
+      if (iface === Interface.VertebralCortex) {
+        return { normal: vertebralBody(m, this.spine).normal, norm: 1, curvature: 1 / this.spine.r, axis: [0, 0, 1] };
+      }
       if (isWallLayerInterface(iface))
         return this.numericGradient(m, (p) => wallFaceSd(p, iface, this.torso, instant.diaphragmCaudalMm), 0);
       if (isRibInterface(iface)) {

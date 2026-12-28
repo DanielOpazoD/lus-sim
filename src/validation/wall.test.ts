@@ -339,11 +339,11 @@ describe('planos de la pared que no van paralelos (lus-sim, la pared viva)', () 
 describe('caras nuevas en la tabla de la decisión 57', () => {
   it('cada cara de la pared y de la costilla tiene su fila, su nombre GLSL, su fuente y un solo tipo de dueño', () => {
     // tras la pleura parietal de la decisión 61 (12): nueve caras de la pared y las costillas, 13–21; lus-sim (decisión 37): la
-    // cápsula del bazo, 22
-    expect(INTERFACE_COUNT).toBe(23);
+    // cápsula del bazo, 22 y la cortical vertebral (115), 23
+    expect(INTERFACE_COUNT).toBe(24);
     expect(Interface.SkinFat).toBe(Interface.PleuraWall + 1);
     expect(Object.keys(INTERFACES)).toHaveLength(INTERFACE_COUNT);
-    for (const f of [...WALL_FACES, Interface.RibCortex, Interface.Perichondrium]) {
+    for (const f of [...WALL_FACES, Interface.RibCortex, Interface.VertebralCortex, Interface.Perichondrium]) {
       const p = INTERFACES[f];
       expect(p.source.length, Interface[f]).toBeGreaterThan(20);
       expect(interfaceReflectivity(f), Interface[f]).toBeGreaterThan(0.02);
@@ -353,13 +353,16 @@ describe('caras nuevas en la tabla de la decisión 57', () => {
     expect(FIRST_WALL_INTERFACE).toBe(Interface.SkinFat);
     expect(LAST_WALL_INTERFACE).toBe(Interface.Peritoneum);
     // de un lado: el peritoneo (la grasa preperitoneal), la cortical (el tejido blando de fuera), el pericondrio
-    for (const f of [Interface.Peritoneum, Interface.RibCortex, Interface.Perichondrium]) expect(INTERFACES[f].twoSided).toBe(false);
+    for (const f of [Interface.Peritoneum, Interface.RibCortex, Interface.VertebralCortex, Interface.Perichondrium])
+      expect(INTERFACES[f].twoSided).toBe(false);
     for (const f of WALL_FACES.filter((x) => x !== Interface.Peritoneum)) expect(INTERFACES[f].twoSided).toBe(true);
     // Fresnel de los tejidos: dermis/grasa 0,146, fascia grasa/músculo 0,138, hueso 0,59
     expect(interfaceReflectivity(Interface.SkinFat)).toBeCloseTo(0.146, 2);
     expect(interfaceReflectivity(Interface.DeepFascia)).toBeCloseTo(0.138, 2);
     expect(interfaceReflectivity(Interface.RibCortex)).toBeCloseTo(0.59, 2);
-    // la coherencia de curvatura: tubos y costillas
+    expect(interfaceReflectivity(Interface.VertebralCortex)).toBeCloseTo(0.59, 2);
+    // La coherencia de curvatura de los tubos, las costillas y los cuerpos vertebrales.
+    expect(hasCurvatureCoherence(Interface.VertebralCortex)).toBe(true);
     expect(hasCurvatureCoherence(Interface.RibCortex)).toBe(true);
     expect(hasCurvatureCoherence(Interface.Perichondrium)).toBe(true);
     expect(hasCurvatureCoherence(Interface.DeepFascia)).toBe(false);
@@ -422,12 +425,16 @@ describe('cortical costal: solo la cara que mira a la sonda (decisión 62)', () 
     // con la regla, nada (≥ 30 dB bajo la anterior, sea cual sea la transmisión)
     expect(backLit).toBe(0);
     // gemelo GLSL de la regla, en el eco de interfaz de los dos programas que lo dibujan (B0, `medium.ts`)
-    expect(INTERFACE_ECHO_GLSL).toContain('if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);');
+    expect(INTERFACE_ECHO_GLSL).toContain(
+      'if ((c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);',
+    );
     for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) expect(src).toContain(INTERFACE_ECHO_GLSL);
     // el cartílago transmite: su cara profunda sí se ve
     expect(faceLitFromProbe(Interface.Perichondrium, [0, 0, 1], [0, 0, 1])).toBe(true);
     expect(faceLitFromProbe(Interface.RibCortex, [0, 0, 1], [0, 0, 1])).toBe(false);
     expect(faceLitFromProbe(Interface.RibCortex, [0, 0, -1], [0, 0, 1])).toBe(true);
+    expect(faceLitFromProbe(Interface.VertebralCortex, [0, 0, 1], [0, 0, 1])).toBe(false);
+    expect(faceLitFromProbe(Interface.VertebralCortex, [0, 0, -1], [0, 0, 1])).toBe(true);
     // decisión 68: el gas del estómago y del colon, como la cortical
     expect(faceLitFromProbe(Interface.GasLumen, [0, 0, 1], [0, 0, 1])).toBe(false);
     expect(faceLitFromProbe(Interface.GasLumen, [0, 0, -1], [0, 0, 1])).toBe(true);
@@ -569,7 +576,9 @@ describe('gemelo GLSL (organs/wall.ts y wallTexture.ts)', () => {
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED])
       expect(src.indexOf('float wallFaceGain(')).toBeLessThan(src.indexOf('vec2 interfaceEcho('));
     const echo = INTERFACE_ECHO_GLSL.replace(/\s+/g, ' ');
-    expect(echo).toContain('c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_PERICHONDRIUM ? tubeCurvature(');
+    expect(echo).toContain(
+      'c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_PERICHONDRIUM ? tubeCurvature(',
+    );
     expect(echo).toContain('if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) curv *= wallFaceGain(m, c.iface);');
     expect(FRAG_RAWFIELD).toContain(`uIface[${INTERFACE_COUNT}]`);
     // tablas del GLSL con el tamaño interpolado

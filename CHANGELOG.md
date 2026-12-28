@@ -73,6 +73,9 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### La imagen
 
+- En las bases, los tabiques curvos de fibrina delimitan lóculos desiguales, el bazo muestra grano más fino y afluentes venosos en el hilio y la cortical vertebral proyecta sombra cuando el haz la alcanza a través del líquido (113–115).
+- Para dar grado 3, el medidor exige ecotextura tisular entre los ecos. Así evita confundir los tabiques de fibrina del derrame con una consolidación (113).
+- El medidor busca tejido continuo detrás del derrame tabicado para reconocer como grado 3 la atelectasia compresiva, incluso sin broncograma visible cuando la rodea líquido (116).
 - Sale también en un navegador sin tarjeta gráfica, aunque más despacio (74). Allí los botones y los cajones contestan aunque la imagen tarde (75).
 - Es menos brillante. Los ecos fuertes se comprimen en lugar de quemarse; las sombras de las costillas y el líquido siguen negros, y el hígado y el bazo,
   en gris oscuro (67, 72).

@@ -1,5 +1,5 @@
 import { SUB_BANDS_GLSL, SUB_BAND_ENVELOPE_GLSL } from '../frequencyCompound';
-import { TISSUE_COUNT } from '../../anatomy/tissues';
+import { SPLENIC_TEXTURE, TISSUE_COUNT } from '../../anatomy/tissues';
 import { ANATOMY_GLSL } from '../../anatomy/gpu/anatomy.glsl';
 import { ACINAR_GLSL } from '../../anatomy/organs/bronchogram';
 import { APERTURE_GLSL, STEERED_APERTURE_GLSL } from '../aperture';
@@ -544,7 +544,7 @@ ${STEERING_GLSL}
 // mirada 0 en el punto del mundo (la radial desde el centro de curvatura); w, la jacobiana de la compresión
 vec2 fieldForPhBase(vec3 m, float se, int tissue, float ph0, vec3 g, vec3 b0, Warp w) {
   if (tissue == T_AIRLESS) m = lungAnchor(m);
-  vec2 f = speckleFieldPh(m, uLattice, se, float(tissue) * TISSUE_SALT_STEP, ph0, g);
+  vec2 f = speckleFieldPh(m, tissueLattice(tissue, uLattice), se, float(tissue) * TISSUE_SALT_STEP, ph0, g);
   float het = 1.0;
   if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS || tissue == T_AIRLESS) het = hetGain(m);
   // textura de la pared (decisión 62) con la dirección de esta mirada: b_k = b_0 + g/k2 (g = k2·(b_k − b_0))
@@ -805,6 +805,8 @@ uniform float uAnchorW;
 uniform vec4 uTissueClump4[${TISSUE_VEC4}];
 in vec2 vUv;
 ${ELEV_SIGMA_GLSL}${LATERAL_PSF_GLSL}
+// Gemelo de tissueLattice (114)
+float tissueLattice(int t, float h) { return t == T_SPLEEN ? h * ${SPLENIC_TEXTURE.params.latticeScale.value.toFixed(4)} : h; }
 ${SPECKLE_TISSUE_GLSL}
 ${WALL_TEXTURE_GLSL}
 ${INTERFACE_ECHO_GLSL}
@@ -835,7 +837,7 @@ vec2 speckleField(vec3 m, float h, float se, float salt) {
 // población: su propia semilla (el moteado no continúa a través de un borde).
 vec2 fieldForBase(vec3 m, float se, int tissue, vec3 dir, Warp w) {
   if (tissue == T_AIRLESS) m = lungAnchor(m);
-  vec2 f = speckleField(m, uLattice, se, float(tissue) * TISSUE_SALT_STEP);
+  vec2 f = speckleField(m, tissueLattice(tissue, uLattice), se, float(tissue) * TISSUE_SALT_STEP);
   // Heterogeneidad lenta y continua del parénquima (desviación 1,15 dB a ~1,6 ciclos/cm) [EXTRAPOLACIÓN PROPIA]
   float het = 1.0;
   if (tissue == T_LIVER || tissue == T_MUSCLE || tissue == T_BOWEL || tissue == T_RENAL_CORTEX || tissue == T_PSOAS || tissue == T_QUADRATUS || tissue == T_AIRLESS) het = hetGain(m);

@@ -252,7 +252,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('post-bas'),
         grade: [1, 2],
         finding:
-          'En sedestación pueden distinguirse líneas B finas y separadas (B3) por encima del derrame pleural. En los espacios más declives pueden ser coalescentes. El derrame es mayor a la derecha, con pulmón flotante.',
+          'En sedestación pueden distinguirse líneas B finas y separadas (B3) por encima del derrame pleural. En los espacios más declives pueden ser coalescentes. El derrame es mayor a la derecha, con pulmón flotante. En un corte coronal desde la línea axilar posterior, orienta el haz hacia la columna. Si el líquido aporta ventana suficiente, el contorno vertebral se prolonga por encima del diafragma. A la izquierda, desplaza la sonda en sentido caudal y anterior para identificar el bazo y los vasos del hilio junto al polo superior renal.',
       },
     ],
     proof: {
@@ -504,7 +504,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         grade: [3, 3],
         center: [0, 3],
         finding:
-          'Derrame pleural no anecoico, con ecos internos en suspensión y tabiques de fibrina que se desplazan con la respiración. El pulmón subyacente presenta atelectasia compresiva. Con la sonda paralela al espacio intercostal se definen mejor los lóculos.',
+          'Derrame pleural complejo con ecos finos en suspensión. Los tabiques de fibrina, finos y curvos, se unen y delimitan lóculos desiguales. Ondulan con la respiración y el latido. El pulmón subyacente presenta atelectasia compresiva. Con la sonda paralela al espacio intercostal se definen mejor los lóculos. Desde la línea axilar posterior, en un corte coronal a través del líquido, busca la prolongación del contorno vertebral festoneado y su sombra acústica por encima del diafragma.',
       },
       {
         zones: ['right-lat-bas'],
@@ -588,7 +588,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('post-bas'),
         grade: [3, 3],
         finding:
-          'Consolidación bilateral, de ecogenicidad similar a la hepática: en decúbito supino es la región declive, donde predomina la pérdida de aireación.',
+          'Consolidación bilateral, de ecogenicidad similar a la hepática: en decúbito supino es la región declive, donde predomina la pérdida de aireación. A la izquierda, sigue el diafragma hacia la línea axilar posterior y explora en sentido caudal para distinguir la consolidación del bazo, homogéneo, con vasos en el hilio y adyacente al riñón izquierdo.',
       },
     ],
     proof: {

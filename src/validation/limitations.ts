@@ -19,6 +19,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'clavicle-section-uniform',
   'anterior-rib-shape',
   'scapula-plate',
+  'basal-acoustic-window',
   'spine-arch-slab',
   'patient-position-anatomy',
   'arms-raised-anatomy',
@@ -75,6 +76,8 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'blines-detector-static',
   'blines-gain-range',
   'solid-detector-misses',
+  // Cortes parciales de la atelectasia tras líquido y vasos que imitan su límite profundo (113, 116).
+  'solid-septated-background',
   'lesion-repeat-apple-gpu',
   'pleura-series-same-line',
   'pleura-return-estimated',
