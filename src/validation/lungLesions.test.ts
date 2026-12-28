@@ -6,6 +6,8 @@ import {
   BRONCHI_GRID,
   BRONCHI_TEXELS,
   LUNG_FILL,
+  lungLoose,
+  lungMapZ,
   lungFillAt,
   lungInflammationAt,
   pleuralFluidMm,
@@ -21,7 +23,7 @@ import { tableGas } from '../anatomy/organs/subpleuralTraps';
 import { wallArc } from '../anatomy/organs/wall';
 import { BASELINE_INSTANT, type AnatomyScene, type SceneInstant } from '../anatomy/scene';
 import { Tissue } from '../anatomy/tissues';
-import { ardsLesions } from '../cases/lesions';
+import { ardsLesions, fibrosisLesions } from '../cases/lesions';
 import { HeartFailureModel } from '../app/heartFailure';
 import type { Simulator } from '../app/simulator';
 import type { Vec3 } from '../core/vec3';
@@ -29,6 +31,7 @@ import { SUBPLEURAL_AERATION, SUBPLEURAL_NODES, quadGas, sparedQuad, subpleuralN
 import { LUNG_LESIONS, composeAeration, obliqueFissureMm, regionDistanceMm } from '../physiology/lesionAeration';
 import { hasLesions, validateLesions, type LungLesions } from '../physiology/lungLesions';
 import { clonePatient, defaultPatient } from '../physiology/patientState';
+import { DIAPHRAGM_EXCURSION } from '../physiology/respiratory';
 import { clampPose, defaultPose, type ProbePose } from '../probe/probe';
 import {
   LUNG_SURFACE,
@@ -1117,6 +1120,59 @@ describe('lo que A0 publica y B lee', () => {
     for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED])
       expect(src).toContain('if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);');
     expect(LUNG_FILL.params.fluidSlope.value).toBeGreaterThan(0);
+  });
+});
+
+describe('Movilidad regional de la pleura (decisión 110)', () => {
+  const healthy = lesionScene();
+  const scar = lesionScene(fibrosisLesions());
+  const acute = lesionScene(ardsLesions());
+  const quiet = DIAPHRAGM_EXCURSION.params.quietMm.value;
+  const deep = DIAPHRAGM_EXCURSION.params.deepMm.value;
+  const glide = (s: AnatomyScene, u: number, z: number) => s.lungGlideMm(pleuralPoint(s, u, z, 0), quiet);
+
+  it('la fibrosis restringe la excursión, el SDRA la conserva en parte por detrás y la adherencia la anula por delante', () => {
+    for (const side of [-1, 1]) {
+      const u = side * 340;
+      const base = glide(healthy, u, 20);
+      expect(base).toBeGreaterThan(10);
+      expect(glide(scar, u, 20) / base).toBeCloseTo(0.6, 2);
+      expect(glide(acute, u, 20) / base).toBeCloseTo(0.72, 2);
+      expect(glide(acute, side * 120, 60)).toBe(0);
+      // El pulso sigue acoplado y en apnea la restricción por sí misma no crea movimiento.
+      for (const s of [scar, acute]) {
+        const m = pleuralPoint(s, u, 20, 0);
+        expect(lungLoose(s.lungFill.fill, m, s.torso)).toBe(1);
+        expect(s.lungGlideMm(m, 0)).toBe(0);
+      }
+    }
+  });
+
+  it('sin efecto contralateral ni suma de pérdidas cuando se solapan dos regiones', () => {
+    const region = FIBROSIS.fibrosis![0];
+    const one = lesionScene(FIBROSIS);
+    const two = lesionScene({ fibrosis: [{ ...region, severity: 0.3 }, region] });
+    for (const u of [-380, -310, -270, -120, 310]) {
+      expect(glide(one, u, 15)).toBe(glide(two, u, 15));
+      if (u >= -120) expect(glide(one, u, 15)).toBe(glide(healthy, u, 15));
+    }
+    expect(glide(one, -310, 15)).toBeLessThan(glide(healthy, -310, 15));
+  });
+
+  it('el mapa conserva el orden longitudinal al inspirar, también en el borde caudal de la adherencia', () => {
+    for (const s of [scar, acute])
+      for (const excursion of [quiet, deep])
+        for (const u of [-385, -280, -230, -165, -130, 130, 210, 345]) {
+          let previous = -Infinity;
+          let step = Infinity;
+          for (let z = -100; z <= 180; z++) {
+            const m = pleuralPoint(s, u, z, 0);
+            const mapped = lungMapZ(m, s.lungGlideMm(m, excursion), 0);
+            step = Math.min(step, mapped - previous);
+            previous = mapped;
+          }
+          expect(step, `u=${u}, excursión=${excursion}`).toBeGreaterThan(0);
+        }
   });
 });
 

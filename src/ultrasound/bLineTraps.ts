@@ -85,9 +85,22 @@ export function trapSigmaMm(h: number, sigmaDrawMm: number): number {
 }
 
 /**
- * Factor de la caída propia de la trampa `h` sobre la caída común e^(−τ/L) (decisión 90): su longitud va de (1 − `ringDownSpread`) a
- * 1 vez L. Gemelo de `ringReach` (GLSL).
+ * Retardo aparente que paga la pérdida inicial (mm, decisión 108). La tasa de pérdida es una media de dos tasas.
+ * El peso inicial vale 1 hasta L, baja linealmente a 0 en 2L y queda en 0. Su integral se estabiliza en 1,5 L.
+ * El resto del retardo paga la tasa tardía. El tiempo de la fase y del moteado sigue siendo el recorrido entero.
  */
+export function earlyPathMm(tau: number): number {
+  const L = BP.ringDownEfoldMm.value;
+  const ramp = Math.min(Math.max(tau - L, 0), L);
+  return Math.min(tau, 2 * L) - (0.5 * ramp * ramp) / L;
+}
+
+/** Pérdida de amplitud de los accesos discretos antes de la dispersión entre trampas. */
+export function trapDecay(tau: number, early = earlyPathMm(tau)): number {
+  return tau >= 0 ? Math.exp(-early / BP.ringDownEfoldMm.value - (tau - early) / BP.ringTailEfoldMm.value) : 0;
+}
+
+/** Factor de la trampa h sobre la caída común en el recorrido inicial (decisión 90). Gemelo de ringReach en GLSL. */
 export function ringReach(h: number, tau: number): number {
   const k = 1 - BP.ringDownSpread.value * u24(pcgHash((h ^ REACH_SALT) >>> 0));
   return Math.exp((tau / BP.ringDownEfoldMm.value) * (1 - 1 / k));
@@ -216,6 +229,7 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
   if (!lungMayOpen(minGas)) return NONE;
   // los caminos de las trampas se alargan con el pulmón
   const stretched = tau * (1 + BP.breathStrainPerMm.value * slideMm);
+  const early = earlyPathMm(tau);
   const gasP = quadGas(q, g?.u ?? 0, g?.z ?? 0);
   const alveolar = g ? alveolarAccessFraction(gasP) : 0;
   let eta = 0;
@@ -265,7 +279,7 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
             const s = ringDown(c.hash, stretched, slideMm, dl);
-            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, tau);
+            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, early);
             re += kr * s[0];
             im += kr * s[1];
           }
@@ -273,13 +287,14 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
     }
   }
   eta = Math.min(eta, ETA_MAX);
-  const decay = tau >= 0 ? Math.exp(-tau / BP.ringDownEfoldMm.value) : 0;
+  const decay = trapDecay(tau, early);
   re *= TRAP_SOURCE * decay;
   im *= TRAP_SOURCE * decay;
   if (g && alveolar > 0 && tau >= 0) {
+    const diffuseDecay = Math.exp(-tau / BP.ringDownEfoldMm.value);
     const d = diffuseField(g.u, g.z, stretched, seedU);
-    re += ALVEOLAR_SOURCE * alveolar * decay * d[0];
-    im += ALVEOLAR_SOURCE * alveolar * decay * d[1];
+    re += ALVEOLAR_SOURCE * alveolar * diffuseDecay * d[0];
+    im += ALVEOLAR_SOURCE * alveolar * diffuseDecay * d[1];
   }
   return { re, im, rho: (1 - eta) * (1 - alveolar), eta, alveolar, traps };
 }

@@ -12,9 +12,9 @@ import { glslFloat } from './receiver';
  *
  *  - **Vertical y hasta el fondo.** La trampa está en la pleura, a la distancia D de la sonda; lo que emite en el instante
  *    t tras el eco pleural llega como si viniera de D + c·t/2: su eco ocupa, en la línea que la ve, toda la profundidad bajo la
- *    pleura, con la amplitud de su reverberación, e^(−τ/L) a τ = r − D. Atraviesa solo la pared (T(D)), no el pulmón: la TGC,
- *    que compensa la atenuación de un tejido que la señal no cruza, la levanta con la profundidad; con L algo menor que la
- *    compensación nominal llega al fondo (la definición de consenso) perdiendo brillo, y con menos ganancia distal se acorta.
+ *    pleura. Atraviesa solo la pared (T(D)). La tasa de pérdida de amplitud baja con el retardo τ = r − D al predominar los
+ *    caminos de mayor persistencia (decisión 108). La TGC compensa tejido que la señal no cruza y permite verla hasta el
+ *    fondo. Con menos compensación distal se acorta. La pérdida del campo difuso se mantiene constante.
  *    Es casi un tono (la trampa resuena en una banda estrecha): un tono de amplitud constante, una
  *    parte que cambia a lo largo de `ringCoherenceMm` y un resto con el grano del moteado; la línea se ve continua, no como una
  *    escalera de trazos.
@@ -54,10 +54,19 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     note:
       'Caída de la amplitud de la reirradiación con la profundidad aparente (e-fold). Ostras da un tiempo de reverberación de ' +
       '56 µs con agua y 30 µs con conectivo (B19), 4,3 y 2,3 cm a c/2 (B20), sin verificar su definición; la longitud depende ' +
-      'del acceso frente al volumen de la trampa (Kameda, B17). Con 24 mm (3,6 dB/cm) la caída gana en 1,1 dB/cm a la ' +
-      'compensación de referencia (2·0,5 dB/cm/MHz a 2,5 MHz): la línea B llega al fondo de 10–12 cm (F-T18; consenso 2026, ' +
-      'D1_1.1) perdiendo brillo, como en los clips (gris del fondo, 0,5–0,66 del de arriba; tres mediciones). Con 35 mm la ' +
-      'compensación la anulaba y salía una regla de luz de brillo constante',
+      'del acceso frente al volumen de la trampa (Kameda, B17). Es la escala inicial de los accesos discretos y la de ' +
+      'todo el campo difuso. En las trampas la tasa de pérdida pasa linealmente a la tardía entre uno y dos de estos recorridos.',
+  },
+  ringTailEfoldMm: {
+    value: 43,
+    unit: 'mm',
+    range: [35, 45],
+    evidence: 'estimado',
+    sources: ['soldati-trampas-2020', 'ostras-histopatologia-2023', 'volpicelli-actualizacion-2026'],
+    note:
+      'Escala de caída de amplitud de los caminos persistentes de una trampa acuosa. Los 56 µs de reverberación de Ostras ' +
+      'equivalen a 43 mm aparentes, sin identificar una constante de tiempo. Estimación de orden de magnitud para que, ' +
+      'con compensación distal nominal, las verticales conserven el brillo a 10–12 cm (D1_1.1). La transición también es estimada.',
   },
   ringDownSpread: {
     value: 0.3,
@@ -66,11 +75,9 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     evidence: 'estimado',
     sources: ['kameda-mecanismos-2022', 'kameda-modelos-2021'],
     note:
-      'Dispersión de la longitud de la caída entre trampas: cada una va de (1 − esto) a 1 vez `ringDownEfoldMm` (uniforme). La ' +
-      'longitud del artefacto depende del acceso frente al volumen de cada trampa (Kameda 2021, B17), que no es igual en todas: ' +
-      'unas líneas B llegan al fondo con todo su brillo y otras se apagan antes. Con todas iguales salían como barras idénticas. ' +
-      'Ninguna es más larga que antes: con longitudes mayores, el pulmón con un 45 % de aire pasaba de un cuarto a la mitad de la ' +
-      'ventana en blanco (F-T27). Sin cifra de la dispersión [ESTIMACIÓN PROPIA, a la vista]',
+      'Dispersión inicial de la longitud de caída entre trampas, de (1 − esto) a 1 vez `ringDownEfoldMm` (uniforme). ' +
+      'Depende del acceso frente al volumen de cada trampa (Kameda 2021, B17). El nivel alcanzado en la transición ' +
+      'difiere de una a otra y la tasa tardía es común [ESTIMACIÓN PROPIA].',
   },
   trapSourceDb: {
     value: -14,
@@ -296,6 +303,7 @@ const float BL_RING = ${glslFloat(RING_LATTICE_MM)};
 const float BL_WIDTH = ${glslFloat(BP.ringWidthMm.value)};
 const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
 const float BL_SPREAD = ${glslFloat(BP.ringDownSpread.value)};
+const float BL_TAIL = ${glslFloat(BP.ringTailEfoldMm.value)};
 const float BL_STRAIN = ${glslFloat(BP.breathStrainPerMm.value)};
 const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
 const vec2 BL_DIFFUSE_W = vec2(${DIFFUSE_WEIGHTS.map(glslFloat).join(', ')});
@@ -327,7 +335,7 @@ vec2 ringDown(uint h, float tau, float s, float dl) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
   return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringGrain(h, tau / BL_RING, dl);
 }
-// decisión 90: cada trampa cae con su longitud, de (1 − BL_SPREAD) a 1 vez la mayor: el factor sobre la caída común
+// La dispersión entre trampas solo afecta al recorrido inicial (decisiones 90 y 108).
 float ringReach(uint h, float tau) {
   return exp(tau / BL_PARAMS.x * (1.0 - 1.0 / (1.0 - BL_SPREAD * u24(pcgHash(h ^ ${REACH_SALT}u)))));
 }
@@ -376,6 +384,9 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   float sElev = elevSigma(D) * 0.70710678;
   float alv = alveolarAccessFraction(quadGas(q, u, zc));
   float eta = 0.0;
+  // Integral del peso de la tasa inicial. Una sola vez por muestra, fuera de las dos redes.
+  float ramp = clamp(tau - BL_PARAMS.x, 0.0, BL_PARAMS.x);
+  float early = min(tau, 2.0 * BL_PARAMS.x) - 0.5 * ramp * ramp / BL_PARAMS.x;
   vec2 f = vec2(0.0);
   float traps = 0.0;
   float lo = min(min(q.g.x, q.g.y), min(q.g.z, q.g.w));
@@ -421,15 +432,15 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
           float kw = kappa0 * c.w * w;
           eta += kw;
           if (w >= BL_DRAW.w) traps += 1.0;
-          if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, tau) * ringDown(h, tr, slide, dl);
+          if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early) * ringDown(h, tr, slide, dl);
         }
       }
     }
   }
   eta = min(eta, ${glslFloat(ETA_MAX)});
-  float decay = tau >= 0.0 ? exp(-tau / BL_PARAMS.x) : 0.0;
+  float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL) : 0.0;
   f *= BL_PARAMS.y * decay;
-  if (alv > 0.0 && tau >= 0.0) f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);
+  if (alv > 0.0 && tau >= 0.0) f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x) * diffuseField(u, zc, tr, seedU);
   return vec4(f, (1.0 - eta) * (1.0 - alv), traps);
 }
 `;

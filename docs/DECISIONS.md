@@ -7186,3 +7186,45 @@ Cada agrupación tiene radio equivalente de 0,8 mm, menor que un acino (`haefeli
 **Consecuencias.** La tabla de escena conserva las ramas en los dos primeros canales de cada celda y usa los dos libres para indexar el gas acinar. Cada centro y radio ocupa un téxel por celda alcanzada. Sin nuevos muestreadores, cambios de ganancia, fondo ni umbrales de lectura (§20). El medidor reconoce tejido con inclusiones o borde quebrado sin atribuir el origen de un punto. El derrame con atelectasia compresiva y los otros cinco casos conservan su estado previo. El reclutamiento proximal de la atelectasia compresiva descrito en D4 es un fenómeno distinto.
 
 **Verificación.** `acinarAir.test.ts` comprueba el anclaje respiratorio, la respuesta de un haz, las exclusiones, el determinismo y la conservación bit a bit del árbol y de la tabla del signo fractal. En el volumen de la lesión hay 194 centros distintos. Por volumen de tejido muestreado, el cuarto profundo tiene 2,5 veces la densidad del superficial. `acinarTwin.test.ts` compara los dos cortes basales derechos con y sin gas en cinco fases entre 0 y 15 mm de descenso. El mayor aumento de gris medio fue 0,44 sobre 255, inferior a un nivel de 8 bits (0,4 % de la escala). Ambas secuencias dan grado 3. Es una prueba del plano central con pared sintética. En GPU, la paridad de `lesiones.spec.ts` y el perfil A con PLAPS de `blue.spec.ts` pasan, y el banco de pacientes conserva los grados esperados de los siete; en el sector completo del paciente 3 se ven unos pocos focos puntiformes fuera de las ramas, que se desplazan con el tejido.
+
+## 108. Persistencia de las líneas B discretas con la compensación distal del preajuste pulmonar
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** La definición de línea B de `volpicelli-actualizacion-2026` (D1_1.1) condiciona su persistencia a la profundidad y a una compensación distal apropiadas. En el gemelo plano, con el 62 % de gas, a 114 mm quedaba el 69 % del gris medido a 8 mm de la pleura. El ensayo F-T18 incluso exigía perder más de 4 dB de mediana, por comparación con unos pocos clips.
+
+**Opciones.** Alargar toda la reverberación aumenta el blanco en el intervalo que usa el contador. Ensanchar las verticales reduce la separación de las septales (103). Se conserva el nivel de la fuente y se distingue la respuesta tardía de las trampas discretas.
+
+**Decisión.** En `src/ultrasound/bLineTraps.ts` y su gemelo GLSL de `src/ultrasound/bLines.ts` se integran dos tasas de pérdida de amplitud. Al inicio se mantiene la escala L de 24 mm multiplicada por el factor de cada trampa (0,7 a 1). Entre L y 2L de recorrido aparente, la tasa pasa linealmente a 1/43 mm⁻¹. El peso integrado de la primera tasa se estabiliza en 1,5 L. Es una aproximación a la persistencia de los recorridos más largos. Los 56 µs de `ostras-histopatologia-2023` equivalen a unos 43 mm aparentes. Su interpretación como escala de caída es una estimación (B19 y B20 de `docs/knowledge/physics.md`).
+
+**Consecuencias.** La señal sin compensar sigue decayendo. El campo difuso conserva su escala única de 24 mm. Se mantienen la anchura, el acoplamiento que reduce la reflexión especular, los retardos de fase y los ajustes del receptor. La composición de las trampas sigue siendo la misma en edema y fibrosis.
+
+**Verificación.** `src/validation/bLines.test.ts` comprueba continuidad, pérdida sin compensar, mezcla de trampas y expresión GLSL. En `src/validation/bLinesTwin.test.ts`, F-T18 conserva el contraste individual a 114 mm y exige menos de 4 dB de diferencia absoluta entre medianas de banda, agregadas por línea. F-T26 y F-T27 conservan sus criterios. Con cinco semillas, foco a 28 mm, profundidad de 120 mm y ventana de ±12°, el cociente mediano del gris distal y proximal pasa de 0,69 a 0,93 al 62 % de gas y de 0,70 a 0,94 al 45 %. Con el medidor del preajuste, las medianas siguen en 3 y 9 líneas, con 8,9 % y 38,3 % de blanco respectivamente. Son cortes planos simulados. En GPU, las 120 pruebas e2e pasan (`lineasB`, `fidelidad`, `protocolosIC`, `blue`) y el banco de pacientes conserva los grados esperados de los siete; en el paciente 2 el peor espacio de la zona posterior superior izquierda pasa de 2 a 1, dentro del intervalo esperado.
+
+## 109. Segunda réplica de la línea pleural en pulmón aireado
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** Con la convexa, la primera línea A se reconoce a dos veces la distancia D de la piel a la pleura. La réplica de 3D apenas destaca. El error de espaciado A1 y la prominencia relativa A2 son métricas distintas (`docs/knowledge/reference-images.md` §3). El objetivo es una serie periódica decreciente, como describen `demi-guias-2023`, `soldati-trampas-2020` y `francisco-lineas-2016`.
+
+**Opciones.** Se compararon coeficientes efectivos de 0,06, 0,07 y 0,08. Los dos primeros dejaron la segunda réplica por debajo del criterio de visibilidad del detector en el control de ±12°. Se descartaron una ganancia específica por orden y los cambios de compensación distal.
+
+**Decisión.** La reflexión de amplitud de la cara de la sonda, `pleuraRt` en `src/ultrasound/normalCalibration.ts`, pasa de 0,06 a 0,08. Para una lente de 1,43 MRayl (`itsumi-lente-2009`) ante la piel de 1,80 MRayl (`itis-base-2024`), la diferencia de impedancias dividida por su suma da 0,115. Con 3 dB de pérdida geométrica por vuelta (41) quedan 0,081. Es un valor estimado. El cálculo de cada vuelta ya comparte este parámetro entre TypeScript y GLSL.
+
+**Consecuencias.** También aumenta el retorno de las copias de la pared. La primera A puede quedar más marcada que en clips del banco. Se conservan los retardos, la reflexión primaria, la ganancia de −10 dB y el rango de 70 dB.
+
+**Verificación.** En el corte plano sano de ±12°, la prominencia relativa del segundo eco repetido pasa de 0,035 a 0,063 y la del primero de 0,441 a 0,494. Las medianas de los picos de pleura y réplicas pasan de 168, 85 y 22 a 168, 92 y 24 sobre 255. En las bandas vecinas siguen en 54, 31 y 13. En ±15°, `src/validation/pleuraTwin.test.ts` exige dos réplicas visibles y decrecientes a menos de 0,5 mm de 2D y 3D, con fondo intermedio oscuro. F-T26 vigila su borrado local. En GPU, en las doce zonas del paciente 1 la segunda réplica se distingue sin que cambie el fondo, y las pruebas e2e de `imagen`, `calibracion` y `fidelidad` pasan.
+
+## 110. Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias
+
+**Fecha.** 2026-12-27.
+
+**Contexto.** En la fibrosis avanzada y el SDRA se describe disminución del deslizamiento (`manolescu-fibrosis-2018`, `srivastava-epi-2020`, `copetti-sdra-2008`). Fuera de las adherencias el pulmón tenía siempre la excursión sana. Además, con 53 mm de descenso diafragmático, el borde caudal de una adherencia del SDRA llegaba a invertir el orden longitudinal de puntos vecinos.
+
+**Opciones.** Reducir la excursión del diafragma cambiaría la cortina en todo el tórax. Escalar el movimiento con el relieve de cada lobulillo plegaría la superficie. Se eligió una restricción regional que coexiste con el anclaje de la decisión 83.
+
+**Decisión.** `src/anatomy/organs/lungFillBake.ts` calcula en la rejilla de aireación una pérdida máxima de 0,4 por la gravedad de cada región. La transición suave abarca 80 mm hacia el interior, con el radio menor de la elipse como escala y sin cruzar el esternón. En los solapamientos rige la mayor restricción. `src/anatomy/organs/lungFill.ts` interpola las cuatro esquinas en una lectura y aplica la menor movilidad entre la regional y la permitida por la adherencia. La pendiente de la excursión admisible en la adherencia queda acotada a 0,75 mm/mm. Para ello se divide el ancho de la transición por 1,5, la pendiente máxima de `smoothstep` en el intervalo unitario, y se suma el recorrido exterior. Los tres parámetros son estimaciones.
+
+**Consecuencias.** El campo común desplaza la textura, las trampas y las lesiones. El pulso conserva su acoplamiento previo. El centro adherido del SDRA sigue inmóvil. El movimiento de los lobulillos respetados sigue el de la región. Se añaden 288 téxeles de cuatro componentes a la tabla de escena, sin nuevas pasadas ni uniformes.
+
+**Verificación.** `src/validation/lungLesions.test.ts` compara los dos lados, regiones superpuestas, apnea y adherencia. En el punto de arco −340 mm y altura 20 mm, con descenso de 16 mm, la excursión sana de 12,44 mm pasa a 7,46 mm en fibrosis y 8,96 mm en SDRA. Por delante, en el núcleo adherido, permanece en cero. Se comprueba el orden de los puntos a 16 y 53 mm. En `src/validation/pleuraTwin.test.ts` el medidor reconoce deslizamiento en el corte fibrótico y ausencia en el adherido. En GPU, los perfiles BLUE de los pacientes 4 y 7 no cambian (`blue.spec.ts`) y el banco de pacientes conserva sus grados esperados.

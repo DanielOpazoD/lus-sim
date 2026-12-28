@@ -49,6 +49,7 @@ import { ALVEOLAR_SOURCE, B_LINES, TRAP_SOURCE } from '../../ultrasound/bLines';
 import {
   diffuseField,
   ringDown,
+  trapDecay,
   trapGeometry,
   trapOffset,
   trapScan,
@@ -252,8 +253,8 @@ function forcedSample(g: TrapGeometry, f: NonNullable<PleuraTwinOpts['forced']>,
   let re = 0;
   let im = 0;
   if (tau >= 0) {
-    const decay = Math.exp(-tau / B_LINES.params.ringDownEfoldMm.value);
     if (f.trapZMm !== undefined) {
+      const decay = trapDecay(tau);
       const du = (f.trapUMm ?? 0) - g.u;
       const dz = f.trapZMm - g.z;
       const [dl, de] = trapOffset(g, du, dz);
@@ -266,6 +267,7 @@ function forcedSample(g: TrapGeometry, f: NonNullable<PleuraTwinOpts['forced']>,
       im += TRAP_SOURCE * decay * kappa * w * s[1];
     }
     if (f.alveolar) {
+      const decay = Math.exp(-tau / B_LINES.params.ringDownEfoldMm.value);
       const d = diffuseField(g.u, g.z, tau, seedU);
       re += ALVEOLAR_SOURCE * f.alveolar * decay * d[0];
       im += ALVEOLAR_SOURCE * f.alveolar * decay * d[1];

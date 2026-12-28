@@ -27,7 +27,7 @@ export const NORMAL_CALIBRATION = defineParameters('ultrasound.normalCalibration
       'niveles de pared y neblina, prominencia de las líneas A y recorte; la ganancia no sustituye esa comparación',
   },
   pleuraRt: {
-    value: 0.06,
+    value: 0.08,
     unit: 'fracción',
     range: [0.05, 0.5],
     evidence: 'estimado',
@@ -59,7 +59,9 @@ export const NORMAL_CALIBRATION = defineParameters('ultrasound.normalCalibration
       'orden 2 quedó por debajo del gris que el médico dio por bueno (82–84); con 0,06 vuelve a él sin subir la neblina. Medido con el ' +
       'reloj fijado, media de las 12 zonas a 120 mm en 24 instantes de la respiración: 78,7 con 0,05, 81,0 con 0,056, 82,5 con 0,06 y 84,1 ' +
       'con 0,065. Una sola toma por zona da entre 80 y 86 según el instante, y no sirve para elegir entre valores tan próximos. ' +
-      'Sin añadir pérdida por este factor ni cambiar sus retardos. No se encontró una medición de ' +
+      'Decisión 109: 0,08 para distinguir también la réplica en 3D en el control plano. Con la lente de 1,43 frente a la piel de 1,80, ' +
+      'la reflexión de amplitud es 0,115 y tras 3 dB de pérdida geométrica queda 0,081. Es un ajuste estimado del retorno, ' +
+      'sin modificar los retardos ni la compensación del receptor. No se encontró una medición de ' +
       'R_t en una sonda clínica actual (docs/knowledge/physics.md §2.3). Demi 2023, enunciado 8, respalda la periodicidad de las líneas A; ' +
       'Soldati 2020, §2 y figura 1, las copias de la pared; Francisco 2016, sección A lines, su pérdida cualitativa ' +
       'de ecogenicidad con la profundidad; esas tres no fijan R_t ni su rango (lo acotan las de arriba). Calibrar contra la caída ' +

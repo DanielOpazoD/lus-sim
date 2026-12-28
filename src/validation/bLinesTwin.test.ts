@@ -1,6 +1,7 @@
 // @tier heavy
 import { beforeAll, describe, expect, it } from 'vitest';
 import { B_LINES } from '../ultrasound/bLines';
+import { trapDecay } from '../ultrasound/bLineTraps';
 import { B_LINE_DETECTOR, detectBLines, type BLineFrame } from '../measure/bLines';
 import { siteScore } from '../lus/protocols';
 import {
@@ -143,13 +144,14 @@ function valleysDb(o: PleuraTwinOut, d: BLineFrame): number[] {
 }
 
 /** Energía media de la envolvente bajo la pleura (τ 2–30 mm) sin la de `ref`, llevada a τ = 4 mm con la caída. */
-function excess(o: PleuraTwinOut, ref: PleuraTwinOut, u: number): number {
+function excess(o: PleuraTwinOut, ref: PleuraTwinOut, u: number, diffuse = false): number {
   const L = B_LINES.params.ringDownEfoldMm.value;
   let s = 0;
   let n = 0;
   for (let tau = 2; tau <= 30; tau += 0.1) {
     const r = o.D[u] + tau;
-    s += Math.max(envAt(o, u, r) ** 2 - envAt(ref, u, r) ** 2, 0) * Math.exp((2 * (tau - 4)) / L);
+    const correction = diffuse ? Math.exp((tau - 4) / L) : trapDecay(4) / trapDecay(tau);
+    s += Math.max(envAt(o, u, r) ** 2 - envAt(ref, u, r) ** 2, 0) * correction ** 2;
     n++;
   }
   return s / n;
@@ -223,7 +225,7 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
       for (let u = uc - 3; u <= uc + 3; u++) best = Math.max(best, excess(forced, ref, u));
       const dif = twin({ ...even, forced: { alveolar: 1 } });
       let s = 0;
-      for (let u = 30; u < LINES - 30; u++) s += excess(dif, ref, u);
+      for (let u = 30; u < LINES - 30; u++) s += excess(dif, ref, u, true);
       trap += best;
       diffuse += s / (LINES - 60);
       pleura += pleuraPeak(ref, uc) ** 2;
@@ -309,11 +311,16 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
           return best;
         };
         if (Math.abs(peakAt(10) - peakAt(80)) <= 1) axis++;
-        // a 114 mm sigue muy sobre el fondo normal, y desde la pleura ha perdido lo que dice la física, ± 8 dB: la caída de la
-        // reirradiación (8,7 dB por ringDownEfoldMm) menos la compensación de referencia (2·0,5 dB/cm/MHz a 2,5 MHz)
-        const net = (DEPTH - 6 - D - 8) * (8.686 / B_LINES.params.ringDownEfoldMm.value - 0.25);
+        // A 114 mm, transición completa. La trampa mediana paga 1,5 L a su tasa inicial, el resto a la tardía.
+        // Se mantiene la tolerancia individual de 8 dB por moteado y la ventaja de 15 dB sobre el pulmón sin trampas.
+        const { ringDownEfoldMm, ringDownSpread, ringTailEfoldMm } = B_LINES.params;
+        const early = 1.5 * ringDownEfoldMm.value;
+        const end = DEPTH - 6 - D;
+        const loss = (early - 8) / (ringDownEfoldMm.value * (1 - ringDownSpread.value / 2)) + (end - early) / ringTailEfoldMm.value;
+        const net = 8.686 * loss - 0.25 * (end - 8);
+        const band = (r: number) => median(Array.from({ length: 31 }, (_, i) => level(o, u, r + (i - 15) * 0.2)));
         const lost = level(o, u, D + 8) - level(o, u, DEPTH - 6);
-        drops.push(lost);
+        drops.push(band(D + 8) - band(DEPTH - 6));
         if (Math.abs(lost - net) < 8 && level(o, u, DEPTH - 6) - level(n, u, DEPTH - 6) > 15) bottom++;
       }
     }
@@ -321,8 +328,9 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
     expect(origin / lines).toBeGreaterThanOrEqual(0.9);
     expect(axis / lines).toBeGreaterThanOrEqual(0.9);
     expect(bottom / lines).toBeGreaterThanOrEqual(0.8);
-    // y pierde brillo con la profundidad (no es una regla de luz): en los clips, el gris del fondo es 0,5–0,66 del de arriba
-    expect(median(drops)).toBeGreaterThan(4);
+    // Decisión 108. Con compensación nominal se sostiene el brillo entre las dos bandas de 6 mm.
+    // La misma señal sin compensar sigue decayendo. Los 4 dB son una tolerancia del modelo.
+    expect(Math.abs(median(drops))).toBeLessThan(4);
   }, 900_000);
 
   it('F-T26: el borrado de las líneas A es local (medianas de las cinco realizaciones)', () => {

@@ -438,7 +438,10 @@ conservan su identificador (decisiones 10 y 11).
   una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
 - **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. La adherencia por sí sola no engrosa la línea ni reduce el volumen pulmonar.
-  No hay bridas ni una reducción parcial del deslizamiento. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
+  No hay bridas. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
+- **Deslizamiento regional estimado** (`regional-glide-estimated`, decisión 110). La gravedad de la lesión intersticial limita la excursión a escala
+  regional. Un lobulillo respetado se mueve con sus vecinos. La transición de 80 mm, la reducción máxima del 40 % y la deformación admisible
+  junto a una adherencia son hipótesis cinemáticas. Falta medir la excursión por región, postura y volumen corriente.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
 - **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101 y 102): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
@@ -457,8 +460,8 @@ conservan su identificador (decisiones 10 y 11).
   Un foco aislado no identifica su origen anatómico ni demuestra un broncograma dinámico.
 - **El velo tras una consolidación queda más oscuro que en los clips** (`consolidation-veil-low`, decisión 70): 0,53–0,99 del gris de la
   consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
-- **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62 y 66): menos gas bajo la pleura, zonas respetadas y la línea pleural
-  rota a trechos. No tiene panal, y no reduce el deslizamiento ni el volumen del pulmón.
+- **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62, 66 y 110). Hay menos gas bajo la pleura, zonas respetadas,
+  deslizamiento reducido y línea pleural rota a trechos. Faltan el panal y la pérdida de volumen pulmonar.
 
 ## Sonda
 
@@ -536,9 +539,14 @@ conservan su identificador (decisiones 10 y 11).
 - **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisiones 62 y 74): que el mismo cuadro salga
   igual dos veces se comprobó en un M4. La pasada que las dibuja se partió en tres para que quepa también sin tarjeta gráfica; en otras tarjetas no se
   ha medido.
-- **La reverberación de cada trampa solo cambia con la respiración** (`blines-static-ringdown`, decisiones 51 y 70): su fase gira con la deformación del
-  pulmón, y por eso titila al respirar, pero no con el latido ni con la mano del operador. La caída con la profundidad es la misma para todas las
-  trampas.
+- **La reverberación de cada trampa solo cambia con la respiración** (`blines-static-ringdown`, decisiones 51 y 70). Su fase gira con la deformación del
+  pulmón y por eso titila al respirar. El latido y la mano del operador no intervienen.
+- **Persistencia de las líneas B** (`blines-decay-estimated`, decisión 108). La caída inicial varía entre trampas. La escala tardía de 43 mm es
+  común y estimada. Con otra compensación distal, profundidad o frecuencia puede quedar brillo excesivo o insuficiente. El campo difuso
+  mantiene la escala de 24 mm. Falta separar el comportamiento de las trampas de agua y de tejido conectivo.
+- **Reflexión efectiva de la sonda** (`pleura-return-estimated`, decisión 109). El coeficiente de 0,08 depende de la lente, del contacto
+  y de la pérdida geométrica supuesta. La segunda réplica puede seguir oculta en una pared gruesa o en un corte oblicuo. Las copias de
+  la pared comparten el cambio de reflexión.
 - **La serie bajo la pleura remuestrea la pared en la misma línea** (`pleura-series-same-line`): las copias
   de la pared y las líneas A se forman con la pared del propio camino, no con la de la dirección reflejada
   por una pleura oblicua; las líneas A llevan el lóbulo de Kirchhoff una sola vez y tienen la anchura de la
