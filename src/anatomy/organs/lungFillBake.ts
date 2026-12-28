@@ -1,6 +1,7 @@
 import { defineParameters } from '../../core/evidence';
 import { clamp, cross, dist, dot, scale, smoothstep, sub, type Vec3 } from '../../core/vec3';
 import { acinarProbability, composeAeration, lobeWeight, LUNG_LESIONS } from '../../physiology/lesionAeration';
+import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, subpleuralNode } from '../../physiology/lungAeration';
 import { hasLesions, type Consolidation, type FibrosisRegion, type LungLesions } from '../../physiology/lungLesions';
 import { FIBRIN_HEADER } from './pleuralFibrin';
 import { bodyUp } from '../../physiology/posture';
@@ -11,6 +12,7 @@ import {
   BRONCHI_CELLS_BASE,
   BRONCHI_GRID,
   BRONCHI_TEXELS,
+  GLIDE_TABLE,
   INFLAMMATION_TABLE,
   LUNG_FILL,
   LUNG_FILL_GRID,
@@ -148,6 +150,26 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
       'Cuánto se aleja el gas del de alrededor donde la pleura está perdida (1: el doble que en la media de la región): las líneas B de ' +
       'la fibrosis nacen de la pleura irregular. Con las zonas respetadas (un cuarto) y las perdidas (casi la mitad), la media de la ' +
       'región sigue siendo su `gas` [ESTIMACIÓN PROPIA]',
+  },
+  glideLoss: {
+    value: 0.4,
+    unit: 'fracción',
+    range: [0, 0.5],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018', 'srivastava-epi-2020', 'copetti-sdra-2008'],
+    note:
+      'Pérdida máxima de excursión pleural por rigidez regional, proporcional a la gravedad de la lesión intersticial. ' +
+      'Las fuentes describen el deslizamiento reducido, sin cuantificar esta fracción. El pulmón sigue móvil salvo adherencia.',
+  },
+  glideTransitionMm: {
+    value: 80,
+    unit: 'mm',
+    range: [70, 110],
+    evidence: 'estimado',
+    sources: ['manolescu-fibrosis-2018', 'copetti-sdra-2008'],
+    note:
+      'Distancia de transición hacia el interior de una región rígida. Dos pasos de la rejilla de aireación para repartir ' +
+      'la deformación entre regiones vecinas y evitar que se invierta el mapa pleural. Estimación mecánica sin medida clínica.',
   },
   fibrosisSegmentMm: {
     value: 8,
@@ -690,6 +712,28 @@ export function airLevel(cols: readonly FluidColumn[], volumeMl: number): number
   return 0.5 * (lo + hi);
 }
 
+/** La excursión varía a escala regional. Seguir cada lobulillo respetado plegaría el mapa al inspirar.
+ * El radio menor limita la pendiente incluso en elipses alargadas. El esternón separa ambos lados. */
+function bakeGlide(data: Float32Array, regions: readonly FibrosisRegion[]): void {
+  const nodes = new Float32Array(SUBPLEURAL_NODES);
+  for (let k = 0; k < nodes.length; k++) {
+    const { u, z } = subpleuralNode(k);
+    for (const r of regions) {
+      if (r.u * u <= 0) continue;
+      const e = Math.hypot((u - r.u) / r.radiusUMm, (z - r.z) / r.radiusZMm);
+      const depth = Math.min(Math.abs(u), (1 - e) * Math.min(r.radiusUMm, r.radiusZMm));
+      const loss = B.glideLoss.value * r.severity * smoothstep(0, B.glideTransitionMm.value, depth);
+      nodes[k] = Math.max(nodes[k], loss);
+    }
+  }
+  const { NU, NZ } = SUBPLEURAL_GRID;
+  for (let i = 0; i < NZ - 1; i++)
+    for (let j = 0; j < NU - 1; j++) {
+      const k = i * NU + j;
+      data.set([nodes[k], nodes[k + 1], nodes[k + NU], nodes[k + NU + 1]], (GLIDE_TABLE + i * (NU - 1) + j) * 4);
+    }
+}
+
 /** Hornea las lesiones de un paciente en la postura dada. */
 export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine' | 'sitting', g: LungFillGeometry): LungFill {
   const out = emptyLungFill();
@@ -698,6 +742,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
   const G = LUNG_FILL_GRID;
   const cons = lesions.consolidations ?? [];
   const fib = lesions.fibrosis ?? [];
+  if (fib.length) bakeGlide(T, fib);
   const w = bodyUp(position);
   const up = (m: Vec3): number => w.y * m[1] + w.z * m[2];
   const air = lesions.pneumothorax;

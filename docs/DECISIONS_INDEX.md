@@ -111,3 +111,6 @@ Generado por `npm run docs:index` — no editar a mano.
 | [105](DECISIONS.md#L7131) | Grosor aparente de la línea pleural con la convexa y en el SDRA | vigente |
 | [106](DECISIONS.md#L7151) | El broncograma aéreo también tiene focos de aire, no solo ramas enteras | vigente |
 | [107](DECISIONS.md#L7170) | Aire alveolar residual en la consolidación neumónica | vigente |
+| [108](DECISIONS.md#L7190) | Persistencia de las líneas B discretas con la compensación distal del preajuste pulmonar | vigente |
+| [109](DECISIONS.md#L7204) | Segunda réplica de la línea pleural en pulmón aireado | vigente |
+| [110](DECISIONS.md#L7218) | Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias | vigente |

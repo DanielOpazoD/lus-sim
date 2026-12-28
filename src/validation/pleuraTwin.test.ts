@@ -14,7 +14,7 @@ import { greyOfLevel } from '../ultrasound/greyMap';
 import { shardLight } from '../ultrasound/lungSurface';
 import { DEFAULT_BMODE } from '../ultrasound/renderer';
 import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
-import { lesionScene } from './support/lesionScene';
+import { lesionScene, pleuralPoint } from './support/lesionScene';
 import { PLEURA_RT, SLIDING_DB, SLIDING_EFOLD_MM, WALL_COPY_FACE_GAIN_RANGE, edgeWidth1090Mm } from '../ultrasound/pleura';
 import {
   LINES,
@@ -387,7 +387,7 @@ function lesionCut(fill: LungFill, u: number, z: number): NonNullable<PleuraTwin
   };
 }
 
-describe('decisión 105: grosor en pantalla con la convexa de 3,5 MHz', () => {
+describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
   let healthy: ReturnType<typeof preset>;
   beforeAll(() => {
     healthy = preset();
@@ -424,6 +424,23 @@ describe('decisión 105: grosor en pantalla con la convexa de 3,5 MHz', () => {
     expect(maxChange).toBe(0);
   }, 180_000);
 
+  it('decisión 109: dos réplicas decrecientes en 2D y 3D sobre un fondo oscuro con el preajuste pulmonar', () => {
+    const { structure, image, grey } = healthy;
+    const [, first, second] = structure.aLines;
+    for (const [line, order] of [
+      [first, 2],
+      [second, 3],
+    ] as const) {
+      expect(line.visible).toBe(true);
+      expect(Math.abs(line.u - order) * structure.dPlPx * image.dr).toBeLessThan(0.5);
+    }
+    expect(second.ratio).toBeLessThan(first.ratio);
+    expect(first.ratio).toBeLessThan(0.5);
+    // Gris entre las dos réplicas, en la misma ventana del detector de estructuras.
+    const between = central.map((u, j) => grey.data[Math.floor((2.5 * image.D[u]) / image.dr) * grey.cols + j]);
+    expect(median(between)).toBeLessThan(32);
+  });
+
   it('SDRA anterior y posterior más grueso que la pleura sana y el edema cardiogénico, menos que la fibrosis', () => {
     const ards = lesionScene(ardsLesions()).lungFill.fill;
     const chronic = lesionScene(fibrosisLesions()).lungFill.fill;
@@ -452,6 +469,16 @@ describe('decisión 105: grosor en pantalla con la convexa de 3,5 MHz', () => {
       expect(frame.P2.mm).toBeGreaterThan(edema.P2.mm!);
       expect(frame.P2.mm).toBeLessThan(fibrosis.P2.mm!);
     }
+  }, 180_000);
+
+  it('decisión 110: el medidor reconoce el deslizamiento residual bajo la pleura fibrótica', () => {
+    const scene = lesionScene(fibrosisLesions());
+    const m = pleuralPoint(scene, -230, -8, 0);
+    const surfaceAt = lesionCut(scene.lungFill.fill, -230, -8);
+    const clips = [0, 4, 8].map(
+      (excursion) => preset({ gas: FIBROSIS_74.params.frontGas.value, surfaceAt, caudalMm: scene.lungGlideMm(m, excursion) }).clip,
+    );
+    expect(pleuralSliding(clips).state).toBe('present');
   }, 180_000);
 
   it('el engrosamiento anterior no crea deslizamiento en la pleura adherida ni convierte las B separadas en confluentes', () => {

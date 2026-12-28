@@ -79,7 +79,9 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - El grano del hígado y de la pared es más suave y ya no dibuja una red de contornos negros. Las líneas B dejan de parecer escaleras (78).
 - Bajo el pulmón sano hay una neblina tenue que se apaga con la profundidad, no un negro plano (67).
 - La pared del tórax tiene planos que ondulan y músculo con estrías. La línea pleural y las líneas A varían a lo largo (69).
-- Las líneas B pierden brillo con la profundidad y titilan con la respiración (70).
+- Las líneas B discretas conservan mejor el brillo hasta el fondo con la compensación del preajuste y siguen titilando al respirar (70, 108).
+- En el pulmón aireado se distingue mejor la segunda línea A, más tenue que la primera (109).
+- El deslizamiento disminuye en las regiones afectadas por fibrosis o SDRA y sigue abolido en las adherencias (110).
 - El borde del pulmón tapa y destapa el hígado y el bazo al respirar, sin cuñas negras ni saltos (68).
 - El diafragma se ve como una línea curva, también con derrame y en la neumonía (68, 73).
 - Junto a la imagen, la barra de grises con el rango dinámico, como en un equipo (86).

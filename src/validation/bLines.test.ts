@@ -36,10 +36,12 @@ import {
 } from '../ultrasound/bLines';
 import {
   diffuseField,
+  earlyPathMm,
   lungMayOpen,
   nodeWeights,
   ringDown,
   ringReach,
+  trapDecay,
   trapGeometry,
   trapOffset,
   trapScan,
@@ -235,7 +237,29 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     }
   });
 
-  it('la reirradiación cae con e^(−τ/L) y está fija a la trampa (misma señal en todas las líneas que la ven)', () => {
+  it('la pérdida pasa de la escala inicial propia de cada trampa a la tardía común sin saltos ni ganancia', () => {
+    const {
+      ringDownEfoldMm: { value: L },
+      ringTailEfoldMm: { value: tail },
+    } = B_LINES.params;
+    expect(trapDecay(-1)).toBe(0);
+    expect(trapDecay(0)).toBe(1);
+    expect(trapDecay(L)).toBeCloseTo(Math.exp(-1), 12);
+    expect(earlyPathMm(1.5 * L)).toBeCloseTo(1.375 * L, 12);
+    expect(earlyPathMm(3 * L)).toBeCloseTo(1.5 * L, 12);
+    for (const h of [1, 123, 98765]) {
+      const amp = (t: number) => trapDecay(t) * ringReach(h, earlyPathMm(t));
+      for (let t = 1; t <= 200; t++) expect(amp(t)).toBeLessThan(amp(t - 1));
+      for (const t of [L, 2 * L]) {
+        const step = 0.001;
+        const rate = (x: number) => Math.log(amp(x) / amp(x + step)) / step;
+        expect(rate(t)).toBeCloseTo(rate(t - step), 5);
+      }
+      expect(amp(2 * L + tail) / amp(2 * L)).toBeCloseTo(Math.exp(-1), 12);
+    }
+  });
+
+  it('la caída media de la población de trampas incorpora la dispersión inicial y la transición completa', () => {
     const L = B_LINES.params.ringDownEfoldMm.value;
     // energía media de la señal de una trampa: plana en τ (el moteado de la reverberación)
     const e = (t0: number) => {
@@ -258,15 +282,15 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
         den += a.re ** 2 + a.im ** 2;
         num += b.re ** 2 + b.im ** 2;
       }
-    // …la de la mezcla de longitudes de la decisión 90: de (1 − ringDownSpread) a 1 vez L, uniforme (con una sola, e^−1)
+    // A 2L cada tasa ha contribuido durante la mitad del segundo intervalo. Integración independiente, en energía.
     let mixNum = 0;
     let mixDen = 0;
     for (let i = 0; i < 1000; i++) {
       const k = 1 - (B_LINES.params.ringDownSpread.value * (i + 0.5)) / 1000;
       mixDen += Math.exp(-2 / k);
-      mixNum += Math.exp(-4 / k);
+      mixNum += Math.exp(-3 / k - L / B_LINES.params.ringTailEfoldMm.value);
     }
-    expect(Math.sqrt(mixNum / mixDen)).toBeLessThan(Math.exp(-1));
+    expect(Math.sqrt(mixNum / mixDen)).toBeGreaterThan(Math.exp(-1));
     expect(Math.sqrt(num / den)).toBeCloseTo(Math.sqrt(mixNum / mixDen), 1);
   });
 
@@ -433,10 +457,14 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float slide = lungGlideMm(m);',
       'float zc = m.z + slide;',
       'float tr = tau * (1.0 + BL_STRAIN * slide);',
-      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, tau) * ringDown(h, tr, slide, dl);',
+      `const float BL_TAIL = ${glslFloat(B_LINES.params.ringTailEfoldMm.value)};`,
+      'float ramp = clamp(tau - BL_PARAMS.x, 0.0, BL_PARAMS.x);',
+      'float early = min(tau, 2.0 * BL_PARAMS.x) - 0.5 * ramp * ramp / BL_PARAMS.x;',
+      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early) * ringDown(h, tr, slide, dl);',
+      'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
-      'f += BL_PARAMS.z * alv * decay * diffuseField(u, zc, tr, seedU);',
+      'f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x) * diffuseField(u, zc, tr, seedU);',
       'float dl = k.x * d.x + k.y * d.y;',
       'float de = k.z * d.x + k.w * d.y;',
       'vec4 k = vec4(uL, lat.z, uE, uElev.z);',

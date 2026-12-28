@@ -1,5 +1,6 @@
 import { defineParameters } from '../../core/evidence';
 import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
+import { SUBPLEURAL_GRID as S } from '../../physiology/lungAeration';
 import { SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TABLE_TEXELS } from './subpleural';
 import { lungSlideMm, zoaThicknessMm, type LungBorder } from './lungBorder';
 import { wallArc } from './wall';
@@ -98,6 +99,16 @@ export const LUNG_FILL = defineParameters('anatomy.lungFill', {
       'Y desde aquí se desliza todo. Entre los dos vuelve poco a poco: con un borde brusco la pleura visceral se plegaría sobre sí misma. Copetti ' +
       '2008 describe un deslizamiento abolido o reducido, sin medir dónde acaba [ESTIMACIÓN PROPIA]',
   },
+  adhesionStrain: {
+    value: 0.75,
+    unit: 'mm/mm',
+    range: [0.6, 0.9],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008'],
+    note:
+      'Excursión máxima por mm desde el núcleo adherido, medida en la escala longitudinal de la elipse. ' +
+      'Margen cinemático para conservar el orden de los puntos al inspirar hondo. Copetti describe el signo sin medir este límite.',
+  },
   pocketMm: {
     value: 30,
     unit: 'mm',
@@ -181,7 +192,8 @@ export const LUNG_FILL = defineParameters('anatomy.lungFill', {
 const P = LUNG_FILL.params;
 
 /** Rejilla fina del pulmón sin aire sobre el mapa pleural: 2,5 mm, la mitad del escalón más pequeño de la frontera. */
-export const LUNG_FILL_GRID = Object.freeze({ U0: -420, D: 2.5, NU: 337, Z0: -220, NZ: 193 });
+export const LUNG_FILL_GRID = Object.freeze({ U0: S.U0, D: 2.5, NU: 337, Z0: S.Z0, NZ: 193 });
+const G = LUNG_FILL_GRID;
 /** Cada celda guarda el inicio y el número de ramas bronquiales (xy) y de acinos con gas (zw) que alcanza. */
 export const BRONCHI_GRID = Object.freeze({ U0: -420, D: 8, NU: 105, Z0: -220, NZ: 60 });
 /** Texeles de los segmentos bronquiales (dos por segmento) y del gas acinar (centro y radio, uno por unidad). */
@@ -200,7 +212,9 @@ export const LUNG_FILL_TABLE = BRONCHI_BASE + BRONCHI_TEXELS;
 const FILL_NODES = LUNG_FILL_GRID.NU * LUNG_FILL_GRID.NZ;
 /** Inflamación aguda en la misma rejilla fina, cuatro nodos por téxel. No modifica el espesor sin aire. */
 export const INFLAMMATION_TABLE = LUNG_FILL_TABLE + FILL_NODES;
-export const LUNG_FILL_TEXELS = INFLAMMATION_TABLE + Math.ceil(FILL_NODES / 4);
+/** Restricción regional del deslizamiento. Un téxel por celda de aireación, con sus cuatro esquinas. */
+export const GLIDE_TABLE = INFLAMMATION_TABLE + Math.ceil(FILL_NODES / 4);
+export const LUNG_FILL_TEXELS = GLIDE_TABLE + (S.NU - 1) * (S.NZ - 1);
 
 /**
  * Cota de la norma del gradiente de «profundidad − espesor»: una distancia a la frontera es al menos esa diferencia partida por
@@ -280,18 +294,18 @@ export const emptyLungFill = (): LungFill => ({
   pocketMl: 0,
 });
 
-/** Celda de la tabla fina y pesos bilineales. */
-function lungCell(u: number, z: number): [number, number, number] {
-  const G = LUNG_FILL_GRID;
-  const x = clamp((u - G.U0) / G.D, 0, G.NU - 1);
-  const y = clamp((z - G.Z0) / G.D, 0, G.NZ - 1);
-  const j = Math.min(Math.floor(x), G.NU - 2);
-  const i = Math.min(Math.floor(y), G.NZ - 2);
-  return [i * G.NU + j, x - j, y - i];
+/** Ambas rejillas comparten el origen. La fina guarda nodos y la regional guarda celdas. */
+function lungCell(u: number, z: number, regional = false): [number, number, number] {
+  const { NU, NZ } = regional ? S : G;
+  const x = clamp((u - G.U0) / (regional ? S.DU : G.D), 0, NU - 1);
+  const y = clamp((z - G.Z0) / (regional ? S.DZ : G.D), 0, NZ - 1);
+  const j = Math.min(Math.floor(x), NU - 2);
+  const i = Math.min(Math.floor(y), NZ - 2);
+  return [i * (regional ? NU - 1 : NU) + j, x - j, y - i];
 }
 
-function bilinear(data: Float32Array, i: number, stride: number, fx: number, fy: number): number {
-  const j = i + LUNG_FILL_GRID.NU * stride;
+function bilinear(data: Float32Array, i: number, stride: number, fx: number, fy: number, row = G.NU * stride): number {
+  const j = i + row;
   const a = data[i] + (data[i + stride] - data[i]) * fx;
   const b = data[j] + (data[j + stride] - data[j]) * fx;
   return a + (b - a) * fy;
@@ -321,17 +335,27 @@ export function lungFillAt(f: LungFill, u: number, z: number): [number, number, 
 export const lungMapZ = (m: Vec3, slideMm: number, inside: number): number => m[2] + slideMm * (1 - smoothstep(0, 25, inside));
 
 /** Cuánto se mueve la pleura visceral bajo la parietal en m: 1 suelta, 0 pegada (gemelo GLSL `lungLoose`). */
-export function lungLoose(f: LungFill, m: Vec3, t: Torso): number {
+export function lungLoose(f: LungFill, m: Vec3, t: Torso, slide = 0): number {
   const o = (ADHESION_HEADER + (m[0] < 0 ? 0 : 1)) * 4;
   const [u, z, ku, kz] = f.data.subarray(o, o + 4);
-  return ku > 0 ? smoothstep(P.adhesionInner.value, P.adhesionOuter.value, Math.hypot((wallArc(m, t) - u) * ku, (m[2] - z) * kz)) : 1;
+  if (ku <= 0) return 1;
+  const e = Math.hypot((wallArc(m, t) - u) * ku, (m[2] - z) * kz);
+  const loose = smoothstep(P.adhesionInner.value, P.adhesionOuter.value, e);
+  // La pendiente máxima de smoothstep es 1,5. Con este recorrido la pendiente queda acotada también en la rampa.
+  const reach = (loose * (P.adhesionOuter.value - P.adhesionInner.value)) / 1.5 + Math.max(0, e - P.adhesionOuter.value);
+  return slide > 0 ? Math.min(loose, (P.adhesionStrain.value * reach) / (kz * slide)) : loose;
 }
-/**
- * Lo que ha bajado el pulmón bajo la pleura en m (`lungSlideMm`), que donde las pleuras están pegadas es nada (gemelo GLSL `lungGlideMm`); el
- * latido tampoco la mueve (`lungBeat`). El campo respiratorio de más adentro no cambia: el pulmón pegado se estira por debajo.
- */
-export const lungGlideMm = (f: LungFill, lb: Pick<LungBorder, 'table' | 'slidePower'>, m: Vec3, t: Torso, caudalMm: number): number =>
-  lungSlideMm(lb, m, t, caudalMm) * lungLoose(f, m, t);
+
+/** Excursión respiratoria limitada por la rigidez regional o por una adherencia, la más restrictiva de las dos.
+ * Solo la adherencia impide también el pulso transmitido. Gemelo GLSL `lungGlideMm`. */
+export function lungGlideMm(f: LungFill, lb: Pick<LungBorder, 'table' | 'slidePower'>, m: Vec3, t: Torso, caudalMm: number): number {
+  const slide = lungSlideMm(lb, m, t, caudalMm);
+  const loose = lungLoose(f, m, t, slide);
+  if (f.maxRough <= 0) return slide * loose;
+  const [k, fx, fy] = lungCell(wallArc(m, t), m[2], true);
+  const loss = bilinear(f.data, (GLIDE_TABLE + k) * 4, 1, fx, fy, 2);
+  return slide * Math.min(loose, 1 - loss);
+}
 
 /** Espesor de la capa de líquido (mm) en el punto m, con el diafragma bajado `caudalMm` (gemelo GLSL `pleuralFluidMm`). */
 export function pleuralFluidMm(f: LungFill, m: Vec3, caudalMm: number): number {
@@ -493,7 +517,6 @@ export function sulcusQuery(
 }
 
 const f4 = (x: number): string => x.toFixed(4);
-const G = LUNG_FILL_GRID;
 
 /**
  * Gemelo GLSL (tras los módulos de órgano: usa `sceneTexel`, `lungSlideMm` y `zoaThicknessMm`). Los máximos, en ranuras libres:
@@ -516,18 +539,19 @@ const float LF_SULCUS = ${f4(P.sulcusSlope.value)};
 const float LF_AIR_RETREAT = ${f4(P.airRetreatPerMm.value)};
 const float LF_COMPRESSED = ${f4(P.compressionFromMm.value)};
 const float LF_TONGUE_LIP = ${f4(LUNG_TONGUE_LIP)};
-int lungCell(float u, float z, out vec2 f) {
-  float x = clamp((u - LF_GRID.x) / LF_GRID.z, 0.0, float(LF_NU - 1));
-  float y = clamp((z - LF_GRID.y) / LF_GRID.z, 0.0, float(LF_NZ - 1));
-  int j = min(int(floor(x)), LF_NU - 2);
-  int i = min(int(floor(y)), LF_NZ - 2);
-  f = vec2(x - float(j), y - float(i));
-  return i * LF_NU + j;
+int lungCell(vec2 point, vec2 delta, ivec2 n, int cols, out vec2 f) {
+  vec2 p = clamp((point - LF_GRID.xy) / delta, vec2(0.0), vec2(n - 1));
+  ivec2 c = min(ivec2(p), n - 2);
+  f = p - vec2(c);
+  return c.y * cols + c.x;
+}
+int fineCell(float u, float z, out vec2 f) {
+  return lungCell(vec2(u, z), LF_GRID.zz, ivec2(LF_NU, LF_NZ), LF_NU, f);
 }
 // (espesor sin aire, brillo de la frontera, línea pleural perdida, reparto del gas de la fibrosis)
 vec4 lungFillTexel(float u, float z) {
   vec2 f;
-  int k = LF_TABLE + lungCell(u, z, f);
+  int k = LF_TABLE + fineCell(u, z, f);
   return mix(mix(sceneTexel(k), sceneTexel(k + 1), f.x), mix(sceneTexel(k + LF_NU), sceneTexel(k + LF_NU + 1), f.x), f.y);
 }
 float inflammationNode(int k) {
@@ -535,17 +559,31 @@ float inflammationNode(int k) {
 }
 float lungInflammation(float u, float z) {
   vec2 f;
-  int k = lungCell(u, z, f);
+  int k = fineCell(u, z, f);
   return mix(mix(inflammationNode(k), inflammationNode(k + 1), f.x), mix(inflammationNode(k + LF_NU), inflammationNode(k + LF_NU + 1), f.x), f.y);
 }
 // cuánto se mueve la pleura visceral bajo la parietal en m: nada donde la inflamación las ha pegado
-float lungLoose(vec3 m) {
+float lungLoose(vec3 m, float slide) {
   vec4 t = sceneTexel(LF_BASE + ${ADHESION_HEADER} + (m.x < 0.0 ? 0 : 1));
-  return t.z > 0.0 ? smoothstep(${f4(P.adhesionInner.value)}, ${f4(P.adhesionOuter.value)}, length(vec2(wallArc(m) - t.x, m.z - t.y) * t.zw)) : 1.0;
+  if (t.z <= 0.0) return 1.0;
+  float e = length(vec2(wallArc(m) - t.x, m.z - t.y) * t.zw);
+  float loose = smoothstep(${f4(P.adhesionInner.value)}, ${f4(P.adhesionOuter.value)}, e);
+  float reach = loose * (${f4(P.adhesionOuter.value)} - ${f4(P.adhesionInner.value)}) / 1.5 + max(0.0, e - ${f4(P.adhesionOuter.value)});
+  return slide > 0.0 ? min(loose, ${f4(P.adhesionStrain.value)} * reach / (t.w * slide)) : loose;
 }
 // lo que ha bajado el pulmón bajo la pleura en m, y el punto del pulmón que está en m antes del latido
-float lungGlideMm(vec3 m) { return lungSlideMm(m) * lungLoose(m); }
-vec3 lungBeat(vec3 m) { return mix(m, lungPulseInverse(m), lungLoose(m)); }
+float lungGlideMm(vec3 m) {
+  float slide = lungSlideMm(m);
+  float loose = lungLoose(m, slide);
+  if (LF_MAX_ROUGH > 0.0) {
+    vec2 f;
+    int k = lungCell(vec2(wallArc(m), m.z), vec2(${f4(S.DU)}, ${f4(S.DZ)}), ivec2(${S.NU}, ${S.NZ}), ${S.NU - 1}, f);
+    vec4 v = sceneTexel(${LUNG_FILL_BASE + GLIDE_TABLE} + k);
+    loose = min(loose, 1.0 - mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y));
+  }
+  return slide * loose;
+}
+vec3 lungBeat(vec3 m) { return mix(m, lungPulseInverse(m), lungLoose(m, 0.0)); }
 // la altura en espiración del pulmón que está en m (la lesión va anclada a él)
 float lungMapZ(vec3 m, float inside) { return m.z + lungGlideMm(m) * (1.0 - smoothstep(0.0, 25.0, inside)); }
 // el punto del pulmón que está en m, en espiración: ancla del moteado y de los bronquios del pulmón sin aire
