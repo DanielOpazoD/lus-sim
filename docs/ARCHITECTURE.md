@@ -91,7 +91,7 @@ La barra y los ajustes usan el mismo controlador del equipo. El núcleo mantiene
 de capas existentes; Three.js solo se importa desde la UI. El HUD conserva sus nodos y el tamaño del sector
 sigue un ResizeObserver; las mediciones de FPS utilizan tiempo real, separado del intervalo limitado del motor.
 
-### Interfaz (decisión 59)
+### Interfaz (decisiones 59, 117 y 118)
 
 Un carril (paciente, signos vitales, tórax, examen), la imagen y una barra. En la entrada van lo que se ve al abrir: la barra
 (`src/ui/imageControls.ts`), el selector (`src/ui/patientPicker.ts`), la ayuda y el soporte de los cajones (`src/ui/sheet.ts`). Se
@@ -103,6 +103,8 @@ la lectura, `src/ui/readingCard.ts`), y al abrirlos los ajustes (`src/ui/setting
   conclusión y la ayuda): entonces lo de detrás queda inerte y las teclas no llegan a la sonda ni al cine. En los demás casos queda
   inerte solo lo que el cajón tapa. De quién es cada tecla lo decide `keyTaken` (`src/ui/keyboardShortcuts.ts`), para la sonda, los
   atajos y el cine.
+- La lectura comparte el carril con las zonas y, en el teléfono, ocupa su lugar hasta que se cierra. El calibre tiene su propio
+  espacio en el sector. Profundidad y ganancia se despliegan juntas desde la barra.
 - Cada tarjeta del examen lleva la condición con la que es cierta y se retira cuando deja de cumplirse. Sin imagen que medir (GPU
   perdida, sonda al aire) no se llama al motor: daría un 0.
 - El examen no guarda estado propio: pinta el de `Exam` (`src/app/exam.ts`) y el de `ZoneGuide` (`src/app/zoneGuide.ts`), que comparte con el tórax.

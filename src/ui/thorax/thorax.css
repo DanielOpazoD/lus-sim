@@ -100,7 +100,8 @@
   pointer-events: auto;
 }
 .tx-views button {
-  min-height: 34px;
+  min-height: 40px;
+  min-width: 40px;
   padding: 0 10px;
   border-radius: 9px;
   white-space: nowrap;
@@ -350,8 +351,8 @@
   grid-template-areas: '. up .' 'left . right' '. down .';
 }
 .tx-pad .tx-icon {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   background: rgba(255, 255, 255, 0.07);
 }
 .tx-up {
@@ -465,10 +466,11 @@
 /* «Hacia D5: 5 cm atrás y 1 cm arriba» cabe entera */
 @container torax (max-width: 330px) {
   .tx-place {
+    white-space: normal;
     font-size: 11.5px;
   }
 }
-@container torax (max-width: 310px) {
+@container torax (max-width: 335px) {
   .tx-views span {
     display: none;
   }
@@ -517,7 +519,7 @@
 @container torax (max-height: 300px) {
   .tx-tools .tx-icon,
   .tx-tools [data-action='posture'] {
-    height: 38px;
+    height: 40px;
   }
   .tx-tools [data-action='posture'] span {
     display: none;
@@ -531,31 +533,97 @@
     margin-top: 2px;
     padding-top: 4px;
   }
-  .tx-pad .tx-icon {
-    height: 32px;
-  }
+
   .tx-levels label {
     min-height: 32px;
   }
 }
+/* En los paneles bajos quedan dos grupos a los lados, con el centro libre para la sonda. */
 @container torax (max-height: 200px) {
-  .tx-tools .tx-icon,
-  .tx-tools [data-action='posture'] {
-    width: 34px;
-    height: 32px;
-  }
   .tx-top {
-    right: calc(var(--tx-gap) + 46px);
+    left: 4px;
+    right: auto;
+  }
+  .tx-tools {
+    right: 4px;
+  }
+  .tx-top,
+  .tx-tools {
+    top: 4px;
+  }
+  .tx-views,
+  .tx-tools {
+    display: grid;
+    padding: 1px;
+    grid-template-columns: repeat(2, 40px);
   }
   .tx-views button {
-    min-height: 30px;
+    padding: 0;
+    font-size: 12px;
+  }
+  .tx-views span {
+    display: none;
+  }
+  .tx-views span + span {
+    display: inline;
+  }
+  .tx-tools [data-action='layers'] {
+    grid-column: 1/-1;
+    width: 100%;
   }
   .tx-foot {
-    padding-block: 1px;
+    bottom: 4px;
+    left: 4px;
+    right: 4px;
+    padding: 1px 4px 1px 8px;
   }
   .tx-dial {
     width: 40px;
     height: 40px;
+  }
+  .tx-menu {
+    right: 88px;
+    width: min(232px, calc(100% - 92px));
+  }
+  .tx-place {
+    font-size: 11.5px;
+  }
+  .tx[data-fine] .tx-foot {
+    max-height: calc(100cqh - 48px);
+    overflow: auto;
+  }
+}
+/* Cuando ni siquiera caben dos filas, el botón abre los mandos en el espacio del examen.
+   El contenedor exterior conserva el tamaño real del lienzo para el encuadre. */
+@media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
+  #thorax-tools {
+    position: absolute;
+    z-index: 3;
+    right: 4px;
+    bottom: 4px;
+    padding: 0 10px;
+    color: white;
+    background: #203748;
+  }
+  #thorax-tools[aria-expanded='true'] {
+    display: block;
+    left: 4px;
+  }
+  #thorax-tools[aria-expanded='false'] span + span,
+  #thorax-tools[aria-expanded='true'] span:first-child,
+  .three:has(#thorax-tools[aria-expanded='true']) ~ .exam {
+    display: none;
+  }
+  #thorax-tools[aria-expanded='true'] + #thorax-navigator {
+    bottom: 48px;
+  }
+  @container viewer (max-height:144px) {
+    #thorax-tools {
+      display: block;
+    }
+    #thorax-tools[aria-expanded='false'] + #thorax-navigator :is(.tx-top, .tx-tools, .tx-menu, .tx-foot) {
+      display: none;
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -574,13 +642,18 @@
   }
   .tx-views button::after {
     position: absolute;
-    inset: -5px 0;
+    inset: -2px 0;
     content: '';
   }
   .tx-foot > .tx-icon::after {
     position: absolute;
     inset: -3px;
     content: '';
+  }
+  @container torax (max-height:200px) {
+    .tx-views button::after {
+      content: none;
+    }
   }
   @container torax (min-height: 220px) {
     .tx-tools .tx-icon,

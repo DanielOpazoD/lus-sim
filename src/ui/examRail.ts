@@ -85,7 +85,9 @@ export class ExamRail {
     caseId: string,
   ) {
     this.exam = new Exam(options.getSim, options.guide, caseById(caseId));
-    this.card = new ReadingCard($('cards'), this.dismiss);
+    this.card = new ReadingCard(this.dismiss);
+    const tools = $('thorax-tools');
+    tools.addEventListener('click', () => tools.setAttribute('aria-expanded', String(tools.getAttribute('aria-expanded') !== 'true')));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented) this.clear();
     });

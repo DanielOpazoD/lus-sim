@@ -3,10 +3,7 @@ import type { Simulator } from '../app/simulator';
 import { $, ControlSet, setText, slider } from './controls';
 import { formatDb, formatDepthMm } from './format';
 
-/**
- * Profundidad y ganancia en la barra (decisión 59): dos deslizadores directos con su valor. Donde no caben (el teléfono), un botón
- * enseña los dos valores y los abre encima de la barra; los tapa o los enseña la hoja de estilos.
- */
+/** Los dos valores abren los deslizadores en la misma barra o, si no caben, junto a ella. */
 export function bindImageControls(getSim: () => Simulator, dispatch: (cmd: EquipmentCommand) => void): { sync(): void } {
   const host = $('image-controls');
   const toggle = $<HTMLButtonElement>('image-toggle');

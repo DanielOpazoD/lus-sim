@@ -287,6 +287,8 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
   await page.setViewportSize({ width: 1440, height: 900 });
   await zone(page, 'D4').click();
   await still(page);
+  const imageToggle = page.locator('#image-toggle');
+  await imageToggle.click();
   const gain = page.getByRole('slider', { name: 'Ganancia' });
   const preset = await gain.inputValue();
   const unread = async (title: string, todo: string) => {
@@ -303,8 +305,10 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
     await gain.fill((await gain.getAttribute(end))!);
     await measured(page);
     await unread(`D4 · ${title}`, todo);
+    await imageToggle.click();
   }
   await gain.fill(preset);
+  await page.keyboard.press('Escape');
   // muy inclinada: el botón la endereza
   await move(page, { tilt: 0.6 });
   await measured(page);
@@ -454,7 +458,7 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
 
   await zone(page, 'D1').press('Enter');
   await expect(zone(page, 'D1')).toBeFocused();
-  await expect(page.locator('#cards > .sr')).toHaveText('La sonda va a D1 anterior superior');
+  await expect(page.locator('#zone-status')).toHaveText('La sonda va a D1 anterior superior');
   await measure(page).press('Enter');
   await reading(page).getByRole('button', { name: 'Ir a D2' }).press('Enter', { timeout: 120_000 });
   await expect(measure(page)).toBeFocused();
@@ -487,6 +491,7 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   expect(popup.y + popup.height).toBeLessThanOrEqual(sheet.y);
   await page.keyboard.press('Escape');
   await expect(page.locator('#image-controls')).toBeHidden();
+  await expect(page.locator('#image-toggle')).toBeFocused();
   await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
@@ -627,8 +632,8 @@ test('sin el código de sus lesiones el paciente no se pone: ni se ve ni se mide
 });
 
 /** Lo que falla en la disposición de ahora; vacío, si todo cabe, nada se pisa y los botones se pueden tocar. */
-const faults = (page: Page) =>
-  page.evaluate(() => {
+const faults = (page: Page, withReading: boolean) =>
+  page.evaluate((withReading) => {
     const out: string[] = [];
     const root = document.documentElement;
     if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) out.push('la página se desplaza');
@@ -651,7 +656,7 @@ const faults = (page: Page) =>
       if (!visible(e) || e.closest('.three')) continue;
       const r = e.getBoundingClientRect();
       const name = e.getAttribute('aria-label') ?? e.textContent;
-      if (r.height < 39.5 || r.width < 32) out.push(`${name}: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
+      if (r.height < 39.5 || r.width < 40) out.push(`${name}: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
       if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${name} se sale`);
       if (e.scrollWidth > e.clientWidth + 1) out.push(`${name} no cabe en su botón`);
     }
@@ -674,10 +679,30 @@ const faults = (page: Page) =>
       time.top < strip.bottom
     )
       out.push('el instante del cine pisa la franja M');
-    // una tarjeta no se come la imagen
+    // En el sector quedan las tarjetas del calibre.
     const stage = document.querySelector('#sector-wrap')!.getBoundingClientRect();
     const cards = document.querySelector('#cards')!.getBoundingClientRect();
     if (cards.height > 0.45 * stage.height && !document.querySelector('.mmode')) out.push('las tarjetas tapan media imagen');
+    // La lectura del espacio debe seguir visible fuera del sector, también con M y el cine.
+    // #reading puede tener display: contents. La caja que ve el alumno es .card.
+    if (withReading) {
+      const card = document.querySelector('#reading .card');
+      if (!card || !visible(card)) out.push('falta la lectura');
+      else {
+        const r = card.getBoundingClientRect();
+        if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push('la lectura se sale');
+        if (r.left < stage.right && r.right > stage.left && r.top < stage.bottom && r.bottom > stage.top)
+          out.push('la lectura tapa el sector');
+        for (const selector of ['.card-text strong', '.card-text span']) {
+          const text = card.querySelector(selector);
+          if (!text || !visible(text)) out.push(`falta ${selector} en la lectura`);
+        }
+        for (const box of [card, ...card.querySelectorAll('.card-text, .card-text > *')]) {
+          if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1)
+            out.push(`texto recortado en la lectura: ${box.textContent}`);
+        }
+      }
+    }
     // el nombre del paciente se lee entero, también en el teléfono
     const name = document.getElementById('patient-name')!;
     if (!visible(name) || name.scrollWidth > name.clientWidth + 1) out.push('el nombre del paciente sale cortado');
@@ -705,7 +730,7 @@ const faults = (page: Page) =>
       if (inside) out.push(`«${line.textContent}» se escribe sobre la imagen`);
     }
     return out;
-  });
+  }, withReading);
 
 const SIZES = [
   [390, 844],
@@ -720,6 +745,7 @@ const SIZES = [
   [260, 560],
   [768, 1024],
   [1024, 600],
+  [1024, 768],
   [1280, 720],
   [1440, 900],
   [1920, 1080],
@@ -787,13 +813,15 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
   test.setTimeout(patience(600_000));
   const errors = await boot(page);
   await choosePatient(page);
-  const everywhere = (state: string) =>
+  const everywhere = (state: string, withReading = false) =>
     withoutImage(page, async () => {
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
         // los lienzos se ajustan en el cuadro siguiente: antes se vería la geometría anterior
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        await expect.poll(() => faults(page), { message: `${state}, ${width} × ${height}`, timeout: patience(20_000) }).toEqual([]);
+        await expect
+          .poll(() => faults(page, withReading), { message: `${state}, ${width} × ${height}`, timeout: patience(20_000) })
+          .toEqual([]);
       }
     });
   await everywhere('en vivo');
@@ -806,13 +834,28 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
   await zone(page, 'D4').click();
   await measure(page).click();
   await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
-  await everywhere('con una medida');
+  await everywhere('con una medida', true);
   await page.locator('#mmode-toggle').click();
-  await everywhere('en modo M');
+  await everywhere('en modo M', true);
   // «Reanudar» sigue a la vista con B y M congelados: antes, en el teléfono, quedaba fuera
   await page.locator('#freeze').click();
   await expect(page.locator('#cine-bar')).toBeVisible();
-  await everywhere('congelada');
+  await everywhere('congelada', true);
+  // En el panel más bajo, los mandos del tórax ocupan el examen solo mientras se usan.
+  await page.setViewportSize({ width: 260, height: 560 });
+  const tools = page.locator('#thorax-tools');
+  await expect(tools).toBeVisible();
+  await tools.press('Enter');
+  await expect(tools).toHaveAccessibleName('Volver al examen');
+  await expect(page.locator('.tx-views')).toBeInViewport();
+  await expect(page.locator('.exam')).toBeHidden();
+  await tools.press('Enter');
+  await expect(reading(page).locator('.card')).toBeVisible();
+  await reading(page)
+    .getByRole('button', { name: /Cerrar la lectura/ })
+    .click();
+  await expect(zone(page, 'D4')).toBeVisible();
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   expect(errors).toEqual([]);
 });
 

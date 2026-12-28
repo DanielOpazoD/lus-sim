@@ -7339,3 +7339,33 @@ Se requiere un foco compacto o un borde pulmonar en esa región, con el contrast
 **Verificación.** En TypeScript, con una respiración de 16 cuadros por sitio, el peor grado de los 36 sitios de D4 fue 1. En las cinco poses con falsos positivos en GPU hubo cuatro cuadros positivos aislados en 80, sin consolidación sostenida. Dos sitios dieron 0 y tres quedaron sin grado. En D5 (0.5/0.96, sexto espacio) y D6 (0.92/0.2, séptimo) el filtro de 113 daba cero cuadros positivos. Con la nueva lectura fueron 5 y 7 respectivamente, con grado 3 en ambos clips. Otros sitios basales quedaron sin grado. La neumonía del caso 3 mantuvo los mismos cuadros positivos y el grado 3 en D3 y D5 (0.5/0.96) y en el centro de D4 y D6.
 
 `submergedTwin.test.ts` fija las cinco poses de D4, las dos posteriores y el control de neumonía de D5. Incluye el plano central, la apertura y el tejido tras el líquido, con pared y parietal sintéticas, sin ruido del receptor ni reverberaciones completas. `lungSolid.test.ts` prueba además dos fragmentos separados, un vaso, una sombra sin fondo y un eco separado del tejido. Queda por repetir el banco GPU con esta regla. En GPU, con las decisiones 113 a 116 juntas, el banco de pacientes conserva los grados esperados de los siete y pasan 119 de las 120 pruebas e2e; la restante (F-T01, líneas A) falló una vez por 0,17 mm y pasó seis de seis al repetirla.
+
+## 117. Leer el espacio explorado junto a las zonas y fuera del sector ecográfico
+
+**Fecha.** 2026-12-28.
+
+**Contexto.** En la interfaz de la decisión 59, la lectura se superponía a la base de la imagen. En el paciente 2, tras medir D4 en una pantalla de 300 × 650 px, la tarjeta ocupaba 66 de los 216 px de altura del sector. El alumno necesita poder contrastar el resultado con toda la imagen y medir otro espacio de la misma zona (O5).
+
+**Opciones.** Mantener la tarjeta sobre la imagen reducía el espacio disponible para interpretar la base. Un panel adicional estrechaba el sector. Una fila permanente debajo de la imagen reducía también el alto disponible en modo M.
+
+**Decisión.** El selector de paciente, Historia y Ayuda comparten la primera fila. El motivo y las constantes iniciales quedan debajo en horizontal. La lectura pasa al examen, junto al mapa de zonas. La cifra del mapa corresponde al resultado conservado por zona y la de la lectura, al espacio medido. El contorno continuo marca la zona actual y el discontinuo indica la siguiente propuesta. Los botones mantienen su nombre accesible y el estado de cada zona. El siguiente paso se destaca sin cambiar la posición de la sonda. Se puede repetir la medida o concluir.
+
+En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El botón de cierre devuelve las zonas, al igual que Escape. El calibre conserva su contenedor en el sector durante la revisión de una imagen congelada. Cuando cambia el tamaño del tórax se ajusta la proyección del navegador 3D antes de localizar el contacto en un panel bajo. Si el visor del teléfono mide 144 px de alto o menos, «Mandos» permite usar el espacio del examen para los controles del tórax. «Volver al examen» recupera la lectura y la selección.
+
+**Consecuencias.** A 1280 × 720 px se mantienen los 934 × 656 px del sector. El espacio ocupado por el resultado varía con la longitud del hallazgo. En el teléfono se necesita un toque adicional para elegir una zona distinta de la sugerida. Se conservan la puntuación, la adquisición, el contenido de la historia y el protocolo BLUE.
+
+**Verificación.** En `e2e/paciente.spec.ts`, el recorrido de disposición comprueba el tamaño y el texto de la lectura y exige que quede fuera del sector en 15 tamaños, también en modo M y con la imagen congelada. La guarda anterior del 45 % sigue aplicándose al contenedor del calibre en 2D. Las capturas de D4 permiten contrastar la lectura y la superficie visible con la versión anterior.
+
+## 118. Mostrar los valores de profundidad y ganancia con los deslizadores plegados
+
+**Fecha.** 2026-12-28.
+
+**Contexto.** Los dos deslizadores permanentes de la barra reducían el espacio para identificar las acciones y sus teclas. En el teléfono ya se podían desplegar ambos mandos con un botón.
+
+**Opciones.** Mover ambos ajustes al menú del equipo obligaba a abrirlo para cada cambio. Usar una ventana flotante en el portátil ocultaba parte de la imagen que se estaba ajustando.
+
+**Decisión.** La barra conserva ambos valores juntos. El mismo botón abre los deslizadores y sitúa el foco en Profundidad. En la barra ancha los mandos ocupan el espacio de los atajos. En una barra estrecha se abren junto a ella. Escape devuelve el foco al botón y congelar cede el espacio al cine. Los botones de la derecha mantienen su posición durante la apertura y el cierre para que un toque fuera de los deslizadores active el control elegido.
+
+**Consecuencias.** El acceso con el puntero requiere un toque adicional. Las teclas directas, los valores iniciales y las escalas del equipo se conservan. La presentación aprovecha el controlador existente y los iconos locales.
+
+**Verificación.** `e2e/adquisicion.spec.ts` comprueba que se pueden desplegar los mandos en la barra del portátil, modificar la profundidad, cerrar con Escape, abrir Ajustes con un solo clic y recuperar el foco al congelar. También comprueba el cine y el ancho de 320 px. Los recorridos que ajustan un deslizador en `e2e/paciente.spec.ts`, `e2e/examen.spec.ts` y `e2e/review.spec.ts` lo abren explícitamente.

@@ -120,3 +120,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [114](DECISIONS.md#L7295) | Ventana esplénica, grano de la pulpa y confluencia venosa | vigente |
 | [115](DECISIONS.md#L7309) | Extensión de la columna torácica por transmisión a través del derrame | vigente |
 | [116](DECISIONS.md#L7323) | Medir el tejido continuo detrás del derrame tabicado | vigente |
+| [117](DECISIONS.md#L7343) | Leer el espacio explorado junto a las zonas y fuera del sector ecográfico | vigente |
+| [118](DECISIONS.md#L7359) | Mostrar los valores de profundidad y ganancia con los deslizadores plegados | vigente |

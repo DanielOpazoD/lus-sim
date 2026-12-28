@@ -119,7 +119,13 @@ svg {
   min-width: 0;
   min-height: 0;
   background: #fff;
-  grid-template: 'head' 56px 'patient' auto 'vitals' auto 'three' minmax(0, 1fr) 'exam' auto / minmax(0, 1fr);
+  position: relative;
+  grid-template:
+    'head patient history help' 52px
+    'reason reason reason reason' auto
+    'vitals vitals vitals vitals' auto
+    'three three three three' minmax(0, 1fr)
+    'exam exam exam exam' auto / auto minmax(0, 1fr) auto auto;
 }
 .stage {
   grid-area: stage;
@@ -241,7 +247,7 @@ input[type='range'] {
   --track: linear-gradient(to right, var(--edge) var(--o, 0%), var(--accent) var(--o, 0%) var(--p, 0%), var(--edge) var(--p, 0%));
   width: 100%;
   min-width: 0;
-  height: 28px;
+  height: 40px;
   background: none;
   cursor: pointer;
   appearance: none;
@@ -275,11 +281,6 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: #fff;
 }
-@media (pointer: coarse) {
-  input[type='range'] {
-    height: 40px;
-  }
-}
 input[type='range']:focus-visible {
   border-radius: 6px;
 }
@@ -311,82 +312,84 @@ input:disabled {
   grid-area: head;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 var(--pad);
+  gap: 6px;
+  margin-inline: var(--pad) 7px;
 }
 .logo rect {
   stroke: none;
 }
 .logo {
-  flex: none;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
 }
 h1 {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: 14px;
 }
 .live {
-  margin-right: auto;
-  padding: 4px 8px;
-  border-radius: 6px;
+  white-space: nowrap;
   color: #0a6b43;
-  background: #e6f6ee;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
-  line-height: 1.2;
 }
 .frozen .live {
   color: #1c5a75;
-  background: #e2eef6;
+}
+#help-toggle {
+  grid-area: help;
+  margin-right: 4px;
+  align-self: center;
+}
+#history-toggle {
+  grid-area: history;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  padding-inline: 8px;
+  gap: 4px;
+  font-size: 13px;
+}
+#history-toggle svg,
+.values svg {
+  width: 16px;
+  height: 16px;
 }
 .patient {
-  position: relative;
-  z-index: 6;
   grid-area: patient;
-  padding: 2px var(--pad) 0;
+  align-self: center;
+  min-width: 0;
+  z-index: 6;
 }
 #patient-button {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 40px 8px 14px;
-  border-radius: 12px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 9px;
   background: var(--soft);
-  text-align: left;
-  align-content: center;
   transition: background-color var(--ease);
 }
-#patient-button strong {
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-#patient-reason {
-  overflow: hidden;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
+#patient-name {
   white-space: nowrap;
 }
 #patient-button svg {
-  position: absolute;
-  top: calc(50% + 1px);
-  right: calc(var(--pad) + 12px);
-  width: 20px;
-  height: 20px;
-  color: var(--ink-3);
-  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+#patient-reason {
+  grid-area: reason;
+  padding-inline: var(--pad);
+  font-size: 15px;
+  font-weight: 600;
 }
 .options {
   position: absolute;
-  top: calc(100% + 6px);
-  right: var(--pad);
+  top: 50px;
   left: var(--pad);
-  max-height: 60dvh;
+  width: min(310px, calc(100% - 2 * var(--pad)));
+  max-height: calc(100dvh - 60px);
   padding: 6px;
   overflow: auto;
   border: 1px solid var(--line);
@@ -434,16 +437,8 @@ h1 {
 .vitals {
   grid-area: vitals;
   display: flex;
-  align-items: center;
-  min-height: 60px;
-  padding: 0 calc(var(--pad) - 8px) 0 calc(var(--pad) + 2px);
-}
-.vitals dl {
-  display: flex;
-  flex: 1;
   justify-content: space-between;
-  min-width: 0;
-  padding-right: 8px;
+  padding: 4px var(--pad) 9px;
 }
 .vitals dt {
   color: var(--ink-3);
@@ -463,7 +458,15 @@ sub {
 }
 
 /* --- Tórax --------------------------------------------------------------------- */
+#thorax-tools,
+.zones-head {
+  display: none;
+}
+#reading {
+  display: contents;
+}
 .three {
+  container: viewer / size;
   position: relative;
   grid-area: three;
   min-height: 0;
@@ -498,19 +501,18 @@ sub {
 .exam {
   grid-area: exam;
   container: exam / inline-size;
-  padding: 12px var(--pad) var(--pad);
+  padding: 8px var(--pad) 12px;
   background: #fff;
 }
 .exam-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 28px;
+  min-height: 40px;
 }
-/* 40 px para el dedo, sin que la cabecera crezca */
 .exam-head .link {
   min-height: 40px;
-  margin: -6px -8px -6px auto;
+  margin-right: -6px;
   padding: 0 8px;
   font-size: 13px;
 }
@@ -525,22 +527,11 @@ sub {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.zones-head {
-  display: grid;
-  gap: 6px;
-  margin: 8px 0 4px;
-  color: var(--ink-3);
-  font-size: 11px;
-  grid-template-columns: repeat(3, 1fr);
-}
-.exam:has(.zones:not([data-protocol='lus12'])) .zones-head {
-  visibility: hidden;
-}
 .zones {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   max-height: 154px;
-  min-height: 102px;
+  min-height: 92px;
   /* sitio para el contorno del foco, que el desplazamiento cortaría */
   margin: -4px;
   padding: 4px;
@@ -551,20 +542,12 @@ sub {
 .cta {
   display: grid;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
   grid-template-columns: 1.5fr 1fr;
-}
-.cta button {
-  padding: 0 8px;
-}
-.cta span {
-  font-weight: 500;
-  opacity: 0.85;
 }
 .cta small {
   display: none;
 }
-
 /* --- Imagen ----------------------------------------------------------------------- */
 .sector {
   position: relative;
@@ -683,7 +666,7 @@ sub {
   color: #b9c6d0;
   font-size: 13px;
 }
-.card-btn {
+.cards .card-btn {
   flex: none;
   min-width: 40px;
   min-height: 40px;
@@ -697,25 +680,6 @@ sub {
 }
 #review-card {
   gap: 6px;
-}
-/* una tarjeta cada vez: al medir una distancia, la lectura espera */
-.cards:has(#review-card:not([hidden])) #reading {
-  display: none;
-}
-.card-close {
-  display: grid;
-  flex: none;
-  width: 32px;
-  height: 40px;
-  padding: 0;
-  margin-left: -8px;
-  place-items: center;
-  border-radius: 10px;
-  color: #b9c6d0;
-}
-.card-close svg {
-  width: 18px;
-  height: 18px;
 }
 .banner {
   position: absolute;
@@ -788,7 +752,7 @@ sub {
   z-index: 4;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
   padding: 0 14px;
   border-left: 1px solid var(--line);
@@ -798,20 +762,56 @@ sub {
 .modes button {
   min-width: 44px;
 }
-.sliders {
+.values {
+  display: flex;
+  background: var(--soft);
+}
+.values > span {
+  display: grid;
+  text-align: left;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.values b {
+  font: 600 13px/1.4 var(--mono);
+  color: var(--ink);
+}
+.values[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.sliders,
+.frozen .shortcuts,
+.sliders.open + .shortcuts {
+  display: none;
+}
+.sliders.open {
   display: flex;
   flex: 1;
-  gap: 24px;
+  gap: 18px;
   min-width: 0;
-  padding: 0 10px;
 }
 .sliders .sl {
   flex: 1;
+  min-width: 0;
   max-width: 260px;
-  grid-template: 'l o' 18px 'i i' auto / 1fr auto;
 }
-.values {
-  display: none;
+.shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.bar kbd {
+  white-space: nowrap;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--soft);
+  font: 600 12px/1.4 var(--sans);
+}
+#review-measure {
+  margin-left: auto;
 }
 .cine {
   display: flex;
@@ -846,6 +846,8 @@ sub {
   transition: background-color var(--ease);
 }
 .gh {
+  min-width: 40px;
+  padding-inline: 8px;
   color: var(--ink-2);
 }
 .gh[aria-pressed='true'],
@@ -855,16 +857,20 @@ sub {
   background: var(--accent-soft);
 }
 .freeze {
-  min-width: 128px;
   justify-content: center;
-  color: #fff;
-  background: var(--ink);
+  color: var(--ink);
+  background: var(--soft);
 }
 .freeze svg {
   width: 20px;
   height: 20px;
 }
+.freeze kbd {
+  background: #fff;
+  color: var(--ink-2);
+}
 .frozen .freeze {
+  color: #fff;
   background: var(--accent);
 }
 .i-live path {
@@ -879,7 +885,7 @@ sub {
     background: var(--soft);
   }
   .freeze:hover {
-    background: #24333f;
+    background: var(--accent-soft);
   }
   .frozen .freeze:hover {
     background: var(--accent-ink);
@@ -888,20 +894,43 @@ sub {
     background: #e8edf1;
   }
 }
-@container bar (max-width: 860px) {
+@container bar (max-width: 900px) {
+  .shortcuts,
+  .freeze kbd {
+    display: none;
+  }
+}
+@container bar (min-width:621px) {
+  .values[aria-expanded='true'] > span {
+    display: none;
+  }
+  .values[aria-expanded='true'] {
+    min-width: 40px;
+    justify-items: center;
+  }
+}
+@container bar (max-width: 745px) {
   .gh span {
     display: none;
   }
 }
 @container bar (max-width: 620px) {
-  .values {
+  .values > span span,
+  .values svg {
+    display: none;
+  }
+  .app:not(.frozen) .values {
     display: grid;
-    align-content: center;
-    padding: 0 10px;
     gap: 0;
-    background: var(--soft);
-    font: 600 12px/1.35 var(--mono);
-    font-variant-numeric: tabular-nums;
+    padding: 0 6px;
+    align-content: center;
+  }
+  .values b {
+    font-size: 12px;
+    text-align: center;
+  }
+  .live {
+    display: none;
   }
   .sliders {
     position: absolute;
@@ -913,15 +942,6 @@ sub {
     border-radius: 16px;
     background: #fff;
     box-shadow: 0 12px 36px rgba(15, 27, 36, 0.28);
-  }
-  .sliders.open {
-    display: flex;
-  }
-  .gh:last-of-type {
-    margin-left: auto;
-  }
-  #review-measure {
-    margin-left: auto;
   }
   .frozen .modes,
   .frozen #settings-toggle {
@@ -935,7 +955,7 @@ sub {
     justify-content: center;
   }
   .modes button {
-    min-width: 36px;
+    min-width: 40px;
     padding: 0 8px;
   }
   .freeze {
@@ -964,11 +984,13 @@ sub {
 }
 @container bar (max-width: 352px) {
   .freeze {
-    width: 48px;
+    width: 40px;
     padding: 0;
   }
   .freeze span {
     position: absolute;
+    width: 1px;
+    overflow: hidden;
     clip-path: inset(50%);
   }
 }
@@ -977,12 +999,9 @@ sub {
   .app:not(.frozen) #review-measure {
     display: none;
   }
-  .modes button {
-    min-width: 32px;
-    padding: 0 4px;
-  }
-  .values {
-    padding: 0 5px;
+
+  .app:not(.frozen) .values {
+    padding: 0 2px;
   }
   .sliders {
     flex-direction: column;
@@ -1075,72 +1094,32 @@ sub {
   }
 }
 
-/* --- Teléfono: cabecera en una fila ----------------------------------------------------------- */
+/* --- Cabecera y mandos de teléfono ----------------------------------------------------------- */
 @media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
   .app {
     --pad: 10px;
   }
-  .head,
-  .vitals {
-    display: contents;
-  }
-  .vitals dl,
+  .vitals,
   h1 {
     display: none;
   }
-  .live {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  .logo {
-    margin: 0 8px 0 10px;
-    align-self: center;
-    grid-area: logo;
-  }
-  #help-toggle {
-    margin-right: 4px;
-    align-self: center;
-    grid-area: help;
-  }
-  #history-toggle {
-    align-self: center;
-    grid-area: history;
-  }
-  .patient {
-    align-self: center;
-    min-width: 0;
-    padding: 0;
+  .head {
+    margin-inline: var(--pad) 6px;
   }
   #patient-button {
-    min-height: 40px;
-    padding: 2px 34px 2px 10px;
-    border-radius: 10px;
-  }
-  #patient-button strong {
-    font-size: 13.5px;
-    line-height: 1.2;
+    margin-left: var(--pad);
+    width: calc(100% - var(--pad));
   }
   #patient-reason {
-    font-size: 12px;
-    line-height: 1.25;
-  }
-  #patient-button svg {
-    top: 50%;
-    right: 8px;
-  }
-  .options {
-    right: auto;
-    left: -38px;
-    width: min(300px, calc(100vw - 20px));
+    font-size: 13px;
+    line-height: 1.35;
+    padding-bottom: 5px;
   }
   .exam {
-    padding: 8px var(--pad) max(10px, env(safe-area-inset-bottom));
+    padding: 6px var(--pad) max(6px, env(safe-area-inset-bottom));
   }
   .exam h2 {
     font-size: 13px;
-  }
-  .zones-head {
-    display: none;
   }
   .zones {
     gap: 4px;
@@ -1200,8 +1179,8 @@ sub {
     line-height: 1.35;
   }
   .bar {
-    gap: 6px;
-    padding: 0 10px;
+    gap: 4px;
+    padding: 0 6px;
     border-left: 0;
   }
   .mpane-head {
@@ -1228,17 +1207,19 @@ sub {
     clip-path: inset(50%);
   }
 }
-/* sin sitio para la marca: antes el paciente */
 @media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-width: 380px) {
-  .logo {
-    width: 0;
-    margin-right: 0;
-  }
-  .options {
-    left: 0;
+  .head {
+    display: none;
   }
 }
-
+@media (max-width: 1199px) {
+  #patient-button {
+    font-size: 13px;
+  }
+  #history-toggle svg {
+    display: none;
+  }
+}
 /* --- En vertical: imagen arriba, barra, tórax y examen ------------------------------------------ */
 @media (orientation: portrait) {
   .rail {
@@ -1272,7 +1253,7 @@ sub {
     border-radius: 0;
     box-shadow: 0 -8px 24px rgba(15, 27, 36, 0.12);
     grid-column: 1 / -1;
-    grid-row: 4 / -1;
+    grid-row: 5 / -1;
   }
   .sheet[data-place='rail'] .sheet-head {
     touch-action: none;
@@ -1295,7 +1276,8 @@ sub {
   .app {
     --stage: min(72vw, 40dvh);
     grid-template:
-      'logo patient history help' 52px
+      'head patient history help' 52px
+      'reason reason reason reason' auto
       'stage stage stage stage' var(--stage)
       'bar bar bar bar' 56px
       'three three three three' minmax(0, 1fr)
@@ -1309,7 +1291,7 @@ sub {
 @media (orientation: portrait) and (max-width: 639px) and (max-height: 720px) {
   .app {
     --stage: min(72vw, 36dvh);
-    grid-template-rows: 46px var(--stage) 50px minmax(0, 1fr) auto;
+    grid-template-rows: 46px auto var(--stage) 50px minmax(0, 1fr) auto;
   }
   .app.mmode {
     --stage: 44dvh;
@@ -1364,19 +1346,26 @@ sub {
     clip-path: inset(50%);
   }
 }
-/* tableta */
+/* Tableta vertical */
 @media (orientation: portrait) and (min-width: 640px) {
   .app {
     grid-template:
-      'head head' 56px
-      'stage stage' min(66vw, 50dvh)
-      'bar bar' 64px
-      'three patient' auto
-      'three vitals' auto
-      'three exam' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+      'head patient history help' 56px
+      'stage stage stage stage' min(66vw, 45dvh)
+      'bar bar bar bar' 64px
+      'three reason reason reason' 32px
+      'three vitals vitals vitals' auto
+      'three exam exam exam' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) auto auto;
   }
-  .patient {
-    padding-top: 14px;
+  #patient-reason {
+    align-self: end;
+  }
+  .options {
+    left: auto;
+    right: var(--pad);
+  }
+  .sheet[data-place='side'] {
+    grid-row: 4/-1;
   }
   .sheet[data-place='rail'] {
     right: auto;
@@ -1385,7 +1374,6 @@ sub {
     translate: -50%;
   }
 }
-
 /* --- Teléfono en horizontal ------------------------------------------------------------------------ */
 @media (orientation: landscape) and (max-height: 520px) {
   .app {
@@ -1397,7 +1385,8 @@ sub {
   }
   .rail {
     grid-template:
-      'logo patient history help' 46px
+      'head patient history help' 46px
+      'reason reason reason reason' auto
       'three three three three' minmax(0, 1fr)
       'exam exam exam exam' auto / auto minmax(0, 1fr) auto auto;
   }
@@ -1410,25 +1399,26 @@ sub {
   .sheet-foot {
     padding-block: 8px;
   }
-  .options {
-    max-height: calc(100dvh - 60px);
-  }
 }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 780px) {
   .app {
     --rail: 340px;
   }
-  /* el motivo de cada paciente, entero */
-  #patient-button {
-    padding-right: 30px;
-  }
-  #history-toggle {
-    padding: 0 6px;
-  }
 }
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 600px) {
   .app {
-    --rail: 240px;
+    --rail: 250px;
+  }
+}
+@media (max-width: 500px) and (orientation: landscape) {
+  .bar {
+    gap: 2px;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 279px), (orientation: landscape) and (max-height: 520px) and (max-width: 600px) {
+  .app {
+    --pad: 5px;
   }
 }
 /* más pequeño no cabe: la página se desplaza, y todo sigue a mano */

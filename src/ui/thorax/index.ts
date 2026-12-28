@@ -332,6 +332,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     const low = height <= 300;
     const open = controls.fineOpen;
     const right = width < 620 && !(low && open) ? 54 : 0;
+    // Al cambiar el alto del carril, el contacto anterior aún está en píxeles del lienzo anterior.
+    if (low && width && height && state === 'true') stage.frameCamera(rig, width, height, insets);
     // en un panel bajo, las barras tapan medio modelo: el contacto de la sonda sube a lo que dejan libre
     const covered = controls.footer.offsetHeight + (open ? 12 : 8);
     const lift = (contact()?.[1] ?? 0) + shift(insets) - (low && open ? 0.62 * (height - covered) : height - covered - 0.13 * height);

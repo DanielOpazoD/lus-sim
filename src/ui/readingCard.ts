@@ -1,6 +1,6 @@
 import type { ExamReading } from '../app/exam';
 import type { ZoneResult } from '../lus/protocols';
-import { button, el, setText } from './controls';
+import { $, button, el, setText } from './controls';
 import { icon } from './icons';
 
 /** «D4 lateral basal» → «D4»; los sitios de otros protocolos («D MC 2»), enteros. */
@@ -22,20 +22,12 @@ export interface CardAction {
 /** La GPU se perdió y se está recuperando: medir ahora daría un pulmón sin líneas B. */
 export const NO_IMAGE = 'No hay imagen que medir: espera a que se recupere la tarjeta gráfica.';
 
-/** La tarjeta de cristal sobre la imagen: lo que dice el examen. Una cada vez, y no recibe los gestos de la sonda. */
+/* La lectura y su acción comparten la fila de mandos del examen, fuera del sector. */
 export class ReadingCard {
-  private readonly host = el('div');
-  /** Para el lector de pantalla: lo que se ve sin que ninguna tarjeta lo diga. */
-  private readonly spoken = el('p', 'sr');
+  private readonly host = $('reading');
+  private readonly spoken = $('zone-status');
 
-  constructor(
-    cards: HTMLElement,
-    private readonly close: (e: MouseEvent) => void,
-  ) {
-    this.host.id = 'reading';
-    for (const e of [this.host, this.spoken]) e.setAttribute('role', 'status');
-    cards.prepend(this.host, this.spoken);
-  }
+  constructor(private readonly close: (e: MouseEvent) => void) {}
 
   /** Quita la tarjeta; dice si se llevó el foco. */
   clear(): boolean {
@@ -49,17 +41,17 @@ export class ReadingCard {
   }
 
   say(title: string, detail = '', action?: CardAction, chip?: HTMLElement): void {
-    const card = el('div', 'card glass');
+    const card = el('div', 'card');
     const text = el('div', 'card-text');
     text.append(el('strong', '', title));
     if (detail) text.append(el('span', '', detail));
     if (chip) card.append(chip);
     card.append(text);
-    if (action) button(card, action.label, action.run, 'card-btn');
     const close = button(card, '', this.close, 'card-close');
     close.append(icon('close'));
-    close.setAttribute('aria-label', 'Cerrar la lectura');
+    close.setAttribute('aria-label', 'Cerrar la lectura y ver las zonas');
     this.host.replaceChildren(card);
+    if (action) button(this.host, action.label, action.run, 'pri card-btn');
   }
 
   /** El resultado de «Medir zona»: `here` es lo que vale este espacio por sí solo; la zona se queda con el peor. */

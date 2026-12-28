@@ -73,7 +73,9 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   const errors = await boot(page);
   expect(reviewRequests).toHaveLength(0);
   // Un ajuste posterior hace distintos los datos vivos y los del primer cuadro del cine.
+  await page.locator('#image-toggle').click();
   await page.getByLabel('Ganancia', { exact: true }).press('ArrowRight');
+  await page.keyboard.press('Escape');
   await page.locator('#mmode-toggle').click();
   await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.mStrip.count), { timeout: 60_000 }).toBeGreaterThan(5);
   await freeze(page);
