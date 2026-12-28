@@ -1198,7 +1198,7 @@ sub {
     grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr);
   }
 }
-@media (max-width: 370px) {
+@container stage (max-width: 370px) {
   .mpane-head {
     justify-content: space-between;
   }

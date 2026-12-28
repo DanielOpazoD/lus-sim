@@ -7364,7 +7364,7 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 
 **Opciones.** Mover ambos ajustes al menú del equipo obligaba a abrirlo para cada cambio. Usar una ventana flotante en el portátil ocultaba parte de la imagen que se estaba ajustando.
 
-**Decisión.** La barra conserva ambos valores juntos. El mismo botón abre los deslizadores y sitúa el foco en Profundidad. En la barra ancha los mandos ocupan el espacio de los atajos. En una barra estrecha se abren junto a ella. Escape devuelve el foco al botón y congelar cede el espacio al cine. Los botones de la derecha mantienen su posición durante la apertura y el cierre para que un toque fuera de los deslizadores active el control elegido.
+**Decisión.** La barra conserva ambos valores juntos. El mismo botón abre los deslizadores y sitúa el foco en Profundidad. En la barra ancha los mandos ocupan el espacio de los atajos. En una barra estrecha se abren junto a ella. Escape devuelve el foco al botón y congelar cede el espacio al cine. Los botones de la derecha mantienen su posición durante la apertura y el cierre para que un toque fuera de los deslizadores active el control elegido. En modo M, el ancho del visor determina si cabe la indicación de arrastre junto a los controles de la franja.
 
 **Consecuencias.** El acceso con el puntero requiere un toque adicional. Las teclas directas, los valores iniciales y las escalas del equipo se conservan. La presentación aprovecha el controlador existente y los iconos locales.
 
