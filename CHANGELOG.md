@@ -112,6 +112,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### El examen
 
+- En pantallas de menos de 340 px, el detalle de la lectura va a todo el ancho de la tarjeta: con un texto largo («7 líneas B, 17 % de la línea pleural · derrame pleural») la tarjeta tapaba más del 45 % de la imagen.
 - «Medir zona» ya no ve una consolidación en un pulmón sano al girar la sonda ni bajo la escápula, ni un derrame junto al esternón (64).
 - El gas del colon y el centro del riñón ya no se leen como una consolidación (72, 73).
 - En el borde superior de D1 e I1, la base del cuello ya no se lee como consolidación ni sus vasos como derrame (87).

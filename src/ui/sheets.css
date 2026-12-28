@@ -643,6 +643,35 @@ kbd {
   .card-btn {
     padding: 0 8px;
   }
+  /* El detalle de la lectura, a todo el ancho bajo el título y los botones: a su lado, «7 líneas B, 17 % de la línea pleural ·
+     derrame pleural» ocupaba tres renglones y la tarjeta pasaba del 45 % de la imagen */
+  #reading .card {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    row-gap: 0;
+  }
+  #reading .card > .grade {
+    grid-area: 1 / 1;
+  }
+  #reading .card-text {
+    display: contents;
+  }
+  #reading .card-text strong {
+    grid-area: 1 / 2;
+    align-self: center;
+    line-height: 1.3;
+  }
+  #reading .card-text span {
+    grid-area: 2 / 1 / auto / -1;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  #reading .card-btn {
+    grid-area: 1 / 3;
+  }
+  #reading .card-close {
+    grid-area: 1 / 4;
+  }
 }
 
 /* Colores forzados (contraste alto de Windows): sin fondos ni sombras, el estado lo dice el contorno */
