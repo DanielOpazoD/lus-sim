@@ -1,5 +1,5 @@
 import { defineParameters } from '../../core/evidence';
-import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
+import { clamp, dot, smoothstep, type Vec3 } from '../../core/vec3';
 import { LUNG_FILL_BASE, type LungFill } from './lungFill';
 
 /**
@@ -7,21 +7,37 @@ import { LUNG_FILL_BASE, type LungFill } from './lungFill';
  * finas que van de una pleura a la otra y parten el líquido en celdas; las células y el detrito lo enturbian. Un trasudado no tiene
  * tabiques; ecos finos, a menudo (más de la mitad de 127, en `chen-trasudado-2008`).
  *
- * Son anatomía, no un dibujo sobre la imagen: las láminas son el cero de una suma de ondas en el espacio del cuerpo, así que tienen
+ * Son anatomía, no un dibujo sobre la imagen: las láminas separan celdas deformadas en el espacio del cuerpo, así que tienen
  * profundidad, se ven distintas al girar la sonda, se interrumpen donde el líquido aún no se ha organizado y se mueven con lo que las
  * rodea, quietas en la pared y con el pulmón al otro lado. Lo que devuelve cada una depende de cómo le da el haz: un trazo nítido de
  * frente, un hilo tenue de canto.
  */
 export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
   cellMm: {
-    value: 21,
+    value: 16,
     unit: 'mm',
     range: [10, 40],
     evidence: 'estimado',
     sources: ['yang-derrame-1992'],
     note:
-      'Separación media entre dos tabiques: celdas de uno a varios centímetros, como en los derrames septados publicados; ninguna fuente ' +
+      'Separación media antes de curvar la red (113): celdas de uno a varios centímetros, como en los derrames septados publicados; ninguna fuente ' +
       'las mide [ESTIMACIÓN PROPIA, a la vista]',
+  },
+  bendMm: {
+    value: 2.6,
+    unit: 'mm',
+    range: [1, 3],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992', 'soni-derrame-2015'],
+    note: 'Flecha por eje de la deformación de la red. Curva los septos sin plegar el mapa ni interrumpir las uniones [ESTIMACIÓN PROPIA]',
+  },
+  thicknessVariation: {
+    value: 0.3,
+    unit: 'fracción',
+    range: [0, 0.5],
+    evidence: 'estimado',
+    sources: ['yang-derrame-1992'],
+    note: 'Variación relativa del semigrosor con la posición material. Conserva un hilo fino en los tramos más gruesos [ESTIMACIÓN PROPIA]',
   },
   sheetMm: {
     value: 0.45,
@@ -110,19 +126,21 @@ const f4 = (x: number): string => x.toFixed(4);
 export const FIBRIN_HEADER = 4;
 
 /**
- * Las ondas cuyo cero dibuja las láminas (rad/mm). Tres direcciones sin eje común y periodos algo distintos: la red no se repite en lo que
- * cabe en un tórax. La cuarta, más corta y débil, ondula las láminas.
+ * Decisión 113. Cada punto pertenece al más cercano entre los vértices y los centros de los cubos.
+ * Su celda de Voronoi tiene seis caras cuadradas y ocho hexagonales. Para paso a, V = a³/2 y
+ * S = (6 + 12√3) a²/8. Se elige a para que la cuerda media isótropa 4V/S sea cellMm.
+ * Las tres primeras ondas de la decisión 80 deforman las coordenadas antes de buscar la celda.
  */
-const WAVES: ReadonlyArray<readonly [Vec3, number, number]> = (
+const PITCH = +((P.cellMm.value * (3 + 6 * Math.sqrt(3))) / 8).toFixed(6);
+const WAVES: ReadonlyArray<readonly [Vec3, number]> = (
   [
     [[0.42, 0.31, 0.85], 1, 0.7],
     [[-0.71, 0.55, 0.44], 1.13, 2.1],
     [[0.58, 0.72, -0.38], 0.89, 4.4],
-    [[0.9, -0.2, 0.75], 2.7, 1.3],
   ] as const
 ).map(([d, k, phase]) => {
   const q = (k * Math.PI) / P.cellMm.value;
-  return [d.map((x) => +(x * q).toFixed(6)) as unknown as Vec3, phase, k > 2 ? 0.22 : 1] as const;
+  return [d.map((x) => +(x * q).toFixed(6)) as unknown as Vec3, phase] as const;
 });
 /** Dónde falta la fibrina: ondas largas, y cuánto líquido queda sin organizar con cada tabicación. */
 const GAPS: ReadonlyArray<readonly [Vec3, number]> = [
@@ -159,22 +177,34 @@ export interface FibrinHit {
   normal: Vec3;
   /** Cuánta fibrina hay ahí (0–1). */
   amount: number;
+  /** Semigrosor local en mm. */
+  width: number;
 }
 
 /** La lámina de fibrina más próxima al punto material m, con una tabicación de 0 a 1 (gemelo GLSL `fibrinAt`). */
 export function fibrinAt(m: Vec3, septation: number): FibrinHit {
-  let f = 0;
-  const g: Vec3 = [0, 0, 0];
-  for (const [k, phase, a] of WAVES) {
-    const x = k[0] * m[0] + k[1] * m[1] + k[2] * m[2] + phase;
-    f += a * Math.sin(x);
-    for (let i = 0; i < 3; i++) g[i] += a * k[i] * Math.cos(x);
-  }
-  const L = Math.max(Math.hypot(...g), 1e-3);
+  const x = WAVES.map(([k, phase]) => dot(k, m) + phase);
+  const a = P.bendMm.value;
+  const p = m.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
+  const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
+  const center = p.map((v) => v - Math.floor(v) - 0.5) as Vec3;
+  const q = dot(corner, corner) < dot(center, center) ? corner : center;
+  const [r, s, t] = q.map(Math.abs);
+  const j = r >= s && r >= t ? 0 : s >= t ? 1 : 2;
+  const square = 0.5 - Math.abs(q[j]);
+  const hex = (0.75 - (r + s + t)) / Math.sqrt(3);
+  const n: Vec3 = [0, 0, 0];
+  if (square <= hex) n[j] = Math.sign(q[j]);
+  else for (let i = 0; i < 3; i++) n[i] = (q[i] < 0 ? -1 : 1) / Math.sqrt(3);
+  // Jᵀn lleva al cuerpo la normal de la cara. Su módulo corrige la distancia en la dirección normal.
+  const g: Vec3 = [...n];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g[j] += a * Math.cos(x[i]) * n[i] * WAVES[i][0][j];
+  const L = Math.hypot(...g);
   let gap = 0;
   for (const [k, phase] of GAPS) gap += 0.5 * Math.sin(k[0] * m[0] + k[1] * m[1] + k[2] * m[2] + phase);
   return {
-    distance: f / L,
+    distance: (-PITCH * Math.min(square, hex)) / L,
+    width: P.sheetMm.value * (1 + P.thicknessVariation.value * Math.sin(x[0] + x[2])),
     normal: [g[0] / L, g[1] / L, g[2] / L],
     amount: septation > 0 ? smoothstep(-0.25, 0.25, gap + 2 * clamp(septation, 0, 1) - 1) : 0,
   };
@@ -194,17 +224,21 @@ const dotK = (k: Vec3): string => `dot(m, vec3(${k.map((x) => x.toFixed(6)).join
  */
 export const PLEURAL_FIBRIN_GLSL = /* glsl */ `
 // la lámina de fibrina más próxima: (normal, distancia con signo)
-vec4 fibrinAt(vec3 m) {
-  float f = 0.0;
-  vec3 g = vec3(0.0);
-  float x;
-${WAVES.map(
-  ([k, phase, a]) => `  x = ${dotK(k)} + ${f4(phase)};
-  f += ${f4(a)} * sin(x);
-  g += ${f4(a)} * cos(x) * vec3(${k.map((v) => v.toFixed(6)).join(', ')});`,
-).join('\n')}
-  float L = max(length(g), 1e-3);
-  return vec4(g / L, f / L);
+vec4 fibrinAt(vec3 m, out float width) {
+  const mat3 K = mat3(${WAVES.map(([k]) => `vec3(${k.map((v) => v.toFixed(6)).join(', ')})`).join(', ')});
+  vec3 x = m * K + vec3(${WAVES.map(([, phase]) => f4(phase)).join(', ')});
+  width = ${f4(P.sheetMm.value)} * (1.0 + ${f4(P.thicknessVariation.value)} * sin(x.x + x.z));
+  vec3 p = (m + ${f4(P.bendMm.value)} * sin(x)) / ${PITCH};
+  vec3 corner = fract(p + 0.5) - 0.5, center = fract(p) - 0.5;
+  vec3 q = dot(corner, corner) < dot(center, center) ? corner : center;
+  vec3 b = abs(q);
+  int j = b.x >= b.y && b.x >= b.z ? 0 : (b.y >= b.z ? 1 : 2);
+  float square = 0.5 - b[j], hex = (0.75 - (b.x + b.y + b.z)) / sqrt(3.0);
+  vec3 n = vec3(0.0);
+  if (square <= hex) n[j] = sign(q[j]);
+  else n = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), q)) / sqrt(3.0);
+  vec3 g = n + K * (${f4(P.bendMm.value)} * cos(x) * n);
+  return vec4(g, -${PITCH} * min(square, hex)) / length(g);
 }
 float fibrinAmount(vec3 m, float septation) {
   float gap = 0.5 * (${GAPS.map(([k, phase]) => `sin(${dotK(k)} + ${f4(phase)})`).join(' + ')});
@@ -226,15 +260,16 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   field += scattererField(md, uLattice, uSeed + 57.0) * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
   // las láminas
   m -= sway;
-  vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;
-  vec4 s = fibrinAt(m);
+  vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
+  float width;
+  vec4 s = fibrinAt(m, width);
   float across = se * dot(s.xyz, uElev);
-  float w2 = ${f4(P.sheetMm.value ** 2)} + across * across;
+  float w2 = width * width + across * across;
   float facing = dot(s.xyz, dir);
   float lobe = facing * facing;
-  float a = liver * amount * ${f4(P.sheetEcho.value)} * sqrt(${f4(P.sheetMm.value ** 2)} / w2) * exp(-0.5 * s.w * s.w / w2);
+  float a = liver * amount * ${f4(P.sheetEcho.value)} * sqrt(width * width / w2) * exp(-0.5 * s.w * s.w / w2);
   return field + a * (vec2(lobe * lobe, 0.0) + grain * mix(${f4(P.grazingEcho.value)}, 1.0, lobe));
 }
 `;

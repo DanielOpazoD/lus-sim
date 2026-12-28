@@ -18,10 +18,13 @@ import { fluidContent, fluidLevels, fluidRun, isComplexFluid, type FluidRun } fr
  *     *Líquido*: una banda negra del todo (`fluidFloorDb`) de `fluidMm` o más entre la línea parietal y otro eco; se busca también por
  *     encima de la línea seguida, que tras una lámina de líquido es la superficie del pulmón. *Tejido*: moteado como el de la pared,
  *     sostenido `tissueMm` o más, sin eco fuerte encima pero con el de su línea pleural (`tissueLineDb`).
- *  3. **Consolidación** es tejido con aire dentro o en su borde profundo: ecos compactos y brillantes frente al tejido (el
- *     broncograma), o un borde brillante quebrado o con pulmón detrás (el signo del jirón). `focusDb` dibuja el contorno del eco y su pico
+ *  3. **Consolidación** junto a la pleura exige ecotextura sostenida entre los ecos, con aire dentro o en el borde profundo:
+ *     ecos compactos y brillantes frente al tejido (el broncograma), o un borde brillante quebrado o con pulmón detrás (el signo
+ *     del jirón). `focusDb` dibuja el contorno del eco y su pico
  *     (`focusPeakDb`) dice si cuenta. El hígado, el bazo y el riñón dan tejido y líneas finas y continuas (el diafragma, la cápsula), que no
  *     cuentan; el gas del colon tapa el haz y deja negro detrás, y tampoco. Tejido sin esos signos es solo eso, `tissue`: pulmón o hígado.
+ *     Tras líquido se busca también una región de tejido a partir de su propia cara. Una lengua delimitada por líquido a ambos
+ *     lados en profundidad puede no contener broncogramas. Las bandas finas aisladas no aportan área tisular.
  *  4. **Derrame** es la banda negra entre dos líneas: la parietal arriba y, abajo, el pulmón o un órgano (el signo del cuadrángulo).
  *     Las cavidades del corazón no tienen la línea parietal encima. Si al fondo hay pulmón, `surfaceMm` da su superficie y el contador
  *     (`detectBLines`) busca ahí sus líneas B.
@@ -95,6 +98,36 @@ export const LUNG_SOLID = defineParameters('measure.lungSolid', {
     evidence: 'estimado',
     sources: ['reissig-nac-2012'],
     note: 'Ancho de tejido en la pleura para informarlo: medio espacio intercostal',
+  },
+  tissueDropDb: {
+    value: 8,
+    unit: 'dB',
+    range: [6, 10],
+    evidence: 'estimado',
+    sources: ['lichtenstein-consolidacion-2004', 'yang-derrame-1992'],
+    note:
+      'Caída frente a la pared o la mediana local, la más alta, en contacto con la pleura. Tras líquido se compara la mediana ' +
+      'con la pared y cada celda con la mediana local, por la atenuación en profundidad (116) [ESTIMACIÓN PROPIA]',
+  },
+  tissueGapShare: {
+    value: 0.1,
+    unit: '1',
+    range: [0, 0.25],
+    evidence: 'estimado',
+    sources: ['lichtenstein-consolidacion-2004', 'yang-derrame-1992'],
+    note:
+      'Fracción máxima del espesor examinado que puede caer bajo el nivel tisular. Admite una celda de moteado oscuro entre ' +
+      'las 14 del inicio del tejido, también si empieza tras líquido (116) [ESTIMACIÓN PROPIA]',
+  },
+  submergedAreaMm2: {
+    value: 200,
+    unit: 'mm²',
+    range: [150, 300],
+    evidence: 'estimado',
+    sources: ['lichtenstein-consolidacion-2004', 'soni-derrame-2015', 'yang-derrame-1992'],
+    note:
+      'Área mínima de una misma región de tejido tras líquido. Una sección de 10 por 20 mm la alcanza, una banda de fibrina ' +
+      'de 1 a 3 mm no sostiene el espesor en todo ese ancho. Estimación del medidor, sin umbral clínico publicado [ESTIMACIÓN PROPIA]',
   },
   tissueLineDb: {
     value: 11,
@@ -586,7 +619,7 @@ export interface SolidFrame {
   airMm: number;
   tissueMm: number;
   fluidMm: number;
-  /** Aire dentro del tejido: ecos compactos y bordes quebrados. */
+  /** Ecos compactos y bordes quebrados. Un segmento rodeado de líquido puede consolidar sin inclusiones. */
   inclusions: number;
   /** Grosor del derrame (mm; mediana de sus líneas; 0 sin él). */
   fluidDepthMm: number;
@@ -888,6 +921,14 @@ interface LineReading {
   run?: FluidRun;
 }
 
+/** Celda del pico de la línea pleural alrededor de la profundidad seguida. */
+function pleuralPeak(c: Cells, D: number, l: number): number {
+  const pk = (j: number): number => c.peak[j * c.lines + l];
+  let top = D;
+  for (let j = Math.max(7, D - 3); j <= Math.min(c.rows - 1, D + 4); j++) if (pk(j) > pk(top)) top = j;
+  return top;
+}
+
 /**
  * Lo que hay bajo la pleura en la línea l de una ventana (paso 2). `D`, la celda de su pleura: la suya, si se siguió hasta aquí,
  * o la de la ventana.
@@ -961,8 +1002,7 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
     break;
   }
 
-  let top = D;
-  for (let j = Math.max(7, D - 3); j <= Math.min(rows - 1, D + 4); j++) if (pk(j) > pk(top)) top = j;
+  const top = pleuralPeak(c, D, l);
   const under: number[] = [];
   for (let j = top + 3; j < Math.min(rows, top + 13); j++) under.push(lv(j));
   if (pk(top) >= k.strong || median(under) > k.wall + P.whiteDb.value) return out('air', top, top);
@@ -982,8 +1022,123 @@ function readLine(c: Cells, k: Scale, D: number, l: number): LineReading {
   return out(end - top >= P.tissueMm.value ? 'tissue' : 'unclear', top, end);
 }
 
+/**
+ * Fondo del tejido, sin la cola del eco de su cara. Junto a la pared se exige el nivel de la pared o la mediana local,
+ * la mayor. En profundidad la atenuación puede oscurecer toda la región. Allí se exige que la mediana alcance el nivel
+ * tisular y que el moteado se sostenga respecto a ella, siempre por encima del líquido. Devuelve el corte en dB o null.
+ */
+function tissueBackground(c: Cells, l: number, first: number, k: Scale, submerged: boolean): number | null {
+  const levels = new Float32Array(P.tissueMm.value - 1);
+  for (let i = 0; i < levels.length; i++) levels[i] = c.level[(first + i) * c.lines + l];
+  const local = medianOf(levels, levels.length);
+  const drop = P.tissueDropDb.value;
+  if (submerged && local <= k.wall - drop) return null;
+  const low = submerged ? Math.max(k.dark, local - drop) : Math.max(k.wall, local) - drop;
+  return levels[Math.floor(levels.length * P.tissueGapShare.value)] >= low ? low : null;
+}
+
+interface SubmergedColumn {
+  top: number;
+  end: number;
+  before: number;
+  floating: boolean;
+}
+
+/** Busca la primera masa tras los huecos del líquido. La fibrina puede separar esos huecos. El aire detiene la búsqueda. */
+function submergedColumn(c: Cells, k: Scale, from: number, l: number): SubmergedColumn | null {
+  const level = (j: number): number => c.level[j * c.lines + l];
+  const peak = (j: number): number => c.peak[j * c.lines + l];
+  const line = pleuralPeak(c, from, l);
+  if (peak(line) < k.wall + P.tissueLineDb.value || peak(line) >= k.strong) return null;
+  const floor = k.wall - P.tissueDropDb.value;
+  const depth = P.focusDepthMm.value;
+  const thick = P.tissueMm.value;
+  let dark = 0;
+  // El espesor mínimo entero debe caber en el alcance de búsqueda bajo la parietal.
+  for (let top = line + 2; top + thick <= Math.min(line + depth, c.rows); top++) {
+    if (peak(top) >= k.strong) return null;
+    if (level(top) < k.dark) dark++;
+    if (dark < P.fluidMm.value || level(top) < floor) continue;
+    const low = tissueBackground(c, l, top + 1, k, true);
+    if (low === null) continue;
+    // Sigue el mismo tejido hasta su margen o un foco. Un eco más allá del margen ya no le pertenece.
+    let end = top + thick;
+    let gaps = 0;
+    for (let j = end; j < Math.min(c.rows, top + depth); j++) {
+      if (peak(j) >= k.wall + P.focusPeakDb.value || level(j) < k.dark) break;
+      if (level(j) >= low) end = j + 1;
+      else if (++gaps > (j - top + 1) * P.tissueGapShare.value) break;
+    }
+    const before = median(Array.from({ length: P.fluidMm.value }, (_, i) => level(top - 1 - i)));
+    // Para reconocer una lengua sin aire visible debe reaparecer una banda de líquido, con eco al fondo.
+    // Una sombra sin fondo o el pequeño hueco de un vaso dentro del hígado no bastan.
+    const after = P.turbidMm.value;
+    let floating = false;
+    if (end + after < c.rows && median(Array.from({ length: after }, (_, i) => level(end + i))) < k.dark) {
+      for (let j = end + after; j < c.rows; j++)
+        if (level(j) >= floor) {
+          floating = true;
+          break;
+        }
+    }
+    return { top, end, before, floating };
+  }
+  return null;
+}
+
+/**
+ * El espesor y el área se miden desde la cara del tejido, aunque la lectura de esa línea desde la pared sea líquido o dudosa.
+ * Solo se unen columnas consecutivas cuyos espesores se solapan. El paso lateral del sector se evalúa a media profundidad
+ * de cada columna para integrar su área. No se modifica el mapa con que se mide el derrame o se buscan líneas B.
+ */
+function submergedTissue(
+  c: Cells,
+  k: Scale,
+  read: readonly (LineReading & { from: number })[],
+  pitch: (mm: number) => number,
+): { inclusions: number; floating: boolean } {
+  const columns = read.map((r, l) => (r.kind !== 'none' && r.kind !== 'air' ? submergedColumn(c, k, r.from, l) : null));
+  if (!columns.some(Boolean)) return { inclusions: 0, floating: false };
+  const lines: LineReading[] = read.map(() => ({ kind: 'none', top: 0, end: 0, fluidMm: 0 }));
+  let floating = false;
+  let found = false;
+  for (let l = 0; l < columns.length;) {
+    const start = l;
+    const run: SubmergedColumn[] = [];
+    let width = 0,
+      area = 0;
+    while (l < columns.length) {
+      const col = columns[l];
+      if (!col) break;
+      const prev = run.at(-1);
+      if (prev && Math.min(prev.end, col.end) - Math.max(prev.top, col.top) < P.tissueMm.value / 2) break;
+      const mm = pitch((col.top + col.end) / 2);
+      width += mm;
+      area += mm * (col.end - col.top);
+      run.push(col);
+      l++;
+    }
+    if (!run.length) {
+      l++;
+      continue;
+    }
+    if (
+      width < P.tissueWidthMm.value ||
+      area < P.submergedAreaMm2.value ||
+      median(run.map((t) => t.before)) > k.wall - P.tissueDropDb.value
+    )
+      continue;
+    found = true;
+    if (2 * run.filter((t) => t.floating).length >= run.length) floating = true;
+    run.forEach(({ top, end }, i) => {
+      lines[start + i] = { kind: 'tissue', top, end, fluidMm: 0 };
+    });
+  }
+  return { inclusions: found ? countInclusions(c, lines, pitch, k.wall, true) : 0, floating };
+}
+
 /** Aire dentro del tejido (paso 3): los ecos compactos y los bordes quebrados. */
-function countInclusions(c: Cells, lines: readonly LineReading[], pitch: (mm: number) => number, wall: number): number {
+function countInclusions(c: Cells, lines: readonly LineReading[], pitch: (mm: number) => number, wall: number, submerged = false): number {
   const { lines: L, rows, level, peak } = c;
   const over = new Float32Array(rows * L);
   for (let l = 0; l < L; l++) {
@@ -991,13 +1146,15 @@ function countInclusions(c: Cells, lines: readonly LineReading[], pitch: (mm: nu
     if (kind !== 'tissue') continue;
     const v: number[] = [];
     for (let j = top + 3; j <= Math.min(end, top + 20, rows - 1); j++) v.push(level[j * L + l]);
-    const tissue = Math.max(median(v), wall - 8);
-    for (let j = top + 5; j < Math.min(rows, top + 75); j++) {
+    const tissue = Math.max(median(v), wall - P.tissueDropDb.value);
+    const limit = Math.min(rows, submerged ? end + STREAK_HEAD_MM : top + 75);
+    for (let j = top + 5; j < limit; j++) {
       const d = peak[j * L + l] - tissue;
       if (d >= P.focusDb.value) over[j * L + l] = d;
+      else if (submerged && j >= end) break; // acabado el tejido, solo se admite el eco adherido al margen
     }
     // un eco que no acaba es la línea B que nace del borde: de él, solo su cabeza
-    for (let j = top + 5; j < Math.min(rows, top + 75); j++) {
+    for (let j = top + 5; j < limit; j++) {
       const from = j;
       while (j < rows && over[j * L + l]) j++;
       if (j - from > STREAK_MM) for (let i = from + STREAK_HEAD_MM; i < j; i++) over[i * L + l] = 0;
@@ -1050,7 +1207,13 @@ function countInclusions(c: Cells, lines: readonly LineReading[], pitch: (mm: nu
     const height = Math.max(...bottoms) - top + 1;
     const thick = median(ls.map((_, n) => bottoms[n] - tops[n] + 1));
     const depth = top - lines[ls[0]].top;
-    if (depth < P.focusFromMm.value || bright < peakAt(depth)) continue;
+    // Tras líquido, el eco profundo ha de sobresalir del tejido y alcanzar al menos el margen del espesor mínimo.
+    if (
+      submerged
+        ? depth + P.focusMm.value < P.tissueMm.value || bright < P.focusDeepDb.value
+        : depth < P.focusFromMm.value || bright < peakAt(depth)
+    )
+      continue;
     const rough = roughness(ls.map((_, n) => 0.5 * (tops[n] + bottoms[n])));
     // liso y al doble de la pleura, es su línea A: el borde oblicuo de un pulmón sano, con la línea apagada, parecía tejido
     const twice = median(ls.map((l, n) => 0.5 * (tops[n] + bottoms[n] + 1) - (2 * lines[l].top + 1)));
@@ -1328,20 +1491,26 @@ export function detectSolid(f: PolarFrame): SolidFrame {
   const hasTissue = tissueMm >= P.tissueWidthMm.value && median(pleuraEcho) >= wall + P.tissueLineDb.value;
   // los ecos, solo en los tramos que de por sí son tejido: de ancho bastante y, si no llegan al doble, con su línea pleural en tres de cada
   // cuatro líneas. La suma de trozos sueltos juntaba el borde del corazón con la neblina de una pleura retraída; y un tramo estrecho sin
-  // línea en un tercio era el músculo de detrás de la escápula
-  const solid = read.map((r) => ({ ...r }));
+  // línea en un tercio era el músculo de detrás de la escápula.
+  // Solo se restringe dónde buscar aire dentro del tejido. Un fondo discontinuo por sí solo tampoco acredita un derrame.
+  const solid = read.map((r, l) => {
+    const kind = r.kind === 'tissue' && tissueBackground(c, l, r.top + 2, k, false) === null ? 'unclear' : r.kind;
+    return { ...r, kind };
+  });
   for (let l = 0; l < f.lines; l++) {
-    if (read[l].kind !== 'tissue') continue;
+    if (solid[l].kind !== 'tissue') continue;
     const run: number[] = [];
-    for (; l < f.lines && (read[l].kind === 'tissue' || read[l].kind === 'unclear'); l++) if (read[l].kind === 'tissue') run.push(l);
+    for (; l < f.lines && (solid[l].kind === 'tissue' || solid[l].kind === 'unclear'); l++) if (solid[l].kind === 'tissue') run.push(l);
     const wide = run.reduce((sum, i) => sum + pitch(read[i].top), 0);
     const narrow = wide < 2 * P.tissueWidthMm.value;
     const line = run.map((i) => lineEcho(c, read[i].from, i)).sort((a, b) => a - b)[run.length >> (narrow ? 2 : 1)];
     if (wide < P.tissueWidthMm.value || line < wall + P.tissueLineDb.value) for (const i of run) solid[i].kind = 'unclear';
   }
-  const inclusions = hasTissue ? countInclusions(c, solid, pitch, wall) : 0;
+  const direct = hasTissue ? countInclusions(c, solid, pitch, wall) : 0;
+  const deep = direct ? null : submergedTissue(c, k, read, pitch);
+  const inclusions = direct + (deep?.inclusions ?? 0);
   const tilted = Math.abs(f.tiltRad ?? 0) > P.maxTiltRad.value;
-  const consolidation = inclusions > 0 && !tilted;
+  const consolidation = !tilted && (inclusions > 0 || deep?.floating === true);
   const noPleura = airMm + tissueMm + fluidMm < P.windowMm.value;
   const breaks = pleuraBreaks(f, windows, k, pitch, read);
   const content = effusion

@@ -130,7 +130,7 @@ export function interfaceUniforms(k0: number, kDb = IFACE_K_DB): Float32Array {
  * El cartílago transmite: su cara profunda sí se ve. Gemelo de la condición de `interfaceEcho` (GLSL).
  */
 export function faceLitFromProbe(face: Interface, normal: readonly number[], dir: readonly number[]): boolean {
-  const opaque = face === Interface.RibCortex || face === Interface.GasLumen;
+  const opaque = face === Interface.RibCortex || face === Interface.VertebralCortex || face === Interface.GasLumen;
   return !opaque || normal[0] * dir[0] + normal[1] * dir[1] + normal[2] * dir[2] <= 0;
 }
 
@@ -243,11 +243,11 @@ vec2 interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
   fg = vec4(gw / max(gn, 1e-9), gn);
   // la cara posterior de una costilla ósea solo se alcanza a través del hueso (faceLitFromProbe, decisión 62)
   // ni la del gas del tubo digestivo, a través del gas (decisión 68: sin esto, el canto de un asa dibujaba un gancho)
-  if ((c.iface == IF_RIB || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);
+  if ((c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_GAS) && dot(fg.xyz, dir) > 0.0) return vec2(0.0);
   float cosI = abs(dot(fg.xyz, dir));
   if (cosI < IFACE_MIN_COS) return vec2(0.0);
   // tubos y costillas (decisión 62): cilindros con la curvatura de su sección en c.kc y su eje en c.tangent
-  float curv = c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_PERICHONDRIUM ? tubeCurvature(c, fg.xyz, dir, r, se) : 1.0;
+  float curv = c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_PERICHONDRIUM ? tubeCurvature(c, fg.xyz, dir, r, se) : 1.0;
   // las caras de la pared: la variación anclada de su reflectividad a lo largo de la cara (wallTexture.ts)
   if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) curv *= wallFaceGain(m, c.iface);
   // perfil en la distancia por la normal (faceDelta): integra 1 a lo largo del rayo aunque |∇| ≠ 1

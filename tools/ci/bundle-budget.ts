@@ -141,6 +141,9 @@
 // 2026-12-27 (decisiones 107 a 110): el gas acinar de la consolidación (107) dejó el inicial en 389,4 kB y el total en 1319,9; la cola
 // persistente de las líneas B, la tabla del deslizamiento regional y las notas de sus cuatro parámetros (108 a 110) los llevan a 390,6 y
 // 1321,8. Es física del primer cuadro. El inicial (y su entrada) sube a 400 y el total a 1330.
+// 2026-12-27 (decisión 116). Medir el área de tejido detrás del derrame y comprobar sus bordes lleva el módulo diferido
+// heartFailure de 42,3 a 44,3 KiB y el JS total de 1329,9 a 1331,8 KiB. El límite total sube a 1332 KiB.
+// El inicial se mantiene en 396,0 KiB, con el mismo límite de 400 KiB.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -155,7 +158,7 @@ const BUDGETS: Array<[RegExp, number]> = [
   [/\.js$/, 120 * KB], // cualquier otro chunk
 ];
 const INITIAL_JS_BUDGET = 400 * KB;
-const TOTAL_JS_BUDGET = 1330 * KB;
+const TOTAL_JS_BUDGET = 1332 * KB;
 const DEFERRED_JS =
   /^(?:thorax|frozenReview|coverage|blue|bluePanel|cardiacRuntime|heartFailure|heartFailurePanel|examRail|settings|hints|bLineClip|probeLocation|lungFillBake)-.*\.js$/;
 /** Chunks que un usuario nunca descarga (solo `?e2e` o desarrollo): fuera del total, con su límite por chunk. */

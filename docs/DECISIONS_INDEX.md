@@ -116,3 +116,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [110](DECISIONS.md#L7218) | Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias | vigente |
 | [111](DECISIONS.md#L7232) | Persistencia de las líneas B según el contenido de la trampa subpleural | vigente |
 | [112](DECISIONS.md#L7248) | Áreas respetadas y consolidaciones subpleurales anteriores en el SDRA | vigente |
+| [113](DECISIONS.md#L7275) | Tabiques de fibrina curvos y comunicados en el derrame complejo | vigente |
+| [114](DECISIONS.md#L7295) | Ventana esplénica, grano de la pulpa y confluencia venosa | vigente |
+| [115](DECISIONS.md#L7309) | Extensión de la columna torácica por transmisión a través del derrame | vigente |
+| [116](DECISIONS.md#L7323) | Medir el tejido continuo detrás del derrame tabicado | vigente |

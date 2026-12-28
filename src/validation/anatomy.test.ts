@@ -57,10 +57,12 @@ describe('Anatomía implícita (base B)', () => {
     expect(cls([0, b - 10, -120]).tissue).toBe(Tissue.Fat);
     // la columna, con la piel de la espalda (en VExUS, el cuerpo en −46 y la apófisis en −70)
     const back = -b;
-    expect(cls([0, back + 59, 0]).tissue).toBe(Tissue.Vertebra);
+    // El disco T9–T10 ocupa el centro entre los dos cuerpos (115).
+    expect(cls([0, back + 59, 0]).tissue).toBe(Tissue.Cartilage);
     // apófisis transversa de T9 (lus-sim, decisión 29: hasta 29,3 mm de la línea media; en VExUS, 40); desde el 24-12-2026, una por
     // nivel: en z = 0, el disco T9–T10, el pulmón entre dos
     const t9 = 0.5 * RIBCAGE.params.thoracicSegmentMm.value;
+    expect(cls([0, back + 59, t9]).tissue).toBe(Tissue.Vertebra);
     expect(cls([25, back + 35, t9]).tissue).toBe(Tissue.Vertebra);
     expect(cls([25, back + 35, 0]).tissue).toBe(Tissue.Lung);
     // no hay arco costal por detrás de la columna: lo que hay ahí es vértebra, no costilla

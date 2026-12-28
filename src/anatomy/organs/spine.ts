@@ -12,6 +12,22 @@ import { RIBCAGE, spinousTipZ, vertebraZ } from './ribcage';
  * vértebra (donde acaba su costilla), con el hueco medido entre dos; las láminas siguen siendo una caja continua (`spine-arch-slab`).
  */
 export const SPINE = defineParameters('anatomy.spine', {
+  discMm: {
+    value: 4,
+    unit: 'mm',
+    range: [2, 6],
+    evidence: 'estimado',
+    sources: ['gray-anatomia-1918', 'grunwald-columna-2024'],
+    note: 'Espacio entre platillos dentro del segmento torácico medio. Se conserva la distancia entre niveles de la parrilla [ESTIMACIÓN PROPIA]',
+  },
+  bodyRoundMm: {
+    value: 4,
+    unit: 'mm',
+    range: [2, 5],
+    evidence: 'estimado',
+    sources: ['dickman-columna-2015', 'gray-anatomia-1918'],
+    note: 'Radio de redondeo del borde del cuerpo hacia cada platillo. Aproxima el perfil festoneado, sin medida publicada en las fuentes [ESTIMACIÓN PROPIA]',
+  },
   transverseTipMm: {
     value: 29.3,
     unit: 'mm',
@@ -103,6 +119,28 @@ export { transverseDz };
 /** Media altura (mm) de cada transversa: el segmento menos el hueco entre dos. */
 export const TRANSVERSE_HALF_HEIGHT_MM = 0.5 * (RIBCAGE.params.thoracicSegmentMm.value - SPINE.params.intertransverseGapMm.value);
 
+/**
+ * Decisión 115. Dentro de la envolvente cilíndrica de sdSpine, cada cuerpo es un cilindro
+ * con bordes redondeados y el resto es disco. Distancia exacta a la cortical y gradiente exterior
+ * (gemelo vertebralBody). En la mediatriz entre niveles se elige el de arriba.
+ */
+const ROUND = SPINE.params.bodyRoundMm.value;
+const HALF_HEIGHT = (RIBCAGE.params.thoracicSegmentMm.value - SPINE.params.discMm.value) / 2;
+export function vertebralBody(m: Vec3, sp: Spine): { distance: number; normal: Vec3 } {
+  const x = m[0] - sp.x0,
+    y = m[1] - sp.y0;
+  const rho = Math.hypot(x, y);
+  const z = (m[2] / sp.levelMm - Math.floor(m[2] / sp.levelMm) - 0.5) * sp.levelMm;
+  const a = rho - sp.r + ROUND,
+    b = Math.abs(z) - HALF_HEIGHT + ROUND;
+  const r = Math.max(0, a),
+    h = Math.max(0, b);
+  const len = Math.hypot(r, h);
+  const radial = (len > 0 ? r / len : a > b ? 1 : 0) / Math.max(rho, 1e-6);
+  const axial = (len > 0 ? h / len : a > b ? 0 : 1) * Math.sign(z);
+  return { distance: len + Math.min(0, Math.max(a, b)) - ROUND, normal: [x * radial, y * radial, axial] };
+}
+
 const f4 = (x: number): string => x.toFixed(4);
 
 /**
@@ -115,6 +153,17 @@ export const SPINE_GLSL = /* glsl */ `
 #define SPINOUS_SEARCH_MM ${f4(SPINOUS_SEARCH_MM)}
 #define SPINE_LAMINA_MM ${f4(SPINE.params.laminaHalfWidthMm.value)}
 #define SPINE_TP_HALF_MM ${f4(TRANSVERSE_HALF_HEIGHT_MM)}
+#define BODY_ROUND ${f4(ROUND)}
+vec4 vertebralBody(vec3 m) {
+  vec2 xy = m.xy - uSpine.xy;
+  float rho = length(xy);
+  float z = (fract(m.z / SPINE_SEG_MM) - 0.5) * SPINE_SEG_MM;
+  vec2 q = vec2(rho - uSpine.z, abs(z) - ${f4(HALF_HEIGHT)}) + BODY_ROUND;
+  vec2 a = max(q, 0.0);
+  float l = length(a);
+  vec2 n = l > 0.0 ? a / l : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+  return vec4(xy * (n.x / max(rho, 1e-6)), n.y * sign(z), l + min(0.0, max(q.x, q.y)) - BODY_ROUND);
+}
 // Las transversas, a la altura de su cuerpo, (9,5 − n)·SPINE_SEG_MM (gemelo: transverseDz de primitives.ts)
 float transverseDz(float z) { return abs(fract(z / SPINE_SEG_MM - 9.5 + 0.5) - 0.5) * SPINE_SEG_MM; }
 float spinousSd(vec3 m) {

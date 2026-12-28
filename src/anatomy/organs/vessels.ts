@@ -23,6 +23,22 @@ import { SUPRACLAVICULAR, wallPoint, type FossaClavicle } from './supraclavicula
  * acaban ciegos a 0–2,8 cm de la línea media (`hilum-vessels-blind-ends`), y no tiene el páncreas (el «resto»).
  */
 export const HILUM_VESSELS = defineParameters('anatomy.hilumVessels', {
+  tributaryReachMm: {
+    value: 20,
+    unit: 'mm',
+    range: [12, 25],
+    evidence: 'estimado',
+    sources: ['sharma-porta-2012', 'chow-bazo-2016'],
+    note: 'Extensión de las afluentes visibles en el plano tangente al hilio. Se representan tres de las tres a seis descritas, con trayectos esquemáticos dentro del bazo normal [ESTIMACIÓN PROPIA]',
+  },
+  tributaryDepthMm: {
+    value: 12,
+    unit: 'mm',
+    range: [8, 16],
+    evidence: 'estimado',
+    sources: ['sharma-porta-2012', 'chow-bazo-2016'],
+    note: 'Avance desde la confluencia hacia la cara diafragmática. Deja una banda de parénquima entre los extremos y la cápsula [ESTIMACIÓN PROPIA]',
+  },
   splenicVeinRadiusMm: {
     value: 3.3,
     unit: 'mm',
@@ -98,6 +114,9 @@ export const HILUM_VESSELS = defineParameters('anatomy.hilumVessels', {
 
 export type HilumVesselId =
   | 'splenicVein'
+  | 'splenicVeinUpper'
+  | 'splenicVeinMiddle'
+  | 'splenicVeinLower'
   | 'splenicArtery'
   | 'renalVeinRight'
   | 'renalArteryRight'
@@ -158,7 +177,13 @@ const tube = (nodes: Array<[Vec3, number]>): Tube => ({ kind: 'tube', nodes: nod
  * `spleenInward`: la dirección hacia dentro del bazo en él. Los extremos mediales, respecto a la columna (en VExUS, la aorta va
  * 24 mm por delante del centro del cuerpo vertebral y 17 a la izquierda; la cava, 30 por delante y 21 a la derecha).
  */
-export function buildHilumVessels(spleenHilum: Vec3, spleenInward: Vec3, kidneys: readonly [Kidney, Kidney], spine: Spine): HilumVessel[] {
+export function buildHilumVessels(
+  spleenHilum: Vec3,
+  spleenInward: Vec3,
+  spleen: { cos: number; sin: number },
+  kidneys: readonly [Kidney, Kidney],
+  spine: Spine,
+): HilumVessel[] {
   const P = HILUM_VESSELS.params;
   const vein = (id: HilumVesselId, nodes: Array<[Vec3, number]>): HilumVessel => ({
     id,
@@ -201,6 +226,27 @@ export function buildHilumVessels(spleenHilum: Vec3, spleenInward: Vec3, kidneys
       splenic(SPLENIC_ARTERY_CRANIAL_MM, P.splenicArteryRadiusHilumMm.value, P.splenicArteryRadiusMedialMm.value, SPLENIC_ARTERY_WAVE_MM),
     ),
   ];
+
+  // Decisión 114. Tres afluentes desde la pulpa a la confluencia hiliar. El área total en la unión
+  // es la del tronco [supuesto]. Eje largo de la 11.ª costilla, hacia atrás y arriba, y rama intermedia caudal.
+  const root = out[0].tube.nodes[0].p;
+  const depth = add(root, scale(inward, P.tributaryDepthMm.value));
+  const posterior: Vec3 = [inward[1], -inward[0], 0];
+  const reach = P.tributaryReachMm.value;
+  const rBranch = sv / Math.sqrt(3);
+  for (const [id, direction] of [
+    ['splenicVeinUpper', add(scale(posterior, spleen.cos), [0, 0, spleen.sin])],
+    ['splenicVeinMiddle', [0, 0, -1]],
+    ['splenicVeinLower', sub([0, 0, -1], posterior)],
+  ] as const) {
+    const end = add(depth, scale(normalize([...direction]), reach));
+    out.push(
+      vein(id, [
+        [root, rBranch],
+        [end, rBranch * BLIND_END_TAPER],
+      ]),
+    );
+  }
 
   // los renales (los nodos del seno y del hilio, los de VExUS en el marco del riñón): la vena por delante, la arteria detrás
   const ra = P.renalArteryRadiusMm.value;
@@ -352,7 +398,7 @@ export function tubeBoundingSphere(t: Tube, marginMm: number): { center: Vec3; r
 }
 
 /** Cuántos vasos del hilio tiene la escena (los primeros de la tabla) y cuántos nodos admite cada uno. */
-export const HILUM_VESSEL_COUNT = 6;
+export const HILUM_VESSEL_COUNT = 9;
 /** Decisiones 68 y 86: tras ellos, los seis troncos del hígado, sus ocho ramas y los dos ángulos del colon (`organs/abdominalTubes.ts`). */
 export const LIVER_VESSEL_COUNT = 14;
 export const GUT_TUBE_COUNT = 2;

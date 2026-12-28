@@ -207,6 +207,44 @@ describe('Lo que el examen hace con ello', () => {
 });
 
 describe('Los tabiques de fibrina', () => {
+  it('en un corte hay lóculos cerrados de áreas desiguales y septos finos de grosor variable (113)', () => {
+    const n = 200;
+    const open = new Uint8Array(n * n);
+    let thin = Infinity,
+      thick = 0;
+    for (let i = 0; i < n * n; i++) {
+      const h = fibrinAt([-145 + (i % n) / 2, -40, -60 + Math.floor(i / n) / 2], 1);
+      // Corte cada medio mm. Media altura de la lámina gaussiana.
+      if (h.amount * Math.exp(-0.5 * (h.distance / h.width) ** 2) < 0.5) open[i] = 1;
+      else {
+        thin = Math.min(thin, h.width);
+        thick = Math.max(thick, h.width);
+      }
+    }
+    expect(thin).toBeLessThan(0.4);
+    expect(thick).toBeGreaterThan(0.5);
+    expect(thick).toBeLessThan(0.6);
+    // Áreas del líquido comunicado por los cuatro lados. Excluir los lóculos cortados por el marco.
+    const area: number[] = [];
+    for (let k = 0; k < open.length; k++) {
+      if (!open[k]) continue;
+      const queue = [k];
+      open[k] = 0;
+      let edge = false;
+      for (let j = 0; j < queue.length; j++) {
+        const i = queue[j];
+        if (i < n || i >= n * (n - 1) || i % n === 0 || i % n === n - 1) edge = true;
+        for (const a of [i - n, i + n, i - 1, i + 1])
+          if (open[a] && (Math.abs(a - i) === n || Math.floor(a / n) === Math.floor(i / n))) {
+            open[a] = 0;
+            queue.push(a);
+          }
+      }
+      if (!edge && queue.length >= 40) area.push(queue.length / 4);
+    }
+    expect(area.length).toBeGreaterThan(5);
+    expect(Math.max(...area)).toBeGreaterThan(2 * Math.min(...area));
+  });
   it('la distancia a la lámina es la de su cero: avanzar por la normal la anula', () => {
     for (let i = 0; i < 60; i++) {
       const m: Vec3 = [-90 + 3.1 * i, 20 - 1.7 * i, -30 + 2.3 * i];

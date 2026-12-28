@@ -1,5 +1,29 @@
 import { defineParameters } from '../core/evidence';
 
+export const SPLENIC_TEXTURE = defineParameters('physics.splenicTexture', {
+  backscatter: {
+    value: 1.2,
+    unit: 'amplitud relativa al hígado',
+    range: [1, 1.35],
+    evidence: 'estimado',
+    sources: ['vancauwenberghe-bazo-2015'],
+    note: 'Parénquima homogéneo, isoecoico o discretamente hiperecoico frente al hepático. Compensa también la promediación del moteado más fino por el haz [ESTIMACIÓN PROPIA]',
+  },
+  latticeScale: {
+    value: 0.9,
+    unit: 'fracción del paso de retícula',
+    range: [0.8, 1],
+    evidence: 'estimado',
+    sources: ['vancauwenberghe-bazo-2015'],
+    note: 'Población de dispersores más fina sin cambiar la resolución del transductor. La fuente describe la homogeneidad, sin cuantificar el paso [ESTIMACIÓN PROPIA]',
+  },
+});
+
+/** Paso del moteado material en B0 y B1, también en las miradas dirigidas (114). */
+export function tissueLattice(t: Tissue, h: number): number {
+  return t === Tissue.Spleen ? h * SPLENIC_TEXTURE.params.latticeScale.value : h;
+}
+
 /**
  * Atenuación del cartílago costal (lus-sim, decisión 16): la base da una [DISCREPANCIA] entre IT'IS (0,038 dB/cm/MHz,
  * cartílago genérico) y el cartílago articular porcino (2,45 ± 0,23 dB/mm a 10 MHz), y el costal «mayor velocidad y mayor
@@ -351,10 +375,18 @@ export const TISSUES: TissueProps[] = [
   // pared (las estrías del músculo esquelético)
   { name: 'miocardio', c: 1588, rho: 1090, alpha1: 0.617, b: 1.083, backscatter: 0.5, gas: false, bone: false },
   // Bazo (lus-sim, decisión 37): c, ρ y la atenuación de IT'IS (la fila «Spleen» de su hoja: ρ 1089, c 1567,6, α0 4,3726
-  // Np/m/MHz con b 1,3832: 4,3726·8,686/100 = 0,3798 dB/cm a 1 MHz); la retrodispersión, la del hígado [ESTIMADO]: la base no da
-  // su BSC (NO ENCONTRADO) y la ecografía lo describe isoecoico o algo más ecogénico que el hígado en el adulto. Homogéneo: sin
-  // la heterogeneidad lenta del hígado (`hetGain`)
-  { name: 'bazo', c: 1567.6, rho: 1089, alpha1: 0.3798, b: 1.3832, backscatter: 1.0, gas: false, bone: false },
+  // Np/m/MHz con b 1,3832: 4,3726·8,686/100 = 0,3798 dB/cm a 1 MHz). Decisión 114: sin la
+  // heterogeneidad lenta del hígado (hetGain), de grano más fino y algo más ecogénico.
+  {
+    name: 'bazo',
+    c: 1567.6,
+    rho: 1089,
+    alpha1: 0.3798,
+    b: 1.3832,
+    backscatter: SPLENIC_TEXTURE.params.backscatter.value,
+    gas: false,
+    bone: false,
+  },
 ];
 
 /** Impedancia acústica Z = ρc en MRayl. */

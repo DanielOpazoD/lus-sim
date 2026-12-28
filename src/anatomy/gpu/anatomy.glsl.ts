@@ -561,6 +561,16 @@ void classifyFilled(vec3 m, inout Cls c) {
 Cls classifyWith(vec3 m, bool withCurtain) {
   Cls c = classifyAired(m, withCurtain);
   if (LF_MAX_AIRLESS + LF_MAX_FLUID > 0.0) classifyFilled(m, c);
+  // Decisión 115. Cuerpo y disco dentro de la envolvente, por delante del arco (AnatomyScene.classify).
+  if (m.y <= uSpineArch.z || abs(m.x - uSpine.x) >= uSpine.z + BODY_ROUND || m.y >= uSpine.y + uSpine.z + BODY_ROUND ||
+      c.tissue == T_LUNG || c.tissue == T_BOWELGAS || c.tissue == T_AIR) return c;
+  vec4 v = vertebralBody(m);
+  c.bd = min(c.bd, abs(v.w));
+  if (c.tissue == T_VERTEBRA && v.w >= 0.0) c.tissue = T_CARTILAGE;
+  if (v.w >= 0.0 && v.w < min(BODY_ROUND, c.ifd)) {
+    c.iface = IF_VERTEBRAL; c.ifd = v.w; c.n = v.xyz; c.kc = 1.0 / uSpine.z;
+    c.tangent = vec3(0.0, 0.0, 1.0);
+  }
   return c;
 }
 
@@ -591,7 +601,9 @@ float faceSdAt(int sel, vec3 p, int iface, int k, bool spleen) {
 }
 vec4 faceGradient(Cls c, vec3 m) {
   int sel;
-  if (c.tissue == T_DIAPHRAGM && c.kc > 0.5) {
+  if (c.iface == IF_VERTEBRAL) {
+    sel = -1;
+  } else if (c.tissue == T_DIAPHRAGM && c.kc > 0.5) {
     // la cara abdominal de la ZOA (decisión 18): la de su lámina, paralela a la pared
     sel = 0;
   } else if (c.tissue == T_DIAPHRAGM && c.iface != IF_PLEURAL_FACE) {
@@ -609,7 +621,8 @@ vec4 faceGradient(Cls c, vec3 m) {
     // cortical o pericondrio: la distancia de la costilla (o del esternón) cuya cara es, la de la clasificación (faceRib,
     // organs/ribcage.ts: la que contiene el punto o el hueso más cercano)
     sel = 4;
-  } else {
+  } else { sel = -1; }
+  if (sel < 0) {
     // tejidos sin cara (normal unitaria) y las caras del líquido pleural y del pulmón sin aire (organs/lungFill.ts): el gradiente
     // que ya da la clasificación. Van por aquí y no con una salida propia: la pasada B no tiene margen, y con algo más de código la
     // GPU de Apple (ANGLE sobre Metal) deja muestras sueltas al azar, distintas en cada cuadro del mismo instante (e2e/lesiones.spec.ts)

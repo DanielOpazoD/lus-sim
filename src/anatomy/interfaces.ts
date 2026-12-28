@@ -68,9 +68,10 @@ export enum Interface {
   Perichondrium = 21,
   /** Cápsula del bazo (lus-sim, decisión 37): la dibuja el bazo junto a su borde, salvo contra el diafragma. */
   SpleenCapsule = 22,
+  VertebralCortex = 23,
 }
 
-export const INTERFACE_COUNT = 23;
+export const INTERFACE_COUNT = 24;
 /** Las caras de tubo van primero (ids ≤ esta): solo ellas llevan coherencia de curvatura. */
 export const LAST_TUBE_INTERFACE = Interface.GasLumen;
 /** Caras de las capas de la pared (decisión 62): ids consecutivos de `SkinFat` a `Peritoneum`. */
@@ -92,7 +93,7 @@ export function isRibInterface(i: Interface): boolean {
  * cilindro de sección elíptica, con la curvatura de su sección, `ribCurvature`).
  */
 export function hasCurvatureCoherence(i: Interface): boolean {
-  return (i !== Interface.None && i <= LAST_TUBE_INTERFACE) || isRibInterface(i);
+  return (i !== Interface.None && i <= LAST_TUBE_INTERFACE) || isRibInterface(i) || i === Interface.VertebralCortex;
 }
 /**
  * Cápsula hepática y grasa perirrenal a ≤ esto (mm) son la misma cara (Morison): la dibuja la grasa,
@@ -146,6 +147,7 @@ export const INTERFACE_GLSL_NAME: Record<Interface, string> = {
   [Interface.RibCortex]: 'IF_RIB',
   [Interface.Perichondrium]: 'IF_PERICHONDRIUM',
   [Interface.SpleenCapsule]: 'IF_SPLEEN_CAPSULE',
+  [Interface.VertebralCortex]: 'IF_VERTEBRAL',
 };
 
 /** Propiedades de una cara lisa (tabla de la decisión 57). */
@@ -179,6 +181,17 @@ const WALL_ROUGH =
 /** Plano intermuscular de la pared lateral (decisión 62). */
 const INTERMUSCULAR = 'fascia con grasa entre dos músculos: 2Γ·sen(kt) con Γ grasa/músculo 0,14 y t ≈ 0,03 mm ≈ 0,08 [ESTIMADO]';
 const WALL = 'Z de TISSUES (IT’IS); suelo por la pared vascular (IT’IS «blood vessel wall», |R| ≈ 0,024) [LITERATURA aprox.]';
+const CORTEX: InterfaceProps = {
+  name: 'cortical costal',
+  sides: [Tissue.Muscle, Tissue.Bone],
+  floor: 0,
+  roughnessMm: 0.065,
+  slopeRms: 0.2,
+  twoSided: false,
+  source:
+    'Fresnel músculo / hueso 0,59 (TISSUES, IT’IS), 4,6 dB bajo el de la pleura con aire; s 0,2 y σz 0,065 (periostio, inserciones de los intercostales y poros de la cortical) [ESTIMADO por la imagen]: la línea pleural es la más brillante de la imagen (decisión 61). Con 0,15 y 0,045, los de cuando la pleura era un espejo sin variación, la cortical igualaba o pasaba la mediana de la pleura en cuatro de las doce zonas (decisión 72: 158–162 de gris frente a 154–164); la pleura con su rugosidad local (σz 0,043–0,08, `pleuraTexture.ts`) refleja de media menos que la de la tabla, y el hueso, más irregular que ella, no puede quedar más liso. Son −6,4 dB a incidencia normal y −3,2 a 15°; coherencia de curvatura de su sección',
+};
+
 /** Tabla de caras, en el orden del enum (la del plan de la decisión 57). */
 export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
   [Interface.None]: {
@@ -367,15 +380,12 @@ export const INTERFACES: Readonly<Record<Interface, InterfaceProps>> = {
     source:
       'Fresnel grasa / hígado 0,132 (TISSUES); cara irregular por los lóbulos de la grasa preperitoneal (σz 0,08, s 0,4) [ESTIMADO]: junto al hígado su eco y el de la cápsula quedan a 0,7 mm y se ven como una línea, calibrada en el rango de la cápsula de la decisión 57 (gemelo 1,82–1,83 a 0–20°; con σz 0,06, 1,88–1,97; con σz 0,04 y s 0,3, 2,24–2,40)',
   },
-  [Interface.RibCortex]: {
-    name: 'cortical costal',
-    sides: [Tissue.Muscle, Tissue.Bone],
-    floor: 0,
-    roughnessMm: 0.065,
-    slopeRms: 0.2,
-    twoSided: false,
-    source:
-      'Fresnel músculo / hueso 0,59 (TISSUES, IT’IS), 4,6 dB bajo el de la pleura con aire; s 0,2 y σz 0,065 (periostio, inserciones de los intercostales y poros de la cortical) [ESTIMADO por la imagen]: la línea pleural es la más brillante de la imagen (decisión 61). Con 0,15 y 0,045, los de cuando la pleura era un espejo sin variación, la cortical igualaba o pasaba la mediana de la pleura en cuatro de las doce zonas (decisión 72: 158–162 de gris frente a 154–164); la pleura con su rugosidad local (σz 0,043–0,08, `pleuraTexture.ts`) refleja de media menos que la de la tabla, y el hueso, más irregular que ella, no puede quedar más liso. Son −6,4 dB a incidencia normal y −3,2 a 15°; coherencia de curvatura de su sección',
+  [Interface.RibCortex]: CORTEX,
+  [Interface.VertebralCortex]: {
+    ...CORTEX,
+    name: 'cortical vertebral',
+    sides: [Tissue.Muscle, Tissue.Vertebra],
+    source: 'Decisión 115. Misma cortical que la costilla y misma aproximación de tejido blando incidente [ESTIMADO].',
   },
   [Interface.Perichondrium]: {
     name: 'pericondrio',

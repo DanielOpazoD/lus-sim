@@ -96,6 +96,77 @@ describe('Consolidación, derrame y pleura (measure/lungSolid.ts), sobre cuadros
     expect(siteScore(reading(frame(bronchi, { line: TISSUE_LINE })))).toBe(3);
   });
 
+  it('los mismos focos tras bandas finas separadas por líquido oscuro no acreditan consolidación (113)', () => {
+    const bands: Under = (r, l, n) => {
+      if (r >= D + 15) return bronchi(r, l, n);
+      return WALL + ((r - D) % 5 < 2 ? 1 : -13) + n / 3;
+    };
+    for (const gainDb of [-4, 0, 4]) {
+      const opts = { line: TISSUE_LINE, gainDb };
+      const d = detectSolid(frame(bands, opts));
+      expect(d.tissueMm).toBeGreaterThan(LUNG_SOLID.params.tissueWidthMm.value);
+      expect(d.consolidation).toBe(false);
+      expect(detectSolid(frame(bronchi, opts)).consolidation).toBe(true);
+    }
+  });
+
+  it('el derrame en las ventanas laterales permite reconocer la consolidación central (113)', () => {
+    const mixed: Under = (r, l, n) => (within(l, 76, 124) ? bronchi : fluid)(r, l, n);
+    const f = frame(mixed, { line: PARIETAL });
+    expect(detectSolid(f)).toMatchObject({ effusion: true, consolidation: true });
+    expect(siteScore(reading(f))).toBe(3);
+  });
+
+  it('una lengua de tejido de 18 mm rodeada de líquido da 3 sin inventar inclusiones (116)', () => {
+    const tongue: Under = (r, _l, n) => {
+      if (r < D + 10 || (r >= D + 28 && r < D + 42)) return -80;
+      return WALL - 4 + n;
+    };
+    for (const gainDb of [-4, 0, 4]) {
+      const f = frame(tongue, { line: PARIETAL, gainDb });
+      expect(detectSolid(f)).toMatchObject({ effusion: true, consolidation: true, inclusions: 0 });
+      expect(siteScore(reading(f))).toBe(3);
+      expect(detectSolid({ ...f, tiltRad: LUNG_SOLID.params.maxTiltRad.value + 0.1 }).consolidation).toBe(false);
+    }
+  });
+
+  it('el área tras líquido tiene que pertenecer a una sola región (116)', () => {
+    const patches = (inside: (l: number) => boolean) =>
+      frame(
+        (r, l, n) => {
+          if (r >= D + 42) return WALL - 4 + n;
+          return inside(l) && r >= D + 10 && r < D + 28 ? WALL - 4 + n : -80;
+        },
+        { line: PARIETAL },
+      );
+    // Cada trozo de 9 × 18 mm supera el ancho mínimo, pero solo juntos superan 2 cm².
+    expect(detectSolid(patches((l) => within(l, 80, 100) || within(l, 104, 124))).consolidation).toBe(false);
+    expect(detectSolid(patches((l) => within(l, 80, 120))).consolidation).toBe(true);
+  });
+
+  it('una sombra sin fondo y un vaso de 4 mm dentro de un órgano no delimitan una lengua (116)', () => {
+    for (const gap of [0, 4, Infinity]) {
+      const organ: Under = (r, _l, n) => (r < D + 10 || (r >= D + 28 && r < D + 28 + gap) ? -80 : WALL - 4 + n);
+      const d = detectSolid(frame(organ, { line: PARIETAL }));
+      expect(d.effusion).toBe(true);
+      expect(d.consolidation).toBe(false);
+    }
+  });
+
+  it('un foco compacto tras líquido debe estar en el tejido o unido a su borde (116)', () => {
+    const focus = (gap: number) =>
+      frame(
+        (r, l, n) => {
+          if (r < D + 10 || (r >= D + 28 && r < D + 28 + gap)) return -80;
+          if (r >= D + 28 + gap && r < D + 32 + gap && within(l, 92, 102)) return -20;
+          return WALL - 4 + n;
+        },
+        { line: PARIETAL },
+      );
+    expect(detectSolid(focus(0)).consolidation).toBe(true);
+    expect(detectSolid(focus(3)).consolidation).toBe(false);
+  });
+
   it('el mismo tejido sin aire es el del hígado: no puntúa, y dice que no lo distingue', () => {
     const d = detectSolid(frame(tissue, { line: TISSUE_LINE }));
     expect(d.tissueMm).toBeGreaterThan(LUNG_SOLID.params.tissueWidthMm.value);

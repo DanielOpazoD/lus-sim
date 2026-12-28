@@ -253,6 +253,11 @@ conservan su identificador (decisiones 10 y 11).
   (`arms-raised-anatomy`). En los
   varones, las distancias a la línea media son de poblaciones mixtas o de mujeres (NO ENCONTRADO en varones sanos en acceso
   abierto).
+- **La ventana basal depende del corte** (`basal-acoustic-window`, decisiones 114 y 115). El centro longitudinal de I6 puede quedar por detrás del bazo.
+  El barrido caudal hacia la axilar posterior muestra el hilio en un plano vecino. La extensión de la columna sobre el diafragma exige un trayecto permeable
+  hasta la cortical. En derrames pequeños puede abarcar solo parte de una vértebra y también puede aparecer tras consolidación. Se repite el mismo cuerpo
+  redondeado con paso torácico incluso en la transición lumbar. El disco usa la atenuación del cartílago costal. El modelo omite las variaciones por nivel
+  y aproxima la curvatura acústica por la del flanco cilíndrico.
 - **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
   posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
   entre dos, y la costilla llega hasta ella. Sin articulaciones costotransversas ni cuellos costales, y sin cara cortical propia: la transversa y la
@@ -296,14 +301,14 @@ conservan su identificador (decisiones 10 y 11).
   adultos (Shen y cols.) y el bazo normal del modelo no llega, y la escapular izquierda en el EIC10, donde Gray pone el polo posterior del bazo (la
   grasa retroperitoneal). El brillo del resto y de la grasa retroperitoneal se eligió mirando la imagen, para que el hígado y el bazo destaquen
   sin subir.
-- **El hígado y el bazo son formas lisas sin estructura interna** (`liver-spleen-simplified`, decisiones 37, 43, 68, 73 y 86): el hígado, la
+- **El hígado y el bazo tienen contornos y árboles vasculares simplificados** (`liver-spleen-simplified`, decisiones 37, 43, 68, 73, 86 y 114): el hígado, la
   envolvente de VExUS escalada a la cavidad con el borde de Gray, con las venas suprahepáticas, la porta y sus ramas segmentarias del lóbulo derecho (`hilum-vessels-blind-ends`), pero sin
   la cava, vasos más pequeños, ramas en el lóbulo izquierdo, vesícula, fisuras ni ligamentos; el bazo, el de un adulto normal (decisión 43: 11 × 6,5 × 4 cm de
   Chow y cols.), una
   lámina rígida de su grueso en las coordenadas de la pared, contra el diafragma, con la huella elíptica, los bordes redondeados
   [SUPUESTO] y la parte gástrica de la cara visceral hundida [SUPUESTO], sin escotaduras, sin la cresta entre la parte gástrica y
-  la renal; con la arteria y la vena esplénicas entrando por el hilio (decisión 46, `hilum-vessels-blind-ends`), con la retrodispersión del
-  hígado [ESTIMADO]; en el sitio de la TC (el eje en la 11.ª costilla, dentro del reborde costal), no en el de las marcas de
+  la renal. La arteria y la vena esplénicas entran por el hilio. Tres afluentes venosos esquemáticos se unen allí, sin ramificación distal
+  (`hilum-vessels-blind-ends`). La textura más fina y algo más ecogénica es estimada. El bazo queda en el sitio de la TC (el eje en la 11.ª costilla, dentro del reborde costal), no en el de las marcas de
   superficie de Gray. Medidos frente a la base (metas pendientes, `notYetMet`): el hígado tiene 1,57 L, algo por encima del peso de Gray
   (1,4–1,6 kg en el varón: 1,33–1,52 L) y de la fórmula de Vauthey para el avatar (≈ 1,5 L) [@vauthey-volumen-2002], porque llena la
   cavidad del tronco de delante atrás; su alto junto a su cara derecha es de 12,5 cm (Gray: 15–17,5); su ancho (21,3 cm) y su alto en
@@ -448,9 +453,9 @@ conservan su identificador (decisiones 10 y 11).
   junto a una adherencia son hipótesis cinemáticas. Falta medir la excursión por región, postura y volumen corriente.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
-- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101 y 102): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
+- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101, 102 y 113): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
   con los días. Los tabiques ondean y los ecos finos giran con la respiración y el latido, pero es un vaivén que se repite, no un flujo, y cuánto se
-  mueven es una estimación. No hay cámaras separadas ni engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+  mueven es una estimación. La red de fibrina delimita lóculos geométricos que comparten una misma presión y dinámica de líquido. No hay engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos, salvo sentado con esa bolsa (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
@@ -542,6 +547,11 @@ conservan su identificador (decisiones 10 y 11).
   sensibilidad ni especificidad frente a pacientes.
   Por delante, con la sonda en la primera costilla o más arriba, no se informa consolidación ni derrame, porque ahí la base del cuello los imita (decisión 87):
   una lesión del vértice que solo se vea desde ese sitio se pierde; un espacio más abajo, no.
+- **Ecotextura bajo la pleura y tras líquido** (`solid-septated-background`, decisiones 113 y 116). El medidor puede perder una
+  consolidación muy hipoecoica o heterogénea. Tras líquido exige 15 mm de espesor en los primeros 35 mm bajo la parietal y 2 cm²
+  de tejido continuo. Un corte tangencial o una lámina de más de 20 mm pueden ocultar el signo. Un vaso grande detrás de tejido
+  abdominal puede imitar la banda de líquido profunda. Se evalúan los límites y la persistencia, sin seguir el movimiento de la
+  lengua. Los huecos oscuros por sí solos tampoco permiten informar derrame.
 - **La repetición bit a bit de las lesiones, solo en una GPU de Apple** (`lesion-repeat-apple-gpu`, decisiones 62 y 74): que el mismo cuadro salga
   igual dos veces se comprobó en un M4. La pasada que las dibuja se partió en tres para que quepa también sin tarjeta gráfica; en otras tarjetas no se
   ha medido.

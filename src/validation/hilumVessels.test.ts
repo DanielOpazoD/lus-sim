@@ -60,12 +60,24 @@ function axisSamples(v: HilumVessel, step = 1): Array<{ p: Vec3; r: number; seg:
 }
 
 describe('Los vasos del hilio (decisión 46)', () => {
-  it('seis vasos con los calibres de la fuente: la vena esplénica 6,6 mm, la arteria 4 en el hilio, las renales 4,9 / 9,4 / 10', () => {
+  it('seis troncos y tres afluentes con los calibres de la fuente: la vena esplénica 6,6 mm, la arteria 4 en el hilio, las renales 4,9 / 9,4 / 10', () => {
     expect(
       hil(scene)
         .map((v) => v.id)
         .sort(),
-    ).toEqual(['renalArteryLeft', 'renalArteryRight', 'renalVeinLeft', 'renalVeinRight', 'splenicArtery', 'splenicVein'].sort());
+    ).toEqual(
+      [
+        'renalArteryLeft',
+        'renalArteryRight',
+        'renalVeinLeft',
+        'renalVeinRight',
+        'splenicArtery',
+        'splenicVein',
+        'splenicVeinUpper',
+        'splenicVeinMiddle',
+        'splenicVeinLower',
+      ].sort(),
+    );
     expect(scene.vessels.length).toBe(VESSEL_TABLE_COUNT);
     const maxR = (id: HilumVessel['id']) => Math.max(...byId(scene, id).tube.nodes.map((n) => n.r));
     expect(maxR('splenicVein')).toBeCloseTo(P.splenicVeinRadiusMm.value, 6);
@@ -117,6 +129,27 @@ describe('Los vasos del hilio (decisión 46)', () => {
       ] as const) {
         const kid = s.kidneys[k];
         expect(kidneySinusSdf(kidneyLocal(byId(s, id).tube.nodes[0].p, kid), kid), `${tag} ${id}`).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('las tres afluentes se unen en el hilio sin perforar la cápsula esplénica (114)', () => {
+    for (const { tag, scene: s } of HABITS) {
+      const root = byId(s, 'splenicVein').tube.nodes[0];
+      const branches = hil(s).filter((v) => v.id.startsWith('splenicVein') && v.id !== 'splenicVein');
+      expect(branches.reduce((a, b) => a + b.tube.nodes[0].r ** 2, 0)).toBeCloseTo(root.r ** 2);
+      for (const v of branches) {
+        expect(v.tube.nodes[0].p).toEqual(root.p);
+        for (const { p, r } of [...axisSamples(v, 2), v.tube.nodes[1]]) {
+          for (let j = 0; j < 3; j++)
+            for (const k of [-1, 1]) {
+              const q: Vec3 = [...p];
+              q[j] += k * (r + v.wallMm);
+              expect(classifyWithoutVessels(s, q), tag + ' ' + v.id).toBe(Tissue.Spleen);
+            }
+          if (Math.hypot(...p.map((x, j) => x - root.p[j])) > P.tributaryDepthMm.value)
+            for (const other of branches) if (other !== v) expect(tubeQuery(p, other.tube).d).toBeGreaterThan(r + v.wallMm + other.wallMm);
+        }
       }
     }
   });
@@ -174,7 +207,7 @@ describe('Los vasos del hilio (decisión 46)', () => {
       }
   });
 
-  const TREES = [/^(?:hepaticVein|vein)/, /^portal/];
+  const TREES = [/^splenicVein/, /^(?:hepaticVein|vein)/, /^portal/];
   it('no se cruzan entre sí: entre las paredes de dos vasos queda al menos 1 mm, en los seis hábitos', () => {
     for (const { tag, scene: s } of HABITS)
       for (let i = 0; i < s.vessels.length; i++)
