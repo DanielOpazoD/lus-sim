@@ -370,7 +370,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('lat-bas', 'post-bas'),
         grade: [1, 2],
         finding:
-          'Líneas B coalescentes: grado 2 en el espacio más afectado. Línea pleural irregular, fragmentada y con retracciones; en algún espacio es lisa, por lo que hay que recorrer toda la zona.',
+          'Líneas B de intensidad desigual, con atenuación distal variable y confluencia en los espacios más afectados. Línea pleural irregular, fragmentada y con retracciones, alternando con segmentos lisos.',
       },
       {
         zones: ZONES('post-sup'),
@@ -418,9 +418,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       diagnosis:
         'Enfermedad pulmonar intersticial fibrosante con patrón de neumonía intersticial usual; en este caso, fibrosis pulmonar idiopática.',
       findings:
-        'Líneas B bilaterales de predominio basal y posterior, con áreas respetadas interpuestas y en los campos superiores. Línea pleural irregular y fragmentada en ambos hemitórax. Los hallazgos no se modifican con la postura ni con el tratamiento de la insuficiencia cardiaca. El número de líneas B no la distingue del edema cardiogénico: la diferencian la línea pleural, la distribución y la evolución.',
+        'Líneas B bilaterales de predominio posterior y basal, intercaladas con áreas respetadas. Nacen de una línea pleural irregular y fragmentada, con deslizamiento reducido. Su intensidad y nitidez son desiguales y algunas se atenúan en profundidad. La distribución no cambia con la postura. La ausencia de respuesta a los diuréticos y la evolución crónica apoyan el origen intersticial fibrosante.',
       limits:
-        'la ecografía no establece el diagnóstico: se requieren una tomografía computarizada de alta resolución y la evaluación de un equipo multidisciplinario. Las fuentes discrepan sobre la presencia de áreas respetadas; este caso las incluye. El examen consigna «línea pleural irregular» solo en parte de las zonas afectadas, sin predominio basal: que no la consigne no la descarta. El modelo no reduce el deslizamiento pleural en las bases ni modifica las líneas B con la frecuencia de la sonda, y el corazón y la vena cava inferior corresponden a un adulto sano.',
+        'el recuento y la longitud aparente de las líneas B por sí solos no distinguen fibrosis de edema. La longitud depende también de la frecuencia, la profundidad y la compensación de ganancia. Se requieren tomografía computarizada de alta resolución y evaluación multidisciplinaria. La extensión de las áreas respetadas es variable. El examen solo registra irregularidad pleural en parte de las zonas afectadas. El simulador ofrece una sola sonda y representa el corazón y la vena cava inferior de un adulto sano.',
     },
   },
   {
@@ -569,14 +569,14 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ZONES('ant-sup', 'ant-inf', 'lat-sup'),
         grade: [1, 2],
         finding:
-          'Tres o más líneas B separadas, con áreas de pulmón aireado interpuestas: distribución parcheada. Línea pleural engrosada e irregular, con interrupciones segmentarias y deslizamiento abolido por adherencias inflamatorias.',
+          'Áreas respetadas con línea pleural regular, líneas A y ausencia de líneas B alternan bruscamente con áreas de líneas B múltiples o coalescentes. En las regiones anteriores afectadas hay pequeñas consolidaciones subpleurales y abolición del deslizamiento.',
       },
       {
         zones: ZONES('lat-bas'),
         grade: [2, 3],
         center: [1, 2],
         finding:
-          'En el centro, líneas B y deslizamiento abolido. En sentido posterior son coalescentes, la línea pleural se fragmenta y, en el lado derecho, aparece consolidación.',
+          'Predominan las líneas B coalescentes, con fragmentación de la línea pleural y deslizamiento reducido o abolido. Hacia la región posterior derecha se identifica consolidación.',
       },
       {
         zones: ZONES('post-sup'),
@@ -594,7 +594,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     proof: {
       needs: [...DIFFUSE, { zones: ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas'), sign: 'noSliding', count: 1 }],
       missing:
-        'Tres o más líneas B por campo en al menos dos zonas de cada hemitórax, junto con la abolición del deslizamiento pleural, que lo diferencia del edema cardiogénico. Explora la región anterior, en D1, D2, I1 e I2, y valora el deslizamiento.',
+        'Busca tres o más líneas B por campo en al menos dos zonas de cada hemitórax y valora el deslizamiento pleural. Si solo identificas líneas A, desplaza la sonda dentro de la zona y compara los espacios intercostales adyacentes en D1, D2, I1 e I2.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -609,9 +609,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Síndrome de dificultad respiratoria aguda (SDRA) secundario a sepsis de origen urinario.',
       findings:
-        'Líneas B bilaterales de distribución parcheada, con áreas respetadas. En las regiones afectadas la línea pleural está engrosada, es irregular y presenta interrupciones segmentarias. Hay abolición del deslizamiento pleural anterior y consolidación en ambas bases. En el edema cardiogénico también hay líneas B bilaterales, pero suelen conservarse el deslizamiento y una línea pleural fina y regular. Las líneas B descartan neumotórax donde están presentes. En este caso las adherencias pleurales inflamatorias explican la ausencia de deslizamiento. El perfil B′ del protocolo BLUE orienta a neumonía. El algoritmo no incluye una rama para el SDRA y la etiología la establece el contexto clínico.',
+        'La transición entre áreas respetadas con líneas A y áreas con líneas B densas puede verse en una misma ventana. En las áreas afectadas la línea pleural es irregular, de mayor grosor aparente y con interrupciones segmentarias. Hay pequeñas consolidaciones subpleurales anteriores y consolidaciones extensas en ambas bases posteriores. En el edema cardiogénico suele predominar una distribución más homogénea con gradiente gravitacional, línea pleural regular y deslizamiento conservado. Aquí las adherencias inflamatorias anulan el deslizamiento anterior. Las líneas B excluyen neumotórax en los puntos donde se observan. El perfil B′ del protocolo BLUE orienta a neumonía. El algoritmo carece de una rama específica para el SDRA. El contexto de sepsis e hipoxemia orienta el diagnóstico.',
       limits:
-        'la ecografía no establece el diagnóstico por sí sola. Se requieren un inicio en menos de una semana, un factor desencadenante, la valoración del grado de hipoxemia y descartar el origen cardiaco. El grosor aparente de la línea pleural depende de la sonda y de la profundidad. El modelo aplica las adherencias a un área fija de cada hemitórax. No incluye derrame pleural, presente en dos de cada tres, y el corazón y la vena cava inferior corresponden a un adulto sano.',
+        'la ecografía no establece el diagnóstico por sí sola. Se requieren un inicio en menos de una semana, un factor desencadenante, la valoración del grado de hipoxemia y descartar el origen cardiaco. El grosor aparente de la línea pleural depende de la sonda y de la profundidad. Un área con aireación conservada puede quedar dentro de una adherencia y presentar deslizamiento abolido. El caso no incluye derrame pleural y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
 ];

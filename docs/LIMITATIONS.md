@@ -439,6 +439,10 @@ conservan su identificador (decisiones 10 y 11).
   no las del simulador.
 - **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. La adherencia por sí sola no engrosa la línea ni reduce el volumen pulmonar.
   No hay bridas. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
+- **Áreas respetadas en el SDRA** (`ards-spared-areas-estimated`, decisión 112). La extensión y la forma de los grupos de lobulillos y el tamaño de
+  los focos anteriores son estimaciones de un caso sintético. La tabla de 2,5 mm limita la nitidez del borde. La aireación conservada dentro de
+  una adherencia no restituye el deslizamiento. Si todo el sector muestra líneas A sin deslizamiento ni líneas B, el medidor puede indicar
+  posible aire pleural. Conviene explorar los espacios contiguos. Los focos milimétricos no se cuantifican por separado como consolidación extensa.
 - **Deslizamiento regional estimado** (`regional-glide-estimated`, decisión 110). La gravedad de la lesión intersticial limita la excursión a escala
   regional. Un lobulillo respetado se mueve con sus vecinos. La transición de 80 mm, la reducción máxima del 40 % y la deformación admisible
   junto a una adherencia son hipótesis cinemáticas. Falta medir la excursión por región, postura y volumen corriente.
@@ -460,7 +464,7 @@ conservan su identificador (decisiones 10 y 11).
   Un foco aislado no identifica su origen anatómico ni demuestra un broncograma dinámico.
 - **El velo tras una consolidación queda más oscuro que en los clips** (`consolidation-veil-low`, decisión 70): 0,53–0,99 del gris de la
   consolidación, y en los clips, 1,1–2,1. Es a propósito, para no aclarar la imagen por encima del nivel aprobado (67).
-- **La fibrosis es solo su cara pleural** (`fibrosis-simple`, decisiones 62, 66 y 110). Hay menos gas bajo la pleura, zonas respetadas,
+- **Fibrosis limitada a la región subpleural** (`fibrosis-simple`, decisiones 62, 66, 110 y 111). Hay menos gas, atrapamiento acústico en tejido conectivo, áreas respetadas,
   deslizamiento reducido y línea pleural rota a trechos. Faltan el panal y la pérdida de volumen pulmonar.
 
 ## Sonda
@@ -497,11 +501,13 @@ conservan su identificador (decisiones 10 y 11).
   líneas B (las trampas subpleurales, `src/ultrasound/bLines.ts`) y desde la 62, haces que nacen del borde en jirones de una
   consolidación, pero no las líneas Z de la pared, las E del enfisema subcutáneo (no hay gas en la pared) ni un modelo propio de los
   artefactos verticales de ese margen con sus metas (F-T28, F-T29, F-T37).
-- **Las trampas no tienen firma en frecuencia** (`blines-no-frequency-selectivity`, decisión 51): la reirradiación de una
-  trampa no depende de la frecuencia central ni del ancho de banda (su resonancia, B26–B27), así que no se cumplen F-T20 ni
-  F-T21 (2 frente a 6 MHz). Hoy es invisible: solo hay una sonda convexa de 3,5 MHz; llega con la sonda lineal.
-- **Solo agua en las trampas** (`blines-water-only`, decisión 51): el contenido de la trampa no cambia (agua del edema). La fibrosis (62) quita
-  gas y rompe la pleura, pero sus trampas reirradian como las del edema: no acorta ni apaga los artefactos (F-T19) ni convierte las B en Z.
+- **Selectividad en frecuencia de las trampas** (`blines-no-frequency-selectivity`, decisiones 51 y 111). La pérdida adicional con conectivo
+  es proporcional a la frecuencia central recibida. Faltan el pico de resonancia y su ancho de banda (B26–B27).
+  La convexa de 3,5 MHz no permite comprobar la transición de 2 a 6 MHz ni la conversión de líneas B en Z (F-T20 y F-T21).
+- **Composición estimada de las trampas** (`blines-connective-estimated`, decisión 111). Se infiere de la ocupación regional
+  y se comparte entre los accesos que ve el haz. La pérdida de coherencia y el reparto entre los accesos discretos y el campo
+  difuso son hipótesis. F-T19 procede de una simulación de onda completa con otra sonda. La longitud y la nitidez aisladas
+  no identifican la causa del síndrome intersticial.
 - **Separación de las líneas B** (`blines-b3-spacing`, decisión 104). Los 7 y 3 mm son objetivos de la mediana de cortes
   simulados con el foco en la pleura. El espesor del corte y la distribución de los accesos pueden dejar más de diez
   líneas, intervalos anchos o confluencia focal en una misma fracción de gas. Los umbrales de gas son estimaciones docentes.
@@ -541,9 +547,9 @@ conservan su identificador (decisiones 10 y 11).
   ha medido.
 - **La reverberación de cada trampa solo cambia con la respiración** (`blines-static-ringdown`, decisiones 51 y 70). Su fase gira con la deformación del
   pulmón y por eso titila al respirar. El latido y la mano del operador no intervienen.
-- **Persistencia de las líneas B** (`blines-decay-estimated`, decisión 108). La caída inicial varía entre trampas. La escala tardía de 43 mm es
-  común y estimada. Con otra compensación distal, profundidad o frecuencia puede quedar brillo excesivo o insuficiente. El campo difuso
-  mantiene la escala de 24 mm. Falta separar el comportamiento de las trampas de agua y de tejido conectivo.
+- **Persistencia de las líneas B** (`blines-decay-estimated`, decisiones 108 y 111). Las escalas tardías de los accesos discretos
+  son estimadas, de 43 mm en agua y de 16,2 a 23,1 mm en conectivo a 3,5 MHz. El campo difuso mantiene la escala base de
+  24 mm con pérdida adicional en conectivo. La profundidad, la compensación distal y la frecuencia afectan la longitud visible.
 - **Reflexión efectiva de la sonda** (`pleura-return-estimated`, decisión 109). El coeficiente de 0,08 depende de la lente, del contacto
   y de la pérdida geométrica supuesta. La segunda réplica puede seguir oculta en una pared gruesa o en un corte oblicuo. Las copias de
   la pared comparten el cambio de reflexión.

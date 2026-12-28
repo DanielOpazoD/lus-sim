@@ -11,6 +11,8 @@ import {
   validateAeration,
 } from '../physiology/lungAeration';
 import { defaultPatient, validatePatient } from '../physiology/patientState';
+import { composeAeration } from '../physiology/lesionAeration';
+import { ardsLesions, fibrosisLesions } from '../cases/lesions';
 import { SUBPLEURAL_SUMMARY_TEXEL, SUBPLEURAL_TABLE_BASE, SUBPLEURAL_TRAPS, subpleuralTable } from '../anatomy/organs/subpleural';
 import {
   alveolarAccessFraction,
@@ -20,6 +22,7 @@ import {
   septalOpenFraction,
   tableGas,
   trapCell,
+  trapMap,
   u24,
 } from '../anatomy/organs/subpleuralTraps';
 import { AnatomyScene } from '../anatomy/scene';
@@ -28,6 +31,7 @@ import {
   ALVEOLAR_SOURCE,
   B_LINES,
   B_LINES_GLSL,
+  CONNECTIVE_RATE,
   DIFFUSE_WEIGHTS,
   ETA_MAX,
   RING_LATTICE_MM,
@@ -41,6 +45,7 @@ import {
   nodeWeights,
   ringDown,
   ringReach,
+  ringWeights,
   trapDecay,
   trapGeometry,
   trapOffset,
@@ -102,6 +107,8 @@ describe('Aireación subpleural del paciente (el contrato)', () => {
     p.lung.gas[3] = 1.2;
     expect(() => validatePatient(p)).toThrow(/fuera de \[0, 1\]/);
     expect(() => validateAeration({ gas: [0.5] })).toThrow(/nodos/);
+    expect(() => validateAeration({ ...uniformAeration(0.5), connective: [] })).toThrow(/connective/);
+    expect(() => validateAeration({ ...uniformAeration(0.5), connective: uniformAeration(1.1).gas })).toThrow(/connective/);
   });
 
   it('la escena lleva la tabla en la textura de escena, con el resumen; cambiarla sube la versión', () => {
@@ -121,6 +128,26 @@ describe('Aireación subpleural del paciente (el contrato)', () => {
 });
 
 describe('Trampas subpleurales (estado físico)', () => {
+  it('111: el conectivo sigue la cicatriz bilateral y sus áreas respetadas, sin confundirse con la inflamación aguda', () => {
+    const lesion = fibrosisLesions();
+    const dry = composeAeration(undefined, lesion)!;
+    const acute = composeAeration(undefined, { fibrosis: lesion.fibrosis!.map((r) => ({ ...r, acute: true })) })!;
+    expect(acute.gas).toEqual(dry.gas);
+    expect(acute.connective!.every((x) => x === 0)).toBe(true);
+    expect(composeAeration(undefined, ardsLesions())!.connective!.every((x) => x === 0)).toBe(true);
+    const at = trapMap(subpleuralTable(dry));
+    const mixed = trapMap(subpleuralTable(composeAeration(uniformAeration(0.6), lesion)));
+    for (const u of [-340, 340]) {
+      expect(at(u, 20, 0).connective).toBe(1);
+      expect(at(u, 20, -0.4).connective).toBe(1);
+      expect(at(u, 20, 0.5).connective).toBe(0.5);
+      expect(at(u, 20, 1).connective).toBe(0);
+      expect(at(u, 240, 0).connective).toBe(0);
+      expect(mixed(u, 20, 0).connective).toBeGreaterThan(0);
+      expect(mixed(u, 20, 0).connective).toBeLessThan(1);
+    }
+  });
+
   it('el pulmón normal no tiene ninguna; se abren al perder aire y todas desde la fracción llena (F-T27)', () => {
     expect(septalOpenFraction(SUBPLEURAL_AERATION.params.normalGasFraction.value)).toBe(0);
     expect(septalOpenFraction(TP.septalOnsetGas.value)).toBe(0);
@@ -188,6 +215,65 @@ describe('Trampas subpleurales (estado físico)', () => {
 });
 
 describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () => {
+  it('111: la cola acuosa conserva la señal de la decisión 108, también en los accesos finos y el campo difuso', () => {
+    // Testigos del gemelo anterior, en los tres regímenes de apertura.
+    for (const [gas, tau, re, im] of [
+      [0.56, 100, -0.14801849357279975, 0.1876057999676096],
+      [0.45, 85, -0.16621813029310767, 0.29041970770818787],
+      [0.35, 80, -0.003068341983195111, 0.03346155676221438],
+    ]) {
+      const q = quadOf(gas);
+      const d = trapScan(geom(0, 3), q, gas, 921, tau, 5);
+      expect(d.re).toBeCloseTo(re, 12);
+      expect(d.im).toBeCloseTo(im, 12);
+      expect(trapScan(geom(0, 3), { ...q, connective: 0 }, gas, 921, tau, 5, 6 / 3.5)).toEqual(d);
+    }
+  });
+
+  it('F-T19: la escala tardía se acorta con el conectivo y varía entre accesos sin aumentar la energía total', () => {
+    // Pendiente logarítmica en la cola, antes de la compensación. c/2 = 0,77 mm/µs.
+    const times = (material: number) =>
+      Array.from({ length: 256 }, (_, h) => {
+        const amplitude = (t: number) => {
+          const early = earlyPathMm(t);
+          const path = (t - early) * material;
+          return trapDecay(t, early, path * CONNECTIVE_RATE) * ringReach(h, early, path);
+        };
+        return 30 / (0.77 * Math.log(amplitude(60) / amplitude(90)));
+      });
+    const water = times(0);
+    const tissue = times(1);
+    expect(water.every((v) => Math.abs(v - 56) < 0.3 * 56)).toBe(true);
+    expect(tissue.every((v) => Math.abs(v - 30) < 0.3 * 30)).toBe(true);
+    expect(Math.max(...tissue) - Math.min(...tissue)).toBeGreaterThan(5);
+    for (const loss of [0, 0.1, 1, 3]) {
+      const [tone, slow, grain] = ringWeights(loss);
+      expect(tone ** 2 / 2 + slow ** 2 + grain ** 2).toBeCloseTo(1, 12);
+      if (loss > 0) expect(tone).toBeLessThan(RING_WEIGHTS[0]);
+    }
+  });
+
+  it('111: a igual haz y aireación, la pérdida distal aumenta con el conectivo y con la frecuencia', () => {
+    // B8 y B18. Cambiamos solo la frecuencia en la atenuación interna, sin confundirla con la PSF.
+    for (const gas of [0.54, 0.45, 0.35]) {
+      const power = (connective: number, mhz: number) => {
+        let energy = 0;
+        for (let z = 0; z < 200; z += 0.5) {
+          const d = trapScan(geom(0, z), { ...quadOf(gas), connective }, gas, 921, 85, 0, mhz / 3.5);
+          energy += d.re ** 2 + d.im ** 2;
+        }
+        return energy;
+      };
+      const water = power(0, 3.5);
+      const mixed = power(0.5, 3.5);
+      const tissue = power(1, 3.5);
+      expect(water).toBeGreaterThan(mixed);
+      expect(mixed).toBeGreaterThan(tissue);
+      expect(10 * Math.log10(water / tissue)).toBeGreaterThan(6);
+      expect(10 * Math.log10(power(1, 2) / power(1, 6))).toBeGreaterThan(6);
+    }
+  });
+
   it('con el pulmón normal no hay nada: ρ = 1, sin campo (la guarda de la pasada B)', () => {
     expect(lungMayOpen(0.8)).toBe(false);
     expect(lungMayOpen(0.6)).toBe(true);
@@ -443,6 +529,8 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     for (const src of [FRAG_RAWFIELD, FRAG_QUERY]) {
       expect(src).toContain('vec4 bLineField(vec3 m, vec3 dir, float D, float tau)');
       expect(src).toContain('uint pcgHash(uint v)');
+      expect(src).toContain('uniform float uIfaceK0;');
+      expect(src).toContain('q.connective = mix(mix(a.z, b.z, dx), mix(c.z, d.z, dx), y - float(i)) * (1.0 - max(0.0, s));');
     }
     // decisión 62: por los factores de la superficie del aire (1 en la pleura sin lesiones, lungSurface.ts)
     expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z * surf.x;');
@@ -460,11 +548,15 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       `const float BL_TAIL = ${glslFloat(B_LINES.params.ringTailEfoldMm.value)};`,
       'float ramp = clamp(tau - BL_PARAMS.x, 0.0, BL_PARAMS.x);',
       'float early = min(tau, 2.0 * BL_PARAMS.x) - 0.5 * ramp * ramp / BL_PARAMS.x;',
-      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early) * ringDown(h, tr, slide, dl);',
-      'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL) : 0.0;',
+      `float material = q.connective * uIfaceK0 * ${glslFloat(CONVEX_BEAM.lambdaMm / (2 * Math.PI))};`,
+      'float lateInTissue = material * (tau - early);',
+      'float loss = lateInTissue * BL_CONNECTIVE.x;',
+      'vec2 weights = ringWeights(loss);',
+      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);',
+      'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
-      'f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x) * diffuseField(u, zc, tr, seedU);',
+      'f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x - loss - material * alv * BL_CONNECTIVE.y) * diffuseField(u, zc, tr, seedU);',
       'float dl = k.x * d.x + k.y * d.y;',
       'float de = k.z * d.x + k.w * d.y;',
       'vec4 k = vec4(uL, lat.z, uE, uElev.z);',

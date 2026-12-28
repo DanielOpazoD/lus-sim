@@ -4,12 +4,12 @@ import { HEART_VOL_BASE, HEART_VOL_TEXELS } from './heart';
 
 /**
  * La microestructura subpleural que forma las líneas B (lus-sim, decisión 51): las trampas acústicas de Soldati y Demi
- * (`docs/knowledge/physics.md`, §2.4, mecanismo 1, y §3.1, principio 3), abiertas por el agua en el pulmón que pierde aire.
+ * (`docs/knowledge/physics.md`, §2.4, mecanismo 1, y §3.1, principio 3), abiertas al sustituir aire por agua o conectivo.
  * Es estado físico (guía §3.B): dónde hay canales accesibles bajo la pleura visceral, no cómo se ven (eso es de
  * `ultrasound/bLines.ts`). Una sola microestructura para todo el recorrido del pulmón aireado al blanco, que cambia con la
  * aireación subpleural del paciente (`physiology/lungAeration.ts`), no con el «tipo de artefacto»:
  *
- *  - **Trampas septales, discretas.** Donde un tabique interlobulillar engrosado por el agua toca la pleura queda un canal
+ *  - **Trampas septales, discretas.** Donde un tabique interlobulillar engrosado toca la pleura queda un canal
  *    accesible de 0,1–1 mm (B25) entre paredes aireadas: una fuente secundaria que reirradia hacia la sonda. Se modelan como
  *    puntos en una retícula de celdas de `septalCellMm` sobre la pleura (el mapa (u, z) de la superficie: el arco de la piel y
  *    la altura con el pulmón llevado a su posición en espiración, el mismo que ancla el deslizamiento), uno por celda, con su
@@ -164,7 +164,7 @@ const TP = SUBPLEURAL_TRAPS.params;
 /** Primer téxel de la tabla de la aireación subpleural en la textura de escena: tras la rejilla del volumen del corazón. */
 export const SUBPLEURAL_TABLE_BASE = HEART_VOL_BASE + HEART_VOL_TEXELS;
 /**
- * Un téxel por nodo de la rejilla, (fracción de gas, la de las zonas respetadas de la fibrosis, 0, 0), y uno más de resumen, (la menor fracción de gas del pulmón, 0, 0,
+ * Un téxel por nodo de la rejilla (gas, gas en zonas respetadas, participación del conectivo, 0) y uno más de resumen (la menor fracción de gas del pulmón, 0, 0,
  * 0): con ella la pasada B decide con una sola lectura si en el pulmón puede haber alguna trampa abierta.
  */
 export const SUBPLEURAL_TABLE_TEXELS = SUBPLEURAL_NODES + 1;
@@ -185,6 +185,7 @@ export function subpleuralTable(lung: LungAeration | undefined): Float32Array {
   for (let i = 0; i < SUBPLEURAL_NODES; i++) {
     t[i * 4] = lung ? lung.gas[i] : normal;
     t[i * 4 + 1] = lung?.spared ? lung.spared[i] : t[i * 4];
+    t[i * 4 + 2] = lung?.connective?.[i] ?? 0;
     min = Math.min(min, t[i * 4]);
   }
   t[SUBPLEURAL_NODES * 4] = min;
@@ -207,7 +208,7 @@ const vec4 SP_GRID = vec4(${f4(G.U0)}, ${f4(G.DU)}, ${f4(G.Z0)}, ${f4(G.DZ)});
 const vec4 SP_SEPTAL = vec4(${f4(TP.septalOnsetGas.value)}, ${f4(TP.septalFullGas.value)}, ${f4(TP.septalCellMm.value)}, ${f4(TP.siteJitter.value)});
 const vec3 SP_FINE = vec3(${f4(TP.fineFullGas.value)}, ${f4(TP.fineMergeGas.value)}, ${f4(TP.fineCellMm.value)});
 const vec4 SP_ALVEOLAR = vec4(${f4(TP.alveolarOnsetGas.value)}, ${f4(TP.alveolarFullGas.value)}, ${f4(TP.alveolarAccess.value)}, ${f4(TP.accessSpread.value)});
-struct SpQuad { vec2 corner; vec4 g; };
+struct SpQuad { vec2 corner; vec4 g; float connective; };
 SpQuad subpleuralQuad(float u, float z) {
   float x = clamp((u - SP_GRID.x) / SP_GRID.y, 0.0, float(SP_NU - 1));
   float y = clamp((z - SP_GRID.z) / SP_GRID.w, 0.0, float(SP_NZ - 1));
@@ -218,7 +219,12 @@ SpQuad subpleuralQuad(float u, float z) {
   q.corner = vec2(SP_GRID.x + float(j) * SP_GRID.y, SP_GRID.z + float(i) * SP_GRID.w);
   float s = LF_MAX_ROUGH > 0.0 ? lungFillTexel(u, z).w : 0.0;
   vec2 w = vec2(1.0 - s, s);
-  q.g = vec4(dot(sceneTexel(k).xy, w), dot(sceneTexel(k + 1).xy, w), dot(sceneTexel(k + SP_NU).xy, w), dot(sceneTexel(k + SP_NU + 1).xy, w));
+  vec3 a = sceneTexel(k).xyz, b = sceneTexel(k + 1).xyz;
+  vec3 c = sceneTexel(k + SP_NU).xyz, d = sceneTexel(k + SP_NU + 1).xyz;
+  q.g = vec4(dot(a.xy, w), dot(b.xy, w), dot(c.xy, w), dot(d.xy, w));
+  // El mismo mapa material que el gas. Una retracción no puede aportar más de un 100 % de conectivo.
+  float dx = x - float(j);
+  q.connective = mix(mix(a.z, b.z, dx), mix(c.z, d.z, dx), y - float(i)) * (1.0 - max(0.0, s));
   return q;
 }
 float quadGas(SpQuad q, float u, float z) {

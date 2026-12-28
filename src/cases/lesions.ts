@@ -262,9 +262,39 @@ export const ARDS_52 = defineParameters('cases.ards52', {
     range: [0.46, 0.54],
     evidence: 'estimado',
     sources: ['copetti-sdra-2008'],
-    note:
-      'Gas bajo la pleura por delante, elegido con la GPU para que los cuatro puntos del BLUE den tres o más líneas B, separadas, con un cuarto ' +
-      'del pulmón respetado entre ellas. Su pleura es irregular (`frontSeverity`); como está quieta, el BLUE la lee como perfil B′ (decisión 99)',
+    note: 'Gas subpleural de los territorios anteriores afectados antes de la variación local. Los respetados conservan la aireación de base (112).',
+  },
+  frontPatchMm: {
+    value: 36,
+    unit: 'mm',
+    range: [25, 60],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'muellermang-lobulillo-2017'],
+    note: 'Paso entre grupos de lobulillos secundarios. Permite conservar la aireación en todo un espacio intercostal. Copetti describe la alternancia brusca sin medir su extensión.',
+  },
+  frontSparedFraction: {
+    value: 0.4,
+    unit: 'fracción',
+    range: [0.2, 0.6],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'volpicelli-consenso-2012'],
+    note: 'Probabilidad de que un grupo conserve su aireación. Elegida para que coexistan territorios amplios con y sin lesión. La prevalencia por paciente no mide superficie.',
+  },
+  frontSeed: {
+    value: 4329,
+    unit: 'semilla',
+    range: [0, 0xffffffff],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'lichtenstein-blue-2008'],
+    note: 'Realización fija del caso ficticio elegida por la alternancia anterolateral y la afectación bilateral en los cuatro puntos BLUE. Sin significado biológico.',
+  },
+  frontFocusMm: {
+    value: 7,
+    unit: 'mm',
+    range: [4, 10],
+    evidence: 'estimado',
+    sources: ['copetti-sdra-2008', 'demi-guias-2023'],
+    note: 'Espesor máximo de los focos subpleurales anteriores. Ocupación alveolar de pocos milímetros, localmente mayor que el relieve intersticial. Sin umbral clínico de tamaño.',
   },
   frontSeverity: {
     value: 0.5,
@@ -434,6 +464,12 @@ export function ardsLesions(): LungLesions {
         radiusZMm: p.frontLengthMm.value,
         severity: p.frontSeverity.value,
         acute: true,
+        clusters: {
+          spacingMm: p.frontPatchMm.value,
+          sparedFraction: p.frontSparedFraction.value,
+          seed: p.frontSeed.value,
+          focusDepthMm: p.frontFocusMm.value,
+        },
         gas: p.frontGas.value,
       },
       {

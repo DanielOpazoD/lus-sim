@@ -48,6 +48,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'sliding-measure-uncalibrated',
   'blue-assumptions',
   'adhesion-simple',
+  'ards-spared-areas-estimated',
   'regional-glide-estimated',
   'breath-clip-uncalibrated',
   'consolidation-simple',
@@ -64,7 +65,7 @@ export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   // imagen
   'no-lung-comet-tails',
   'blines-no-frequency-selectivity',
-  'blines-water-only',
+  'blines-connective-estimated',
   'blines-decay-estimated',
   'blines-b3-spacing',
   'blines-look0-only',

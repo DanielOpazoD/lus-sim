@@ -1,5 +1,10 @@
 // @tier heavy
 import { beforeAll, describe, expect, it } from 'vitest';
+import { polarFrame } from '../app/bLineClip';
+import { detectSolid } from '../measure/lungSolid';
+import { greyOfLevel } from '../ultrasound/greyMap';
+import { DEFAULT_BMODE } from '../ultrasound/renderer';
+import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
 import { B_LINES } from '../ultrasound/bLines';
 import { trapDecay } from '../ultrasound/bLineTraps';
 import { B_LINE_DETECTOR, detectBLines, type BLineFrame } from '../measure/bLines';
@@ -25,7 +30,7 @@ import {
  * (`measure/bLines.ts`) sobre el nivel con el recorte de una pantalla sin codo y la pleura 1 dB bajo el blanco (la
  * aplicación mide la señal sin ese techo, y una prueba lo comprueba), en una ventana de ±12° (≈ 37 mm de pleura, un espacio
  * intercostal ancho). Metas de `docs/knowledge/physics.md` §3.3
- * (F-T13, T17, T18, T22, T26 y T27) y la calibración de la reirradiación. **Cada meta se mide en cinco realizaciones de la
+ * (F-T13, T17, T18, T19, T22, T26 y T27) y la calibración de la reirradiación. **Cada meta se mide en cinco realizaciones de la
  * población de trampas** (semillas 921, 1, 2, 3 y 77) y con el moteado de otra semilla en cada una: se exigen medianas y
  * proporciones, no lo que dé una sola realización.
  */
@@ -331,6 +336,76 @@ describe('Gemelo B → C → D: las líneas B emergen de las trampas (decisión 
     // Decisión 108. Con compensación nominal se sostiene el brillo entre las dos bandas de 6 mm.
     // La misma señal sin compensar sigue decayendo. Los 4 dB son una tolerancia del modelo.
     expect(Math.abs(median(drops))).toBeLessThan(4);
+  }, 900_000);
+
+  it('F-T19: con 21 % de gas, el conectivo reduce el brillo medio subpleural en 3,7 ± 1,5 dB', () => {
+    // B19 es una simulación. Usamos como región de medida la banda proximal del contador, antes del mapa de grises.
+    const brightness = (o: PleuraTwinOut) => {
+      const { startMm, bandMm } = B_LINE_DETECTOR.params;
+      const samples = WINDOW.flatMap((u) => Array.from({ length: bandMm.value + 1 }, (_, i) => level(o, u, o.D[u] + startMm.value + i)));
+      return samples.reduce((a, b) => a + b, 0) / samples.length;
+    };
+    for (const trapSeed of SEEDS) {
+      const cut = { gas: 0.21, trapSeed };
+      const drop = brightness(twin(cut)) - brightness(twin({ ...cut, connective: 1 }));
+      expect(Math.abs(drop - 3.7)).toBeLessThan(1.5);
+    }
+  }, 900_000);
+
+  it('111: a igual gas, el conectivo conserva raíces separables y pierde persistencia distal incluso con la TGC del preajuste', () => {
+    const b = DEFAULT_BMODE;
+    const read = (o: PleuraTwinOut) => {
+      const lines = WINDOW.length;
+      const data = Float32Array.from({ length: lines * o.nv }, (_, i) => o.env[Math.floor(i / lines) * LINES + WINDOW[i % lines]]);
+      const f = polarFrame({ lines, samples: o.nv, data }, b, {
+        fMHz: CONVEX_C35_PROFILE.bEffectiveMHz,
+        apexMm: RC,
+        lineStepRad: (2 * HALF) / (LINES - 1),
+      });
+      const solid = detectSolid(f);
+      const d = detectBLines(f, solid.surfaceMm);
+      const grade = siteScore({ ...d, coverage: d.whiteFraction, consolidation: solid.consolidation });
+      // Gris mediano de una banda de 6 mm en la dirección del mismo acceso en ambos cortes.
+      const grey = (i: number, r: number) => {
+        const db = median(Array.from({ length: 31 }, (_, k) => f.level[Math.floor((r + (k - 15) * 0.2) / o.dr) * lines + i]));
+        return greyOfLevel(1 + db / b.dynamicRangeDb);
+      };
+      return { d, grade, ratio: (i: number) => grey(i, DEPTH - 6) / grey(i, o.D[WINDOW[i]] + 8) };
+    };
+    // De las primeras septales al campo difuso, incluidos los cortes próximos al umbral de confluencia.
+    for (const gas of [0.62, 0.54, 0.47, 0.45, 0.35]) {
+      const separated = gas === 0.54 || gas === 0.47;
+      const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+      const waterSpread: number[] = [];
+      const tissueSpread: number[] = [];
+      for (const trapSeed of SEEDS) {
+        const a = twin({ gas, trapSeed });
+        const c = twin({ gas, trapSeed, connective: 1 });
+        expect(c.rho).toEqual(a.rho);
+        expect(c.traps).toEqual(a.traps);
+        const water = read(a);
+        const tissue = read(c);
+        const tag = `φ ${gas}, semilla ${trapSeed}`;
+        expect(tissue.grade, tag).toBe(water.grade);
+        // Las verticales separadas permiten seguir la misma raíz en profundidad.
+        if (!separated) continue;
+        expect(tissue.grade, tag).toBe(1);
+        expect(tissue.d.discrete, tag).toBeGreaterThanOrEqual(3);
+        expect(tissue.d.whiteFraction, tag).toBeLessThan(0.5);
+        const roots = water.d.positions;
+        expect(roots.length, tag).toBeGreaterThanOrEqual(3);
+        // Márgenes docentes, no umbrales diagnósticos. La referencia es el agua en esas mismas líneas.
+        const wa = roots.map(water.ratio);
+        const tc = roots.map(tissue.ratio);
+        expect(median(wa), tag).toBeGreaterThan(0.8);
+        expect(median(tc), tag).toBeLessThan(0.75);
+        expect(median(wa.map((r, i) => r - tc[i])), tag).toBeGreaterThan(0.2);
+        waterSpread.push(spread(wa));
+        tissueSpread.push(spread(tc));
+      }
+      // Heterogeneidad del alcance entre verticales de una misma ventana.
+      if (separated) expect(median(tissueSpread)).toBeGreaterThan(median(waterSpread));
+    }
   }, 900_000);
 
   it('F-T26: el borrado de las líneas A es local (medianas de las cinco realizaciones)', () => {

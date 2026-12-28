@@ -1421,6 +1421,7 @@ ${ANATOMY_GLSL}
 ${BEAM_GLSL}
 uniform sampler2D uPoints;
 uniform float uSeed;
+uniform float uIfaceK0; // frecuencia de la banda recibida, como en B (decisión 111)
 uniform float uQueryTraps; // lus-sim (decisión 51): 1, o1 lleva las trampas de las líneas B en el punto (la pleura de una línea)
 uniform float uQueryWallNormal; // 55: normal acústica de la pared en coordenadas MATERIALES (solo pruebas)
 ${ELEV_SIGMA_GLSL}${LATERAL_PSF_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}

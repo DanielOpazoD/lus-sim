@@ -1800,6 +1800,7 @@ export class UltrasoundRenderer {
     this.pQuery.f('uQueryWallNormal', opts.wallNormal ? 1 : 0);
     // lus-sim (decisión 51): las trampas de las líneas B en vez de la velocidad (o1), con el haz y la lente del equipo
     this.pQuery.f('uQueryTraps', tau ? 1 : 0);
+    this.pQuery.f('uIfaceK0', this.ifaceK0);
     this.pQuery.f('uSeed', (inputs.seed % 1000) / 7.0);
     this.pQuery.f('uElevSigma0', ELEV_SIGMA0_MM);
     this.pQuery.f('uElevFocus', inputs.transducer.elevationFocusMm);

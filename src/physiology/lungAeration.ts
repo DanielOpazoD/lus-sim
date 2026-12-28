@@ -39,6 +39,8 @@ export interface LungAeration {
    * que la rejilla no resuelve y que da la tabla fina de las lesiones (`anatomy/organs/lungFillBake.ts`).
    */
   spared?: number[];
+  /** Participación del tejido cicatricial en la ocupación de los espacios antes aireados (0–1 por nodo, decisión 111). */
+  connective?: number[];
 }
 
 /** Número de nodos de la rejilla. */
@@ -59,6 +61,8 @@ export function subpleuralNode(i: number): { u: number; z: number } {
 export function validateAeration(a: LungAeration): void {
   if (a.gas.length !== SUBPLEURAL_NODES) throw new Error(`LungAeration.gas: ${a.gas.length} nodos (se esperan ${SUBPLEURAL_NODES})`);
   for (const [i, g] of a.gas.entries()) if (!(g >= 0 && g <= 1)) throw new Error(`LungAeration.gas[${i}] = ${g} fuera de [0, 1]`);
+  if (a.connective && (a.connective.length !== SUBPLEURAL_NODES || a.connective.some((x) => !(x >= 0 && x <= 1))))
+    throw new Error('LungAeration.connective: se espera una fracción entre 0 y 1 por nodo');
 }
 
 /**
@@ -107,9 +111,13 @@ export function quadGas(q: SubpleuralQuad, u: number, z: number): number {
 
 /** Fracción de gas subpleural del paciente en (u, z) (bilineal; sin `lung`, la normal). */
 export function gasFractionAt(lung: LungAeration | undefined, u: number, z: number): number {
-  if (!lung) return SUBPLEURAL_AERATION.params.normalGasFraction.value;
+  return lung ? subpleuralFractionAt(lung.gas, u, z) : SUBPLEURAL_AERATION.params.normalGasFraction.value;
+}
+
+/** Gas o participación del conectivo en la posición del haz, acotada al borde de la rejilla. */
+export function subpleuralFractionAt(values: readonly number[], u: number, z: number): number {
   const G = SUBPLEURAL_GRID;
   const uc = Math.min(Math.max(u, G.U0), G.U0 + (G.NU - 1) * G.DU);
   const zc = Math.min(Math.max(z, G.Z0), G.Z0 + (G.NZ - 1) * G.DZ);
-  return quadGas(subpleuralQuad(lung.gas, uc, zc), uc, zc);
+  return quadGas(subpleuralQuad(values, uc, zc), uc, zc);
 }
