@@ -23,6 +23,8 @@ import { defaultOperator, type OperatorState } from '../probe/operator';
 import { pointOnLine, type ProbePose } from '../probe/probe';
 import { Interface, isRibInterface, isWallLayerInterface } from '../anatomy/interfaces';
 import { TISSUES, Tissue } from '../anatomy/tissues';
+import { acinarAt } from '../anatomy/organs/acinarAir';
+import { lungMapZ } from '../anatomy/organs/lungFill';
 import type { Vec3 } from '../core/vec3';
 import type { AnatomyScene } from '../anatomy/scene';
 import { FRAME_PASSES, type PassId } from '../ultrasound/passGraph';
@@ -84,7 +86,7 @@ import { heartBeatEquivalence, type HeartBeatEquivalenceReport } from './heartBe
 import { softwareGl } from './simulator';
 import { START_POINTS, type StartPoint } from './startPoints';
 import { measurementViewPose, type MeasurementViewId } from './measurementViews';
-import { wallInnerNormal, wallPerimeter, wallSideTotalAt } from '../anatomy/organs/wall';
+import { wallArc, wallInnerNormal, wallPerimeter, wallSideTotalAt } from '../anatomy/organs/wall';
 import { CHEST_WALL_DU_MM, wallCupolaSection } from '../anatomy/organs/chestWall';
 import { wallPoint } from '../anatomy/organs/supraclavicular';
 
@@ -694,6 +696,7 @@ export function createTestHooks(
           const dir: Vec3 = [end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]];
           const curtainLast = transmissionHitsLine(q, origin, dir, depth, gpu.samples).pleura?.curtainLast ?? -1;
           const tissues: Tissue[] = [];
+          let acinarMm = 0;
           lines++;
           for (let k = 0; k < gpu.samples; k++) {
             const r = (k + 0.5) * step;
@@ -704,7 +707,19 @@ export function createTestHooks(
               break;
             }
             tissues.push(t);
-            const cpuDb = rayAttenuationDb(tissues, step, sim.profile.bEffectiveMHz);
+            if (t === Tissue.AirlessLung) {
+              const m = sim.anatomy.deformation.toMaterial(pointOnLine(sim.frame, tr, theta, r), sim.sample.resp);
+              const z = lungMapZ(m, sim.scene.lungGlideMm(m, sim.sample.resp.diaphragmCaudalMm), sim.scene.insideWallMm(m));
+              acinarMm += acinarAt(
+                sim.scene.lungFill.fill,
+                [m[0], m[1], z],
+                wallArc(m, sim.scene.torso),
+                dir,
+                sim.frame.elevation,
+                step,
+              )[2];
+            }
+            const cpuDb = rayAttenuationDb(tissues, step, sim.profile.bEffectiveMHz, acinarMm);
             const gpuDb = -20 * Math.log10(Math.max(gpu.single[k * gpu.lines + u], 1e-12));
             if (cpuDb > 60 && gpuDb > 60) continue;
             samples++;

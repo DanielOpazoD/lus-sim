@@ -110,3 +110,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [104](DECISIONS.md#L7109) | Líneas B en vidrio deslustrado entre el patrón septal y la confluencia | vigente |
 | [105](DECISIONS.md#L7131) | Grosor aparente de la línea pleural con la convexa y en el SDRA | vigente |
 | [106](DECISIONS.md#L7151) | El broncograma aéreo también tiene focos de aire, no solo ramas enteras | vigente |
+| [107](DECISIONS.md#L7170) | Aire alveolar residual en la consolidación neumónica | vigente |

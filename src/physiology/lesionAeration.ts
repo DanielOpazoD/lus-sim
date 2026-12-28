@@ -69,6 +69,17 @@ const smooth = (t: number): number => {
   return x * x * (3 - 2 * x);
 };
 
+/**
+ * Probabilidad de que un acino conserve una bolsa de gas (107). El índice de aireación local x crece hacia el gas del halo
+ * a través del espesor consolidado. La mezcla de unidades ocupadas y aireadas es máxima en la transición (4x·(1−x)).
+ * Es una interpolación estimada. Las densidades regionales de TC no miden el volumen de gas de un acino.
+ */
+export function acinarProbability(c: Consolidation, inside: number, thickness: number): number {
+  if (inside <= 0 || inside >= thickness) return 0;
+  const x = ((c.haloGas ?? P.haloGasFraction.value) * inside) / thickness;
+  return (c.acinarAir ?? 0) * 4 * x * (1 - x);
+}
+
 /** Distancia (mm, aproximada) de (u, z) al borde de la huella elíptica de una región: negativa dentro. */
 export function regionDistanceMm(r: { u: number; z: number; radiusUMm: number; radiusZMm: number }, u: number, z: number): number {
   const du = u - r.u;

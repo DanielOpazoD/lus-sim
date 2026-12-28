@@ -182,9 +182,9 @@ const P = LUNG_FILL.params;
 
 /** Rejilla fina del pulmón sin aire sobre el mapa pleural: 2,5 mm, la mitad del escalón más pequeño de la frontera. */
 export const LUNG_FILL_GRID = Object.freeze({ U0: -420, D: 2.5, NU: 337, Z0: -220, NZ: 193 });
-/** Celdas del mapa para los bronquios: cada una lista los segmentos que la cruzan. */
+/** Cada celda guarda el inicio y el número de ramas bronquiales (xy) y de acinos con gas (zw) que alcanza. */
 export const BRONCHI_GRID = Object.freeze({ U0: -420, D: 8, NU: 105, Z0: -220, NZ: 60 });
-/** Texeles de los segmentos bronquiales (dos por segmento). */
+/** Texeles de los segmentos bronquiales (dos por segmento) y del gas acinar (centro y radio, uno por unidad). */
 export const BRONCHI_TEXELS = 45056;
 
 /** El bloque en la textura de escena, detrás de la tabla de la aireación: cabecera, celdas, segmentos y tabla fina. */

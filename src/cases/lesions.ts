@@ -48,8 +48,18 @@ export const PNEUMONIA_58 = defineParameters('cases.pneumonia58', {
     evidence: 'estimado',
     sources: ['tran-le-consolidacion-2025'],
     note:
-      'Espesor sin aire en el centro, elegido dentro de lo publicado: de la línea pleural al borde más lejano, 36,8 mm de mediana y de ' +
+      'Espesor consolidado en el centro, elegido dentro de lo publicado: de la línea pleural al borde más lejano, 36,8 mm de mediana y de ' +
       '25,0 a 68,6 entre cuartiles (66 neumonías). Mayor que la mediana porque aquí la forma es lobar',
+  },
+  acinarAir: {
+    value: 0.3,
+    unit: 'fracción',
+    range: [0, 0.3],
+    evidence: 'estimado',
+    sources: ['demi-guias-2023', 'mongodi-qlus-2024', 'volpicelli-actualizacion-2026'],
+    note:
+      'Máximo de acinos con gas atrapado en la mezcla de tejido y aire (107). Pocos por corte para conservar la ecotextura tisular. ' +
+      'La frecuencia y el gradiente hacia el margen profundo son estimaciones, sin equivalencia con la fracción de gas regional en TC.',
   },
   haloGas: {
     value: 0.3,
@@ -349,7 +359,7 @@ export function empyemaLesions(): LungLesions {
   return { effusion: { rightMl: p.volumeMl.value, leftMl: 0, septation: p.septation.value, debris: p.debris.value } };
 }
 
-/** La neumonía del paciente 3: el lóbulo inferior derecho, con sus bronquios llenos de aire. */
+/** La neumonía del paciente 3: lóbulo inferior derecho, con aire bronquial y algo de gas acinar. */
 export function pneumoniaLesions(): LungLesions {
   const p = PNEUMONIA_58.params;
   return {
@@ -362,6 +372,7 @@ export function pneumoniaLesions(): LungLesions {
         thicknessMm: p.thicknessMm.value,
         lobe: 'lower',
         haloGas: p.haloGas.value,
+        acinarAir: p.acinarAir.value,
       },
     ],
   };

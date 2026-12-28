@@ -303,7 +303,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
         zones: ['right-lat-bas', 'right-post-bas'],
         grade: [3, 3],
         finding:
-          'Consolidación de ecogenicidad similar a la hepática (hepatización), con broncograma aéreo y margen profundo irregular (signo del desgarro).',
+          'Consolidación de ecogenicidad similar a la hepática (hepatización), con broncograma aéreo, focos hiperecogénicos puntiformes y margen profundo irregular (signo del desgarro).',
       },
       {
         zones: ['right-lat-sup', 'right-post-sup'],
@@ -342,7 +342,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     answer: {
       diagnosis: 'Neumonía bacteriana del lóbulo inferior derecho.',
       findings:
-        'Consolidación en la base derecha, lateral y posterior: ecogenicidad similar a la hepática, broncograma aéreo, margen profundo irregular y líneas B perilesionales. El resto del parénquima es normal: la afectación es focal y unilateral, a diferencia del edema cardiogénico. La región anterior es casi normal: si no se exploran la lateral y la posterior, la lesión pasa inadvertida.',
+        'Consolidación basal derecha con broncograma aéreo dinámico, margen profundo irregular y líneas B perilesionales. Algunos focos puntiformes de gas residual se desplazan con el parénquima. El aire bronquial avanza en la inspiración. La afectación es focal y unilateral. La exploración anterior puede pasar por alto la lesión. Hay que explorar las bases lateral y posterior.',
       limits:
         'la ecografía demuestra la consolidación, no el agente etiológico: el neumococo es el más probable por la clínica, y lo confirman los cultivos o el antígeno urinario. La atelectasia, el infarto pulmonar y la neoplasia también cursan con consolidación. No se representa el derrame paraneumónico pequeño que acompaña a la mitad de las neumonías, no hay Doppler, y el corazón y la vena cava inferior corresponden a un adulto sano.',
     },

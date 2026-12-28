@@ -1150,7 +1150,7 @@ describe('A0: la pleura parietal es su propio tipo (3) y el espejo del diafragma
   it('A1 marca el pulmón de la cortina con 3 y los gemelos de A2 no lo toman por un impacto de gas', () => {
     expect(FRAG_TRANS_SEGMENTS).toContain('float curtainLast = floor(h2.w / 4.0) - 1.0;');
     // hasta el final de la cortina, lo de detrás de la lámina (gemelo `curtainSegment`)
-    expect(FRAG_TRANS_SEGMENTS).toContain('Cls c = classifyWith(toMaterial(p), reflected || float(s) > curtainLast);');
+    expect(FRAG_TRANS_SEGMENTS).toContain('vec3 m = toMaterial(p);\n  Cls c = classifyWith(m, reflected || float(s) > curtainLast);');
     expect(FRAG_TRANS_SEGMENTS).toContain(`float lung = !reflected && float(s) <= curtainLast ? ${CURTAIN_GAS_KIND.toFixed(1)} : 1.0;`);
     expect(STEERED_PREFIX_GLSL).toContain('if (g.w > 0.5 && g.w < 2.5 && sGas < 0.0) { sGas = crossing ? sMirror : sRow; gasKind = g.w; }');
     // una línea con 3 segmentos de cortina bajo la pared y gas intestinal más hondo
