@@ -47,8 +47,8 @@ export const EXPLAIN: Readonly<Record<string, Readonly<Record<string, string>>>>
   'patient-4': {
     normal: 'Hay líneas B bilaterales, coalescentes en las bases, y la línea pleural está fragmentada.',
     edema:
-      'Es el error diagnóstico ya cometido en este paciente. Cursa con líneas B similares, pero con línea pleural fina y continua, y mejora en horas o ' +
-      'días con diuréticos. El recuento de líneas B no los diferencia: valora la línea pleural.',
+      'En el edema cardiogénico las líneas B suelen ser más uniformes y persistentes, con una línea pleural fina y continua. ' +
+      'Aquí varían en intensidad y extensión, la pleura está fragmentada y la disnea persiste pese a los diuréticos. El recuento aislado no distingue ambas entidades.',
     pneumonia: 'Sería una lesión focal, aguda y febril. Aquí la afectación es bilateral, afebril y de 18 meses de evolución.',
     effusion: 'No hay ninguna colección anecoica entre las hojas pleurales.',
     atelectasis: 'Mostraría una consolidación unilateral. Aquí hay líneas B: el parénquima conserva parte de la aireación.',

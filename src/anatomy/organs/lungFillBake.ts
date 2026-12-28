@@ -326,13 +326,39 @@ function consolidationAt(c: Consolidation, u: number, z: number): [number, numbe
   return [h, base * cut];
 }
 
-/** Espesor, brillo de la frontera, pérdida de la línea pleural, reparto del gas e inflamación aguda en (u, z). */
-function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, number, number, number] {
+function regionalWeight(f: FibrosisRegion, u: number, z: number): number {
   const e = Math.hypot((u - f.u) / f.radiusUMm, (z - f.z) / f.radiusZMm);
-  // zonas respetadas: manchas de pleura lisa y gas normal entre las enfermas, de un par de lobulillos: caben varias en una ventana
+  return 1 - smoothstep(0.85, 1.05, e + 0.08 * valueNoise(u, z, 20, 202));
+}
+
+/** Una sola fracción respetada por punto material, también donde se solapan las regiones. La usan el gas, la pleura y los focos (112). */
+function sparedAt(regions: readonly FibrosisRegion[], u: number, z: number): number {
+  let weight = 0;
+  let cluster = 0;
+  let other = 0;
+  for (const f of regions) {
+    if (u < 0 !== f.u < 0) continue;
+    const w = regionalWeight(f, u, z);
+    if (!f.clusters) other = Math.max(other, w);
+    else if (w > weight) {
+      weight = w;
+      const { spacingMm, seed, sparedFraction } = f.clusters;
+      // Cada grupo conserva su gas hasta el borde. La interpolación de la tabla fina resuelve la transición
+      // sin reintroducir lesión entre dos grupos respetados contiguos.
+      cluster = u24(lobuleAt(u, z, spacingMm, seed).h) < sparedFraction ? 1 : 0;
+    }
+  }
+  // Al entrar en otra región sin agrupaciones (la declive en el SDRA) prevalece su propia afectación.
+  weight *= 1 - other;
+  if (weight === 1) return cluster;
   const area = lobuleAt(u, z, B.sparedPatchMm.value, 201);
-  const spared = u24(area.h) < LUNG_LESIONS.params.sparedFraction.value ? smoothstep(0, 3, area.edge) : 0;
-  const w = (1 - smoothstep(0.85, 1.05, e + 0.08 * valueNoise(u, z, 20, 202))) * (1 - spared);
+  const small = u24(area.h) < LUNG_LESIONS.params.sparedFraction.value ? smoothstep(0, 3, area.edge) : 0;
+  return small + weight * (cluster - small);
+}
+
+/** Espesor, brillo de la frontera, pérdida de la línea pleural, reparto del gas e inflamación aguda en (u, z). */
+function fibrosisAt(f: FibrosisRegion, u: number, z: number, spared: number): [number, number, number, number, number] {
+  const w = regionalWeight(f, u, z) * (1 - spared);
   if (w <= 0.02) return [0, 0, 0, spared, 0];
   const L = B.fibrosisSegmentMm.value;
   const n = 0.65 * valueNoise(u, z, L, 203) + 0.35 * valueNoise(u, z, 0.45 * L, 204);
@@ -344,9 +370,11 @@ function fibrosisAt(f: FibrosisRegion, u: number, z: number): [number, number, n
   let h = Math.min(7 * w * f.severity * Math.max(0, n - at) * teeth, B.fibrosisDepthMm.value);
   const nod = lobuleAt(u, z, 15, 205);
   if (u24(nod.h) < 0.34 * f.severity) {
-    const r = 2.5 + 3 * u24(pcgHash(nod.h));
+    const depth = f.clusters?.focusDepthMm ?? B.fibrosisDepthMm.value;
+    // Conserva la proporción entre el radio y el espesor del foco.
+    const r = (2.5 + 3 * u24(pcgHash(nod.h))) * (depth / B.fibrosisDepthMm.value);
     const x = (Math.hypot(u - nod.cu, z - nod.cz) / r) * (1 + 0.55 * valueNoise(u, z, 3.5, 206));
-    if (x < 1) h = Math.max(h, w * B.fibrosisDepthMm.value * (0.6 + 0.4 * u24(pcgHash((nod.h ^ 77) >>> 0))) * (1 - x * x) ** 0.7);
+    if (x < 1) h = Math.max(h, w * depth * (0.6 + 0.4 * u24(pcgHash((nod.h ^ 77) >>> 0))) * (1 - x * x) ** 0.7);
   }
   // decisión 98: entre los tramos rotos la línea tampoco es la de un pulmón sano: el intersticio subpleural engrosado separa el gas de la
   // pared entre medio milímetro y milímetro y medio, de un sitio a otro. La línea se ve gruesa y con relieve. Es cosa de la cicatriz
@@ -742,6 +770,7 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
   const G = LUNG_FILL_GRID;
   const cons = lesions.consolidations ?? [];
   const fib = lesions.fibrosis ?? [];
+  const overlaps = fib.some((f) => f.clusters) ? fib : [];
   if (fib.length) bakeGlide(T, fib);
   const w = bodyUp(position);
   const up = (m: Vec3): number => w.y * m[1] + w.z * m[2];
@@ -800,9 +829,11 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
           const v = consolidationAt(c, u, z);
           if (v[0] > h) [h, glow] = v;
         }
+        let localSpared: number | undefined;
         for (const f of fib) {
           if (!near(f, u, z)) continue;
-          const v = fibrosisAt(f, u, z);
+          localSpared ??= sparedAt(overlaps, u, z);
+          const v = fibrosisAt(f, u, z, localSpared);
           if (v[0] > h) [h, glow] = v;
           loss = Math.max(loss, v[2]);
           inflammation = Math.max(inflammation, v[4]);

@@ -83,6 +83,8 @@ export interface FibrosisRegion {
   severity: number;
   /** Inflamación aguda sin el relieve de la cicatriz establecida. */
   acute?: boolean;
+  /** Agrupaciones de lobulillos que conservan juntos la aireación o se inflaman. En los afectados puede haber focos sin aire. */
+  clusters?: { spacingMm: number; sparedFraction: number; seed: number; focusDepthMm: number };
   /** Fracción de gas subpleural donde hay fibrosis (0–1). */
   gas: number;
 }
@@ -123,6 +125,14 @@ export function validateLesions(l: LungLesions): void {
     region(f, `fibrosis[${i}]`);
     inRange(f.severity, 0, 1, `fibrosis[${i}].severity`);
     inRange(f.gas, 0, 1, `fibrosis[${i}].gas`);
+    if (f.clusters) {
+      const key = `fibrosis[${i}].clusters`;
+      inRange(f.clusters.spacingMm, 4, 420, `${key}.spacingMm`);
+      inRange(f.clusters.sparedFraction, 0, 1, `${key}.sparedFraction`);
+      inRange(f.clusters.seed, 0, 0xffffffff, `${key}.seed`);
+      if (!Number.isInteger(f.clusters.seed)) throw new Error(`${key}.seed debe ser entero`);
+      inRange(f.clusters.focusDepthMm, 2, 10, `${key}.focusDepthMm`);
+    }
   }
   for (const [i, a] of (l.adhesions ?? []).entries()) {
     region(a, `adhesions[${i}]`);

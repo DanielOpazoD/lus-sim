@@ -151,6 +151,10 @@ export interface PleuraTwinOpts {
    * con el pulmón en espiración (z + `caudalMm`, como el deslizamiento).
    */
   gas?: number;
+  /** Corte longitudinal del mapa del paciente (112). La altura central se expresa en el mismo marco que la aireación. */
+  regionalGas?: { zMm: number; minGas: number; quadAt: (u: number, z: number) => SubpleuralQuad };
+  /** Fracción de conectivo en las trampas del corte (111). Por omisión, agua. */
+  connective?: number;
   /** Semilla de las trampas (la del paciente: `seedBits`); 921 por omisión, la del paciente por omisión. */
   trapSeed?: number;
   /** Foco de emisión (mm) del haz de la imagen (D y las trampas); `FOCUS` por omisión. */
@@ -327,7 +331,8 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
   const trapsBy = new Float64Array(LINES);
   const focus = o.focusMm ?? FOCUS;
   const gas = o.gas;
-  const quad: SubpleuralQuad | null = gas === undefined ? null : { j: 0, i: 0, g: [gas, gas, gas, gas] };
+  const uniform: (SubpleuralQuad & { connective?: number }) | null =
+    gas === undefined ? null : { j: 0, i: 0, g: [gas, gas, gas, gas], connective: o.connective };
   const seedU = seedBits(o.trapSeed ?? 921);
   for (let u = 0; u < LINES; u++) {
     const th = thetaOf(u);
@@ -353,24 +358,17 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     const pU = unrolledPleura(0, pD[1], xP);
     // las trampas de la línea (decisión 51): el mapa (u, z) = (elevación, lateral + descenso); la dirección lateral de la línea
     // θ corre sobre la pleura con cos θ
+    const arc = o.elevationMm ?? 0;
+    const z = (o.regionalGas?.zMm ?? 0) + xP + caudal;
+    const quad = o.regionalGas?.quadAt(arc, z) ?? uniform;
     const geom: TrapGeometry | null =
       (quad || o.forced) && curtain
-        ? trapGeometry(
-            o.elevationMm ?? 0,
-            xP + caudal,
-            0,
-            c,
-            1,
-            0,
-            latSigmaMm(D, focus),
-            linePitch(D),
-            elevSigmaMm(D, ELEV_FOCUS) * Math.SQRT1_2,
-          )
+        ? trapGeometry(arc, z, 0, c, 1, 0, latSigmaMm(D, focus), linePitch(D), elevSigmaMm(D, ELEV_FOCUS) * Math.SQRT1_2)
         : null;
     const forced = o.forced;
     const at = (tau: number): BLineSample | null => {
       if (forced && geom) return forcedSample(geom, forced, tau, seedU);
-      return quad && curtain ? trapScan(geom, quad, gas!, seedU, tau, caudal) : null;
+      return quad && curtain ? trapScan(geom, quad, o.regionalGas?.minGas ?? gas!, seedU, tau, caudal) : null;
     };
     const top = at(-1);
     const rho = top?.rho ?? 1;

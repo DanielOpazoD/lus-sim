@@ -126,6 +126,7 @@ export function composeAeration(water: LungAeration | undefined, lesions: LungLe
   const normal = SUBPLEURAL_AERATION.params.normalGasFraction.value;
   const gas = new Array<number>(SUBPLEURAL_NODES);
   const spared = new Array<number>(SUBPLEURAL_NODES);
+  const connective = new Array<number>(SUBPLEURAL_NODES).fill(0);
   for (let i = 0; i < SUBPLEURAL_NODES; i++) {
     const { u, z } = subpleuralNode(i);
     const base = water ? water.gas[i] : normal;
@@ -136,14 +137,26 @@ export function composeAeration(water: LungAeration | undefined, lesions: LungLe
       if (w > 0) g = Math.min(g, base + (Math.min(base, c.haloGas ?? P.haloGasFraction.value) - base) * w);
     }
     spared[i] = g;
+    // 111. Estimamos el contenido de las trampas por el gas desplazado. En solapamientos conservamos
+    // el máximo de cada componente, sin contar dos veces dos regiones de la misma lesión.
+    let wet = Math.max(0, normal - g);
+    let scar = 0;
+    let extent = 0;
     for (const f of lesions.fibrosis ?? []) {
       const d = regionDistanceMm(f, u, z);
       const w = 1 - smooth((d + 20) / 40);
       if (w <= 0) continue;
       const own = Math.min(1, Math.max(0, f.gas + P.fibrosisPatchGas.value * (2 * nodeNoise(i, 2) - 1)));
       g = Math.min(g, base + (Math.min(base, own) - base) * w);
+      const displaced = w * (normal - own);
+      if (f.acute) wet = Math.max(wet, displaced);
+      else {
+        scar = Math.max(scar, displaced);
+        extent = Math.max(extent, w * f.severity);
+      }
     }
+    if (scar > 0) connective[i] = (extent * scar) / (scar + wet);
     gas[i] = g;
   }
-  return lesions.fibrosis?.length ? { gas, spared } : { gas };
+  return lesions.fibrosis?.length ? { gas, spared, connective } : { gas };
 }

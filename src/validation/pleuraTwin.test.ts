@@ -1,19 +1,28 @@
 // @tier slow
 import { beforeAll, describe, expect, it } from 'vitest';
 import { lungFillAt, lungInflammationAt, type LungFill } from '../anatomy/organs/lungFill';
+import { tableGas } from '../anatomy/organs/subpleuralTraps';
+import { wallArc } from '../anatomy/organs/wall';
 import { polarFrame } from '../app/bLineClip';
+import { observeAt } from '../app/heartFailure';
+import { locateProbe } from '../app/probeLocation';
+import { START_POINTS } from '../app/startPoints';
 import { ARDS_52, FIBROSIS_74, ardsLesions, fibrosisLesions } from '../cases/lesions';
-import { siteScore } from '../lus/protocols';
-import { detectBLines } from '../measure/bLines';
+import { blueState, type BluePointId } from '../lus/blue';
+import { siteScore, type SiteObservation } from '../lus/protocols';
+import { clipBLines, detectBLines } from '../measure/bLines';
 import { frameMetrics } from '../measure/fidelity/metrics';
 import { detectStructures } from '../measure/fidelity/structures';
-import { detectSolid } from '../measure/lungSolid';
+import { clipSolid, detectSolid } from '../measure/lungSolid';
 import { pleuralSliding } from '../measure/pleuralSliding';
+import { sparedQuad, subpleuralQuad } from '../physiology/lungAeration';
+import { pointOnLine } from '../probe/probe';
 import { CLUTTER } from '../ultrasound/clutter';
 import { greyOfLevel } from '../ultrasound/greyMap';
 import { shardLight } from '../ultrasound/lungSurface';
 import { DEFAULT_BMODE } from '../ultrasound/renderer';
 import { CONVEX_C35_PROFILE } from '../ultrasound/transducerProfile';
+import { chestView, longitudinalPose, scanLine } from './support/chestView';
 import { lesionScene, pleuralPoint } from './support/lesionScene';
 import { PLEURA_RT, SLIDING_DB, SLIDING_EFOLD_MM, WALL_COPY_FACE_GAIN_RANGE, edgeWidth1090Mm } from '../ultrasound/pleura';
 import {
@@ -387,6 +396,32 @@ function lesionCut(fill: LungFill, u: number, z: number): NonNullable<PleuraTwin
   };
 }
 
+/** La misma tabla y el mismo reparto de gas que en la consulta de equivalencia de la GPU, sobre la pared plana. */
+function regionalCut(scene: ReturnType<typeof lesionScene>, u: number, z: number) {
+  const fill = scene.lungFill.fill;
+  const gas = tableGas(scene.subpleural.table);
+  const around = tableGas(scene.subpleural.table, 1);
+  const quadAt = (arc: number, height: number) =>
+    sparedQuad(subpleuralQuad(gas, arc, height), subpleuralQuad(around, arc, height), lungFillAt(fill, arc, height)[3]);
+  return { elevationMm: u, regionalGas: { zMm: z, minGas: Math.min(...gas), quadAt }, surfaceAt: lesionCut(fill, u, z) };
+}
+
+/** Lee solo un intervalo de pleura en el mismo cuadro ya formado, sin modificar ganancia ni apertura del haz. */
+function interval({ clip: { frame } }: ReturnType<typeof preset>, from = -Infinity, to = Infinity) {
+  const cols = central.filter((l) => {
+    const x = pleuraLateral(thetaOf(l));
+    return x > from && x < to;
+  });
+  const lines = cols.length;
+  const level = Float32Array.from(
+    { length: frame.samples * lines },
+    (_, i) => frame.level[Math.floor(i / lines) * LINES + cols[i % lines]],
+  );
+  const data = Float64Array.from(level, (db) => Math.round(255 * greyOfLevel(1 + db / DEFAULT_BMODE.dynamicRangeDb)));
+  const structure = detectStructures({ data, rows: frame.samples, cols: lines });
+  return { a: structure.aLines[1], b: detectBLines({ ...frame, level, lines }) };
+}
+
 describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
   let healthy: ReturnType<typeof preset>;
   beforeAll(() => {
@@ -445,9 +480,14 @@ describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
     const ards = lesionScene(ardsLesions()).lungFill.fill;
     const chronic = lesionScene(fibrosisLesions()).lungFill.fill;
     const edema = preset({ gas: 0.54 });
-    const front = preset({ gas: ARDS_52.params.frontGas.value, surfaceAt: lesionCut(ards, -170, 30) });
+    // El corte anterior antiguo (−170, 30) cae en plena área respetada desde la decisión 112.
+    const front = preset({ gas: ARDS_52.params.frontGas.value, surfaceAt: lesionCut(ards, -130, 55) });
     const back = preset({ gas: ARDS_52.params.backGas.value, surfaceAt: lesionCut(ards, -280, 110) });
-    const fibrosis = preset({ gas: FIBROSIS_74.params.frontGas.value, surfaceAt: lesionCut(chronic, -230, -8) });
+    const fibrosis = preset({
+      gas: FIBROSIS_74.params.frontGas.value,
+      connective: FIBROSIS_74.params.severity.value,
+      surfaceAt: lesionCut(chronic, -230, -8),
+    });
     expect(visibleWidth(edema)).toBeLessThan(2.3);
     const chronicWidth = visibleWidth(fibrosis);
     expect(chronicWidth).toBeGreaterThanOrEqual(3);
@@ -476,17 +516,21 @@ describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
     const m = pleuralPoint(scene, -230, -8, 0);
     const surfaceAt = lesionCut(scene.lungFill.fill, -230, -8);
     const clips = [0, 4, 8].map(
-      (excursion) => preset({ gas: FIBROSIS_74.params.frontGas.value, surfaceAt, caudalMm: scene.lungGlideMm(m, excursion) }).clip,
+      (excursion) =>
+        preset({
+          gas: FIBROSIS_74.params.frontGas.value,
+          connective: FIBROSIS_74.params.severity.value,
+          surfaceAt,
+          caudalMm: scene.lungGlideMm(m, excursion),
+        }).clip,
     );
     expect(pleuralSliding(clips).state).toBe('present');
   }, 180_000);
 
   it('el engrosamiento anterior no crea deslizamiento en la pleura adherida ni convierte las B separadas en confluentes', () => {
-    const fill = lesionScene(ardsLesions()).lungFill.fill;
-    const surfaceAt = lesionCut(fill, -120, 60);
-    const gas = ARDS_52.params.frontGas.value;
-    const control = preset({ gas, noWings: true, surfaceAt: (dz) => ({ ...surfaceAt(dz), acute: 0 }) });
-    const series = [7, 77, 78].map((noiseSeed) => preset({ gas, surfaceAt, noiseSeed }));
+    const cut = regionalCut(lesionScene(ardsLesions()), -120, 60);
+    const control = preset({ ...cut, noWings: true, surfaceAt: (dz) => ({ ...cut.surfaceAt(dz), acute: 0 }) });
+    const series = [7, 77, 78].map((noiseSeed) => preset({ ...cut, noiseSeed }));
     const width = visibleWidth(series[0]);
     expect(width).toBeGreaterThan(2);
     expect(width).toBeLessThanOrEqual(3);
@@ -496,21 +540,61 @@ describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
     expect(series[0].P2.mm).toBeGreaterThan(control.P2.mm!);
     // El sector completo incluye un tramo confluente en la periferia ya en el control. En el centro las B están separadas.
     expect(series[0].lines.confluent).toBe(control.lines.confluent);
-    const windowLines = ({ clip: { frame } }: ReturnType<typeof preset>) =>
-      detectBLines({
-        ...frame,
-        lines: central.length,
-        level: Float32Array.from(
-          { length: frame.samples * central.length },
-          (_, i) => frame.level[Math.floor(i / central.length) * LINES + central[i % central.length]],
-        ),
-      });
-    const before = windowLines(control);
-    const after = windowLines(series[0]);
+    const before = interval(control).b;
+    const after = interval(series[0]).b;
     expect(before.discrete).toBeGreaterThanOrEqual(3);
     expect(after.discrete).toBe(before.discrete);
     expect(after.confluent).toBe(false);
     expect(pleuralSliding(series.map((s) => s.clip)).state).toBe('absent');
     expect(pleuralSliding([healthy.clip, preset({ caudalMm: 2 }).clip, preset({ caudalMm: 4 }).clip]).state).toBe('present');
+  }, 180_000);
+
+  it('112: en el mismo corte lateral superior se pasa de una línea A sin B a líneas B coalescentes', () => {
+    const scene = lesionScene(ardsLesions());
+    const mixed = preset(regionalCut(scene, -216, 103));
+    const spared = interval(mixed, -16, 0);
+    const affected = interval(mixed, 0, 16);
+    expect(spared.a.visible).toBe(true);
+    expect(spared.a.u).toBeCloseTo(2, 1);
+    expect(spared.b.visibleMm).toBeGreaterThan(12);
+    expect(spared.b.count).toBe(0);
+    expect(affected.b.confluent).toBe(true);
+    expect(affected.b.whiteFraction).toBeGreaterThan(0.4);
+    expect(affected.a.visible).toBe(false);
+    // El antiguo corte de la decisión 105 queda respetado en toda la ventana anterior.
+    const anterior = interval(preset(regionalCut(scene, -170, 30)), -18, 18);
+    expect(anterior.a.visible).toBe(true);
+    expect(anterior.b.visibleMm).toBeGreaterThan(30);
+    expect(anterior.b.count).toBe(0);
+  }, 180_000);
+
+  it('112: las cuatro posiciones BLUE conservan líneas B y deslizamiento abolido en los cortes del mapa', () => {
+    const scene = lesionScene(ardsLesions());
+    const points = new Map<BluePointId, SiteObservation>();
+    for (const p of START_POINTS.filter((p) => p.id.startsWith('blue'))) {
+      const view = chestView(scene, longitudinalPose(p.phi, p.z));
+      const { pleuraMm, ribMm } = scanLine(view, 0);
+      expect(ribMm).toBeNull();
+      expect(pleuraMm).not.toBeNull();
+      const m = view.material(pointOnLine(view.contact.frame, view.tr, 0, pleuraMm!));
+      const cut = regionalCut(scene, wallArc(m, scene.torso), m[2]);
+      const frames = [0, 8, 16].map((excursion, noiseSeed) =>
+        preset({ ...cut, caudalMm: scene.lungGlideMm(m, excursion), noiseSeed: noiseSeed + 1 }),
+      );
+      const observation = observeAt(locateProbe(scene, p), {
+        clip: clipBLines(
+          frames.map(({ clip, solid }) => detectBLines(clip.frame, solid.surfaceMm)),
+          true,
+        ),
+        solid: clipSolid(frames.map((f) => f.solid)),
+        sliding: pleuralSliding(frames.map((f) => f.clip)),
+      });
+      expect(observation.count, p.id).toBeGreaterThanOrEqual(3);
+      expect(observation.sliding, p.id).toBe('absent');
+      expect(observation.consolidation, p.id).toBe(false);
+      points.set(`${p.side}-${p.id.startsWith('blueUpper') ? 'upper' : 'lower'}`, observation);
+    }
+    expect(points.size).toBe(4);
+    expect(blueState({ points, lungPoint: {} })).toMatchObject({ profile: 'B′', outcome: 'pneumonia' });
   }, 180_000);
 });

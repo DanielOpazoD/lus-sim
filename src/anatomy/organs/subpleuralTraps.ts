@@ -1,4 +1,11 @@
-import { SUBPLEURAL_NODES, quadGas, type SubpleuralQuad } from '../../physiology/lungAeration';
+import {
+  SUBPLEURAL_NODES,
+  quadGas,
+  sparedQuad,
+  subpleuralFractionAt,
+  subpleuralQuad,
+  type SubpleuralQuad,
+} from '../../physiology/lungAeration';
 import { CELL_INDEX_OFFSET, FINE_SALT, SEPTAL_SALT, SUBPLEURAL_TRAPS } from './subpleural';
 
 /**
@@ -10,6 +17,17 @@ const TP = SUBPLEURAL_TRAPS.params;
 /** La fracción de gas de cada nodo, leída de la tabla (lo que ve la GPU, en float32). */
 export function tableGas(table: Float32Array, channel: 0 | 1 = 0): number[] {
   return Array.from({ length: SUBPLEURAL_NODES }, (_, i) => table[i * 4 + channel]);
+}
+
+/** Gemelo de subpleuralQuad en GLSL. Leemos la tabla una vez por escena y la consultamos en el punto material de cada haz. */
+export function trapMap(table: Float32Array) {
+  const gas = tableGas(table);
+  const around = tableGas(table, 1);
+  const connective = Array.from({ length: SUBPLEURAL_NODES }, (_, i) => table[i * 4 + 2]);
+  return (u: number, z: number, spared: number) => ({
+    ...sparedQuad(subpleuralQuad(gas, u, z), subpleuralQuad(around, u, z), spared),
+    connective: subpleuralFractionAt(connective, u, z) * (1 - Math.max(0, spared)),
+  });
 }
 
 /** La rampa de apertura: 0 con φ ≥ `onset`, 1 con φ ≤ `full`, `smoothstep` entre los dos (la de GLSL). */

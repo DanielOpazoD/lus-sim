@@ -2,6 +2,8 @@ import {
   ALVEOLAR_SOURCE,
   B_LINES,
   COHERENT_SALT,
+  CONNECTIVE_ENTRY,
+  CONNECTIVE_RATE,
   DIFFUSE_SALT,
   DIFFUSE_WEIGHTS,
   DRAW_CELL_FRACTION,
@@ -96,14 +98,26 @@ export function earlyPathMm(tau: number): number {
 }
 
 /** Pérdida de amplitud de los accesos discretos antes de la dispersión entre trampas. */
-export function trapDecay(tau: number, early = earlyPathMm(tau)): number {
-  return tau >= 0 ? Math.exp(-early / BP.ringDownEfoldMm.value - (tau - early) / BP.ringTailEfoldMm.value) : 0;
+export function trapDecay(tau: number, early = earlyPathMm(tau), loss = 0): number {
+  return tau >= 0 ? Math.exp(-early / BP.ringDownEfoldMm.value - (tau - early) / BP.ringTailEfoldMm.value - loss) : 0;
 }
 
-/** Factor de la trampa h sobre la caída común en el recorrido inicial (decisión 90). Gemelo de ringReach en GLSL. */
-export function ringReach(h: number, tau: number): number {
-  const k = 1 - BP.ringDownSpread.value * u24(pcgHash((h ^ REACH_SALT) >>> 0));
-  return Math.exp((tau / BP.ringDownEfoldMm.value) * (1 - 1 / k));
+/** El mismo acceso que pierde antes en agua (90) también pierde más en los caminos largos con conectivo (111). */
+export function ringReach(h: number, early: number, lateInTissue = 0): number {
+  const x = u24(pcgHash((h ^ REACH_SALT) >>> 0));
+  const k = 1 - BP.ringDownSpread.value * x;
+  return Math.exp((early / BP.ringDownEfoldMm.value + lateInTissue / BP.connectiveTailMm.value) * (1 - 1 / k));
+}
+
+/**
+ * Menor coherencia del tono a mayor pérdida interna (111). Transferimos al grano la parte de su energía
+ * que pierde coherencia, estimada por la misma ley exponencial en potencia. El reparto conserva la energía
+ * total antes de la atenuación. Una sola vez por muestra, igual que en GLSL.
+ */
+export function ringWeights(loss: number): readonly [number, number, number] {
+  if (loss <= 0) return RING_WEIGHTS;
+  const tone = BP.ringSteadyFraction.value * Math.exp(-2 * loss);
+  return [Math.sqrt(2 * tone), RING_WEIGHTS[1], Math.sqrt(BP.ringGrainFraction.value + BP.ringSteadyFraction.value - tone)];
 }
 
 /**
@@ -112,11 +126,17 @@ export function ringReach(h: number, tau: number): number {
  * (`RING_LATTICE_MM`; luego, el de la pasada C). `slideMm`, lo que ha bajado el pulmón: la fase del tono gira con él (`ringBeatMm`).
  * `dl`, la distancia de la línea a la trampa a lo ancho: el grano cambia con ella (`ringWidthMm`).
  */
-export function ringDown(h: number, tau: number, slideMm = 0, dl = 0): [number, number] {
+export function ringDown(
+  h: number,
+  tau: number,
+  slideMm = 0,
+  dl = 0,
+  weights: readonly [number, number, number] = RING_WEIGHTS,
+): [number, number] {
   const a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
   const s = ringScale((h ^ COHERENT_SALT) >>> 0, tau / RING_COHERENCE_MM);
   const g = ringGrain(h, tau / RING_LATTICE_MM, dl);
-  const [w0, w1, w2] = RING_WEIGHTS;
+  const [w0, w1, w2] = weights;
   return [w0 * Math.cos(a) + w1 * s[0] + w2 * g[0], w0 * Math.sin(a) + w1 * s[1] + w2 * g[1]];
 }
 
@@ -223,13 +243,25 @@ const NONE: BLineSample = { re: 0, im: 0, rho: 1, eta: 0, alveolar: 0, traps: 0 
  * Las trampas que ve una línea y su reirradiación a la profundidad aparente τ = r − D (τ < 0: sobre la pleura, solo ρ). `q`: el
  * cuadrilátero de la aireación que contiene el punto de la línea (las trampas vecinas se deciden con él, `quadGas`); `minGas`: la
  * menor fracción de gas del pulmón (`lungMayOpen`); `slideMm`: lo que ha bajado el pulmón en ese punto (la z del mapa ya lo lleva).
- * Gemelo de `bLineField` (GLSL).
+ * `frequencyRatio`: frecuencia de la banda de recepción frente a la convexa de referencia. Gemelo de `bLineField` (GLSL).
  */
-export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: number, seedU: number, tau: number, slideMm = 0): BLineSample {
+export function trapScan(
+  g: TrapGeometry | null,
+  q: SubpleuralQuad & { connective?: number },
+  minGas: number,
+  seedU: number,
+  tau: number,
+  slideMm = 0,
+  frequencyRatio = 1,
+): BLineSample {
   if (!lungMayOpen(minGas)) return NONE;
   // los caminos de las trampas se alargan con el pulmón
   const stretched = tau * (1 + BP.breathStrainPerMm.value * slideMm);
   const early = earlyPathMm(tau);
+  const material = (q.connective ?? 0) * frequencyRatio;
+  const lateInTissue = material * (tau - early);
+  const loss = lateInTissue * CONNECTIVE_RATE;
+  const weights = ringWeights(loss);
   const gasP = quadGas(q, g?.u ?? 0, g?.z ?? 0);
   const alveolar = g ? alveolarAccessFraction(gasP) : 0;
   let eta = 0;
@@ -278,8 +310,8 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
           eta += kappa0 * c.size * w;
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
-            const s = ringDown(c.hash, stretched, slideMm, dl);
-            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, early);
+            const s = ringDown(c.hash, stretched, slideMm, dl, weights);
+            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, early, lateInTissue);
             re += kr * s[0];
             im += kr * s[1];
           }
@@ -287,11 +319,11 @@ export function trapScan(g: TrapGeometry | null, q: SubpleuralQuad, minGas: numb
     }
   }
   eta = Math.min(eta, ETA_MAX);
-  const decay = trapDecay(tau, early);
+  const decay = trapDecay(tau, early, loss);
   re *= TRAP_SOURCE * decay;
   im *= TRAP_SOURCE * decay;
   if (g && alveolar > 0 && tau >= 0) {
-    const diffuseDecay = Math.exp(-tau / BP.ringDownEfoldMm.value);
+    const diffuseDecay = Math.exp(-tau / BP.ringDownEfoldMm.value - loss - material * alveolar * CONNECTIVE_ENTRY);
     const d = diffuseField(g.u, g.z, stretched, seedU);
     re += ALVEOLAR_SOURCE * alveolar * diffuseDecay * d[0];
     im += ALVEOLAR_SOURCE * alveolar * diffuseDecay * d[1];

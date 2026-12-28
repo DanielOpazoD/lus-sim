@@ -80,8 +80,10 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - Bajo el pulmón sano hay una neblina tenue que se apaga con la profundidad, no un negro plano (67).
 - La pared del tórax tiene planos que ondulan y músculo con estrías. La línea pleural y las líneas A varían a lo largo (69).
 - Las líneas B discretas conservan mejor el brillo hasta el fondo con la compensación del preajuste y siguen titilando al respirar (70, 108).
+- En la fibrosis, las líneas B pierden intensidad y nitidez a distintas profundidades. En el edema conservan su persistencia (111).
 - En el pulmón aireado se distingue mejor la segunda línea A, más tenue que la primera (109).
 - El deslizamiento disminuye en las regiones afectadas por fibrosis o SDRA y sigue abolido en las adherencias (110).
+- En el SDRA alternan áreas respetadas con líneas A y áreas con líneas B densas, a veces en la misma ventana. Se distinguen pequeños focos de consolidación subpleural anterior (112).
 - El borde del pulmón tapa y destapa el hígado y el bazo al respirar, sin cuñas negras ni saltos (68).
 - El diafragma se ve como una línea curva, también con derrame y en la neumonía (68, 73).
 - Junto a la imagen, la barra de grises con el rango dinámico, como en un equipo (86).

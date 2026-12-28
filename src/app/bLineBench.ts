@@ -1,11 +1,11 @@
-import { tableGas, seedBits } from '../anatomy/organs/subpleuralTraps';
+import { trapMap, seedBits } from '../anatomy/organs/subpleuralTraps';
 import { lungFillAt } from '../anatomy/organs/lungFill';
 import { wallArc } from '../anatomy/organs/wall';
 import { cross, normalize, type Vec3 } from '../core/vec3';
-import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, sparedQuad, subpleuralQuad, uniformAeration } from '../physiology/lungAeration';
+import { SUBPLEURAL_GRID, SUBPLEURAL_NODES, uniformAeration } from '../physiology/lungAeration';
 import { pointOnLine } from '../probe/probe';
 import { trapGeometry, trapScan } from '../ultrasound/bLineTraps';
-import { lateralSigmaMm } from '../ultrasound/beamModel';
+import { CONVEX_BEAM, lateralSigmaMm } from '../ultrasound/beamModel';
 import { elevSigmaMm } from '../ultrasound/pleura';
 import { bmodeBeam } from '../ultrasound/transducerProfile';
 import type { Simulator } from './simulator';
@@ -69,8 +69,7 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
   const scene = sim.scene;
   const t = scene.torso;
   const caudal = sim.sample.resp.diaphragmCaudalMm;
-  const gas = tableGas(scene.subpleural.table);
-  const around = tableGas(scene.subpleural.table, 1);
+  const quadAt = trapMap(scene.subpleural.table);
   const fill = scene.lungFill.fill;
   const minGas = scene.subpleural.table[SUBPLEURAL_NODES * 4];
   const seedU = seedBits(sim.patient.seed);
@@ -107,8 +106,7 @@ export function bLineEquivalence(sim: Simulator, taus: readonly number[] = [-0.5
       elevSigmaMm(D, tr.elevationFocusMm, sim.bmode.harmonic) * Math.SQRT1_2,
     );
     const spared = fill.maxRough > 0 ? lungFillAt(fill, u, z)[3] : 0;
-    const quad = sparedQuad(subpleuralQuad(gas, u, z), subpleuralQuad(around, u, z), spared);
-    const ts = trapScan(g, quad, minGas, seedU, tauArr[i], slide);
+    const ts = trapScan(g, quadAt(u, z, spared), minGas, seedU, tauArr[i], slide, CONVEX_BEAM.lambdaMm / beam.lambdaMm);
     const gTraps = gpu[i * 4 + 3];
     traps += ts.traps;
     if (gTraps !== ts.traps) continue;

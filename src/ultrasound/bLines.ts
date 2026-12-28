@@ -1,6 +1,7 @@
 import { defineParameters } from '../core/evidence';
 import { CELL_INDEX_OFFSET, SUBPLEURAL_SUMMARY_TEXEL, SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { glslFloat } from './receiver';
+import { CONVEX_BEAM } from './beamModel';
 
 /**
  * Las líneas B en la imagen (lus-sim, decisión 51): lo que la sonda recibe de las trampas subpleurales abiertas
@@ -14,7 +15,7 @@ import { glslFloat } from './receiver';
  *    t tras el eco pleural llega como si viniera de D + c·t/2: su eco ocupa, en la línea que la ve, toda la profundidad bajo la
  *    pleura. Atraviesa solo la pared (T(D)). La tasa de pérdida de amplitud baja con el retardo τ = r − D al predominar los
  *    caminos de mayor persistencia (decisión 108). La TGC compensa tejido que la señal no cruza y permite verla hasta el
- *    fondo. Con menos compensación distal se acorta. La pérdida del campo difuso se mantiene constante.
+ *    fondo. Con menos compensación distal se acorta. En agua, la tasa de pérdida del campo difuso es constante.
  *    Es casi un tono (la trampa resuena en una banda estrecha): un tono de amplitud constante, una
  *    parte que cambia a lo largo de `ringCoherenceMm` y un resto con el grano del moteado; la línea se ve continua, no como una
  *    escalera de trazos.
@@ -39,8 +40,12 @@ import { glslFloat } from './receiver';
  *    reflexión especular y la reirradia como un campo difuso anclado al pulmón (otra población de fuentes, por debajo de la
  *    resolución): las líneas coalescentes y el pulmón blanco, sin líneas A.
  *
- * Lo que no se modela aquí (`docs/LIMITATIONS.md`): la selectividad en frecuencia de la trampa (F-T20, F-T21: solo hay una
- * sonda), el contenido atenuante (fibrosis, F-T19), la armónica (F-T24) y la composición (F-T25: bajo la pleura K solo usa la
+ *  - **Composición (111).** El conectivo atenúa más los caminos largos y reduce la fracción de la señal en el tono
+ *    persistente. La variación de los caminos entre accesos se manifiesta en el alcance y la nitidez de las verticales.
+ *    Las que se apagan antes dejan intervalos irregulares en profundidad sin cambiar la PSF ni mover sus raíces.
+ *
+ * Lo que no se modela aquí (`docs/LIMITATIONS.md`): la resonancia selectiva de la trampa (F-T20, F-T21: solo hay una
+ * sonda), la armónica (F-T24) y la composición (F-T25: bajo la pleura K solo usa la
  * mirada 0). Gemelos: `B_LINES_GLSL` (pasada B y consulta de puntos) y `bLineTraps.ts` (TS: pruebas, gemelo de la pleura y
  * equivalencia, fuera de la entrada del bundle), con el mismo hash entero.
  */
@@ -53,9 +58,9 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     sources: ['ostras-histopatologia-2023', 'volpicelli-actualizacion-2026', 'kameda-mecanismos-2022'],
     note:
       'Caída de la amplitud de la reirradiación con la profundidad aparente (e-fold). Ostras da un tiempo de reverberación de ' +
-      '56 µs con agua y 30 µs con conectivo (B19), 4,3 y 2,3 cm a c/2 (B20), sin verificar su definición; la longitud depende ' +
+      '56 µs con agua y 30 µs con conectivo (B19), 4,3 y 2,3 cm a c/2 (B20) en simulación; la longitud depende ' +
       'del acceso frente al volumen de la trampa (Kameda, B17). Es la escala inicial de los accesos discretos y la de ' +
-      'todo el campo difuso. En las trampas la tasa de pérdida pasa linealmente a la tardía entre uno y dos de estos recorridos.',
+      'base del campo difuso. En las trampas la tasa de pérdida pasa linealmente a la tardía entre uno y dos de estos recorridos.',
   },
   ringTailEfoldMm: {
     value: 43,
@@ -65,19 +70,41 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     sources: ['soldati-trampas-2020', 'ostras-histopatologia-2023', 'volpicelli-actualizacion-2026'],
     note:
       'Escala de caída de amplitud de los caminos persistentes de una trampa acuosa. Los 56 µs de reverberación de Ostras ' +
-      'equivalen a 43 mm aparentes, sin identificar una constante de tiempo. Estimación de orden de magnitud para que, ' +
+      'equivalen a 43 mm aparentes. Se extrapola la escala del ajuste exponencial para que, ' +
       'con compensación distal nominal, las verticales conserven el brillo a 10–12 cm (D1_1.1). La transición también es estimada.',
+  },
+  connectiveTailMm: {
+    value: 23.1,
+    unit: 'mm',
+    range: [16, 30],
+    evidence: 'estimado',
+    sources: ['ostras-histopatologia-2023', 'kameda-atenuacion-2022', 'buda-frecuencia-2021'],
+    note:
+      'Escala tardía máxima con conectivo a 3,5 MHz. Los 30 µs de Ostras a c/2 dan 23,1 mm aparentes (B19–B20). ' +
+      'Se extrapola de la simulación con sonda lineal a 6,25 MHz a la convexa, como en agua. El exceso de pérdida ' +
+      'crece linealmente con la frecuencia de recepción (P15, B8 y B18), sin simular la resonancia espectral.',
+  },
+  connectiveLossDb: {
+    value: 3.7,
+    unit: 'dB',
+    range: [2.2, 5.2],
+    evidence: 'estimado',
+    sources: ['ostras-histopatologia-2023', 'soldati-trampas-2020'],
+    note:
+      'Pérdida de amplitud inicial del campo difuso con conectivo y máxima comunicación alveolar. ' +
+      'Ostras observa 3,7 dB menos de brillo con 21 % de gas (B19). Se estima proporcional a la superficie comunicante ' +
+      'de la red. Los accesos aislados conservan su acoplamiento inicial.',
   },
   ringDownSpread: {
     value: 0.3,
     unit: 'fracción',
     range: [0, 0.4],
     evidence: 'estimado',
-    sources: ['kameda-mecanismos-2022', 'kameda-modelos-2021'],
+    sources: ['kameda-mecanismos-2022', 'kameda-modelos-2021', 'soldati-trampas-2020'],
     note:
-      'Dispersión inicial de la longitud de caída entre trampas, de (1 − esto) a 1 vez `ringDownEfoldMm` (uniforme). ' +
+      'Dispersión de la longitud de caída entre trampas, de (1 − esto) a 1 vez `ringDownEfoldMm` (uniforme). ' +
       'Depende del acceso frente al volumen de cada trampa (Kameda 2021, B17). El nivel alcanzado en la transición ' +
-      'difiere de una a otra y la tasa tardía es común [ESTIMACIÓN PROPIA].',
+      'difiere de una a otra. La tasa tardía es común en agua. En conectivo persiste la dispersión por la heterogeneidad de los recorridos (111).',
   },
   trapSourceDb: {
     value: -14,
@@ -144,7 +171,7 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
     sources: ['demi-verticales-2022', 'kameda-mecanismos-2022'],
     note:
       'Parte de la energía de una trampa en el tono de su resonancia: amplitud constante (antes de la caída) y fase propia. Sin ' +
-      'ella la señal lenta, gaussiana, pasa por cero y la línea B se corta a media altura [ESTIMACIÓN PROPIA, a la vista]',
+      'ella la señal lenta pasa por cero y la línea se corta. Con conectivo se transfiere al grano la fracción que pierde coherencia (111, estimación).',
   },
   ringGrainFraction: {
     value: 0.2,
@@ -230,6 +257,10 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
 const BP = B_LINES.params;
 const TP = SUBPLEURAL_TRAPS.params;
 
+/** Pérdidas adicionales de amplitud (111), en néper por mm tardío y por unidad de acceso difuso. */
+export const CONNECTIVE_RATE = 1 / BP.connectiveTailMm.value - 1 / BP.ringTailEfoldMm.value;
+export const CONNECTIVE_ENTRY = (BP.connectiveLossDb.value * Math.LN10) / (20 * TP.alveolarAccess.value);
+
 /**
  * Amplitudes de la pasada B (antes de C y D) de una trampa con κ·w = 1 y del campo difuso con ηa = 1, frente a la línea pleural
  * de amplitud T(D)·`pleuraSeriesEcho` (perfil de integral unidad): las del objetivo en dB menos la ganancia que C y D dan al eco
@@ -304,6 +335,7 @@ const float BL_WIDTH = ${glslFloat(BP.ringWidthMm.value)};
 const float BL_SLOW = ${glslFloat(RING_COHERENCE_MM)};
 const float BL_SPREAD = ${glslFloat(BP.ringDownSpread.value)};
 const float BL_TAIL = ${glslFloat(BP.ringTailEfoldMm.value)};
+const vec3 BL_CONNECTIVE = vec3(${glslFloat(CONNECTIVE_RATE)}, ${glslFloat(CONNECTIVE_ENTRY)}, ${glslFloat(BP.connectiveTailMm.value)});
 const float BL_STRAIN = ${glslFloat(BP.breathStrainPerMm.value)};
 const vec3 BL_RING_W = vec3(${RING_WEIGHTS.map(glslFloat).join(', ')});
 const vec2 BL_DIFFUSE_W = vec2(${DIFFUSE_WEIGHTS.map(glslFloat).join(', ')});
@@ -331,13 +363,18 @@ vec2 ringGrain(uint h, float x, float dl) {
   vec2 w = nodeWeights(y - j);
   return w.x * ringScale(h ^ pcgHash(ji + ${RING_SALT + 7}u), x) + w.y * ringScale(h ^ pcgHash(ji + ${RING_SALT + 8}u), x);
 }
-vec2 ringDown(uint h, float tau, float s, float dl) {
-  float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
-  return BL_RING_W.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + BL_RING_W.z * ringGrain(h, tau / BL_RING, dl);
+vec2 ringWeights(float loss) {
+  if (loss <= 0.0) return BL_RING_W.xz;
+  float tone = ${glslFloat(BP.ringSteadyFraction.value)} * exp(-2.0 * loss);
+  return sqrt(vec2(2.0 * tone, ${glslFloat(BP.ringGrainFraction.value + BP.ringSteadyFraction.value)} - tone));
 }
-// La dispersión entre trampas solo afecta al recorrido inicial (decisiones 90 y 108).
-float ringReach(uint h, float tau) {
-  return exp(tau / BL_PARAMS.x * (1.0 - 1.0 / (1.0 - BL_SPREAD * u24(pcgHash(h ^ ${REACH_SALT}u)))));
+vec2 ringDown(uint h, float tau, float s, float dl, vec2 w) {
+  float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
+  return w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + w.y * ringGrain(h, tau / BL_RING, dl);
+}
+float ringReach(uint h, float early, float lateInTissue) {
+  float x = u24(pcgHash(h ^ ${REACH_SALT}u));
+  return exp((early / BL_PARAMS.x + lateInTissue / BL_CONNECTIVE.z) * (1.0 - 1.0 / (1.0 - BL_SPREAD * x)));
 }
 vec2 diffuseNode(int i, int j, int k, uint seedU) {
   return gaussNode(pcgHash(seedU ^ pcgHash(uint(i + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(j + ${CELL_INDEX_OFFSET * 16}) ^ pcgHash(uint(k) + ${DIFFUSE_SALT}u)))));
@@ -387,6 +424,11 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   // Integral del peso de la tasa inicial. Una sola vez por muestra, fuera de las dos redes.
   float ramp = clamp(tau - BL_PARAMS.x, 0.0, BL_PARAMS.x);
   float early = min(tau, 2.0 * BL_PARAMS.x) - 0.5 * ramp * ramp / BL_PARAMS.x;
+  // uIfaceK0 = 2π/λ. A igual velocidad, λ de referencia / λ recibida = f / 3,5 MHz.
+  float material = q.connective * uIfaceK0 * ${glslFloat(CONVEX_BEAM.lambdaMm / (2 * Math.PI))};
+  float lateInTissue = material * (tau - early);
+  float loss = lateInTissue * BL_CONNECTIVE.x;
+  vec2 weights = ringWeights(loss);
   vec2 f = vec2(0.0);
   float traps = 0.0;
   float lo = min(min(q.g.x, q.g.y), min(q.g.z, q.g.w));
@@ -432,15 +474,17 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
           float kw = kappa0 * c.w * w;
           eta += kw;
           if (w >= BL_DRAW.w) traps += 1.0;
-          if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early) * ringDown(h, tr, slide, dl);
+          if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);
         }
       }
     }
   }
   eta = min(eta, ${glslFloat(ETA_MAX)});
-  float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL) : 0.0;
+  float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;
   f *= BL_PARAMS.y * decay;
-  if (alv > 0.0 && tau >= 0.0) f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x) * diffuseField(u, zc, tr, seedU);
+  if (alv > 0.0 && tau >= 0.0) {
+    f += BL_PARAMS.z * alv * exp(-tau / BL_PARAMS.x - loss - material * alv * BL_CONNECTIVE.y) * diffuseField(u, zc, tr, seedU);
+  }
   return vec4(f, (1.0 - eta) * (1.0 - alv), traps);
 }
 `;

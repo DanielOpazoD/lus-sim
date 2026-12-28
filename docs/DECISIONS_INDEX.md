@@ -114,3 +114,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [108](DECISIONS.md#L7190) | Persistencia de las líneas B discretas con la compensación distal del preajuste pulmonar | vigente |
 | [109](DECISIONS.md#L7204) | Segunda réplica de la línea pleural en pulmón aireado | vigente |
 | [110](DECISIONS.md#L7218) | Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias | vigente |
+| [111](DECISIONS.md#L7232) | Persistencia de las líneas B según el contenido de la trampa subpleural | vigente |
+| [112](DECISIONS.md#L7248) | Áreas respetadas y consolidaciones subpleurales anteriores en el SDRA | vigente |
