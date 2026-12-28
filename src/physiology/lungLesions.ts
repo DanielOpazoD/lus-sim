@@ -19,7 +19,7 @@ export interface Consolidation {
   /** Semiejes de su huella en la pleura (mm). */
   radiusUMm: number;
   radiusZMm: number;
-  /** Espesor de pulmón sin aire desde la pleura en el centro (mm). */
+  /** Espesor de pulmón consolidado desde la pleura en el centro (mm). */
   thicknessMm: number;
   /**
    * Lóbulo que la contiene: la cisura oblicua la corta en recto (`lower`, por debajo y detrás de ella; `upper`, por encima y
@@ -31,6 +31,8 @@ export interface Consolidation {
    * consolidaciones sin bronquios visibles; sin él, `bronchialAirFraction`.
    */
   bronchialAir?: number;
+  /** Fracción máxima de acinos con gas residual en la transición al pulmón aireado (0–1). Por omisión, hepatización completa. */
+  acinarAir?: number;
   /** Gas del pulmón que la rodea, junto a ella (0–1): el halo de líneas B. Sin él, `haloGasFraction`. */
   haloGas?: number;
 }
@@ -114,8 +116,8 @@ export function validateLesions(l: LungLesions): void {
   for (const [i, c] of (l.consolidations ?? []).entries()) {
     region(c, `consolidations[${i}]`);
     inRange(c.thicknessMm, 2, 120, `consolidations[${i}].thicknessMm`);
-    if (c.bronchialAir !== undefined) inRange(c.bronchialAir, 0, 1, `consolidations[${i}].bronchialAir`);
-    if (c.haloGas !== undefined) inRange(c.haloGas, 0, 1, `consolidations[${i}].haloGas`);
+    for (const key of ['bronchialAir', 'acinarAir', 'haloGas'] as const)
+      if (c[key] !== undefined) inRange(c[key], 0, 1, `consolidations[${i}].${key}`);
   }
   for (const [i, f] of (l.fibrosis ?? []).entries()) {
     region(f, `fibrosis[${i}]`);

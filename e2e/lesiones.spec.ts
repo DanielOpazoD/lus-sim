@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { acinarAt } from '../src/anatomy/organs/acinarAir';
 import { BRONCHOGRAM_GLSL, bronchogramAt } from '../src/anatomy/organs/bronchogram';
 import { BRONCHI_BASE, BRONCHI_CELLS_BASE, BRONCHI_TEXELS, LUNG_FILL_BASE } from '../src/anatomy/organs/lungFill';
 import { LUNG_LESION_RUNTIME } from '../src/anatomy/organs/lungFillBake';
 import { registerLungLesions } from '../src/anatomy/organs/lungLesionRuntime';
 import { wallArc } from '../src/anatomy/organs/wall';
+import { pneumoniaLesions, PNEUMONIA_58 } from '../src/cases/lesions';
 import type { Vec3 } from '../src/core/vec3';
 import type { LungLesions } from '../src/physiology/lungLesions';
-import { lesionScene, pleuralPoint } from '../src/validation/support/lesionScene';
+import { acinarCenters, lesionScene, pleuralPoint } from '../src/validation/support/lesionScene';
 import { LINE_ERROR, patience } from './support/software';
 
 /**
@@ -59,6 +61,7 @@ const CASES: Case[] = [
     at: [-271, 28],
     lesions: { ...LOBAR, adhesions: [{ u: -180, z: 60, radiusUMm: 110, radiusZMm: 100 }] },
   },
+  { id: 'neumonía con gas acinar', at: [-271, 28], lesions: pneumoniaLesions() },
 ];
 
 async function boot(page: Page): Promise<string[]> {
@@ -87,6 +90,7 @@ for (const [id, gas, lesions] of [
   ['normal', null, null],
   ['edema', 0.5, null],
   ['consolidación', null, LOBAR],
+  ['neumonía con gas acinar', null, pneumoniaLesions()],
   ['atelectasia con derrame', null, CASES[3].lesions],
   ['neumotórax', null, CASES[8].lesions],
   ['derrame tabicado', null, CASES[11].lesions],
@@ -221,11 +225,14 @@ test('los gemelos con cada lesión: el volumen, la transmisión y la superficie 
   expect(errors).toEqual([]);
 });
 
-test('el gemelo del broncograma: la cara, la pared y la cola de cada bronquio, punto a punto', async ({ page }) => {
+test('los gemelos del broncograma y del gas acinar, punto a punto', async ({ page }) => {
   registerLungLesions(LUNG_LESION_RUNTIME);
-  const scene = lesionScene(LOBAR);
+  const scene = lesionScene({ consolidations: [{ ...LOBAR.consolidations![0], acinarAir: PNEUMONIA_58.params.acinarAir.value }] });
   const fill = scene.lungFill.fill;
-  const N = 6000;
+  const centers = acinarCenters(fill);
+  expect(centers.length).toBeGreaterThan(0);
+  const branches = 6000;
+  const N = branches + 1200;
   const caudal = 9;
   // puntos en la lesión, con haces y rebanadas en cualquier dirección
   let seed = 7;
@@ -240,17 +247,29 @@ test('el gemelo del broncograma: la cara, la pared y la cola de cada bronquio, p
   const elevs: number[] = [];
   const cpu: number[] = [];
   for (let k = 0; k < N; k++) {
-    const q = pleuralPoint(scene, -370 + 140 * rnd(), -40 + 90 * rnd(), 8 + 38 * rnd());
-    const u = wallArc(q, scene.torso);
+    let q = pleuralPoint(scene, -370 + 140 * rnd(), -40 + 90 * rnd(), 8 + 38 * rnd());
     const d = unit();
     const w = unit();
     const along = w[0] * d[0] + w[1] * d[1] + w[2] * d[2];
     const l = Math.sqrt(1 - along * along);
     const e: Vec3 = [(w[0] - along * d[0]) / l, (w[1] - along * d[1]) / l, (w[2] - along * d[2]) / l];
+    // Se conservan las 6000 muestras bronquiales. Al ser escaso el gas acinar, se muestrean sus inmediaciones
+    // con haces tanto centrales como tangentes. El cuarto canal de la dirección lleva el paso de A1 (mm).
+    const step = k < branches ? 0 : 120 / 160;
+    if (step) {
+      const p = centers[k % centers.length];
+      const s = 3 * rnd() - 1.5,
+        offset = 2 * rnd() - 1;
+      q = [p[0] + s * d[0] + offset * e[0], p[1] + s * d[1] + offset * e[1], p[2] + s * d[2] + offset * e[2]];
+    }
+    const u = wallArc(q, scene.torso);
     points.push(...q, u);
-    dirs.push(...d, 0);
+    dirs.push(...d, step);
     elevs.push(...e, 0);
-    cpu.push(...bronchogramAt(fill, q, u, d, e, caudal));
+    if (step) {
+      const a = acinarAt(fill, q, u, d, e);
+      cpu.push(a[0], a[1], acinarAt(fill, q, u, d, e, step)[2]);
+    } else cpu.push(...bronchogramAt(fill, q, u, d, e, caudal));
   }
   const table = [...fill.data.subarray(BRONCHI_CELLS_BASE * 4, (BRONCHI_BASE + BRONCHI_TEXELS) * 4)];
   await page.goto('about:blank');
@@ -284,7 +303,10 @@ test('el gemelo del broncograma: la cara, la pared y la cola de cada bronquio, p
           vec4 p = texelFetch(uP, at, 0);
           uElev = texelFetch(uE, at, 0).xyz;
           uResp = vec4(${caudal.toFixed(1)}, 0.0, 0.0, 0.0);
-          o = vec4(bronchogramAt(p.xyz, p.w, texelFetch(uD, at, 0).xyz), 1.0);
+          vec4 d = texelFetch(uD, at, 0);
+          vec4 c = airCell(p.w,p.z);
+          if (d.w > 0.0) o = vec4(acinarAt(p.xyz,c,d.xyz,0.0).xy,acinarAt(p.xyz,c,d.xyz,d.w).z,1.0);
+          else o = vec4(bronchogramAt(p.xyz,c,d.xyz), 1.0);
         }`,
       );
       gl.linkProgram(program);
@@ -323,26 +345,31 @@ test('el gemelo del broncograma: la cara, la pared y la cola de cada bronquio, p
     },
     { points, dirs, elevs, table, glsl: BRONCHOGRAM_GLSL, first: LUNG_FILL_BASE + BRONCHI_CELLS_BASE, caudal, N },
   );
-  const lit = [0, 0, 0];
-  const err = [0, 0, 0];
-  let off = 0;
-  for (let k = 0; k < N; k++) {
-    let worst = 0;
-    for (let a = 0; a < 3; a++) {
-      const e = Math.abs(gpu[4 * k + a] - cpu[3 * k + a]);
-      if (cpu[3 * k + a] > 0.05) lit[a]++;
-      err[a] += e / N;
-      worst = Math.max(worst, e);
+  for (const [name, start, end] of [
+    ['broncograma', 0, branches],
+    ['gas acinar', branches, N],
+  ] as const) {
+    const lit = [0, 0, 0];
+    const err = [0, 0, 0];
+    let off = 0;
+    for (let k = start; k < end; k++) {
+      let worst = 0;
+      for (let a = 0; a < 3; a++) {
+        const e = Math.abs(gpu[4 * k + a] - cpu[3 * k + a]);
+        if (cpu[3 * k + a] > 0.05) lit[a]++;
+        err[a] += e / (end - start);
+        worst = Math.max(worst, e);
+      }
+      if (worst > 0.02) off++;
     }
-    if (worst > 0.02) off++;
+    const tag = JSON.stringify({ lit, err, off });
+    console.log(`LESIONES ${name} ${tag}`);
+    // los tres términos salen en la muestra
+    for (const n of lit) expect(n, tag).toBeGreaterThan(100);
+    for (const e of err) expect(e, tag).toBeLessThan(1e-4);
+    // la cola empieza de golpe en la cara: el punto que cae justo en ella puede quedar a un lado u otro en 32 bits
+    expect(off, tag).toBeLessThanOrEqual(3);
   }
-  const tag = JSON.stringify({ lit, err, off });
-  console.log(`LESIONES broncograma ${tag}`);
-  // los tres términos salen en la muestra
-  for (const n of lit) expect(n, tag).toBeGreaterThan(100);
-  for (const e of err) expect(e, tag).toBeLessThan(1e-4);
-  // la cola empieza de golpe en la cara: el punto que cae justo en ella puede quedar a un lado u otro en 32 bits
-  expect(off, tag).toBeLessThanOrEqual(3);
 });
 
 test('lo que emerge: consolidación sin líneas A y casi isoecoica con el hígado; líquido negro, que abre la ventana', async ({ page }) => {

@@ -112,6 +112,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 
 #### El examen
 
+- En pantallas de menos de 340 px, el detalle de la lectura va a todo el ancho de la tarjeta: con un texto largo («7 líneas B, 17 % de la línea pleural · derrame pleural») la tarjeta tapaba más del 45 % de la imagen.
 - «Medir zona» ya no ve una consolidación en un pulmón sano al girar la sonda ni bajo la escápula, ni un derrame junto al esternón (64).
 - El gas del colon y el centro del riñón ya no se leen como una consolidación (72, 73).
 - En el borde superior de D1 e I1, la base del cuello ya no se lee como consolidación ni sus vasos como derrame (87).
@@ -147,6 +148,7 @@ La versión 0.1.0 no tenía imagen. Todo lo que se ve en LUS LAB es de aquí.
 - Con el paciente sentado y un derrame grande, el pulmón colapsado se levanta del diafragma y de su base cuelga una lengua que aletea con la respiración y el latido (102).
 - Las líneas B dejan de ser idénticas: cada una tiene su anchura y el borde se apaga en vez de cortarse; siguen finas, verticales y contables, como las define el consenso (103).
 - El texto del paciente con SDRA describe la línea pleural anterior como irregular, igual que la imagen (103).
+- En la neumonía, algunos focos puntiformes de gas residual se desplazan con el parénquima y son más frecuentes hacia el margen profundo (107).
 - El broncograma aéreo de la consolidación tiene, además de trazos que se ramifican, focos de aire puntiformes o lenticulares que avanzan con la inspiración (106).
 - En el derrame grande el pulmón de la base pierde el aire en una cuña de más de 2 cm, con su broncograma, y no en un casquete fino (101).
 - La respiración tranquila ya no es un metrónomo: cada una baja el diafragma entre 12 y 20 mm y dura algo distinto; «Medir» lee la respiración que empieza, dure lo que dure (100).

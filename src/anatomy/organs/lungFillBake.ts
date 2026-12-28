@@ -1,10 +1,10 @@
 import { defineParameters } from '../../core/evidence';
-import { clamp, smoothstep, type Vec3 } from '../../core/vec3';
-import { composeAeration, lobeWeight, LUNG_LESIONS } from '../../physiology/lesionAeration';
+import { clamp, cross, dist, dot, scale, smoothstep, sub, type Vec3 } from '../../core/vec3';
+import { acinarProbability, composeAeration, lobeWeight, LUNG_LESIONS } from '../../physiology/lesionAeration';
 import { hasLesions, type Consolidation, type FibrosisRegion, type LungLesions } from '../../physiology/lungLesions';
 import { FIBRIN_HEADER } from './pleuralFibrin';
 import { bodyUp } from '../../physiology/posture';
-import { BRONCHI_PER_CELL, BRONCHUS_REACH_MM } from './bronchogram';
+import { BRONCHI_PER_CELL, BRONCHOGRAM, BRONCHUS_REACH_MM } from './bronchogram';
 import {
   ADHESION_HEADER,
   BRONCHI_BASE,
@@ -19,6 +19,7 @@ import {
   POCKET_HEADER,
   POCKET_RAMP_MM,
   emptyLungFill,
+  lungFillAt,
   pleuralFluidMm,
   sulcusFluidMm,
   type LungFill,
@@ -65,6 +66,16 @@ export const LUNG_FILL_BAKE = defineParameters('anatomy.lungFillBake', {
     evidence: 'estimado',
     sources: ['lichtenstein-consolidacion-2004'],
     note: 'Segunda escala de la frontera (acinos y grupos de ellos), con la mitad del escalón [ESTIMACIÓN PROPIA]',
+  },
+  acinarRadiusMm: {
+    value: 0.8,
+    unit: 'mm',
+    range: [0.5, 1.2],
+    evidence: 'estimado',
+    sources: ['haefelibleuer-acino-1988', 'demi-guias-2023'],
+    note:
+      'Radio equivalente de una pequeña agrupación de espacios con gas dentro de un acino (unos 7 mm de diámetro). ' +
+      'Se estima para dar un eco puntiforme con la convexa de 3,5 MHz. No se resuelven alvéolos individuales.',
   },
   shardDepthMm: {
     value: 2.3,
@@ -391,7 +402,6 @@ function limitSlope(T: Float32Array, base: number, maxStep: number): void {
     }
 }
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const unit = (a: Vec3): Vec3 => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
@@ -405,10 +415,6 @@ interface Bronchus {
   r: number;
   cut: number;
 }
-
-const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const crossOf = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** Gira `dir` hacia `from` hasta que no se aparte de él más de `maxDeg`. */
 function withinAngle(dir: Vec3, from: Vec3, maxDeg: number): Vec3 {
@@ -474,8 +480,8 @@ export function growBronchi(
     if (keep && len > 2) out.push({ a: to, b: from, r, cut: last ? len * (0.05 + 0.5 * rnd()) : -1e3 });
     if (last) return;
     // el plano: contiene la rama y corta por donde los territorios están más repartidos
-    const e1 = unit(crossOf(dir, Math.abs(dir[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0]));
-    const e2 = crossOf(dir, e1);
+    const e1 = unit(cross(dir, Math.abs(dir[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0]));
+    const e2 = cross(dir, e1);
     let xx = 0;
     let yy = 0;
     let xy = 0;
@@ -511,26 +517,62 @@ export function growBronchi(
   );
 }
 
-/** Marca las celdas del mapa que cruza cada rama (con el alcance de su brillo) y las escribe en el bloque. */
-function writeBronchi(T: Float32Array, bronchi: Bronchus[], arc: (p: Vec3) => number): void {
+/**
+ * Una unidad por volumen de escala acinar, en el pulmón espirado. El sorteo y la posición dependen solo de su celda 3D.
+ * Se deja medio acino a cada lado de la columna y se excluyen las luces bronquiales, incluida su ondulación.
+ */
+function retainAir(c: Consolidation, f: LungFill, g: LungFillGeometry, bronchi: Bronchus[], out: Vec3[]): void {
+  if (!c.acinarAir) return;
+  const S = B.subLobuleMm.value;
+  const margin = B.acinarRadiusMm.value + Math.SQRT2 * BRONCHOGRAM.params.wanderMm.value;
+  for (let i = Math.floor((c.u - c.radiusUMm) / S); i * S < c.u + c.radiusUMm; i++)
+    for (let j = Math.floor((c.z - c.radiusZMm) / S); j * S < c.z + c.radiusZMm; j++)
+      for (let k = 0; k * S < f.maxAirless; k++) {
+        let h = hashOf(i, j, 501 + k);
+        const pick = u24(h);
+        if (pick >= c.acinarAir) continue;
+        const draw = (): number => u24((h = pcgHash(h)));
+        const u = (i + draw()) * S;
+        const z = (j + draw()) * S;
+        const d = (k + draw()) * S;
+        const depth = Math.min(lungFillAt(f, u, z)[0], consolidationAt(c, u, z)[0]);
+        if (d < S / 2 || d > depth - S / 2 || pick >= acinarProbability(c, d, depth)) continue;
+        const p = g.point(u, z, d);
+        if (z >= g.topZ || z <= g.border(u)[0] || z <= g.domeZ(p[0], p[1])) continue;
+        if (out.some((q) => dist(p, q) < 2 * B.acinarRadiusMm.value)) continue;
+        if (
+          bronchi.some(({ a, b, r }) => {
+            const v = sub(b, a);
+            const w = sub(p, a);
+            const off = add(w, v, -clamp(dot(w, v) / dot(v, v), 0, 1));
+            return dot(off, off) < (r + margin) ** 2;
+          })
+        )
+          continue;
+        out.push(p);
+      }
+}
+
+/** Las celdas del mapa indexan las ramas en xy y el gas acinar en zw. Las ramas siempre se escriben primero, sin quitarles espacio. */
+function writeAir(T: Float32Array, bronchi: Bronchus[], acini: Vec3[], arc: (p: Vec3) => number): void {
   const G = BRONCHI_GRID;
   const cells = new Map<number, Set<number>>();
+  const mark = (p: Vec3, k: number) => {
+    const u = arc(p);
+    // el arco de la piel crece con la hondura: el alcance, con margen
+    const m = BRONCHUS_REACH_MM;
+    const mu = 1.6 * m;
+    for (let j = Math.floor((u - mu - G.U0) / G.D); j <= Math.floor((u + mu - G.U0) / G.D); j++)
+      for (let r = Math.floor((p[2] - m - G.Z0) / G.D); r <= Math.floor((p[2] + m - G.Z0) / G.D); r++) {
+        if (j < 0 || j >= G.NU || r < 0 || r >= G.NZ) continue;
+        const c = r * G.NU + j;
+        cells.set(c, (cells.get(c) ?? new Set()).add(k));
+      }
+  };
   bronchi.forEach((b, k) => {
     const d = sub(b.b, b.a);
     const n = Math.max(1, Math.ceil(Math.hypot(d[0], d[1], d[2]) / 2));
-    for (let i = 0; i <= n; i++) {
-      const p = add(b.a, d, i / n);
-      const u = arc(p);
-      // el arco de la piel crece con la hondura: el alcance, con margen
-      const m = BRONCHUS_REACH_MM;
-      const mu = 1.6 * m;
-      for (let j = Math.floor((u - mu - G.U0) / G.D); j <= Math.floor((u + mu - G.U0) / G.D); j++)
-        for (let r = Math.floor((p[2] - m - G.Z0) / G.D); r <= Math.floor((p[2] + m - G.Z0) / G.D); r++) {
-          if (j < 0 || j >= G.NU || r < 0 || r >= G.NZ) continue;
-          const c = r * G.NU + j;
-          cells.set(c, (cells.get(c) ?? new Set()).add(k));
-        }
-    }
+    for (let i = 0; i <= n; i++) mark(add(b.a, d, i / n), k);
   });
   let next = 0;
   for (const [c, set] of [...cells].sort((a, b) => a[0] - b[0])) {
@@ -543,6 +585,13 @@ function writeBronchi(T: Float32Array, bronchi: Bronchus[], arc: (p: Vec3) => nu
       T.set([...b.a, b.r, ...b.b, b.cut], (BRONCHI_BASE + next) * 4);
       next += 2;
     }
+  }
+  cells.clear();
+  acini.forEach(mark);
+  for (const [c, set] of cells) {
+    if (next + set.size > BRONCHI_TEXELS || set.size > BRONCHI_PER_CELL) throw new RangeError('Gas acinar fuera de la tabla');
+    T.set([next, set.size], (BRONCHI_CELLS_BASE + c) * 4 + 2);
+    for (const k of set) T.set([...acini[k], B.acinarRadiusMm.value], (BRONCHI_BASE + next++) * 4);
   }
 }
 
@@ -751,7 +800,9 @@ export function bakeLungFill(lesions: LungLesions | undefined, position: 'supine
       const air = c.bronchialAir ?? LUNG_LESIONS.params.bronchialAirFraction.value;
       return air > 0 ? growBronchi(c, g, thickness, air) : [];
     });
-    if (bronchi.length) writeBronchi(T, bronchi, g.arc);
+    const acini: Vec3[] = [];
+    for (const c of cons) retainAir(c, out, g, bronchi, acini);
+    if (bronchi.length || acini.length) writeAir(T, bronchi, acini, g.arc);
   }
   // la base que pierde el aire sobre la bolsa (decisión 102) queda dentro de la cota
   if (out.maxAirless > 0) out.maxAirless += F.pocketSqueeze.value * Math.max(T[POCKET_HEADER * 4 + 2], T[(POCKET_HEADER + 1) * 4 + 2]);

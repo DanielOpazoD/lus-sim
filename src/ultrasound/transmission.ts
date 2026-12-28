@@ -25,7 +25,8 @@ export const GAS_DB_PER_CM = 60;
 /** Pérdida del espejo diafragmático (dB ida y vuelta): la del segmento del espejo en A1. */
 export const MIRROR_DB = 0.5;
 
-export function rayAttenuationDb(tissues: Iterable<Tissue>, stepMm: number, fMHz: number): number {
+/** `acinarMm` es el largo total de gas acinar que cruza el rayo dentro de los segmentos de pulmón consolidado. */
+export function rayAttenuationDb(tissues: Iterable<Tissue>, stepMm: number, fMHz: number, acinarMm = 0): number {
   let db = 0;
   let entered = false;
   let boneEntered = false;
@@ -43,7 +44,8 @@ export function rayAttenuationDb(tissues: Iterable<Tissue>, stepMm: number, fMHz
     }
     db += 2 * transmissionAlphaDbPerCm(t, fMHz) * (stepMm / 10);
   }
-  return db;
+  // A1: la suma de las cuerdas dentro del gas acinar se cobra como gas una sola vez, en lugar del tejido que ocupaba.
+  return db + segmentDb(Tissue.Lung, acinarMm, fMHz) - segmentDb(Tissue.AirlessLung, acinarMm, fMHz);
 }
 
 /**

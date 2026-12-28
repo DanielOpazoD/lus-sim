@@ -1,11 +1,19 @@
 import { SUB_BANDS_GLSL, SUB_BAND_ENVELOPE_GLSL } from '../frequencyCompound';
 import { TISSUE_COUNT } from '../../anatomy/tissues';
 import { ANATOMY_GLSL } from '../../anatomy/gpu/anatomy.glsl';
+import { ACINAR_GLSL } from '../../anatomy/organs/bronchogram';
 import { APERTURE_GLSL, STEERED_APERTURE_GLSL } from '../aperture';
 import { COMPOUND, COMPOUND_GLSL } from '../compound';
 import { IFACE_REACH_MM, INTERFACE_ECHO_GLSL } from '../interfaceEcho';
 import { LUNG_SURFACE_HIT_GLSL, SURFACE_EDGE_MM } from '../lungSurface';
-import { BONE_CHORD_GLSL, BONE_ENTRY_DB, FILL_CONTIGUOUS_SEGMENTS, MIRROR_BISECTION_STEPS, STEERED_PREFIX_GLSL } from '../transmission';
+import {
+  BONE_CHORD_GLSL,
+  BONE_ENTRY_DB,
+  FILL_CONTIGUOUS_SEGMENTS,
+  GAS_DB_PER_CM,
+  MIRROR_BISECTION_STEPS,
+  STEERED_PREFIX_GLSL,
+} from '../transmission';
 import {
   CURTAIN_AIR_GLSL,
   CURTAIN_CONTIGUOUS_SEGMENTS,
@@ -331,6 +339,7 @@ precision highp float;
 precision highp int;
 ${ANATOMY_GLSL}
 ${BEAM_GLSL}
+${ACINAR_GLSL}
 uniform float uCoarseN;
 uniform sampler2D uHits0;
 uniform sampler2D uHits1;
@@ -354,12 +363,22 @@ void main() {
   vec3 p = reflected ? origin + dir0 * h1.w + h1.xyz * (r - h1.w) : origin + dir0 * r;
   // el pulmón de la cortina: lo que hay detrás de su lámina. El peso 1 − fAir de B ya quita al tejido la parte del haz que da en
   // ella; con su gas aquí, la lámina contaba dos veces y el cono de una línea la perdía entera al rozarla
-  Cls c = classifyWith(toMaterial(p), reflected || float(s) > curtainLast);
+  vec3 m = toMaterial(p);
+  Cls c = classifyWith(m, reflected || float(s) > curtainLast);
   float flag = tissueFlag(c.tissue);
   float db;
   if (float(s) == h0.x) db = 0.5;                                  // el espejo: 0,5 dB y sigue
-  else if (flag > 0.5 && flag < 1.5) db = 60.0 * step / 10.0;      // gas (o aire tras la piel)
-  else db = 2.0 * tissueAlpha(c.tissue) * (step / 10.0);
+  else if (flag > 0.5 && flag < 1.5) db = ${glslFloat(GAS_DB_PER_CM)} * step / 10.0;
+  else {
+    float loss = 2.0 * tissueAlpha(c.tissue);
+    db = loss * (step / 10.0);
+    // El gas acinar sustituye tejido solo en su cuerda. No es una superficie continua que tape el pulmón de detrás.
+    if (c.tissue == T_AIRLESS) {
+      vec3 q = lungAnchor(m);
+      float gasMm = acinarAt(q, airCell(wallArc(m), q.z), reflected ? h1.xyz : dir0, step).z;
+      db += (${glslFloat(GAS_DB_PER_CM)} - loss) * gasMm / 10.0;
+    }
+  }
   // .w: marca de gas para el prefijo dirigido (decisión 58), como A0: 1 pulmón, 2 otro gas, 3 cortina (61)
   float lung = !reflected && float(s) <= curtainLast ? ${glslFloat(CURTAIN_GAS_KIND)} : 1.0;
   float gas = flag > 0.5 && flag < 1.5 ? (c.tissue == T_LUNG ? lung : 2.0) : 0.0;

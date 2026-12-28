@@ -1,3 +1,4 @@
+import { BRONCHI_BASE, BRONCHI_CELLS_BASE, BRONCHI_GRID, type LungFill } from '../../anatomy/organs/lungFill';
 import { phiAtWallArc, wallInnerNormal, wallTotalMm } from '../../anatomy/organs/wall';
 import { torsoSkinPoint } from '../../anatomy/primitives';
 import { AnatomyScene, type SceneInstant } from '../../anatomy/scene';
@@ -51,4 +52,18 @@ export function sceneQuery(scene: AnatomyScene, cal: SceneInstant): HitsLineQuer
     edgeFilled: (p, dz) => scene.lungEdgeFilled(p, dz, cal),
     pleuralAir: (p) => scene.pleuralAirMm(p, cal),
   };
+}
+
+/** Centros de gas acinar del bloque de escena, sin las repeticiones de las celdas vecinas (107). */
+export function acinarCenters({ data }: LungFill): Vec3[] {
+  const centers = new Map<string, Vec3>();
+  for (let k = 0; k < BRONCHI_GRID.NU * BRONCHI_GRID.NZ; k++) {
+    const c = (BRONCHI_CELLS_BASE + k) * 4;
+    for (let j = 0; j < data[c + 3]; j++) {
+      const o = (BRONCHI_BASE + data[c + 2] + j) * 4;
+      const p: Vec3 = [data[o], data[o + 1], data[o + 2]];
+      centers.set(p.join(), p);
+    }
+  }
+  return [...centers.values()];
 }

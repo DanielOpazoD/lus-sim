@@ -160,7 +160,7 @@ export const BRONCHI_PER_CELL = 56;
 /** Alcance (mm, sobre la pleura) de un bronquio: más lejos no brilla. El horneado lo usa para listar las celdas que cruza. */
 export const BRONCHUS_REACH_MM = 6;
 /** Grosor (σ, mm) de la cara del aire a lo largo del haz: menos que el pulso, que lo fija. */
-const FACE_MM = 0.35;
+export const FACE_MM = 0.35;
 /** Seno del ángulo con el haz por debajo del cual la rama corre con él y no tiene cara delantera. */
 const ALONG = 0.35;
 /** Media anchura del frente del aire (mm). */
@@ -233,19 +233,24 @@ export function branchAxis(e: Vec3, s: number, L: number, seed: number): { off: 
   return { off, dir: [d[0] / n, d[1] / n, d[2] / n] };
 }
 
+/** Inicio de las dos listas de la celda, en componentes. Fuera del mapa ambas están vacías. */
+export function airCell(u: number, z: number): number {
+  const G = BRONCHI_GRID;
+  const j = Math.floor((u - G.U0) / G.D);
+  const i = Math.floor((z - G.Z0) / G.D);
+  return j < 0 || j >= G.NU || i < 0 || i >= G.NZ ? -1 : (BRONCHI_CELLS_BASE + i * G.NU + j) * 4;
+}
+
 /**
  * Lo que hay de bronquio con aire en el punto q del pulmón en espiración (x, y materiales y la z de `lungMapZ`), con el arco u: la cara
  * del aire de frente al haz, la pared en cualquier dirección y la reverberación de detrás (0–1,25). `dir`, la dirección del haz;
  * `elev`, la de la elevación (gemelo GLSL `bronchogramAt`).
  */
 export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: Vec3, caudalMm: number): Vec3 {
-  const G = BRONCHI_GRID;
   const out: Vec3 = [0, 0, 0];
-  const j = Math.floor((u - G.U0) / G.D);
-  const i = Math.floor((q[2] - G.Z0) / G.D);
-  if (j < 0 || j >= G.NU || i < 0 || i >= G.NZ) return out;
+  const c = airCell(u, q[2]);
+  if (c < 0) return out;
   const T = f.data;
-  const c = (BRONCHI_CELLS_BASE + i * G.NU + j) * 4;
   const n = Math.min(T[c + 1], BRONCHI_PER_CELL);
   const adv = bronchialAdvanceMm(caudalMm);
   for (let k = 0; k < n; k++) {
@@ -287,20 +292,46 @@ export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: 
 const f4 = (x: number): string => x.toFixed(4);
 const G = BRONCHI_GRID;
 
-/** Gemelo GLSL (en la pasada B): usa `sceneTexel`, `uResp` y `uElev`. */
-export const BRONCHOGRAM_GLSL = /* glsl */ `
+/** El mismo gas en la transmisión (A1) y en la reflexión (B1). */
+export const ACINAR_GLSL = /* glsl */ `
 #define BR_CELLS ${LUNG_FILL_BASE + BRONCHI_CELLS_BASE}
 #define BR_BASE ${LUNG_FILL_BASE + BRONCHI_BASE}
 #define BR_NU ${G.NU}
 #define BR_NZ ${G.NZ}
 const vec3 BR_GRID = vec3(${f4(G.U0)}, ${f4(G.Z0)}, ${f4(G.D)});
-// los bronquios con aire en q (x, y materiales y la z del pulmón en espiración), de los de su celda: (cara de frente al haz d, pared, cola)
-vec3 bronchogramAt(vec3 q, float u, vec3 d) {
-  vec3 g = vec3(0.0);
+vec4 airCell(float u, float z) {
   int j = int(floor((u - BR_GRID.x) / BR_GRID.z));
-  int i = int(floor((q.z - BR_GRID.y) / BR_GRID.z));
-  if (j < 0 || j >= BR_NU || i < 0 || i >= BR_NZ) return g;
-  vec4 c = sceneTexel(BR_CELLS + i * BR_NU + j);
+  int i = int(floor((z - BR_GRID.y) / BR_GRID.z));
+  if (j < 0 || j >= BR_NU || i < 0 || i >= BR_NZ) return vec4(0.0);
+  return sceneTexel(BR_CELLS + i * BR_NU + j);
+}
+vec3 acinarAt(vec3 q, vec4 c, vec3 d, float step) {
+  vec3 g = vec3(0.0);
+  for (int k = 0; k < int(c.w); k++) {
+    vec4 p = sceneTexel(BR_BASE + int(c.z) + k);
+    vec3 w = q - p.xyz;
+    if (step == 0.0) w -= uElev * (${f4(P.elevationDiscount.value)} * dot(w, uElev));
+    float s = dot(w, d);
+    float h2 = p.w * p.w - max(0.0, dot(w,w) - s*s);
+    if (h2 <= 0.0) continue;
+    float h = sqrt(h2);
+    if (step > 0.0) g.z += clamp(h + 0.5 * step - abs(s), 0.0, min(2.0*h, step));
+    else {
+      float y = s + h;
+      float a = h2 / (p.w * p.w);
+      g.xy = max(g.xy, a * vec2(exp(-y*y*${f4(1 / (2 * FACE_MM ** 2))}), y > 0.0 ? exp(-y*${f4(1 / P.tailMm.value)}) : 0.0));
+    }
+  }
+  g.z = min(step,g.z);
+  return g;
+}
+`;
+
+/** Gemelo GLSL (en la pasada B): usa `sceneTexel`, `uResp` y `uElev`. */
+export const BRONCHOGRAM_GLSL = /* glsl */ `${ACINAR_GLSL}
+// los bronquios con aire en q (x, y materiales y la z del pulmón en espiración), de los de su celda: (cara de frente al haz d, pared, cola)
+vec3 bronchogramAt(vec3 q, vec4 c, vec3 d) {
+  vec3 g = vec3(0.0);
   int n = min(int(c.y), ${BRONCHI_PER_CELL});
   float adv = min(${f4(P.maxAdvanceMm.value)}, ${f4(P.inspiratoryAdvanceMm.value / P.quietCaudalMm.value)} * max(uResp.x, 0.0));
   for (int k = 0; k < ${BRONCHI_PER_CELL}; k++) {
@@ -353,7 +384,9 @@ vec3 bronchogramAt(vec3 q, float u, vec3 d) {
 }
 // el campo del pulmón sin aire en m con su broncograma: el eco en fase de la cara del aire y el moteado avivado
 vec2 airlessField(vec2 field, vec3 q, float u, vec3 d) {
-  vec3 g = bronchogramAt(q, u, d);
+  vec4 c = airCell(u, q.z);
+  vec3 g = bronchogramAt(q, c, d);
+  g.xz = max(g.xz, acinarAt(q, c, d, 0.0).xy);
   return field * (1.0 + ${f4(P.wallEcho.value)} * g.y + ${f4(P.tailEcho.value)} * g.z) + vec2(${f4(P.specularEcho.value)} * g.x + ${f4(P.wallFaceEcho.value)} * g.y, 0.0);
 }
 `;
