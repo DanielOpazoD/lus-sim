@@ -1,5 +1,6 @@
+import { caseEvidence } from '../app/caseEvidence';
 import type { Exam } from '../app/exam';
-import type { ExpectedFinding, GradeRange, Proof } from '../cases';
+import type { ExpectedFinding, GradeRange } from '../cases';
 import type { ProtocolResult, Side, SiteSign, ZoneResult } from '../lus/protocols';
 import { button, el } from './controls';
 import { icon } from './icons';
@@ -19,6 +20,7 @@ const list = (codes: readonly string[]): string =>
 const SIGN_TEXT: Readonly<Record<SiteSign, string>> = {
   lungPoint: 'punto pulmonar',
   noSliding: 'sin deslizamiento',
+  irregularPleura: 'línea pleural irregular',
   complexEffusion: 'derrame pleural complejo',
   effusion: 'derrame',
 };
@@ -26,19 +28,6 @@ const signText = (signs: ReadonlySet<SiteSign>): string => {
   const first = (Object.keys(SIGN_TEXT) as SiteSign[]).find((s) => signs.has(s));
   return first ? SIGN_TEXT[first] : '';
 };
-
-/** ¿Basta lo medido para afirmar el diagnóstico? */
-export function proven(
-  proof: Proof,
-  zones: readonly ZoneResult[],
-  signs: (zone: string) => ReadonlySet<SiteSign> = () => new Set(),
-): boolean {
-  return proof.needs.every((n) => {
-    const has = (z: ZoneResult): boolean =>
-      'sign' in n ? signs(z.zone.id).has(n.sign) : typeof z.value === 'number' && z.value >= n.grade;
-    return zones.filter((z) => n.zones.includes(z.zone.id) && has(z)).length >= n.count;
-  });
-}
 
 /**
  * Lo medido en una zona frente a lo esperado: `inside`, su peor espacio; `less`, lo que se ve en el centro cuando el peor espacio es otro
@@ -64,7 +53,12 @@ export class Conclusion {
 
   constructor(
     private readonly exam: Exam,
-    private readonly actions: { trigger: HTMLElement; repeat: (e: MouseEvent) => void; another: () => void },
+    private readonly actions: {
+      trigger: HTMLElement;
+      repeat: (e: MouseEvent) => void;
+      another: () => void;
+      explore: (e: MouseEvent, zone?: string) => void;
+    },
   ) {
     this.sheet = new ClinicalSheet('conclusion', 'Conclusión', actions.trigger);
     this.render();
@@ -132,8 +126,10 @@ export class Conclusion {
     const { question, answer, expected, proof, explain = {} } = this.exam.case;
     const r = this.result();
     const right = this.choice === question.correct;
-    const enough = proven(proof, r.zones, (id) => this.exam.signs(id));
-    const verdict = el('div', `verdict ${right ? 'right' : 'wrong'}`);
+    const evidence = caseEvidence(proof, r.zones, (id) => this.exam.signs(id));
+    const enough = evidence.status === 'supported';
+    const conflict = evidence.status === 'discordant';
+    const verdict = el('div', `verdict ${!right ? 'wrong' : enough ? 'right' : 'pending'}`);
     verdict.tabIndex = -1;
     verdict.setAttribute('role', 'status');
     const text = el('div');
@@ -141,12 +137,18 @@ export class Conclusion {
       el(
         'strong',
         '',
-        !right ? 'No es el diagnóstico más probable' : enough ? 'Correcto' : 'Correcto, con hallazgos insuficientes para afirmarlo',
+        !right
+          ? 'No es el diagnóstico más probable'
+          : enough
+            ? 'Correcto'
+            : conflict
+              ? 'Hallazgos discordantes'
+              : 'Hipótesis compatible. Evidencia insuficiente.',
       ),
     );
-    if (!right) text.append(el('small', '', 'Diagnóstico más probable:'));
+    if (!right || conflict) text.append(el('small', '', 'Diagnóstico previsto del caso'));
     text.append(el('span', '', answer.diagnosis));
-    verdict.append(icon(right ? 'check' : 'cross'), text);
+    verdict.append(icon(!right ? 'cross' : enough ? 'check' : 'scan'), text);
 
     const reasons = el('dl', 'why');
     const why: HTMLElement[] = [];
@@ -197,11 +199,22 @@ export class Conclusion {
         ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
         : `Mediste ${measured.length} de ${r.zones.length}.`,
     );
-    const pending = enough ? [] : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)];
+    const pending = enough
+      ? []
+      : conflict
+        ? [
+            el('h3', '', 'Revisar la medición'),
+            el(
+              'p',
+              '',
+              `El hallazgo en ${zoneCode(evidence.zone.label)} difiere del previsto en este caso. Consulta «Ampliar». Se conserva el peor grado. «Repetir examen» borra las medidas.`,
+            ),
+          ]
+        : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)];
     const [key, ...detail] = answer.findings.split(/(?<=\.) /);
     this.sheet.sections(
       ['Resultado', verdict, ...why, ...(summed ? [total] : []), summary, ...pending],
-      ['Justificación', el('h3', '', 'Hallazgos que sustentan el diagnóstico'), el('p', 'lead', key), ...detail.map((t) => el('p', '', t))],
+      ['Justificación', el('h3', '', 'Hallazgos esperados del caso'), el('p', 'lead', key), ...detail.map((t) => el('p', '', t))],
       ['Ampliar'],
     );
     this.sheet.topics(
@@ -232,6 +245,19 @@ export class Conclusion {
       },
       'sec',
     );
+    if (!enough) {
+      const target = this.exam.protocol.id === 'lus12' ? evidence.zone : undefined;
+      button(
+        foot,
+        target ? `${conflict ? 'Revisar' : 'Explorar'} ${zoneCode(target.label)}` : 'Explorar',
+        (e) => {
+          this.sheet.close(false);
+          this.actions.explore(e, target?.id);
+        },
+        'pri',
+      );
+      return;
+    }
     button(
       foot,
       'Otro paciente',

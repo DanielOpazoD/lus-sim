@@ -2,8 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SOURCE_KEY } from '../core/evidence';
-import { STRIPPED_NOTE, STRIPPED_SOURCE, stripEvidenceNotes } from '../../tools/build/evidenceNotes';
+import { SOURCE_KEY, type ParameterSet } from '../core/evidence';
+import { compactEvidence, STRIPPED_NOTE, STRIPPED_SOURCE, stripEvidenceNotes } from '../../tools/build/evidenceNotes';
+import { loadShaderGraph } from './support/shaderGraph';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 function sources(dir = SRC): string[] {
@@ -61,6 +62,53 @@ describe('Notas de evidencia en el build (tools/build/evidenceNotes.ts)', () => 
   it('una nota que no es solo texto se queda como está', () => {
     const src = "defineParameters('x', { a: { value: 1, unit: 'mm', evidence: 'estimado', range: [0, 2], sources: [], note: 'n ' + N } });";
     expect(stripEvidenceNotes(src)).toBe(src);
+  });
+
+  it('agrupa solo tríos literales repetidos, sin capturar nombres ni compartir las listas de fuentes', () => {
+    const entry = join(SRC, 'sample.ts');
+    const src = [
+      "import { defineParameters } from './core/evidence';",
+      'const __lusEvidence0 = 1;',
+      "const keys = ['a-1'];",
+      "export const P = defineParameters('test', {",
+      ...['a', 'b', 'c'].map(
+        (id) => `${id}: { value: __lusEvidence0, unit: 'mm', evidence: 'derivado', sources: ['a-1'],\n note: 'a' + 'b' },`,
+      ),
+      "d: { value: 2, unit: 'mm', evidence: 'derivado', sources: keys, note: 'n' },",
+      "e: { value: 3, unit: 'mm', evidence: 'estimado', range: [2, 4], sources: [], note: String(__lusEvidence0) },",
+      '}); // comentario final',
+    ].join('\n');
+    const stripped = stripEvidenceNotes(src);
+    const out = compactEvidence(stripped);
+    expect(out).not.toBe(stripped);
+    expect(out.split('\n')).toHaveLength(src.split('\n').length);
+    const core = join(SRC, 'core/evidence.ts');
+    const files = new Map([
+      [core, readFileSync(core, 'utf8')],
+      [entry, stripped],
+    ]);
+    const read = (code: string) => loadShaderGraph(entry, files, (path, text) => (path === entry ? code : text)).P as ParameterSet;
+    const { params } = read(out);
+    expect(params).toStrictEqual(read(stripped).params);
+    expect(params.a.sources).not.toBe(params.b.sources);
+    expect(Object.keys(params.a)).toEqual(['value', 'unit', 'evidence', 'sources', 'note']);
+  });
+
+  it('los conjuntos reales conservan todos los datos y su orden tras compactar', () => {
+    const files = new Map(sources().map((path) => [path, readFileSync(path, 'utf8')]));
+    const read = (compact: boolean) =>
+      loadShaderGraph(join(SRC, 'validation/parameterSets.ts'), files, (path, text) => {
+        if (!text.includes('defineParameters')) return text;
+        const stripped = stripEvidenceNotes(text, path);
+        if (!compact) return stripped;
+        const out = compactEvidence(stripped, path);
+        expect(out.split('\n').length, path).toBe(text.split('\n').length);
+        return out;
+      }).PARAMETER_SETS;
+    const before = read(false);
+    const after = read(true);
+    expect(after).toStrictEqual(before);
+    expect(JSON.stringify(after)).toBe(JSON.stringify(before));
   });
 
   it('en el código del modelo: el mismo número de líneas en cada módulo y ninguna nota con texto', () => {

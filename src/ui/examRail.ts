@@ -114,6 +114,10 @@ export class ExamRail {
         this.settle(e);
       },
       another: options.pickPatient,
+      explore: (e, id) => {
+        if (id) this.visit(id);
+        this.settle(e);
+      },
     });
     this.measureButton.addEventListener('click', (e) => {
       this.settle(e);

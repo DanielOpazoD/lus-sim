@@ -130,3 +130,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
 | [125](DECISIONS.md#L7457) | Conservar 44 px táctiles en los controles principales del tórax | vigente |
 | [126](DECISIONS.md#L7471) | Evitar afirmaciones y acciones simultáneas en la guía y el examen | vigente |
+| [127](DECISIONS.md#L7485) | Separar el grado LUS, la positividad por líneas B y los signos de cada zona | vigente |
+| [128](DECISIONS.md#L7499) | Volver a la exploración desde una hipótesis sin suficiente respaldo | vigente |
+| [129](DECISIONS.md#L7513) | Reutilizar la descripción de la evidencia repetida en el JavaScript de producción | vigente |
+| [130](DECISIONS.md#L7527) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |

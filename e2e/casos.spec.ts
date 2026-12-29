@@ -80,17 +80,23 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   const { grade } = await examine(page, 'D1');
   expect(grade).toBe('0');
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
-  await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
+  await conclude(page, /Neumonía/, 'Hipótesis compatible. Evidencia insuficiente.');
   await expect(sheet).toContainText('Hallazgos pendientes');
   await expect(sheet).toContainText('búscala en D4 y en D6');
   // una zona sana no es un apoyo al diagnóstico
   await expect(sheet).toContainText('Mediste 1 de 12.');
   await expect(sheet).not.toContainText('con el grado esperado');
-  await sheet.getByRole('button', { name: 'Cerrar conclusión' }).click();
+  await expect(sheet.locator('.verdict.right')).toHaveCount(0);
+  await expect(sheet.locator('.sheet-foot .pri')).toHaveText('Explorar D4');
+  await sheet.locator('.sheet-foot .pri').press('Enter');
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('#measure')).toBeFocused();
+  await expect(page.locator('#measure')).toHaveText('Medir zona D4');
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
 
   // en el centro de D3 y D5 la lesión no llega; se dice que falta buscar, no que esté mal
   for (const code of ['D3', 'D5']) expect(Number((await examine(page, code)).grade)).toBeLessThan(3);
-  await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
+  await conclude(page, /Neumonía/, 'Hipótesis compatible. Evidencia insuficiente.');
   await sheet.getByRole('button', { name: 'Ampliar' }).click();
   const row = sheet.getByRole('row', { name: /^D3/ });
   await expect(row).toContainText('centro 0–1');
@@ -125,7 +131,7 @@ test('paciente 4: líneas B en las dos bases y pleura irregular en los dos lados
   test.setTimeout(patience(420_000));
   const errors = await choose(page, 4);
   const irregular = new Set<string>();
-  for (const code of GPU ? ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6'] : ['D2', 'D4', 'D6', 'I2', 'I6']) {
+  for (const code of GPU ? ['D2', 'D4', 'D5', 'D6', 'I2', 'I3', 'I4', 'I6'] : ['D2', 'D4', 'D6', 'I2', 'I4', 'I6']) {
     const r = await examine(page, code);
     expect(r.text).not.toMatch(/consolidación|derrame/i);
     // las bases, positivas; el resto, sin exigir más que lo que el caso espera

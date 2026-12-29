@@ -822,6 +822,12 @@ tr:first-child th {
   color: var(--ink-2);
   font-size: 13px;
 }
+.verdict.pending {
+  background: #eaf3fa;
+}
+.verdict.pending svg {
+  background: #245879;
+}
 .right {
   background: #e6f6ee;
 }

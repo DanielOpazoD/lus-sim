@@ -104,6 +104,9 @@ la lectura, `src/ui/readingCard.ts`), y al abrirlos los ajustes (`src/ui/setting
 - La historia y la conclusión comparten `src/ui/clinicalSheet.ts`. Se sitúan en el carril o, en vertical, bajo el sector.
   Cada sección se compone en columnas del ancho disponible. El paginador vuelve a medir el contenido al cambiar de sección,
   tema o tamaño. Antes de comprobar la respuesta solo se ofrecen las opciones y las medidas del alumno.
+- El protocolo conserva el grado y la positividad por líneas B de cada zona. La función pura de `src/app/caseEvidence.ts`
+  contrasta el resultado de las doce zonas y los signos registrados por `Exam` con los requisitos del caso. La vista
+  distingue coincidencia, evidencia insuficiente y discordancia. Seguir explorando conserva los datos y el protocolo.
 - La lectura comparte el carril con las zonas y, en el teléfono, ocupa su lugar hasta que se cierra. El calibre tiene su propio
   espacio en el sector. Profundidad y ganancia se despliegan juntas desde la barra.
 - Cada tarjeta del examen lleva la condición con la que es cierta y se retira cuando deja de cumplirse. Sin imagen que medir (GPU

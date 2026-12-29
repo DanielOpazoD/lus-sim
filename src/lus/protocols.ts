@@ -100,6 +100,8 @@ export interface Protocol {
 
 export interface ZoneResult {
   zone: Zone;
+  /** Algún sitio legible con líneas B positivas, aunque la consolidación determine el grado. */
+  positive: boolean;
   /**
    * null: sin medir; 'NE': no evaluable (derrame; en los protocolos que cuentan, consolidación sin tres líneas B; o los sitios legibles
    * no bastan: un sitio ilegible pudo ser el peor); un número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio
@@ -390,12 +392,13 @@ export function protocolSites(p: Protocol): Site[] {
 export const siteReadable = (o: SiteObservation): boolean => Number.isFinite(o.count);
 export const sitePositive = (o: SiteObservation): boolean => siteReadable(o) && (o.count >= 3 || o.confluent);
 /** Lo que un sitio enseña y ningún puntaje de líneas B dice: con ellos se afirman el neumotórax y el derrame. */
-export type SiteSign = 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusion';
+export type SiteSign = 'irregularPleura' | 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusion';
 export const siteSigns = (o: SiteObservation): SiteSign[] => [
   ...(o.unread === 'air' || o.sliding === 'absent' ? (['noSliding'] as const) : []),
   ...(o.unread === 'air' && o.sliding === 'lungPoint' ? (['lungPoint'] as const) : []),
   ...(o.effusion ? (['effusion'] as const) : []),
   ...(o.complexEffusion ? (['complexEffusion'] as const) : []),
+  ...(o.irregularPleura ? (['irregularPleura'] as const) : []),
 ];
 /** El grado LUS de un sitio, con la proporción de pleura del consenso de 2026 para separar el 1 del 2. */
 export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
@@ -407,24 +410,30 @@ export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
 /** Valor de una zona a partir de lo medido en sus sitios (el peor; con sitios ilegibles, ver `ZoneResult.partial`). */
 function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservation>): ZoneResult {
   const seen = z.sites.map((s) => obs.get(siteKey(s))).filter((o): o is SiteObservation => !!o);
-  if (seen.length === 0) return { zone: z, value: null, measured: 0, partial: false };
+  const positive = seen.some(sitePositive);
+  const done = (value: ZoneResult['value'], partial: boolean): ZoneResult => ({
+    zone: z,
+    value,
+    measured: seen.length,
+    partial,
+    positive: typeof value === 'number' && positive,
+  });
+  if (seen.length === 0) return done(null, false);
   if (p.value === 'score') {
     const known = seen.filter((o) => o.consolidation || siteReadable(o));
     // con aire delante no hay pulmón que puntuar: la zona queda medida y sin grado, no a medias
-    if (known.length === 0) return { zone: z, value: 'NE', measured: seen.length, partial: !seen.some((o) => o.unread === 'air') };
+    if (known.length === 0) return done('NE', !seen.some((o) => o.unread === 'air'));
     const value = Math.max(...known.map(siteScore));
     const blind = seen.filter((o) => !known.includes(o) && o.unread !== 'air');
-    return { zone: z, value, measured: seen.length, partial: value < 3 && blind.length > 0 };
+    return done(value, value < 3 && blind.length > 0);
   }
-  if (seen.some((o) => o.effusion)) return { zone: z, value: 'NE', measured: seen.length, partial: false };
+  if (seen.some((o) => o.effusion)) return done('NE', false);
   // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona. Ni un pulmón sin aire en el que no se cuentan tres
   // líneas B: su 0 diría que está sano. Ninguna fuente dice qué vale una consolidación en estos conteos: es una regla del simulador
   const readable = seen.filter((o) => siteReadable(o) && (!o.consolidation || sitePositive(o)));
   const unreadable = seen.length - readable.length;
-  const done = (value: number | 'NE', partial: boolean): ZoneResult => ({ zone: z, value, measured: seen.length, partial });
   if (readable.length === 0) return done('NE', true);
   const worst = Math.max(...readable.map((o) => Math.min(SITE_CAP, o.count)));
-  const positive = readable.some(sitePositive);
   if (p.value === 'positive') {
     // una zona positiva lo es aunque otro sitio no se lea; una negativa con un sitio ilegible no se puede afirmar
     if (positive) return done(1, false);
@@ -446,8 +455,7 @@ export function evaluateProtocol(p: Protocol, obs: ReadonlyMap<string, SiteObser
     if (typeof r.value !== 'number') continue;
     evaluable[r.zone.side]++;
     total += r.value;
-    const seen = r.zone.sites.map((s) => obs.get(siteKey(s))).filter((o): o is SiteObservation => !!o);
-    if (seen.some(sitePositive)) positive[r.zone.side]++;
+    if (r.positive) positive[r.zone.side]++;
   }
   const partialZones = zones.filter((r) => r.partial).length;
   const complete = partialZones === 0 && zones.every((r) => r.value !== null);

@@ -7481,3 +7481,74 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** Se conservan el perfil, las mediciones y el cuadro del cine. Cancelar la selección mantiene al paciente actual y devuelve el foco al selector.
 
 **Verificación.** Comprobar la ruta C y su desenlace en BLUE, la navegación con el cine detenido y el acceso a la última opción a 320 × 568. Refutan el cambio un «Sí» sin medición, un desplazamiento del cine o una opción oculta.
+
+## 127. Separar el grado LUS, la positividad por líneas B y los signos de cada zona
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La pregunta docente aceptaba cualquier grado numérico como prueba de normalidad y una consolidación aislada de grado 3 como prueba de líneas B. Al variar un solo grado entre doce ceros, la regla anterior aceptó las 36 variantes anómalas. En D4, I4, D6 e I6 aceptó 81 de 256 combinaciones en los casos 2 y 4, de las que solo 16 reunían dos zonas positivas en cada hemitórax. Son controles sintéticos de la regla, sin estimación de incidencia clínica.
+
+**Opciones.** Limitar el patrón intersticial a grados 1 y 2 perdería zonas con líneas B y consolidación simultáneas. Recalcular los signos en la vista duplicaría la regla del protocolo.
+
+**Decisión.** Conservar por zona la positividad de los sitios legibles que ya cuenta el protocolo. Comprobar los requisitos del caso en una función pura de la aplicación. Exigir para el caso 1 las doce zonas de grado 0 sin lecturas parciales ni signos discordantes. Para los casos 2, 4 y 7 aplicar la regla de positividad bilateral de la decisión 52. El caso 7 mantiene el requisito de abolición del deslizamiento. Conservar para los otros casos la consolidación, el punto pulmonar y el derrame complejo en su distribución. En estos siete guiones, el punto pulmonar fuera del hemitórax previsto del caso 5 requiere revisión. Incluye abolición del deslizamiento, pero no basta como evidencia del SDRA. Es una discordancia con el guion, sin excluir coexistencia de enfermedades en pacientes reales.
+
+**Consecuencias.** No cambia el grado, el conteo, el detector ni la señal. Se comprueba el mínimo docente de cada caso. La distribución de líneas B por sí sola no establece la etiología y el grado 0 no documenta por sí solo deslizamiento o líneas A.
+
+**Verificación.** Exigir cero aceptaciones en los 36 controles y exactamente las 16 combinaciones bilaterales en cada barrido. Comprobar lecturas parciales, signos sin grado, coexistencia, orden y repetición de clips. Un caso con signos incompatibles aceptado como normal refuta el cambio. Queda pendiente la revisión clínica independiente.
+
+## 128. Volver a la exploración desde una hipótesis sin suficiente respaldo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el caso 2, tras medir D1 y D4, «Correcto» aparecía con una marca verde junto al aviso de insuficiencia. La acción principal cambiaba de paciente antes de explorar el hemitórax izquierdo.
+
+**Opciones.** Impedir responder hasta medir las doce zonas limitaría la práctica de hipótesis precoces. Añadir otra ficha dificultaría contrastar la exploración con la imagen.
+
+**Decisión.** Mantener la respuesta temprana y reservar el acierto visual a la opción prevista que reúne los requisitos del ejercicio. Distinguir evidencia insuficiente de hallazgos discordantes. Presentar la justificación como hallazgos esperados del caso. Al faltar evidencia, la acción principal permite seguir explorando en el protocolo activo. En LUS de doce zonas propone una zona del grupo con mayor déficit, prioriza dentro de los destinos del caso los sitios sin medir y permite revisar un hallazgo discordante.
+
+**Consecuencias.** La sugerencia es una ayuda docente posterior a la respuesta. Navegar conserva las medidas. Los casos 5 y 7 sugieren zonas anteriores o laterales para mantener el decúbito supino. Una zona sugerida no restringe qué zonas cuentan. Tras un resultado incompleto se puede cambiar de paciente cerrando la ficha y usando el selector habitual. Se conservan la repetición, la tabla comparativa, el diferencial y los límites.
+
+**Verificación.** Comprobar que la exploración parcial de los casos 2 y 3 no muestra un acierto visual y que pulsar la acción por teclado conserva el progreso. Comprobar que tras obtener la evidencia necesaria se mantiene el resultado favorable. Verificar la ficha en portátil, tableta y móvil. Falta evaluar la comprensión con alumnos.
+
+## 129. Reutilizar la descripción de la evidencia repetida en el JavaScript de producción
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El JavaScript inicial ocupaba 396,1 de 400 KiB y el total 1330,5 de 1332 KiB. Al sustituir las notas y las fuentes por las marcas de las decisiones 29 y 72, muchos parámetros terminaban con las mismas tres propiedades.
+
+**Opciones.** Compartir una constante entre parámetros habría compartido también la lista de fuentes. Suprimir propiedades habría modificado la validación al cargar el modelo.
+
+**Decisión.** En el build, `tools/build/evidenceNotes.ts` examina el árbol de TypeScript después de sustituir las notas y las fuentes. Cuando al menos tres parámetros del mismo módulo terminan con los mismos literales de `evidence`, `sources` y `note`, una función local genera esas propiedades en su orden original y crea una lista nueva en cada llamada. El nombre de la función queda libre de colisiones con los identificadores del módulo. Se conservan las líneas del fuente y las expresiones calculadas.
+
+**Consecuencias.** Se mantiene la validación de cada parámetro y el texto completo de las referencias en desarrollo. El coste adicional se limita al análisis durante el build y a las llamadas que construyen esos objetos al cargar cada módulo. El ahorro se mide sobre el JavaScript minificado antes de comprimirlo.
+
+**Verificación.** `src/validation/evidenceNotes.test.ts` carga en memoria el registro completo antes y después de compactarlo. Compara los datos, su serialización y el número de líneas. También comprueba las expresiones calculadas y un nombre que ya estaba en uso. La mutación que devolvía el mismo objeto en cada llamada hizo fallar la prueba de independencia de las listas de fuentes. Sobre el mismo código de las decisiones 127 y 128, el total de producción pasó de 1 363 580 a 1 350 255 bytes. Con gzip de nivel 6 por archivo pasó de 427 204 a 427 111 bytes. El beneficio está en el margen del presupuesto de código sin comprimir.
+
+## 130. Comparar los gemelos de cada lesión en un instante reproducible
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la [ejecución 52431231428](https://github.com/DanielOpazoD/lus-sim/actions/runs/52431231428),
+`glowMaxErr` superó el límite de 0,002 en dos cortes. En Linux, la fibrosis dio 0,002910 y 0,002019 y, al repetir el trabajo,
+0,001178. Las líneas con pulmón sin aire pasaron de 95 a 93 y luego a 111. En macOS, la neumonía con gas acinar dio 0,002812 y,
+al reintentar, 0,000065, con 140 y 141 líneas respectivamente. Cada intento comparó un corte distinto. La prueba sumaba 1,3 s
+al tiempo acumulado desde el arranque y el navegador podía intercalar cuadros entre colocar la sonda y medir. Tanto la respiración como
+el movimiento de la mano dependen de ese tiempo. Los registros no incluyen el instante de los fallos ni la línea con el mayor error.
+
+**Opciones.** Ampliar el margen podría ocultar un desacuerdo entre TypeScript y GLSL. Repetir hasta que se cumpla el límite
+cambia la muestra. Usar apnea o quitar el temblor reduciría la cobertura del movimiento. Reiniciar solo el reloj dejaría
+desfasados el ritmo cardíaco y su historial.
+
+**Decisión.** En la comparación de superficies, volumen y transmisión de `e2e/lesiones.spec.ts` se pausa el avance automático del reloj
+y se integra la fisiología hasta el paso correspondiente a 60 s más 1,3 s por caso, desde el primero. Se toma el origen de
+`e2e/calibracion.spec.ts` y se conserva el intervalo anterior. La primera adquisición ocurre a los 61,3 s. La posición del caso en la
+lista fija su instante. Si el arranque ya lo superó, la prueba falla. La colocación, la actualización del contacto y la mano mediante
+`sim.advance(0)` y las tres comparaciones de cada caso se ejecutan en una sola llamada síncrona. Se registra el paso, el tiempo,
+la semilla, la fase, la excursión del diafragma y la traslación de la mano.
+
+**Consecuencias.** Se conservan las 14 vistas, los 60 000 puntos por caso, la transmisión cada ocho líneas y todos los límites,
+incluida la corrección geométrica de SwiftShader (decisión 75). Se comprueba que los dos cortes que fallaron tengan líneas donde
+comparar el brillo. El cambio permite reproducir los cortes seleccionados. Queda abierta la discrepancia numérica en otras fases,
+también en macOS. Los intentos anteriores carecen de datos para atribuirla a una operación concreta. La imagen del alumno se mantiene intacta.
+
+**Verificación.** El primer recorrido en Chromium con SwiftShader completó 14 cortes sin reintentos. La fibrosis dio 0,001536 de error de brillo máximo en 121 líneas sin aire y la neumonía con gas acinar 0,000027 en 138. La repetición debe conservar el instante y la geometría de cada caso. Se refuta la equivalencia si se supera cualquiera de los umbrales originales. La comparación entre plataformas requiere contrastar también los registros de macOS.

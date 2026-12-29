@@ -78,13 +78,43 @@ async function boot(page: Page): Promise<string[]> {
   return errors;
 }
 
-const place = (page: Page, c: Case): Promise<void> =>
-  page.evaluate((c) => {
-    const t = window.__lusTest!;
-    t.setLungLesions(c.lesions, c.position ?? 'supine');
-    t.goToPleura(...c.at);
-    t.advance(1.3);
-  }, c);
+const measureCase = (page: Page, c: Case, timeS: number) =>
+  page.evaluate(
+    ({ c, timeS, error }) => {
+      const t = window.__lusTest!;
+      const sim = t.sim();
+      const { clock } = sim.physiology;
+      const target = Math.round(timeS / clock.dt);
+      if (sim.frozen || !clock.paused || clock.step > target)
+        throw new Error(
+          `${c.id}: no se puede adquirir el paso ${target} desde ${clock.step} (congelada=${sim.frozen}, pausa=${clock.paused})`,
+        );
+      t.setLungLesions(c.lesions, c.position ?? 'supine');
+      t.goToPleura(...c.at);
+      while (clock.step < target) sim.physiology.step();
+      // El reloj en pausa excluye el tiempo de pared. El simulador aún debe aplicar la pose, la compresión y la mano a esta muestra.
+      sim.advance(0);
+      const { phase, diaphragmCaudalMm } = sim.sample.resp;
+      const context = {
+        seed: sim.patient.seed,
+        step: clock.step,
+        dt: clock.dt,
+        timeS: sim.sample.t,
+        phase,
+        diaphragmCaudalMm,
+        handMm: sim.operatorOffsetMm,
+      };
+      return {
+        context,
+        surface: t.surfaceEquivalence(error),
+        // La lesión ocupa ≈ 0,07 % del volumen. Con 20 000 puntos caían de 5 a 17 en ella según la fase respiratoria.
+        vol: t.volumeEquivalence(60_000),
+        tr: t.transmissionParity({ every: 8, compound: false }),
+        endStep: clock.step,
+      };
+    },
+    { c, timeS, error: LINE_ERROR },
+  );
 
 for (const [id, gas, lesions] of [
   ['normal', null, null],
@@ -177,43 +207,50 @@ test('los gemelos con cada lesión: el volumen, la transmisión y la superficie 
   const seen = { pleura: 0, fluid: 0, airless: 0 };
   let normalOff = 0;
   let lines = 0;
-  for (const c of CASES) {
-    await place(page, c);
-    const r = await page.evaluate((error) => {
-      const t = window.__lusTest!;
-      return {
-        surface: t.surfaceEquivalence(error),
-        // la lesión es ≈ 0,07 % del volumen sorteado: con 20 000 puntos caían de 5 a 17 en ella según la fase de la respiración con
-        // que arranca la página, y la guarda de «la muestra toca la lesión» (más de 10) fallaba al azar
-        vol: t.volumeEquivalence(60_000),
-        tr: t.transmissionParity({ every: 8, compound: false }),
-      };
-    }, LINE_ERROR);
-    const s = `${c.id}: ${JSON.stringify(r.surface)}`;
-    console.log(`LESIONES ${s}`);
-    expect(r.surface.kindMismatch, s).toBe(0);
-    // la bisección de A0: 16 pasos de un segmento
-    expect(r.surface.depthMaxErrMm, s).toBeLessThan(0.03);
-    expect(r.surface.glowMaxErr, s).toBeLessThan(2e-3);
-    expect(r.surface.insideMaxErrMm, s).toBeLessThan(0.02);
-    expect(r.surface.lossMaxErr, s).toBeLessThan(2e-3);
-    seen.pleura += r.surface.pleura;
-    seen.fluid += r.surface.fluid;
-    seen.airless += r.surface.airless;
-    normalOff += r.surface.normalMismatch;
-    lines += r.surface.lines;
-    const v = `${c.id}: ${JSON.stringify(r.vol)}`;
-    expect(r.vol.tissueAgreement, v).toBe(1);
-    expect(r.vol.interfaceAgreement, v).toBe(1);
-    expect(r.vol.interfaceDistanceMaxErr, v).toBeLessThan(0.02);
-    expect(r.vol.boundaryDistanceMaxErr, v).toBeLessThan(0.02);
-    // el volumen toca la lesión: si no, no la compara
-    if (c.lesions.effusion) expect(r.vol.byTissue.PleuralFluid ?? 0, v).toBeGreaterThan(10);
-    if (c.lesions.consolidations?.some((x) => x.radiusUMm > 50)) expect(r.vol.byTissue.AirlessLung ?? 0, v).toBeGreaterThan(10);
-    const tr = `${c.id}: ${JSON.stringify(r.tr)}`;
-    expect(r.tr.lines, tr).toBeGreaterThan(5);
-    expect(r.tr.maxDiffDb, tr).toBeLessThan(0.01);
-    expect(r.tr.look0Aperture!.drawnMaxPowerDiffDb, tr).toBeLessThan(0.005);
+  const paused = await page.evaluate(() => {
+    const { clock } = window.__lusTest!.sim().physiology;
+    const wasPaused = clock.paused;
+    clock.pause();
+    return wasPaused;
+  });
+  try {
+    for (const [i, c] of CASES.entries()) {
+      // El mismo origen que en calibracion.spec.ts y los 1,3 s entre casos de este banco. La respiración y la mano siguen activas.
+      const timeS = 60 + (i + 1) * 1.3;
+      const r = await measureCase(page, c, timeS);
+      const s = `${c.id}: ${JSON.stringify({ ...r.surface, context: r.context })}`;
+      console.log(`LESIONES ${s}`);
+      expect(r.context.step, s).toBe(Math.round(timeS / r.context.dt));
+      expect(r.context.timeS, s).toBe(r.context.step * r.context.dt);
+      expect(r.endStep, s).toBe(r.context.step);
+      expect(r.surface.kindMismatch, s).toBe(0);
+      // En estos dos cortes falló la comparación del brillo. Sin una frontera de pulmón sin aire, el máximo sería 0 por omisión.
+      if (c.lesions.fibrosis?.length || c.lesions.consolidations?.some((x) => x.acinarAir)) expect(r.surface.airless, s).toBeGreaterThan(0);
+      // la bisección de A0: 16 pasos de un segmento
+      expect(r.surface.depthMaxErrMm, s).toBeLessThan(0.03);
+      expect(r.surface.glowMaxErr, s).toBeLessThan(2e-3);
+      expect(r.surface.insideMaxErrMm, s).toBeLessThan(0.02);
+      expect(r.surface.lossMaxErr, s).toBeLessThan(2e-3);
+      seen.pleura += r.surface.pleura;
+      seen.fluid += r.surface.fluid;
+      seen.airless += r.surface.airless;
+      normalOff += r.surface.normalMismatch;
+      lines += r.surface.lines;
+      const v = `${c.id}: ${JSON.stringify(r.vol)}`;
+      expect(r.vol.tissueAgreement, v).toBe(1);
+      expect(r.vol.interfaceAgreement, v).toBe(1);
+      expect(r.vol.interfaceDistanceMaxErr, v).toBeLessThan(0.02);
+      expect(r.vol.boundaryDistanceMaxErr, v).toBeLessThan(0.02);
+      // el volumen toca la lesión: si no, no la compara
+      if (c.lesions.effusion) expect(r.vol.byTissue.PleuralFluid ?? 0, v).toBeGreaterThan(10);
+      if (c.lesions.consolidations?.some((x) => x.radiusUMm > 50)) expect(r.vol.byTissue.AirlessLung ?? 0, v).toBeGreaterThan(10);
+      const tr = `${c.id}: ${JSON.stringify(r.tr)}`;
+      expect(r.tr.lines, tr).toBeGreaterThan(5);
+      expect(r.tr.maxDiffDb, tr).toBeLessThan(0.01);
+      expect(r.tr.look0Aperture!.drawnMaxPowerDiffDb, tr).toBeLessThan(0.005);
+    }
+  } finally {
+    if (!paused && !page.isClosed()) await page.evaluate(() => window.__lusTest!.sim().physiology.clock.resume());
   }
   // los tres tipos de superficie han salido en las fotos comparadas
   const st = JSON.stringify({ seen, normalOff, lines });

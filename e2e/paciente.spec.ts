@@ -140,7 +140,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await page.locator('#conclude').click();
   const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
   await expect(conclusion).toContainText('Llevas 1 de 12 zonas');
-  await expect(conclusion).not.toContainText(/Hallazgos que sustentan el diagnóstico|Por qué se descarta|Diagnóstico diferencial/);
+  await expect(conclusion).not.toContainText(/Hallazgos esperados del caso|Por qué se descarta|Diagnóstico diferencial/);
   const check = conclusion.getByRole('button', { name: 'Comprobar' });
   await expect(check).toBeDisabled();
   await conclusion.getByRole('radio', { name: /Neumonía/ }).check();
@@ -154,7 +154,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   const teaching = conclusion.getByRole('combobox', { name: 'Contenido docente' });
   await expect(teaching).toBeHidden();
   await conclusion.getByRole('button', { name: 'Justificación' }).click();
-  await expect(conclusion.getByText('Hallazgos que sustentan el diagnóstico')).toBeVisible();
+  await expect(conclusion.getByText('Hallazgos esperados del caso')).toBeVisible();
   await conclusion.getByRole('button', { name: 'Ampliar' }).click();
   await expect(teaching).toHaveValue('Zonas medidas');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
@@ -488,6 +488,8 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   await page.keyboard.press('Escape');
 
   // Cuando el foco está en una zona, cambiar de columna no debe rebobinar el cine.
+  // Tras cambiar de paciente la cinta empieza vacía. Tiene que existir un cuadro anterior.
+  await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.cineCount), { timeout: 60_000 }).toBeGreaterThan(1);
   await page.locator('#freeze').click();
   const cine = page.locator('#cine');
   const frame = await cine.inputValue();
@@ -519,8 +521,11 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   await expect(measure(page)).toHaveText('Medir zona D2');
   await page.locator('#conclude').press('Enter');
   const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
-  await conclusion.getByRole('radio').first().press(' ');
+  await conclusion.getByRole('radio', { name: /Insuficiencia cardiaca/ }).press(' ');
   await conclusion.getByRole('button', { name: 'Comprobar' }).press('Enter');
+  await expect(conclusion.locator('.verdict.pending')).toContainText('Evidencia insuficiente');
+  await expect(conclusion.locator('.verdict.right')).toHaveCount(0);
+  await expect(conclusion.locator('.sheet-foot .pri')).toHaveText(/^Explorar [DI]4$/);
   await conclusion.getByRole('button', { name: 'Repetir examen' }).press('Enter');
   await expect(measure(page)).toBeFocused();
 

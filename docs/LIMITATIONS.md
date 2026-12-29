@@ -9,12 +9,17 @@ conservan su identificador (decisiones 10 y 11).
 
 - **Adquisición normal, alcance docente inicial** (`normal-acquisition-only`, decisión 23): modo B con un adulto
   sintético, navegador torácico 3D y cine con pose y respiración históricas. Con línea M a la cadencia del reloj (decisión 54: hasta 250 columnas/s, no la frecuencia de repetición de pulsos de un ecógrafo) y calibre manual (`docs/MMODE.md`, `docs/REVIEW.md`);
-  cinco casos con enfermedad (decisiones 58, 66, 79 y 80: edema, neumonía, fibrosis, neumotórax y derrame complicado) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
+  seis casos con enfermedad (decisiones 58, 66, 79, 80 y 83: edema, neumonía, fibrosis, neumotórax, derrame complicado y SDRA) y sin modo examen ciego. Los puntos de partida (desde la decisión 42, los cuatro de la regla de las manos
   —BLUE superior, BLUE inferior, frénico y PLAPS— y los tres paravertebrales, en los dos hemitórax) se sitúan con las manos del
   avatar promedio: no siguen a las variantes de hábito, sexo o edad, son el sitio donde empezar y no una garantía de obtener la
   ventana correcta, y en qué espacio intercostal caen lo da la parrilla del modelo (ninguna fuente lo mide). Cambiar la profundidad inicia un
   cine nuevo para evitar mezclar persistencia entre escalas polares distintas; no hay revisión continua
   entre profundidades diferentes.
+- **Conclusión docente** (`case-evidence-scope`, decisiones 127 y 128). Se comprueba la opción prevista y el conjunto mínimo de
+  hallazgos del ejercicio. Una zona de grado 0 no acredita por sí sola líneas A o deslizamiento presente. La distribución bilateral
+  de líneas B puede sostener el patrón de más de un caso y no identifica su etiología. Se señalan las discordancias de normalidad
+  y de localización del punto pulmonar respecto al guion. No se modelan todas las combinaciones de enfermedades ni se certifica
+  competencia diagnóstica. La guía propone un lugar para continuar. El alumno aún debe identificar la ventana y medir.
 - **Navegador paramétrico** (`navigator-parametric`, decisión 23): muestra la superficie y referencias que utiliza
   el motor, con las simplificaciones de `thorax-cylindrical-cage`. No es un atlas segmentado ni amplía la cobertura
   posterior permitida por la posición del paciente (decisión 33: sentado, toda la espalda). Desde la decisión 60 lo que se ve es un cuerpo ilustrado, con sus propias

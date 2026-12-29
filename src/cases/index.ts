@@ -49,10 +49,14 @@ export type ProofSign = 'noSliding' | 'lungPoint' | 'effusion' | 'complexEffusio
 
 /** Lo que hay que haber medido para afirmar el diagnóstico con la imagen; sin eso, acertar es haber leído la historia. */
 export interface Proof {
-  /** De esas zonas, cuántas con ese grado o más, o con ese signo. Hacen falta todos los grupos. */
+  /** Cada grupo exige un grado exacto, positividad B o un signo en las zonas indicadas. */
   readonly needs: ReadonlyArray<
-    { readonly zones: readonly string[]; readonly count: number } & ({ readonly grade: Grade } | { readonly sign: ProofSign })
+    { readonly zones: readonly string[]; readonly count: number } & (
+      { readonly grade: 0 | 3 } | { readonly positive: true } | { readonly sign: ProofSign }
+    )
   >;
+  /** Destinos sugeridos al retomar. No limitan qué mediciones se aceptan. */
+  readonly guide?: readonly string[];
   /** Qué falta y dónde está; se lee después de responder. */
   readonly missing: string;
 }
@@ -175,7 +179,7 @@ const ALL = ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas', 'post-sup', 'post-
 /** Síndrome intersticial difuso: dos zonas positivas o más en cada lado (Volpicelli 2026; la misma regla que `lus/protocols.ts`). */
 const DIFFUSE: Proof['needs'] = (['right-', 'left-'] as const).map((side) => ({
   zones: ALL.filter((z) => z.startsWith(side)),
-  grade: 1,
+  positive: true,
   count: 2,
 }));
 
@@ -216,7 +220,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: [{ zones: ALL, grade: 0, count: ALL.length }],
-      missing: 'Faltan zonas por explorar. El patrón normal exige las 12: una lesión focal puede estar justo en la que no se exploró.',
+      missing: 'Verifica el grado 0 en las 12 zonas y el deslizamiento pleural. Una zona sin explorar puede ocultar una lesión focal.',
     },
     patient: defaultPatient,
     filling: null,
@@ -265,8 +269,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: DIFFUSE,
+      guide: ZONES('lat-bas', 'ant-inf', 'post-bas'),
       missing:
-        'El edema pulmonar cursa con tres o más líneas B por campo en al menos dos zonas de cada hemitórax, criterio que tu exploración aún no cumple. Empieza por las zonas inferiores: D2, D4, D6, I2, I4 e I6.',
+        'Busca dos zonas positivas por hemitórax, con al menos tres líneas B por campo o líneas B coalescentes. Compara D2, D4 y D6 con I2, I4 e I6.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -328,6 +333,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     proof: {
       // vale cualquier zona donde se haya visto, también una de las de arriba si se llegó a su espacio más bajo
       needs: [{ zones: ['right-lat-sup', 'right-lat-bas', 'right-post-sup', 'right-post-bas'], grade: 3, count: 1 }],
+      guide: ['right-lat-bas', 'right-post-bas'],
       missing:
         'La consolidación, que no aparece en lo explorado. Se localiza en la base derecha, lateral y posterior: búscala en D4 y en D6.',
     },
@@ -397,8 +403,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: DIFFUSE,
+      guide: ZONES('lat-bas', 'post-bas'),
       missing:
-        'Esta fibrosis cursa con tres o más líneas B por campo en al menos dos zonas de cada hemitórax, bajo una línea pleural irregular y fragmentada, criterio que tu exploración aún no cumple. Empieza por las bases: D4, D6, I4 e I6.',
+        'Busca dos zonas positivas por hemitórax, con al menos tres líneas B por campo o líneas B coalescentes. Valora la irregularidad y la fragmentación de la línea pleural en D4, D6, I4 e I6.',
     },
     patient: () => ({
       ...defaultPatient(),
@@ -447,6 +454,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: [{ zones: ALL.filter((z) => z.startsWith('right-')), sign: 'lungPoint', count: 1 }],
+      guide: ['right-ant-inf'],
       missing:
         'El punto pulmonar. La abolición del deslizamiento orienta a neumotórax, pero también ocurre con adherencias pleurales, apnea u obstrucción bronquial: lo confirma observar, en una misma imagen, la transición a pleura con deslizamiento. Se localiza en D2, junto a la línea axilar anterior: rota la sonda hasta dejarla paralela al espacio intercostal y avanza hacia la axila.',
     },
@@ -509,6 +517,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: [{ zones: ['right-lat-bas', 'right-post-sup', 'right-post-bas'], sign: 'complexEffusion', count: 1 }],
+      guide: ['right-lat-bas', 'right-post-bas'],
       missing:
         'La caracterización del derrame, visible en D6 y en D4. Explóralo con la sonda paralela al espacio intercostal hasta identificar los tabiques o los ecos internos, que lo diferencian de un derrame simple.',
     },
@@ -571,8 +580,9 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: [...DIFFUSE, { zones: ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas'), sign: 'noSliding', count: 1 }],
+      guide: ZONES('ant-sup', 'ant-inf', 'lat-sup', 'lat-bas'),
       missing:
-        'Busca tres o más líneas B por campo en al menos dos zonas de cada hemitórax y valora el deslizamiento pleural. Si solo identificas líneas A, desplaza la sonda dentro de la zona y compara los espacios intercostales adyacentes en D1, D2, I1 e I2.',
+        'Busca tres o más líneas B por campo o líneas B coalescentes en al menos dos zonas por hemitórax. Comprueba si hay abolición del deslizamiento en la región anterior o lateral. Si solo identificas líneas A, desplaza la sonda dentro de la zona y compara los espacios intercostales adyacentes en D1, D2, I1 e I2.',
     },
     patient: () => ({
       ...defaultPatient(),
