@@ -12,6 +12,7 @@ import {
   type Protocol,
   type ProtocolId,
   type ProtocolResult,
+  type Site,
   type SiteObservation,
   type SiteSign,
   type Zone,
@@ -198,7 +199,7 @@ export class Exam {
     return this.sweeps.get(this.protocol.orientation) ?? null;
   }
 
-  /** Lo que se vio en cada una de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
+  /** Lo que se vio en cada sitio de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
   private readonly seen = new Map<string, Set<SiteSign>>();
   private lastT: number | null = null;
   private revision = 0;
@@ -271,7 +272,12 @@ export class Exam {
 
   /** Una zona LUS puede conservar un signo (derrame) sin aportar un grado. */
   recorded(z: ZoneResult): boolean {
-    return z.value !== null || this.seen.has(z.zone.id);
+    return z.value !== null || z.zone.sites.some((s) => this.hasSignAt(s));
+  }
+
+  /** Los sitios se identifican dentro de las doce zonas, sin extrapolarlos a otro protocolo. */
+  hasSignAt(site: Site): boolean {
+    return this.seen.has(siteKey(site));
   }
 
   get hasRecords(): boolean {
@@ -280,7 +286,10 @@ export class Exam {
 
   /** Los signos vistos en una de las 12 zonas. */
   signs(zoneId: string): ReadonlySet<SiteSign> {
-    return this.seen.get(zoneId) ?? new Set();
+    const zone = LUS12.zones.find((z) => z.id === zoneId);
+    const signs = new Set<SiteSign>();
+    for (const s of zone?.sites ?? []) for (const sign of this.seen.get(siteKey(s)) ?? []) signs.add(sign);
+    return signs;
   }
 
   truthResult(): ProtocolResult | null {
@@ -348,8 +357,7 @@ export class Exam {
       if (!site) continue;
       const key = siteKey(site);
       if (p === LUS12 && signs.length) {
-        const zone = p.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
-        this.seen.set(zone.id, new Set([...this.signs(zone.id), ...signs]));
+        this.seen.set(key, new Set([...(this.seen.get(key) ?? []), ...signs]));
       }
       // El derrame excluye la zona en los conteos. En LUS un signo sin grado deja puntuar el pulmón visible en otro clip.
       if (readable || (p !== LUS12 && o.effusion)) sites.set(key, worse(sites.get(key), o));
@@ -383,7 +391,12 @@ export class Exam {
   private publish(target: string | null): void {
     this.guide.set({
       protocol: this.protocol.id,
-      values: new Map(this.result().zones.flatMap((z) => (z.value === null ? [] : [[z.zone.id, z.value] as const]))),
+      values: new Map(
+        this.result().zones.flatMap((z) => {
+          const value = z.value ?? (this.protocol === LUS12 && this.recorded(z) ? 'NE' : null);
+          return value === null ? [] : [[z.zone.id, value] as const];
+        }),
+      ),
       target,
     });
   }

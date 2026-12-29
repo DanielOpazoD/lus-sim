@@ -166,3 +166,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [160](DECISIONS.md#L8305) | Registrar por separado la ejecución y la interpretación en un piloto docente | vigente |
 | [161](DECISIONS.md#L8332) | Preservar el recorrido BLUE al cambiar de protocolo docente | vigente |
 | [162](DECISIONS.md#L8353) | Registrar cada clip en la zona que corresponde a la sonda en cada protocolo | vigente |
+| [163](DECISIONS.md#L8391) | Localizar los signos sin grado en la guía y el mapa docente | vigente |

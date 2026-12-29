@@ -605,9 +605,10 @@ describe('Registro clínico sin grado', () => {
     const sim = simOf('patient-6');
     const c = caseById('patient-6');
     let observation: SiteObservation = { count: NaN, confluent: false, unread: 'depth' };
+    const guide = new ZoneGuide();
     const exam = new Exam(
       () => sim,
-      new ZoneGuide(),
+      guide,
       c,
       (s, p) => {
         const site = nearestSite(s, p);
@@ -634,6 +635,11 @@ describe('Registro clínico sin grado', () => {
     observation = { count: NaN, confluent: false, effusion: true, complexEffusion: true, septated: true, unread: 'effusion' };
     read();
     expect(exam.hasRecords).toBe(true);
+    const lus = protocolById('lus12');
+    const site = nearestSite(sim, lus)!;
+    expect(protocolSites(lus).filter((s) => exam.hasSignAt(s))).toEqual([site]);
+    exam.setProtocol('lus12');
+    expect(guide.values.get('right-lat-bas')).toBe('NE');
     expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: null }]);
     expect(caseEvidence(c.proof, zones(), (id) => exam.signs(id)).status).toBe('supported');
     expect(exam.lusResult().complete).toBe(false);
@@ -641,6 +647,8 @@ describe('Registro clínico sin grado', () => {
     read();
     expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
     expect(exam.signs('right-lat-bas')).toContain('complexEffusion');
+    exam.setTarget(null);
+    expect(guide.values.get('right-lat-bas')).toBe(0);
     for (const id of ['zones8count', 'zones8score', 'zones4platz'] as const) {
       exam.setProtocol(id);
       const basal = () => exam.result().zones.find((z) => z.zone.id === 'right-lat-bas')!;
@@ -649,6 +657,7 @@ describe('Registro clínico sin grado', () => {
       expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
     }
     exam.clear();
+    expect(exam.hasSignAt(site)).toBe(false);
     expect(registered()).toHaveLength(0);
     expect(exam.hasRecords).toBe(false);
   });

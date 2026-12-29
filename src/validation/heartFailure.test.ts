@@ -496,6 +496,10 @@ describe('Lo que el panel puede afirmar: banda solo con el protocolo completo, y
     }
     expect(formatSideCounts(null)).toBe('—');
     const lus = protocolById('lus12');
+    const empty = evaluateProtocol(lus, new Map());
+    expect(formatTotal(lus, empty, 1)).toBe('1 sin grado · 11 sin medir');
+    expect(formatTotal(lus, empty, 12)).toBe('12 sin grado');
+    expect(formatTotal(lus, empty)).toBe('Sin medir');
     const supported = evaluateProtocol(
       lus,
       obs(lus, () => effusion),

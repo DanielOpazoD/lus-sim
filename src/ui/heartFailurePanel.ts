@@ -1,4 +1,5 @@
 import { errorLog, errorMessage } from '../app/errorLog';
+import { lineLabel } from '../app/probeLocation';
 import type { Exam } from '../app/exam';
 import {
   PROTOCOLS,
@@ -46,10 +47,14 @@ const LINE_SHORT: Record<(typeof LINE_ORDER)[number], string> = {
 
 /* Una zona no evaluable queda fuera del subtotal. Los sitios ilegibles que pueden cambiar una zona
  * ya se indican como parciales y se conserva la cota inferior. */
-export function formatTotal(p: Protocol, r: ProtocolResult | null): string {
+export function formatTotal(p: Protocol, r: ProtocolResult | null, ungraded = 0): string {
   if (r === null) return '—';
   if (!r.evaluable.right && !r.evaluable.left) {
     const pending = r.zones.filter((z) => z.value === null).length;
+    if (ungraded) {
+      const missing = pending - ungraded;
+      return `${r.zones.length - missing} sin grado${missing ? ` · ${missing} sin medir` : ''}`;
+    }
     if (pending === r.zones.length) return 'Sin medir';
     return pending ? `${r.zones.length - pending} NE · ${pending} sin medir` : 'No evaluable';
   }
@@ -346,7 +351,8 @@ export class HeartFailureControls {
     this.totals.replaceChildren();
     const failing = isHeartFailure(this.exam.water.input);
     // las bandas gradúan la congestión: sin ella, solo la suma
-    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r);
+    const ungraded = p.id === 'lus12' ? student.zones.filter((z) => z.value === null && this.exam.recorded(z)).length : 0;
+    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r, r === student ? ungraded : 0);
     const rows = [
       ['', 'Medido', 'Modelo'],
       ['Total', total(student), total(truth)],
@@ -359,6 +365,9 @@ export class HeartFailureControls {
     }
     const results = [['Medido', student] as const, ['Modelo', truth] as const];
     this.flags.replaceChildren(
+      ...(p.id === 'lus12' && protocolSites(p).some((s) => !this.exam.student.has(siteKey(s)) && this.exam.hasSignAt(s))
+        ? [el('li', '', 'SG indica un hallazgo sin grado de aireación.')]
+        : []),
       ...protocolNotes(p, results, failing).map((t) => el('li', '', t)),
       el('li', '', `${p.description} Fuentes: ${p.sources.join(', ')}.`),
       el('li', '', 'No hay una conversión validada entre los protocolos de 4, 8 y 28 zonas.'),
@@ -382,6 +391,7 @@ export class HeartFailureControls {
     svg.setAttribute('class', 'hf-map');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', `Mapa del protocolo ${p.label}: líneas B por sitio, a la izquierda lo medido y a la derecha el modelo`);
+    const description: string[] = [];
     const text = (x: number, y: number, t: string, cls?: string) => {
       const e = document.createElementNS(NS, 'text');
       e.setAttribute('x', String(x));
@@ -413,12 +423,26 @@ export class HeartFailureControls {
         const v = o ? protocolSiteCount(p, o) : null;
         r.setAttribute('fill', cellColor(v === 'NE' ? null : v));
         svg.appendChild(r);
-        const label = !o ? '·' : typeof v === 'number' ? `${v}${o.confluent ? '*' : ''}` : (v ?? '?');
+        const signOnly = dx === 0 && !o && p.id === 'lus12' && this.exam.hasSignAt(s);
+        const label = signOnly ? 'SG' : !o ? '·' : typeof v === 'number' ? `${v}${o.confluent ? '*' : ''}` : (v ?? '?');
         text(x + 2 + dx + (cw / 2 - 3) / 2, y + ch / 2, label);
+        if (!o && !signOnly) return '';
+        const reading = signOnly
+          ? 'hallazgo sin grado'
+          : v === 'NE'
+            ? 'no evaluable'
+            : v === null
+              ? 'recuento no disponible'
+              : `${v}${o?.confluent ? ', coalescentes' : ''}`;
+        return `${dx ? 'modelo' : 'medido'} ${reading}`;
       };
-      half(0, st);
-      half(cw / 2 - 1, tr);
+      const pair = [half(0, st), half(cw / 2 - 1, tr)].filter(Boolean);
+      if (pair.length)
+        description.push(
+          `${s.side === 'right' ? 'Derecho' : 'Izquierdo'}, línea ${lineLabel(s.line)}, espacio intercostal ${s.ics}, ${pair.join(', ')}.`,
+        );
     }
+    svg.setAttribute('aria-description', description.join(' ') || 'Sin registros.');
     return svg;
   }
 }

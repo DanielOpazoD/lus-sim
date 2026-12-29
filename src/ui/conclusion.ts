@@ -141,7 +141,7 @@ export class Conclusion {
   }
 
   private withoutGrade(r: ProtocolResult): string {
-    const found = r.zones.filter((z) => z.value === null && this.exam.recorded(z)).map((z) => zoneCode(z.zone.label));
+    const found = r.zones.filter((z) => typeof z.value !== 'number' && this.exam.recorded(z)).map((z) => zoneCode(z.zone.label));
     return found.length ? ` Hallazgo sin grado en ${list(found)}. La suma LUS requiere 12 grados.` : '';
   }
 
@@ -269,7 +269,7 @@ export class Conclusion {
       !measured.length && ungraded
         ? ''
         : enough
-          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
+          ? `${as('inside').length} de ${measured.length} con el ${measured.some((z) => z.value === 'NE') ? 'resultado' : 'grado'} esperado${left ? `, faltan ${left}` : ''}.`
           : `Mediste ${measured.length} de ${r.zones.length}.`;
     const summary = el('p', 'fine', (progress + ungraded).trim());
     const review = enough

@@ -8387,3 +8387,30 @@ líneas B aisladas aportan recuento aun con grado cero. Se prueban los seis órd
 clips y ambas cantidades.
 Un cero con deslizamiento visible sigue siendo interpretable al repetir el clip inmóvil. La ausencia
 y el punto pulmonar permanecen en el registro de signos de la zona.
+
+## 163. Localizar los signos sin grado en la guía y el mapa docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un derrame complejo en D4 podía sustentar la interpretación del alumno mientras el
+mapa de Docente aparecía vacío y la columna de lo medido indicaba cero o «Sin medir». El gráfico
+ofrecía a las tecnologías de apoyo una descripción general sin los valores por sitio. En un neumotórax,
+una zona sin grado podía figurar entre las zonas con el grado esperado.
+
+**Opciones.** Limitar el cambio al total, guardar una lectura ficticia para cada zona afectada o
+conservar el sitio donde se observó el signo.
+
+**Decisión.** Agrupar por zona los signos de los sitios LUS al interpretar el caso. Marcar el sitio sin
+grado con SG y explicar la abreviatura en Docente. La guía puede señalar la zona sin asignarle un número.
+Cuando una zona carece de grado, la conclusión diferencia la concordancia del resultado de la concordancia de
+un grado. La descripción accesible del mapa incluye lado, línea, espacio intercostal y los valores disponibles
+del alumno y del modelo.
+
+**Consecuencias.** Un hallazgo sobre una ventana con derrame puede coexistir con un grado en otra ventana.
+La suma requiere doce grados. La descripción del mapa evita depender del color o de la posición de la celda.
+
+**Verificación.** `exam.test.ts` verifica por lectura directa y desde BLUE el sitio del derrame en D4, la
+marca de la guía, su sustitución al obtener un grado, la persistencia del signo y su borrado. En
+`heartFailure.test.ts` se distinguen uno y doce registros sin grado de la ausencia de mediciones.
+`e2e/protocolosIC.spec.ts` contrasta la descripción accesible del barrido ideal en los cuatro sitios de estrés.
+Queda pendiente la evaluación con lectores de pantalla y participantes.
