@@ -8509,3 +8509,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El extremo y el selector coinciden sin desplazar muestras ni cambiar el sector. En franjas bajas se muestran menos cifras intermedias.
 
 **Verificación.** Recorrer las 37 profundidades, cuatro alturas y dos densidades. Medir las posiciones de las marcas, las etiquetas y el foco. A 60 mm y 47 px el control anterior terminaba en 5 cm.
+
+## 170. Distinguir la profundidad del cursor de la distancia entre dos puntos
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al colocar el calibre la tarjeta mostraba «Distancia» o el valor anterior. En el borde superior la letra del cursor podía salir del cuadro.
+
+**Opciones.** Añadir una segunda tarjeta o emplear la lectura de la actual según la acción.
+
+**Decisión.** Durante la edición indicar A o B y la profundidad radial desde la cara de la sonda. Tras confirmar se muestra la distancia. Desplazar la letra en los bordes, manteniendo la cruz sobre la muestra.
+
+**Consecuencias.** No se atribuye precisión acústica al decimal. El cursor sin confirmar no se exporta como medida.
+
+**Verificación.** Playwright comprueba la profundidad inicial según el cuadro y los nombres accesibles de A, B y distancia en el recorrido por teclado.

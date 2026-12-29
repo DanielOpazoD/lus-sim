@@ -224,10 +224,16 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await expect(page.locator('#review-measure')).toBeFocused();
     // Recorrido completo sin puntero: dos extremos confirmados por Enter.
     await page.locator('#review-measure').press('Enter');
+    const depth = page.locator('#review-value');
+    await expect(depth).toHaveAccessibleName('Profundidad del punto A');
+    const initial = await page.evaluate(() => window.__lusTest!.sim().displayed.bmode.depthMm / 3);
+    await expect(depth).toHaveText('A · ' + initial.toFixed(1).replace('.', ',') + ' mm');
     await page.keyboard.press('Enter');
+    await expect(depth).toHaveAccessibleName('Profundidad del punto B');
     await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);
+    await expect(depth).toHaveAccessibleName('Distancia entre A y B');
     await page.locator('#freeze').click();
     await expect(page.locator('#review-card')).toBeHidden();
     await freeze(page);

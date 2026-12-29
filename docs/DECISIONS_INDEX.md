@@ -173,3 +173,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [167](DECISIONS.md#L8471) | Estimar la influencia de cada línea en F-T34 | vigente |
 | [168](DECISIONS.md#L8485) | Contrastar el solapamiento de grises con y sin negro en el espejo | vigente |
 | [169](DECISIONS.md#L8499) | Priorizar la profundidad final exacta en las reglas de B y M | vigente |
+| [170](DECISIONS.md#L8513) | Distinguir la profundidad del cursor de la distancia entre dos puntos | vigente |

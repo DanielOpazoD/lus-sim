@@ -227,15 +227,20 @@ export class FrozenReview {
     setHidden(this.clearButton, !this.active && !result);
     setText(this.clearButton, this.active ? 'Cancelar' : 'Borrar');
     setPressed(this.measure, this.active);
-    setText(this.value, result ? `${formatNumber(result.distanceMm, 1)} mm` : 'Distancia');
+    const label = this.target === 0 ? 'A' : 'B';
+    setText(
+      this.value,
+      this.active
+        ? label + ' · ' + formatNumber(this.cursor.r, 1) + ' mm'
+        : result
+          ? `${formatNumber(result.distanceMm, 1)} mm`
+          : 'Distancia',
+    );
+    const meaning = this.active ? 'Profundidad del punto ' + label : 'Distancia entre A y B';
+    if (this.value.getAttribute('aria-label') !== meaning) this.value.setAttribute('aria-label', meaning);
     const mm = result ? String(result.distanceMm) : '';
     if (this.value.dataset.mm !== mm) this.value.dataset.mm = mm;
-    setText(
-      this.help,
-      this.active
-        ? `Toca el punto ${this.target === 0 ? 'A' : 'B'}, o usa las flechas e Intro.`
-        : this.notice || 'Arrastra A o B para ajustar.',
-    );
+    setText(this.help, this.active ? `Toca el punto ${label} o usa flechas e Intro.` : this.notice || 'Arrastra A o B para ajustar.');
     const canvas = s.renderer.canvas;
     const key = JSON.stringify([canvas.width, canvas.height, a, b, this.active, this.cursor, allowed]);
     if (key === this.painted) return;
@@ -272,10 +277,13 @@ export class FrozenReview {
       ctx.moveTo(point.x, point.y - d);
       ctx.lineTo(point.x, point.y + d);
       ctx.stroke();
-      ctx.fillText(label, point.x + d, point.y - d);
+      // Mover solo la letra si el extremo está junto al borde. Respetar el origen local del PNG.
+      const left = point.x + 3 * d > r.canvas.width || (label === 'B' && point.x >= 3 * d);
+      const x = left ? point.x - 3 * d : point.x + d;
+      ctx.fillText(label, x, point.y < 3 * d ? point.y + 3 * d : point.y - d);
     };
     projected.forEach((point, i) => {
-      if (point) cross(point, i === 0 ? 'A' : 'B');
+      if (point && !(this.active && i === this.target)) cross(point, i === 0 ? 'A' : 'B');
     });
     if (this.active) {
       ctx.setLineDash([3 * ratio, 3 * ratio]);
