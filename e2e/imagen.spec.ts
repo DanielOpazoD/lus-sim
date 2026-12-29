@@ -414,12 +414,21 @@ async function measureMirror(page: Page) {
     ],
   );
   expect(views).toHaveLength(4);
+  // La vista hacia la columna ya cumple. Una regresión aquí debe fallar antes de test.fail.
+  expect(views[3].contrastDb, JSON.stringify(views[3])).toBeGreaterThanOrEqual(3);
   // Control positivo de la geometría central derecha. No se presupone tejido esplénico por el lado de la sonda.
   for (const { support } of views.slice(0, 2)) expect(support.liver.paired, JSON.stringify(support)).toBeGreaterThan(support.pairs / 2);
   for (const v of views) {
     const tag = JSON.stringify(v);
     expect(v.lines, tag).toBeGreaterThanOrEqual(20);
     expect(v.support.matched + v.support.rejected, tag).toBe(v.lines);
+    const { path, single, aperture, coupled } = v.transmission;
+    expect(path.lines, tag).toBe(v.lines);
+    expect(path.clear + path.uncoupled, tag).toBeLessThanOrEqual(v.lines);
+    for (const stage of [single, aperture, coupled]) {
+      expect(Number.isFinite(stage?.rawDb), tag).toBe(true);
+      expect(Number.isFinite(stage?.compensatedDb), tag).toBe(true);
+    }
     expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
     expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
     expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb, v.fixedContrastDb, v.depthEffectDb].every(Number.isFinite), tag).toBe(

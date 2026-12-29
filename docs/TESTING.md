@@ -590,3 +590,18 @@ bloqueo a la llamada nativa o al transporte de la evaluación. Se conservan los 
 
 El build controla entrada inicial y módulo 3D diferido por separado y también la suma. Estas pruebas
 no establecen rendimiento en GPU física ni certifican fidelidad anatómica o visual del modelo.
+
+### Transmisión en las ventanas de F-T34 (decisión 145)
+
+En las dos adquisiciones de F-T34, `transmission` conserva todas las líneas elegibles y la resolución axial de A.
+`single` mide un rayo, `aperture` la apertura con sus ponderaciones y `coupled` aplica a esta última el factor de
+contacto de la línea al formar el campo. Se leen las amplitudes de la misma adquisición. El valor nulo indica que
+no se pudo formar el cociente de potencias. Las categorías de `path` pueden coincidir. `clear` cuenta líneas con
+contacto positivo sin hueso, gas previo ni pleura anterior registrados. Es un control del trayecto central.
+Las líneas vecinas pueden contribuir al campo. El acoplamiento procede de la textura del cuadro, cuya
+discretización angular difiere de la empleada al trazar el centro del haz.
+
+Como control aritmético, aplicar una pérdida de 0,3005 dB por mm y sustituir el segmento de 1 mm del espejo
+por una pérdida de 0,5 dB. Con dos bandas idénticas separadas 30 mm, el contraste es
+29 × 0,3005 + 0,5 = 9,2145 dB. Compensar 0,25 dB por mm deja 1,7145 dB. Son entradas sintéticas del ensayo.
+El criterio de aceptación de la envolvente sigue en 3 dB en cada una de las cuatro vistas.

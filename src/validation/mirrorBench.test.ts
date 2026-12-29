@@ -3,7 +3,7 @@ import { hitsQuery } from '../app/lesionBench';
 import type { Simulator } from '../app/simulator';
 import { add, scale } from '../core/vec3';
 import { defaultPatient } from '../physiology/patientState';
-import { lineAngle, lineDirection, pointOnLine } from '../probe/probe';
+import { lineDirection, pointOnLine } from '../probe/probe';
 import { transmissionHitsLine } from '../ultrasound/transmission';
 import { chestView } from './support/chestView';
 import { Tissue } from '../anatomy/tissues';
@@ -20,6 +20,7 @@ import {
   mirrorDepths,
   mirrorPixels,
   mirrorSupport,
+  mirrorTransmission,
 } from '../app/mirrorBench';
 
 /**
@@ -155,7 +156,8 @@ describe('Soporte anatómico del espejo', () => {
     const { frame } = v.contact;
     let paired = 0;
     for (let u = 0; u < v.tr.lines; u += 4) {
-      const theta = lineAngle(u, v.tr);
+      // A0 traza por el centro del téxel. La textura de contacto usa los extremos de la cara.
+      const theta = -v.tr.halfSector + (2 * v.tr.halfSector * (u + 0.5)) / v.tr.lines;
       const point = (r: number) => pointOnLine(frame, v.tr, theta, r);
       const { mirrorR: m, dir } = transmissionHitsLine(q, point(0), lineDirection(frame, theta), 160, 160);
       if (m < 25 || m > 135) continue;
@@ -190,5 +192,72 @@ describe('Soporte anatómico del espejo', () => {
         throw new Error();
       }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('Transmisión del espejo en la rejilla de A', () => {
+  const lines = 2;
+  const samples = 160;
+  const size = lines * samples;
+  const m = [80, 80];
+  const flat = (db: number) => db;
+  function fixture() {
+    const tr = { lines, samples, look: 0, single: new Float32Array(size).fill(1), aperture: new Float32Array(size).fill(1) };
+    const grid = {
+      lines,
+      rows: samples,
+      stepMm: 1,
+      contact: [1, 1],
+      mirrorSeg: new Int32Array(m),
+      mirrorR: new Float64Array(m),
+      air: new Uint8Array(size),
+      gas: new Uint8Array(size),
+      bone: new Uint8Array(size),
+      db: new Float64Array(size),
+      pleuraD: new Float64Array([-1, -1]),
+      boneEntryMm: new Float64Array([-1, -1]),
+    };
+    return { tr, grid };
+  }
+
+  it('en dos bandas homogéneas separadas 30 mm distingue pérdida, compensación y el segmento del espejo', () => {
+    const { tr, grid } = fixture();
+    // Control analítico en dB. En una columna uniforme el segmento de 0,5 sustituye a uno de 0,3005.
+    for (let k = 0; k < samples; k++) {
+      const loss = (k + 0.5) * 0.3005 + (k >= 80 ? 0.5 - 0.3005 : 0);
+      tr.single.fill(10 ** (-loss / 20), k * lines, (k + 1) * lines);
+    }
+    tr.aperture.set(tr.single);
+    const r = mirrorTransmission(tr, grid, m, 160, (db, mm) => db + 0.25 * mm);
+    expect(r.single?.rawDb).toBeCloseTo(9.2145, 4);
+    expect(r.single?.compensatedDb).toBeCloseTo(1.7145, 4);
+    expect(r.aperture).toEqual(r.single);
+    expect(r.coupled).toEqual(r.aperture);
+    expect(r.path.clear).toBe(2);
+  });
+
+  it('la apertura y el contacto cambian el peso de cada línea sin retirar ninguna ventana', () => {
+    const { tr, grid } = fixture();
+    for (let k = 80; k < samples; k++) tr.aperture[k * lines + 1] = 0.5;
+    grid.contact = [0, 0.25];
+    grid.boneEntryMm[0] = 22;
+    grid.gas[10] = 2;
+    grid.gas[samples + 100] = 2; // posterior al espejo
+    grid.pleuraD[0] = 25;
+    const r = mirrorTransmission(tr, grid, m, 160, flat);
+    expect(r.path).toEqual({ lines: 2, uncoupled: 1, bone: 1, priorGas: 1, pleura: 1, clear: 1 });
+    expect(r.single?.rawDb).toBe(0);
+    expect(r.aperture?.rawDb).toBeCloseTo(10 * Math.log10(2 / 1.25), 7);
+    expect(r.coupled?.compensatedDb).toBeCloseTo(20 * Math.log10(2), 7);
+    grid.contact.fill(0);
+    expect(mirrorTransmission(tr, grid, m, 160, flat).coupled).toBeNull();
+  });
+
+  it('rechaza un contacto inválido o una lectura de otra rejilla o mirada', () => {
+    const { tr, grid } = fixture();
+    expect(() => mirrorTransmission({ ...tr, look: 1 }, grid, m, 160, flat)).toThrow(RangeError);
+    expect(() => mirrorTransmission(tr, { ...grid, stepMm: 2 }, m, 160, flat)).toThrow(RangeError);
+    grid.contact[1] = NaN;
+    expect(() => mirrorTransmission(tr, grid, m, 160, flat)).toThrow(RangeError);
   });
 });

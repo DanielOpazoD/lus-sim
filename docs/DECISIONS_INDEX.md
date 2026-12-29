@@ -148,3 +148,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [142](DECISIONS.md#L7838) | Mostrar la evidencia que debe revisarse en la zona sugerida | vigente |
 | [143](DECISIONS.md#L7862) | Confirmar el borrado del examen en el pie de la conclusión | vigente |
 | [144](DECISIONS.md#L7889) | Reintentar la navegación torácica sin reiniciar la exploración | vigente |
+| [145](DECISIONS.md#L7918) | Separar transmisión, contacto y envolvente en la prueba del espejo | vigente |

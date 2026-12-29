@@ -1,6 +1,7 @@
 import { Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
-import type { UltrasoundRenderer } from '../ultrasound/renderer';
+import { lineHits, type SegmentGrid } from '../ultrasound/transmission';
+import type { TransmissionRead, UltrasoundRenderer } from '../ultrasound/renderer';
 import type { EnvelopeFrame } from './speckle';
 
 /**
@@ -157,6 +158,7 @@ export function mirrorContrast(
   mirror: readonly number[],
   depthMm: number,
   level: (envDb: number, r: number) => number,
+  amplitudeFloor = 1e-12,
 ): MirrorStats {
   if (mirror.length !== env.lines) throw new RangeError(`mirrorContrast: ${mirror.length} espejos para ${env.lines} líneas`);
   const dz = depthMm / env.samples;
@@ -170,7 +172,7 @@ export function mirrorContrast(
       const r = (k + 0.5) * dz;
       const a = env.data[k * env.lines + u];
       if (!inWindow(Math.abs(r - m))) continue;
-      const db = 20 * Math.log10(Math.max(a, 1e-12));
+      const db = 20 * Math.log10(Math.max(a, amplitudeFloor));
       const shown = 10 ** (level(db, r) / 10);
       const fixed = 10 ** (level(db, m) / 10);
       if (r < m) {
@@ -210,6 +212,64 @@ export function mirrorContrast(
     fixedContrastDb,
     depthEffectDb: realDb - virtualDb - fixedContrastDb,
     rawContrastDb: powerMeanDb(acc.rawReal, acc.nReal) - powerMeanDb(acc.rawVirt, acc.nVirt),
+  };
+}
+
+/**
+ * Transmisión de la mirada central antes de formar el campo (decisión 145). La apertura ya pondera
+ * sus elementos por contacto. El último control aplica además el factor de la línea de salida de B.
+ * Las tres lecturas comparten ventanas y rejilla gruesa. No son una estimación de la envolvente.
+ */
+export function mirrorTransmission(
+  tr: Pick<TransmissionRead, 'lines' | 'samples' | 'single' | 'aperture' | 'look'>,
+  grid: SegmentGrid,
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const { lines, samples, single, aperture } = tr;
+  const { contact, boneEntryMm, pleuraD } = grid;
+  if (
+    tr.look !== 0 ||
+    grid.lines !== lines ||
+    grid.rows !== samples ||
+    grid.stepMm !== depthMm / samples ||
+    mirror.length !== lines ||
+    contact?.length !== lines ||
+    boneEntryMm?.length !== lines ||
+    pleuraD?.length !== lines ||
+    single.length !== lines * samples ||
+    aperture.length !== lines * samples
+  )
+    throw new RangeError('mirrorTransmission: adquisición incompleta o incompatible');
+  const path = { lines: 0, uncoupled: 0, bone: 0, priorGas: 0, pleura: 0, clear: 0 };
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    const { gasSeg, mirrorSeg } = lineHits(grid, u);
+    if (mirrorSeg < 0 || !(contact[u] >= 0 && contact[u] <= 1)) throw new RangeError('mirrorTransmission: línea sin registro válido');
+    const gas = gasSeg >= 0 && gasSeg < mirrorSeg;
+    const bone = boneEntryMm[u] >= 0;
+    const pleura = pleuraD[u] >= 0 && pleuraD[u] < m;
+    path.lines++;
+    if (!contact[u]) path.uncoupled++;
+    if (bone) path.bone++;
+    if (gas) path.priorGas++;
+    if (pleura) path.pleura++;
+    if (contact[u] > 0 && !bone && !gas && !pleura) path.clear++;
+  }
+  function contrast(data: Float32Array) {
+    // Un coeficiente de transmisión nulo debe contribuir exactamente cero potencia.
+    const s = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
+    // Sin potencia en alguna banda no existe un cociente. No convertir el suelo logarítmico en señal.
+    if (!Number.isFinite(s.rawContrastDb)) return null;
+    return { rawDb: s.rawContrastDb, compensatedDb: s.contrastDb };
+  }
+  return {
+    stepMm: grid.stepMm,
+    path,
+    single: contrast(single),
+    aperture: contrast(aperture),
+    coupled: contrast(aperture.map((a, i) => a * contact[i % lines])),
   };
 }
 
