@@ -738,7 +738,9 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
       // la normal de la pleura sale de la reflexión de la línea del espejo (dR − d0 ∥ n)
       vec3 dn = dRefl - dMirror;
       float ln = length(dn);
-      tissue += vec2(pleuraEcho(s - sMirror, dirK, ln > 1e-6 ? reflect(dirK, dn / ln) : dirK, elevSigma(r)), 0.0);
+      vec3 reflected = ln > 1e-6 ? reflect(dirK, dn / ln) : dirK;
+      if (s > sMirror) tissue *= mirrorReturn(dirK, reflected);
+      tissue += vec2(pleuraEcho(s - sMirror, dirK, reflected, elevSigma(r)), 0.0);
     }
     float dr = uDepth / 1024.0;
     float T = (curtain && !under ? steeredT(phiK, a, min(s, sCap)) : texture(uTrans3, vUv).x) * coupling;
@@ -865,7 +867,13 @@ vec2 fieldFor(vec3 m, float se, int tissue, vec3 dir, Warp w) {
  * línea dirigida que pasa por ella, `steeredField`). Comparten todo salvo sus entradas y su `main`.
  */
 function rawFieldShader(look: Look): string {
-  return /* glsl */ `${scattererPrelude(look === 'steered' ? STEERED_RAW_INPUTS_GLSL : LOOK0_RAW_INPUTS_GLSL)}uniform sampler2D uMedium; // B1: el campo del medio de la muestra, sin transmisión (medium.ts)
+  return /* glsl */ `${scattererPrelude(look === 'steered' ? STEERED_RAW_INPUTS_GLSL : LOOK0_RAW_INPUTS_GLSL)}uniform float uMirrorPhase; // 2kσ de la cara diafragmática
+// Solo el campo del tejido tras el cruce. Dos reflexiones de amplitud coherente, antes de sumar la cara.
+float mirrorReturn(vec3 incident, vec3 reflected) {
+  vec3 delta = reflected - incident;
+  return exp(-0.25 * uMirrorPhase * uMirrorPhase * dot(delta, delta));
+}
+uniform sampler2D uMedium; // B1: el campo del medio de la muestra, sin transmisión (medium.ts)
 uniform float uNoise;
 uniform float uFrame;
 out vec2 oField;
@@ -1022,7 +1030,10 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
   vec2 out2 = vec2(0.0);
   if (wTissue >= CURTAIN_MIN_AIR) {
     // la pleura del diafragma, desde el cruce exacto del espejo
-    if (mirrorHit >= 0.0) tissue += vec2(pleuraEcho(r - mirrorHit, dir0, normalize(t1.xyz), elevSigma(r)), 0.0);
+    if (mirrorHit >= 0.0) {
+      if (r > mirrorHit) tissue *= mirrorReturn(dir0, normalize(t1.xyz));
+      tissue += vec2(pleuraEcho(r - mirrorHit, dir0, normalize(t1.xyz), elevSigma(r)), 0.0);
+    }
     float dr = uDepth / 1024.0;
     // cortina: sobre la pleura, sin el gas de su fila (el del pulmón del tórax pegado a la pared); bajo ella, la de la
     // apertura, que ya no cruza la lámina (A1): lo que el pulmón tapa lo quita el peso 1 − fAir

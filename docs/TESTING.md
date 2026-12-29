@@ -458,8 +458,9 @@ En `e2e/imagen.spec.ts` se registran las cuatro vistas del espejo. Para cada una
 (antes de la compensación), `contrastDb` (después de la compensación y la ganancia) y `display` (modo B de 8 bits).
 Un contraste negativo indica que la señal media virtual supera a la real. En cada ventana, `black / pixels` da la fracción
 de píxeles de valor cero y `mean` el gris medio. Las medias de señal se calculan en potencia y las del cuadro en gris.
-Solo la meta de contraste compensado de 3 dB sigue marcada como fallo esperado. Si se alcanza en las cuatro vistas,
-el éxito inesperado exige revisar la limitación. Un error de adquisición debe detener la prueba antes de esa marca.
+La meta de 3 dB se exige en las cuatro vistas (188). El ensayo del control liso de B (187) se ejecuta en otra
+adquisición. Comprueba los fasores directos, la reacción de la banda virtual y la restauración del cuadro.
+La ausencia de señal, una ventana virtual completamente negra o una inversión invalidan el control.
 
 #### Alcance anatómico de las ventanas (decisión 136)
 

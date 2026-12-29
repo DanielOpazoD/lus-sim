@@ -8719,3 +8719,59 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Desde 260 px permanecen el deslizador y cinco botones. El primer build llevó la hoja principal a 20 509 bytes para un máximo de 20 480. Las reglas de espaciado de la barra congelada se cargan con la hoja de revisión bajo demanda. El panel docente aún puede necesitar desplazamiento interno.
 
 **Verificación.** Comprobar en Chromium los seis controles en 36 anchos. Con Playwright verificar tamaño y separación en 260 y 300 px y descargar la comparación desde 390 px. Usar dos ángulos inequívocamente distintos en el control oblicuo de escritorio.
+
+## 185. Pérdida de coherencia del tejido en el espejo diafragmático
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El tejido del trayecto reflejado conservaba su amplitud especular salvo la pérdida fija del segmento de A. En el corte posterior izquierdo podía superar el nivel del tejido anterior. La supresión de las amplitudes de interfaz apenas modificaba el contraste (178).
+
+**Opciones.** Se descartó aumentar la pérdida uniforme de la transmisión, que también afecta a la cúpula. Con los 0,09 mm efectivos de la cara diafragmática, que incorporan sus pliegues, el piloto en SwiftShader dejó un gris virtual medio de 0,085 sobre 255 en la posterior izquierda.
+
+**Decisión.** Aplicar al campo complejo del tejido tras el cruce dos factores coherentes de Ament, uno en cada reflexión. Con k en rad/mm, amplitud relativa exp(−4(kσ cos θ)²). Emplear como estimación de la rugosidad fina los 0,05 mm de la serie de la interfaz pleura-aire (Interface.PleuraWall). El eco directo de la cúpula conserva su perfil y se suma después.
+
+**Consecuencias.** Extrapolación interna de la rugosidad del rebote, sin medición diafragmática específica. No se redistribuye la potencia difusa. Se mantiene la pérdida de segmento de 0,5 dB. La trayectoria, la TGC, la ganancia, la respuesta de la cara y el ruido quedan intactos.
+
+**Verificación.** Comparar el gemelo de interfaces, el campo de la GPU y las ventanas de 5 a 25 mm en las cuatro vistas F-T34. Exigir presencia y contraste por separado.
+
+## 186. Incidencia de cada mirada sobre el reflector
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La dirección reflejada de la línea central no describe por sí sola la incidencia de una mirada oblicua.
+
+**Opciones.** Copiar la pérdida de la línea central o recuperar la normal a partir del cambio de dirección en el espejo.
+
+**Decisión.** La mitad del módulo de la diferencia entre los vectores unitarios incidente y reflejado equivale al coseno absoluto de incidencia. En la mirada dirigida, reflejar la dirección local en la normal reconstruida que ya usa la cúpula. Compartir el cálculo de retorno en las dos ramas de B.
+
+**Consecuencias.** A incidencia rasante la corrección tiende a la unidad. No cambia la posición de la muestra ni el prefijo de transmisión. La dirección de la línea próxima sigue siendo una aproximación de la superficie.
+
+**Verificación.** Probar simetría frente a la normal, tangencia y coincidencia con el caso central. Ejecutar los programas de GPU con composición y la batería de miradas dirigidas.
+
+## 187. Control liso del retorno sin retirar el eco de la cúpula
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Comparar cuadros diferentes mezcla el cambio físico con la realización del ruido. Una alteración del eco directo podría imitar una mejora.
+
+**Opciones.** Contrastar solo el gris medio o repetir el mismo campo desde la pasada B.
+
+**Decisión.** Anular únicamente la fase de rugosidad del retorno virtual en una repetición de banco. Conservar el medio, la transmisión, la rugosidad de la cara primaria y la sal del ruido. Exigir igualdad exacta de los fasores anteriores al cruce y contar cambios en las ventanas virtuales.
+
+**Consecuencias.** Se repiten las pasadas solo en el banco de una mirada. La recepción puede mezclar líneas vecinas y trasladar cambios de una ventana a otra.
+
+**Verificación.** Mutar la componente imaginaria sin cambiar el módulo, simular una alteración anterior y exigir detección. Comparar los contrastes de B y la envolvente, y restaurar el campo original completo.
+
+## 188. Exigir el mínimo de F-T34 sin perder el retorno virtual
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una inversión posterior izquierda podía pasar como limitación conocida. Un espejo casi negro también puede dar gran contraste.
+
+**Opciones.** Conservar la marca de fallo esperado o convertir la meta original en una guarda con presencia, soporte y vista de la columna.
+
+**Decisión.** Retirar la marca de fallo esperado. En una adquisición exigir el mínimo de 3 dB de las cuatro vistas. En la otra comprobar también efecto frente a la superficie lisa y gris virtual no nulo. Mantener los controles de presencia, columna y pares anatómicos.
+
+**Consecuencias.** No equivale a validación clínica. En el corte posterior derecho desplazado 5 mm hacia caudal el contraste del piloto fue de 0,51 dB. En las bandas izquierdas del ensayo no hay pares esplénicos.
+
+**Verificación.** Con SwiftShader, en apnea a 8 s, las cuatro vistas dan 6,30, 8,90, 6,15 y 17,30 dB. Ejecutar también Playwright con GPU y registrar el resultado de los cuatro cortes vecinos por separado.

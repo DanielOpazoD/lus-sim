@@ -435,6 +435,8 @@ export class UltrasoundRenderer {
   /** Número de onda del perfil (2π/λ, 1/mm) y un vec4 por cara de interfaz (decisión 57). */
   private readonly ifaceK0: number;
   private ifaceUniforms: Float32Array;
+  /** Fase del espejo de tejido, separada del eco directo para el control liso del banco. */
+  private mirrorPhase: number;
   /** R_t de la serie de la pleura (uPleuraRt): `PLEURA_RT`, salvo el barrido de calibración (`calibrationOverride`). */
   private pleuraRt = PLEURA_RT;
   /** Pesos de las partes del pulmón bajo la pleura (espejo, directa, deslizamiento, línea pleural y réplicas): 1 salvo en la descomposición de la neblina (`calibrationOverride`). */
@@ -517,6 +519,7 @@ export class UltrasoundRenderer {
     this.k2 = lookWavenumber(profile.beam);
     this.ifaceK0 = (2 * Math.PI) / profile.beam.lambdaMm;
     this.ifaceUniforms = interfaceUniforms(this.ifaceK0);
+    this.mirrorPhase = this.ifaceUniforms[4 * Interface.PleuraWall + 1];
     const LINES = this.lines;
     this.couplingData = new Float32Array(LINES);
     const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
@@ -1536,6 +1539,7 @@ export class UltrasoundRenderer {
     p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
     // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
     p.f('uFrame', this.frameCount + this.substepSalt);
+    p.f('uMirrorPhase', this.mirrorPhase);
     p.f('uPleuraRt', this.pleuraRt);
     p.v4('uSeriesParts', ...this.seriesParts);
     drawFullscreen(this.gl);

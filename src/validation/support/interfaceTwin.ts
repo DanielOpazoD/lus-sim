@@ -24,7 +24,14 @@ import { lateralFwhmMm } from '../../ultrasound/beamModel';
 import { compoundedEnvelope } from '../../ultrasound/frequencyCompound';
 import { axialSubBands } from './subBandTwin';
 import { greyOfLevel, levelOfGrey } from '../../ultrasound/greyMap';
-import { IFACE_K_DB, IFACE_SHIFT_MM, curvatureCoherence, faceProfile, interfaceEchoField } from '../../ultrasound/interfaceEcho';
+import {
+  IFACE_K_DB,
+  IFACE_SHIFT_MM,
+  curvatureCoherence,
+  faceProfile,
+  interfaceEchoField,
+  roughnessCoherence,
+} from '../../ultrasound/interfaceEcho';
 import { anchoredSliceField, hash13, type SpeckleAnchor } from '../../ultrasound/speckleField';
 import { mirrorCrossing } from '../../ultrasound/transmission';
 import type { Vec3 } from '../../core/vec3';
@@ -218,6 +225,11 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
         // pleura: centrada en el cruce exacto del espejo, con el coseno de la reflexión
         if (mirrorHit >= 0 && !o.unitS) {
           const cm = Math.sqrt(Math.max(0, 0.5 * (1 - (d0[0] * dRefl[0] + d0[1] * dRefl[1]))));
+          if (refl) {
+            const gate = roughnessCoherence(cm, INTERFACES[Interface.PleuraWall].roughnessMm, K0) ** 2;
+            re *= gate;
+            im *= gate;
+          }
           re += interfaceEchoField(Interface.Pleura, cm, 1, r - mirrorHit, K0, o.kDb ?? IFACE_K_DB);
         }
       }

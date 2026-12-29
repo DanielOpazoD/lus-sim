@@ -345,6 +345,13 @@ test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la col
     const c = v.components!;
     expect(c.contrastDb, tag).toBeCloseTo(v.field!.contrastDb, 4);
     expect(c.received.lines, tag).toBe(v.lines);
+    expect(c.changes.direct, tag).toBeGreaterThan(0);
+    expect(c.changes.modified, tag).toBeGreaterThan(0);
+    expect(c.changes.reflected, tag).toBe(c.virtual!.samples);
+    expect(c.smooth.lines, tag).toBe(v.lines);
+    expect(v.field!.contrastDb, tag).toBeGreaterThan(c.smoothField!.contrastDb);
+    expect(v.virtualDb, tag).toBeLessThan(c.smooth.virtualDb);
+    expect(v.display.virtual.black, tag).toBeLessThan(v.display.virtual.pixels);
     expect([c.residualDb, c.received.realDb, c.received.virtualDb].every(Number.isFinite), tag).toBe(true);
     if (c.real!.interfacePower && c.virtual!.interfacePower) expect(Number.isFinite(c.interfaceDb), tag).toBe(true);
     else expect(c.interfaceDb, tag).toBeNull();
@@ -361,16 +368,15 @@ test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la col
   expect(errors).toEqual([]);
 });
 
-test('F-T34: el virtual ≥ 3 dB más débil que el real en el nivel compensado [aún no se cumple]', async ({ page }) => {
+test('F-T34: el virtual ≥ 3 dB más débil que el real en el nivel compensado', async ({ page }) => {
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const views = await measureMirror(page);
   const tag = JSON.stringify(views);
   console.log('F-T34 contraste', tag);
   expect(errors).toEqual([]);
-  // Solo esta diferencia de nivel compensado es una limitación conocida. Un fallo al adquirir o medir debe fallar en CI.
+  // El mínimo debe cumplirse en las cuatro vistas, además del control de presencia y columna.
   const minimum = Math.min(...views.map((v) => v.contrastDb));
-  test.fail(true, 'F-T34: el contraste compensado mínimo aún no alcanza 3 dB');
   expect(minimum, tag).toBeGreaterThanOrEqual(3);
 });
 
@@ -430,7 +436,7 @@ async function measureMirror(page: Page, components = false) {
     },
   );
   expect(views).toHaveLength(4);
-  // La vista hacia la columna ya cumple. Una regresión aquí debe fallar antes de test.fail.
+  // El control de la columna también se exige en la adquisición con intervenciones.
   expect(views[3].contrastDb, JSON.stringify(views[3])).toBeGreaterThanOrEqual(3);
   // Control positivo de la geometría central derecha. No se presupone tejido esplénico por el lado de la sonda.
   for (const { support } of views.slice(0, 2)) expect(support.liver.paired, JSON.stringify(support)).toBeGreaterThan(support.pairs / 2);

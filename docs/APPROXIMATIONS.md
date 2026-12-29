@@ -1,5 +1,12 @@
 # Aproximaciones y parámetros pendientes de calibración
 
+En el espejo diafragmático (185–188) se aplica al campo reflejado el producto de las amplitudes coherentes
+de ida y vuelta antes del filtrado. La rugosidad de la interfaz de aire de la serie pleural se transfiere al
+retorno virtual como estimación. Los 0,09 mm de la cara primaria incluyen pliegues y se conservan solo para
+su eco. La fracción incoherente no se propaga a otras direcciones ni se modela la correlación de las fases
+de los dos rebotes. El segmento de A mantiene su pérdida heredada. La literatura describe el trayecto y la
+hipoecogenicidad frecuente (física E9 y E10), no el parámetro de este simulador ni un contraste universal.
+
 La normal acústica de la cúpula (decisión 55) selecciona la cara activa entre techo y ladera con
 distancias locales de primer orden (función implícita dividida por la norma de su gradiente).
 No son distancias euclidianas exactas lejos de la frontera y no suavizan la arista de unión.

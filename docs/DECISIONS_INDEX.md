@@ -188,3 +188,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [182](DECISIONS.md#L8681) | Comparar profundidades en el mismo haz sin marcar réplicas esperadas | vigente |
 | [183](DECISIONS.md#L8695) | Conservar el sentido de una medición axial en la exportación docente | vigente |
 | [184](DECISIONS.md#L8709) | Mantener el acceso al cuadro docente al congelar en pantallas estrechas | vigente |
+| [185](DECISIONS.md#L8723) | Pérdida de coherencia del tejido en el espejo diafragmático | vigente |
+| [186](DECISIONS.md#L8737) | Incidencia de cada mirada sobre el reflector | vigente |
+| [187](DECISIONS.md#L8751) | Control liso del retorno sin retirar el eco de la cúpula | vigente |
+| [188](DECISIONS.md#L8765) | Exigir el mínimo de F-T34 sin perder el retorno virtual | vigente |

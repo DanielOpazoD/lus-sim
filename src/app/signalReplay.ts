@@ -21,6 +21,7 @@ function replay<T>(
     compression: sim.contact,
   };
   const passes = r['passes'];
+  const phase = r['mirrorPhase'];
   const original = r['ifaceUniforms'];
   const parts = r['seriesParts'];
   const read = () => r['readRgba'](r['tRaw'], 0);
@@ -41,6 +42,7 @@ function replay<T>(
   try {
     result = experiment(repeat, read, reference);
   } finally {
+    r['mirrorPhase'] = phase;
     r['ifaceUniforms'] = original;
     r['seriesParts'] = parts;
     repeat();
@@ -58,6 +60,12 @@ export function replayInterfaces(sim: Simulator) {
   const original = r['ifaceUniforms'];
   const scaled = (factor: number) => original.map((a, i) => (i % 4 === 0 ? a * factor : a));
   return replay(sim, true, (repeat, read, reference) => {
+    // Control liso solo para el retorno del tejido. No se modifica la rugosidad del eco directo.
+    const phase = r['mirrorPhase'];
+    r['mirrorPhase'] = 0;
+    repeat();
+    const smooth = { field: read(), envelope: r.readEnvelope() };
+    r['mirrorPhase'] = phase;
     r['ifaceUniforms'] = scaled(0.5);
     repeat(false);
     const half = read();
@@ -67,7 +75,7 @@ export function replayInterfaces(sim: Simulator) {
     // Las dos ventanas pueden carecer de caras. En el cuadro de control completo sí debe haber respuesta.
     if (!reference.some((v, i) => v !== muted[i] && v !== half[i] && half[i] !== muted[i]))
       throw new Error('Sin respuesta a la intervención de interfaces en el cuadro de control');
-    return { reference, half, muted, envelope: r.readEnvelope() };
+    return { reference, smooth, half, muted, envelope: r.readEnvelope() };
   });
 }
 

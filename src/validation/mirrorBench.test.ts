@@ -6,6 +6,7 @@ import { defaultPatient } from '../physiology/patientState';
 import { lineDirection, pointOnLine } from '../probe/probe';
 import { transmissionHitsLine } from '../ultrasound/transmission';
 import { chestView } from './support/chestView';
+import { reflectionCosine, roughnessCoherence } from '../ultrasound/interfaceEcho';
 import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
 import { CONVEX_C35, type Transducer } from '../probe/probe';
@@ -21,6 +22,7 @@ import {
   mirrorContrast,
   mirrorField,
   mirrorComponents,
+  mirrorChanges,
   mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
@@ -442,4 +444,43 @@ describe('campo del espejo con amplitudes de interfaz controladas', () => {
     fields.muted[32] = NaN;
     expect(() => mirrorComponents(fields, [30], 60, level)).toThrow(/no finito/);
   });
+});
+
+it('el control del espejo excluye tejido directo y cuenta cambios de fase aunque se conserve el módulo', () => {
+  const a = new Float32Array(60 * 2 * 4).fill(1);
+  const b = a.slice();
+  b[40 * 8 + 1] = -1;
+  expect(mirrorChanges(a, b, [30, -1], 60)).toEqual({ direct: 90, reflected: 20, modified: 1 });
+  expect(mirrorChanges(a, a, [30, -1], 60).modified).toBe(0);
+  b[40 * 8 + 4] = -1;
+  expect(() => mirrorChanges(a, b, [30, -1], 60)).toThrow(/directo/);
+  expect(() => mirrorChanges(a, b.slice(4), [30, -1], 60)).toThrow(/geometría/);
+  b[1] = NaN;
+  expect(() => mirrorChanges(a, b, [30, -1], 60)).toThrow(/finito/);
+});
+
+it('dos reflexiones de una superficie gaussiana conservan la tangencia y son invariantes al signo de la normal', () => {
+  const k = (2 * Math.PI) / CONVEX_BEAM.lambdaMm;
+  const sigma = 0.05;
+  for (const angle of [0, Math.PI / 6, Math.PI / 3, Math.PI / 2]) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    // Integrar la fase de un rebote contra la densidad normal. El retorno de dos pasos es su producto.
+    let total = 0,
+      cosine = 0;
+    for (let j = -800; j <= 800; j++) {
+      const z = j / 100,
+        w = Math.exp((-z * z) / 2);
+      total += w;
+      cosine += w * Math.cos(2 * k * sigma * c * z);
+    }
+    for (const sign of [-1, 1]) {
+      const normal = [sign * s, 0, sign * c];
+      const d = [0, 0, 1],
+        r = d.map((x, i) => x - 2 * sign * c * normal[i]);
+      const cf = reflectionCosine(d, r);
+      expect(roughnessCoherence(cf, sigma, k) ** 2).toBeCloseTo((cosine / total) ** 2, 10);
+      expect(Math.hypot(...r.map((x, i) => x - d[i])) / 2).toBeCloseTo(c, 10);
+    }
+  }
 });

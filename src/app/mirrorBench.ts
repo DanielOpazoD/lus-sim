@@ -578,3 +578,33 @@ export function mirrorComponents(
     interfaceDb: contrast(real.interfaces, virtual.interfaces),
   };
 }
+
+/** Comparación de B antes del filtro axial. El soporte elegible de F-T34 excluye las bandas recortadas.
+ * El control debe afectar algún fasor virtual y ninguno real, incluidas las líneas sin espejo. */
+export function mirrorChanges(original: Float32Array, smooth: Float32Array, mirror: readonly number[], depthMm: number) {
+  const lines = mirror.length;
+  const samples = original.length / (4 * lines);
+  if (!Number.isInteger(samples) || samples < 1 || original.length !== smooth.length || !Number.isFinite(depthMm) || depthMm <= 0)
+    throw new RangeError('Control liso sin geometría compatible');
+  let direct = 0,
+    reflected = 0,
+    modified = 0;
+  for (let k = 0; k < samples; k++) {
+    const r = ((k + 0.5) * depthMm) / samples;
+    for (let u = 0; u < lines; u++) {
+      const i = 4 * (k * lines + u);
+      const changed = original[i] !== smooth[i] || original[i + 1] !== smooth[i + 1];
+      const m = mirror[u];
+      if (!Number.isFinite(m) || !Number.isFinite(original[i] + original[i + 1] + smooth[i] + smooth[i + 1]))
+        throw new RangeError('Control liso no finito');
+      if (m < 0 || r <= m) {
+        if (changed) throw new Error('El control liso modifica el campo directo');
+        direct++;
+      } else if (eligible(m, depthMm) && inWindow(r - m)) {
+        reflected++;
+        if (changed) modified++;
+      }
+    }
+  }
+  return { direct, reflected, modified };
+}
