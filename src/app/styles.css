@@ -482,12 +482,13 @@ sub {
   position: absolute;
   inset: 0;
   display: grid;
-  padding: 24px;
+  padding: 6px;
   place-items: center;
+  align-content: center;
+  gap: 8px;
   color: #a9b7c2;
   font-size: 13px;
   text-align: center;
-  pointer-events: none;
 }
 #thorax-navigator[data-ready] + .three-loading {
   display: none;

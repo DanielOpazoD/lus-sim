@@ -647,6 +647,9 @@ test('lo que no llega se dice y se puede reintentar: el examen, el docente, el t
   // sin el tórax, tocar una zona lleva la sonda igual
   await zone(page, 'D3').click();
   await expect(measure(page)).toHaveText('Medir zona D3');
+  await page.getByRole('button', { name: 'Reintentar 3D' }).press('Enter');
+  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(measure(page)).toHaveText('Medir zona D3');
 
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
