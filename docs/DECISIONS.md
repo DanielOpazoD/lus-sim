@@ -8565,3 +8565,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La descarga local requiere codificar una imagen adicional. La copia recoge persistencia, compresión de rango y conversión de barrido. No recupera la señal cruda.
 
 **Verificación.** Playwright decodifica el PNG y compara los tres canales de cada píxel con la lectura del destino de la GPU. Se comprueba también un cuadro anterior del cine y la presencia de señal.
+
+## 174. Distinguir el contacto en la sensibilidad del espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En GPU para 13ee8ac, la posterior derecha dio 34 de 39 líneas invertidas, con 29 de 39 sin contacto. La mediana global mezcla dos situaciones.
+
+**Opciones.** Excluir las líneas sin contacto de F-T34 o informar dos grupos junto al control íntegro.
+
+**Decisión.** Separar las líneas según acoplamiento nulo o positivo. Informar recuentos, mediana de contrastes y niveles por banda con sus propias muestras. Un grupo vacío carece de estimación.
+
+**Consecuencias.** La señal de una línea sin contacto puede incluir fuentes vecinas. El contacto positivo tampoco garantiza una ventana sin hueso ni un órgano determinado. F-T34 sigue evaluando todo el conjunto.
+
+**Verificación.** Probar un contacto parcial y un grupo sin contacto con energía, además de un grupo vacío. En GPU contrastar los recuentos con la transmisión y ambas potencias globales con el cálculo original.

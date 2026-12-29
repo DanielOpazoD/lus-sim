@@ -177,3 +177,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [171](DECISIONS.md#L8527) | Permitir la comparación de dos profundidades sobre un mismo haz | vigente |
 | [172](DECISIONS.md#L8541) | Registrar la escala del sector que se descarga desde Docente | vigente |
 | [173](DECISIONS.md#L8555) | Preservar los grises del cuadro junto a sus datos docentes | vigente |
+| [174](DECISIONS.md#L8569) | Distinguir el contacto en la sensibilidad del espejo | vigente |
