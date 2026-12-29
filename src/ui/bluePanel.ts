@@ -10,7 +10,7 @@ import type { ProbePose } from '../probe/probe';
 import { BlueMap, BlueTree, SIGN, type BlueMark } from './blueScheme';
 import './blue.css';
 import { atRest, button, el } from './controls';
-import { Sheet } from './sheet';
+import { ClinicalSheet } from './clinicalSheet';
 
 export interface BluePanelOptions {
   trigger: HTMLElement;
@@ -89,12 +89,13 @@ const pending = ({ signs, unseen }: BlueState, p: BluePoint): boolean => !signs.
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 
 /**
- * El protocolo BLUE en un cajón junto a la imagen (decisión 81): arriba, los seis puntos sobre el tórax; en medio, qué toca o qué se midió; y
- * debajo, el árbol, que se ilumina al avanzar. Un solo botón lleno: el paso que sigue. Mientras está abierto, el tórax 3D enseña los puntos
+ * El protocolo BLUE en un cajón junto a la imagen (decisión 81): el punto actual, la lectura y la rama activa. El esquema
+ * completo se consulta a petición. Un solo botón lleno: el paso que sigue. Mientras está abierto, el tórax 3D enseña los puntos
  * en vez de las 12 zonas. Chunk diferido: se pide al abrirlo.
  */
 export class BluePanel {
-  readonly sheet: Sheet;
+  readonly sheet: ClinicalSheet;
+  private compact?: boolean;
   private readonly blue: BlueExam;
   private readonly map: BlueMap;
   private readonly tree = new BlueTree();
@@ -114,27 +115,36 @@ export class BluePanel {
 
   constructor(private readonly options: BluePanelOptions) {
     this.blue = new BlueExam(options.getSim, options.exam);
-    this.sheet = new Sheet({
-      id: 'blue',
-      title: 'Protocolo BLUE',
+    this.sheet = new ClinicalSheet('blue', 'Protocolo BLUE', options.trigger, {
       place: 'side',
-      trigger: options.trigger,
       closed: () => options.exam.setTarget(null),
     });
     this.map = new BlueMap(SPOTS, (p, e) => this.visit(p, e));
     this.now.setAttribute('role', 'status');
-    this.sheet.body.append(this.map.el, this.now, this.tree.el);
+    new ResizeObserver(() => this.layout()).observe(this.sheet.el);
     const idle = (): void => undefined;
     this.act = { next: idle, other: idle };
     this.quit = button(this.sheet.body, 'Punto pulmonar no identificado', () => this.leave(), 'link blue-quit');
-    this.now.after(this.quit);
-    this.sheet.foot.hidden = false;
+
     this.other = button(this.sheet.foot, '', (e) => this.act.other(e), 'sec');
     this.next = button(this.sheet.foot, '', (e) => this.act.next(e), 'pri');
   }
 
+  /** En una ficha baja, los seis puntos necesitan una sección propia para conservar la superficie táctil. */
+  private layout(): void {
+    if (!this.sheet.isOpen) return;
+    const compact = this.sheet.el.clientHeight < 505;
+    if (compact === this.compact) return;
+    this.compact = compact;
+    const guide = [this.now, this.quit, this.tree.route];
+    if (compact) this.sheet.sections(['Guía', ...guide], ['Puntos', this.map.el], ['Esquema', this.tree.el]);
+    else this.sheet.sections(['Exploración', this.map.el, ...guide], ['Esquema', this.tree.el]);
+  }
+
   open(): void {
     this.sheet.open(this.options.trigger);
+    this.layout();
+    this.sheet.first();
     this.render();
   }
 
@@ -171,13 +181,16 @@ export class BluePanel {
     this.blue.skip(here);
     this.said = null;
     this.render();
+    this.next.focus({ preventScroll: true });
   }
 
   private visit(p: BluePoint, e: MouseEvent, at: Pick<ProbePose, 'phi' | 'z' | 'yaw'> = this.blue.pose(p)): void {
     if (this.options.frozen()) this.options.resume();
     this.said = null;
     this.options.goTo(p, at);
-    this.options.settle(e);
+    this.sheet.first();
+    if (this.compact && e.detail === 0) this.next.focus({ preventScroll: true });
+    else this.options.settle(e);
     this.render();
   }
 
@@ -200,6 +213,7 @@ export class BluePanel {
     }
     this.said = { now, pose: this.options.getSim().pose };
     this.options.measured();
+    this.sheet.first();
     this.render();
   }
 
@@ -248,7 +262,10 @@ export class BluePanel {
       !this.said ||
       state.step === 'done' ||
       (search ? step === 'end' || step === 'start' : !here || !pending(state, here) || !this.blue.stuck(here));
-    if (this.sheet.isOpen) this.publish(state);
+    if (this.sheet.isOpen) {
+      this.publish(state);
+      this.sheet.paginate();
+    }
   }
 
   /** Qué se acaba de medir o, si ya se movió la sonda, qué toca. */
@@ -274,7 +291,7 @@ export class BluePanel {
         detail: `Perfil A′ en el hemitórax ${SIDE[search]}: líneas A con deslizamiento abolido. ${how}`,
       };
     }
-    const p = here && pending(state, here) ? here : state.next!;
+    const p = here && pending(state, here) && !(state.step === 'front' && isBack(here)) ? here : state.next!;
     const spot = SPOTS.findIndex((s) => s === p || (isBack(s) && isBack(p) && s.side === p.side));
     const title = `${spot + 1} · ${capital(p.name)}`;
     if (p.place === 'plapsLow')

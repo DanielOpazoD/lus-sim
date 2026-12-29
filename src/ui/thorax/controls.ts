@@ -17,18 +17,6 @@ const VIEWS = [
   { id: 'left', label: 'Izquierdo', short: 'Izq.', azimuth: 0 },
   { id: 'back', label: 'Posterior', short: 'Post.', azimuth: -Math.PI / 2 },
 ] as const;
-const LICENSE: [string, string] = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'];
-/** El crédito que piden las licencias de las mallas: texto, y enlaces como [rótulo, dirección]. */
-const CREDIT: readonly (string | [string, string])[] = [
-  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, ',
-  LICENSE,
-  '. Vértebras lumbares y órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel, ',
-  ['DOI 10.5281/zenodo.22688904', 'https://doi.org/10.5281/zenodo.22688904'],
-  ', ',
-  LICENSE,
-  '. Modificados.',
-];
-
 export interface ControlActions {
   view(azimuth: number): void;
   center(): void;
@@ -85,6 +73,7 @@ export class ThoraxControls {
   private readonly notice: HTMLElement;
   private readonly status: HTMLElement;
   private readonly views: HTMLButtonElement[];
+  private readonly viewLabel: HTMLElement;
   private readonly posture: HTMLButtonElement;
   private readonly sliders: Slider[] = [];
   private readonly moving: HTMLButtonElement[] = [];
@@ -129,41 +118,56 @@ export class ThoraxControls {
 
     top.className = 'tx-top';
     const views = el(top, 'div', 'tx-views tx-glass');
-    views.setAttribute('role', 'group');
-    views.setAttribute('aria-label', 'Vista');
+    const camera = el(root, 'div', 'tx-camera tx-glass');
+    const opener = button(views, 'tx-icon', '', '<span>Vista</span>' + icon('down'), () => toggle(camera));
+    opener.dataset.action = 'views';
+    opener.title = 'Vista del tórax';
+    this.viewLabel = opener.querySelector('span')!;
+    camera.id = 'tx-views';
+    camera.setAttribute('role', 'group');
+    camera.setAttribute('aria-label', 'Vista del tórax');
+    const select = (action: () => void) => {
+      action();
+      toggle(null);
+      opener.focus({ preventScroll: true });
+    };
     this.views = VIEWS.map((v) => {
-      const b = button(views, '', '', `<span>${v.label}</span><span aria-hidden="true">${v.short}</span>`, () => actions.view(v.azimuth));
-      b.setAttribute('aria-label', v.label);
+      const b = button(camera, '', v.label, `<span>${v.label}</span><span aria-hidden="true">${v.short}</span>`, () =>
+        select(() => actions.view(v.azimuth)),
+      );
       b.dataset.view = v.id;
       if (v.id === 'right' || v.id === 'left') b.title = `Lado ${v.label.toLowerCase()} del paciente`;
       return b;
     });
+    button(camera, 'tx-icon', 'Centrar en la sonda', icon('center') + 'Centrar en la sonda', () =>
+      select(() => actions.center()),
+    ).dataset.action = 'center';
 
     const tools = el(root, 'div', 'tx-tools tx-glass');
     this.tools = tools;
     const menu = document.createElement('div');
-    const layers = button(tools, 'tx-icon', 'Capas', icon('layers'), () => toggle(menu, layers, menu.hidden));
-    layers.dataset.action = 'layers';
     this.posture = button(tools, 'tx-icon', 'Postura', icon('supine'), () =>
       actions.posture(this.position === 'sitting' ? 'supine' : 'sitting'),
     );
     this.posture.dataset.action = 'posture';
-    button(tools, 'tx-icon', 'Centrar en la sonda', icon('center'), () => actions.center()).dataset.action = 'center';
+
+    const layers = button(tools, 'tx-icon', 'Capas', icon('layers') + 'Capas', () => toggle(menu));
+    layers.dataset.action = 'layers';
 
     menu.className = 'tx-menu tx-glass';
     menu.id = 'tx-layers';
-    menu.hidden = true;
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', 'Capas');
-    layers.setAttribute('aria-controls', menu.id);
-    layers.setAttribute('aria-expanded', 'false');
     const choice = (type: 'radio' | 'checkbox', name: string, note: string, change: (on: boolean) => void) => {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = type;
       const text = document.createElement('span');
       text.append(name);
-      if (note) el(text, 'small', '').textContent = note;
+      if (note) {
+        label.title = note;
+        el(text, 'small', '').textContent = note;
+      }
       label.append(input, text);
       input.addEventListener('change', () => change(input.checked), { signal });
       menu.append(label);
@@ -175,40 +179,24 @@ export class ThoraxControls {
       input.value = mode;
       this.layerInputs.push(input);
     }
-    el(menu, 'hr', '');
     const zones = choice('checkbox', 'Zonas', '', (on) => actions.zones(on));
     zones.value = 'zones';
     const plane = choice('checkbox', 'Plano de corte', '', (on) => actions.plane(on));
     plane.value = 'plane';
     zones.checked = plane.checked = true;
-    const credit = el(menu, 'p', 'tx-credit');
-    for (const part of CREDIT) {
-      if (typeof part === 'string') {
-        credit.append(part);
-        continue;
-      }
-      const link = document.createElement('a');
-      [link.textContent, link.href] = part;
-      Object.assign(link, { target: '_blank', rel: 'noopener noreferrer' });
-      credit.append(link);
-    }
-
     footer.className = 'tx-foot tx-glass';
     const where = el(footer, 'div', 'tx-where');
     this.title = el(where, 'strong', '');
     this.place = el(where, 'span', 'tx-place');
     this.detail = el(where, 'span', 'tx-detail');
     const fine = document.createElement('div');
-    const more = button(footer, 'tx-icon', 'Ajuste fino', icon('adjust'), () => toggle(fine, more, fine.hidden));
+    const more = button(footer, 'tx-icon', 'Sonda, ajuste fino', icon('adjust') + 'Sonda', () => toggle(fine));
     more.dataset.action = 'fine';
     this.dial = new YawDial((yaw) => actions.turn(yaw), signal);
     footer.append(this.dial.root);
 
     fine.className = 'tx-fine';
     fine.id = 'tx-fine';
-    fine.hidden = true;
-    more.setAttribute('aria-controls', fine.id);
-    more.setAttribute('aria-expanded', 'false');
     const pad = el(fine, 'div', 'tx-pad');
     pad.setAttribute('role', 'group');
     pad.setAttribute('aria-label', 'Mover la sonda 5 mm');
@@ -247,24 +235,43 @@ export class ThoraxControls {
     this.status = el(root, 'div', 'tx-status');
     this.status.hidden = true;
     for (const node of [this.notice, this.status]) node.setAttribute('role', 'status');
-    root.append(canvas, tags, top, tools, menu, footer);
+    root.append(canvas, tags, top, camera, tools, menu, footer);
     root.append(this.notice, this.status);
 
-    const toggle = (panel: HTMLElement, opener: HTMLElement, open: boolean) => {
-      panel.hidden = !open;
-      opener.setAttribute('aria-expanded', String(open));
-      if (panel === fine) root.toggleAttribute('data-fine', open);
+    // Solo un grupo desplegado. El ajuste fino permanece abierto mientras se mueve la sonda.
+    const panels = new Map([
+      [camera, opener],
+      [menu, layers],
+      [fine, more],
+    ]);
+    const toggle = (panel: HTMLElement | null) => {
+      for (const [box, trigger] of panels) {
+        box.hidden = box !== panel || !box.hidden;
+        trigger.setAttribute('aria-expanded', String(!box.hidden));
+      }
+      root.toggleAttribute('data-fine', !fine.hidden);
     };
-    // un toque en el modelo o Escape cierran el menú
-    canvas.addEventListener('pointerdown', () => toggle(menu, layers, false), { signal });
+    for (const [box, trigger] of panels) trigger.setAttribute('aria-controls', box.id);
+    toggle(null);
+    const outside = (event: Event) => {
+      const node = event.target as Node;
+      for (const [box, trigger] of panels) {
+        if (box !== fine && !box.hidden && !box.contains(node) && !trigger.contains(node)) toggle(null);
+      }
+    };
+    document.addEventListener('pointerdown', outside, { signal });
+    document.addEventListener('focusin', outside, { signal });
     root.addEventListener(
       'keydown',
       (event) => {
-        if (event.key !== 'Escape' || (menu.hidden && fine.hidden)) return;
-        event.stopPropagation();
-        const opener = menu.hidden ? more : layers;
-        toggle(menu.hidden ? fine : menu, opener, false);
-        opener.focus();
+        if (event.key !== 'Escape') return;
+        for (const [box, trigger] of panels) {
+          if (box.hidden) continue;
+          event.stopPropagation();
+          toggle(null);
+          trigger.focus();
+          break;
+        }
       },
       { signal },
     );
@@ -310,7 +317,14 @@ export class ThoraxControls {
   }
 
   setView(azimuth: number): void {
-    this.views.forEach((b, i) => b.setAttribute('aria-pressed', String(Math.abs(wrapAngle(azimuth - VIEWS[i].azimuth)) < Math.PI / 4)));
+    this.views.forEach((b, i) => {
+      const active = Math.abs(wrapAngle(azimuth - VIEWS[i].azimuth)) < Math.PI / 4;
+      b.setAttribute('aria-pressed', String(active));
+      if (active && this.viewLabel.textContent !== VIEWS[i].label) {
+        this.viewLabel.textContent = VIEWS[i].label;
+        this.viewLabel.parentElement!.setAttribute('aria-label', 'Vista del tórax, ' + VIEWS[i].label);
+      }
+    });
   }
 
   locate(title: string, place: string): void {

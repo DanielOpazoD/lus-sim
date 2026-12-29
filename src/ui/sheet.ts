@@ -5,7 +5,7 @@ import { READING } from './keyboardShortcuts';
 /**
  * Cajones de la aplicación. Dos sitios: `rail`, sobre el carril (la historia, la ayuda, la conclusión), y `side`, a la derecha,
  * que encoge la imagen en vez de taparla (los ajustes). En vertical los dos suben desde abajo: los ajustes solo hasta la barra,
- * para mirar la imagen mientras se ajusta; los demás casi a toda la altura. Lo que queda debajo es inerte. Hay uno abierto cada vez.
+ * para mirar la imagen mientras se ajusta; las fichas clínicas dejan libre el sector y la ayuda sube casi a toda la altura. Lo que queda debajo es inerte. Hay uno abierto cada vez.
  */
 export interface SheetOptions {
   id: string;
@@ -27,6 +27,10 @@ const setCurrent = (sheet: Sheet): void => {
 
 /** Lo que un cajón puede tapar. */
 const REGIONS = '#help-toggle, #history-toggle, .patient, .three, .exam, .stage, .bar, .modes button';
+
+export function closeSheet(): void {
+  current?.close(false);
+}
 
 export class Sheet {
   readonly el = el('section', 'sheet');
@@ -121,7 +125,7 @@ export class Sheet {
 
   /** En vertical, el cajón que tapa la imagen es modal: todo lo de detrás queda inerte. En los demás casos, solo lo que tapa. */
   syncBehind(): void {
-    const modal = this.shown && this.options.place === 'rail' && matchMedia(PORTRAIT).matches;
+    const modal = this.shown && !this.el.classList.contains('clinical') && this.options.place === 'rail' && matchMedia(PORTRAIT).matches;
     this.el.setAttribute('aria-modal', String(modal));
     $('scrim').hidden = !modal;
     const over = this.el.getBoundingClientRect();

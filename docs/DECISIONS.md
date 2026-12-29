@@ -7339,3 +7339,145 @@ Se requiere un foco compacto o un borde pulmonar en esa región, con el contrast
 **Verificación.** En TypeScript, con una respiración de 16 cuadros por sitio, el peor grado de los 36 sitios de D4 fue 1. En las cinco poses con falsos positivos en GPU hubo cuatro cuadros positivos aislados en 80, sin consolidación sostenida. Dos sitios dieron 0 y tres quedaron sin grado. En D5 (0.5/0.96, sexto espacio) y D6 (0.92/0.2, séptimo) el filtro de 113 daba cero cuadros positivos. Con la nueva lectura fueron 5 y 7 respectivamente, con grado 3 en ambos clips. Otros sitios basales quedaron sin grado. La neumonía del caso 3 mantuvo los mismos cuadros positivos y el grado 3 en D3 y D5 (0.5/0.96) y en el centro de D4 y D6.
 
 `submergedTwin.test.ts` fija las cinco poses de D4, las dos posteriores y el control de neumonía de D5. Incluye el plano central, la apertura y el tejido tras el líquido, con pared y parietal sintéticas, sin ruido del receptor ni reverberaciones completas. `lungSolid.test.ts` prueba además dos fragmentos separados, un vaso, una sombra sin fondo y un eco separado del tejido. Queda por repetir el banco GPU con esta regla. En GPU, con las decisiones 113 a 116 juntas, el banco de pacientes conserva los grados esperados de los siete y pasan 119 de las 120 pruebas e2e; la restante (F-T01, líneas A) falló una vez por 0,17 mm y pasó seis de seis al repetirla.
+
+## 117. Leer el espacio explorado junto a las zonas y fuera del sector ecográfico
+
+**Fecha.** 2026-12-28.
+
+**Contexto.** En la interfaz de la decisión 59, la lectura se superponía a la base de la imagen. En el paciente 2, tras medir D4 en una pantalla de 300 × 650 px, la tarjeta ocupaba 66 de los 216 px de altura del sector. El alumno necesita poder contrastar el resultado con toda la imagen y medir otro espacio de la misma zona (O5).
+
+**Opciones.** Mantener la tarjeta sobre la imagen reducía el espacio disponible para interpretar la base. Un panel adicional estrechaba el sector. Una fila permanente debajo de la imagen reducía también el alto disponible en modo M.
+
+**Decisión.** El selector de paciente, Historia y Ayuda comparten la primera fila. El motivo y las constantes iniciales quedan debajo en horizontal. La lectura pasa al examen, junto al mapa de zonas. La cifra del mapa corresponde al resultado conservado por zona y la de la lectura, al espacio medido. El contorno continuo marca la zona actual y el discontinuo indica la siguiente propuesta. Los botones mantienen su nombre accesible y el estado de cada zona. El siguiente paso se destaca sin cambiar la posición de la sonda. Se puede repetir la medida o concluir.
+
+En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El botón de cierre devuelve las zonas, al igual que Escape. El calibre conserva su contenedor en el sector durante la revisión de una imagen congelada. Cuando cambia el tamaño del tórax se ajusta la proyección del navegador 3D antes de localizar el contacto en un panel bajo. Si el visor del teléfono mide 144 px de alto o menos, «Mandos» permite usar el espacio del examen para los controles del tórax. «Volver al examen» recupera la lectura y la selección. En un panel bajo, el ajuste fino centra el contacto de la sonda en la altura libre y reserva 40 px para cada deslizador.
+
+**Consecuencias.** A 1280 × 720 px se mantienen los 934 × 656 px del sector. El espacio ocupado por el resultado varía con la longitud del hallazgo. En el teléfono se necesita un toque adicional para elegir una zona distinta de la sugerida. Se conservan la puntuación, la adquisición, el contenido de la historia y el protocolo BLUE.
+
+**Verificación.** En `e2e/paciente.spec.ts`, el recorrido de disposición comprueba el tamaño y el texto de la lectura y exige que quede fuera del sector en 15 tamaños, también en modo M y con la imagen congelada. La guarda anterior del 45 % sigue aplicándose al contenedor del calibre en 2D. Las capturas de D4 permiten contrastar la lectura y la superficie visible con la versión anterior.
+
+## 118. Mostrar los valores de profundidad y ganancia con los deslizadores plegados
+
+**Fecha.** 2026-12-28.
+
+**Contexto.** Los dos deslizadores permanentes de la barra reducían el espacio para identificar las acciones y sus teclas. En el teléfono ya se podían desplegar ambos mandos con un botón.
+
+**Opciones.** Mover ambos ajustes al menú del equipo obligaba a abrirlo para cada cambio. Usar una ventana flotante en el portátil ocultaba parte de la imagen que se estaba ajustando.
+
+**Decisión.** La barra conserva ambos valores juntos. El mismo botón abre los deslizadores y sitúa el foco en Profundidad. En la barra ancha los mandos ocupan el espacio de los atajos. En una barra estrecha se abren junto a ella. Escape devuelve el foco al botón y congelar cede el espacio al cine. Los botones de la derecha mantienen su posición durante la apertura y el cierre para que un toque fuera de los deslizadores active el control elegido. En modo M, el ancho del visor determina si cabe la indicación de arrastre junto a los controles de la franja.
+
+**Consecuencias.** El acceso con el puntero requiere un toque adicional. Las teclas directas, los valores iniciales y las escalas del equipo se conservan. La presentación aprovecha el controlador existente y los iconos locales.
+
+**Verificación.** `e2e/adquisicion.spec.ts` comprueba que se pueden desplegar los mandos en la barra del portátil, modificar la profundidad, cerrar con Escape, abrir Ajustes con un solo clic y recuperar el foco al congelar. También comprueba el cine y el ancho de 320 px. Los recorridos que ajustan un deslizador en `e2e/paciente.spec.ts`, `e2e/examen.spec.ts` y `e2e/review.spec.ts` lo abren explícitamente.
+
+## 119. Presentar el motivo de consulta y desplegar la historia por secciones
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 2, a 1280 × 720 px, parte de las constantes quedaba fuera de la primera vista. En vertical el historial se superponía al sector ecográfico. Los siete casos deben conservar la anamnesis, la exploración y las condiciones en que se obtuvo la saturación.
+
+**Opciones.** Reducir el cuerpo de letra perjudicaba la legibilidad. Mantener todos los apartados desplegados exigía desplazamiento vertical. Un resumen y dos secciones independientes permiten conservar los textos completos.
+
+**Decisión.** «Caso» muestra el motivo, la SpO₂ y la frecuencia respiratoria, una pregunta de orientación y el objetivo. Si se especifica la FiO₂ se incluye con la saturación. «Anamnesis» conserva la historia completa y «Exploración» reúne los hallazgos físicos y los signos vitales. Las fichas ocupan el carril o el espacio inferior al sector en vertical. Cuando el contenido excede el espacio disponible, se lee por páginas mediante Anterior y Siguiente.
+
+**Consecuencias.** Se necesita un toque para consultar las constantes completas. El sector permanece visible. Las etiquetas y unidades se construyen en una sola función para las siete fichas. La atribución de las mallas se conserva en una plantilla HTML en el mismo menú para reducir el JavaScript distribuido.
+
+**Verificación.** Comparar los siete casos serializados con la versión anterior. En `e2e/paciente.spec.ts` se comprueban el resumen sin diagnóstico, el acceso por teclado a la anamnesis, la presión arterial en Exploración, la posición bajo el sector, las regiones inertes y la recuperación del foco. El presupuesto se comprueba en `npm run check`.
+
+## 120. Separar la respuesta, su justificación y la consulta por zonas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al concluir, la lista de nueve diagnósticos y las tablas competían por el mismo espacio. Tras responder había que recorrer una explicación extensa para contrastar los grados. El alumno puede acertar sin haber explorado las zonas que sustentan el diagnóstico.
+
+**Opciones.** Dejar solo el diagnóstico eliminaba información docente. Una sucesión de diálogos interrumpía la comparación con la imagen. La ficha de la decisión 119 permite consultar cada parte sin cerrar la conclusión.
+
+**Decisión.** Antes de comprobar se alternan «Diagnóstico» y «Zonas medidas». Al responder, «Resultado» presenta el diagnóstico, el motivo de descarte si procede y los hallazgos pendientes. «Justificación» destaca la primera frase y separa las restantes. «Ampliar» permite consultar las zonas, los hallazgos esperados, el diagnóstico diferencial y los límites del modelo.
+
+**Consecuencias.** La consulta detallada requiere uno o dos controles y, en pantallas pequeñas, pasar de página. Tras un error se puede revisar también el diferencial completo. Se conservan la advertencia de evidencia insuficiente, los criterios de comparación y la suma LUS solo con las doce zonas puntuables.
+
+**Verificación.** `e2e/paciente.spec.ts` comprueba el descarte, el acceso al diferencial, las páginas por teclado, la legibilidad de las líneas y la suma. `e2e/casos.spec.ts` abre la comparación de zonas y comprueba los grados, los hallazgos pendientes y la distinción entre el centro y el espacio más afectado.
+
+## 121. Consultar la rama activa del BLUE junto a la imagen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En un portátil de 720 px de altura, los seis puntos, la explicación y el árbol completo superaban el espacio disponible. En vertical, los mandos podían ocultar la lectura.
+
+**Opciones.** Reducir el árbol dificultaba leer los perfiles. Abrir un diálogo sobre el sector interrumpía la exploración. La ficha paginada de la decisión 119 permite separar la pregunta actual de la consulta del algoritmo.
+
+**Decisión.** La guía reúne los puntos, el hallazgo, la secuencia de decisiones y la acción siguiente. «Esquema» permite consultar el árbol en filas, con la rama activa indicada por el estado del BLUE. Solo se marca la vía concreta que conduce a neumonía. En una ficha baja, «Puntos» conserva seis objetivos de al menos 40 px. La guía se sitúa junto al sector en horizontal y debajo en vertical.
+
+**Consecuencias.** Consultar el árbol requiere un toque. En una pantalla pequeña, los controles de página permiten leerlo completo. Se distinguen la posición actual, el siguiente punto y los no valorados. Se conservan las limitaciones diagnósticas, la hipótesis sobre la trombosis venosa y el espacio inferior del PLAPS. El algoritmo y la medición siguen en sus módulos originales.
+
+**Verificación.** En `e2e/blue.spec.ts` se contrasta la última decisión con el esquema en los siete pacientes, incluidas las tres vías hacia neumonía. La prueba del panel comprueba los seis objetivos sin solapamientos, el sector libre, la paginación en móvil y el retorno del foco.
+
+## 122. Reunir las orientaciones del tórax bajo la vista actual
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Cuatro vistas, la postura, las capas y el centrado ocupaban el borde superior y el flanco del tórax. La atribución del modelo alargaba el menú de capas. En pantallas bajas había que desplazarlo para acceder a las últimas opciones.
+
+**Opciones.** Mantener las cuatro vistas abreviadas dificultaba distinguirlas en móvil. Reunir todos los mandos en un menú ocultaba la postura, que condiciona el acceso a la región posterior.
+
+**Decisión.** La vista actual abre las cuatro orientaciones y «Centrar en la sonda». La postura permanece a la vista junto a «Capas». El giro sigue en el pie y «Sonda» ofrece el ajuste fino. Al abrir un grupo se pliega el anterior. Escape cierra el grupo y devuelve el foco al control correspondiente. Las atribuciones y sus enlaces se consultan en «Ayuda», dentro de «Modelo 3D».
+
+**Consecuencias.** Cambiar de vista y centrar requieren dos pulsaciones. La postura se cambia en una. En paneles bajos las capas se distribuyen en dos filas y el ajuste fino aprovecha el espacio del pie. La cámara, el contacto y la adquisición mantienen sus funciones.
+
+**Verificación.** `e2e/thoraxNavigator.ts`, `e2e/navegacion3d.spec.ts` y `e2e/humanNavigator.spec.ts` pasan por el selector para cambiar de vista o centrar. Comprueban el foco de los grupos, las cuatro orientaciones, la invariabilidad de la adquisición congelada, los gestos y la separación de los mandos táctiles.
+
+## 123. Distinguir la posición de la sonda, la medición y el foco del teclado
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La posición real, la zona que se propone tras una lectura y la seleccionada con el teclado pueden ser tres zonas distintas. Los doce botones exigían numerosas tabulaciones y las teclas de desplazamiento dejaban de verse en la tableta apaisada.
+
+**Opciones.** Medir automáticamente al cambiar de zona impediría revisar varios espacios. Avanzar la sonda con el foco alteraría la exploración mientras se elige una zona. Los botones de la cuadrícula admiten navegación independiente de la adquisición.
+
+**Decisión.** La zona bajo la sonda tiene fondo sólido. El grado numérico o la marca de medición sin grado acompañan a las zonas medidas. El contorno discontinuo corresponde al siguiente destino propuesto por el examen. Las flechas desplazan el foco, con una indicación contextual, y la activación del botón lleva la sonda. El indicador de avance usa el mismo recuento que el texto. Se añaden iconos a las acciones y los atajos para deslizar y rotar se distribuyen en dos filas cuando hay espacio.
+
+**Consecuencias.** Se conserva un toque para elegir una zona y cambiar entre 2D y M. Siguen disponibles la tabulación, Intro y Espacio. Los iconos secundarios se ocultan donde competirían con el rótulo. La elección de una zona no cuenta como medición.
+
+**Verificación.** La prueba de teclado de `e2e/paciente.spec.ts` recorre ambas filas y comprueba que la pose permanece intacta hasta la activación. Las pruebas de lectura y disposición comprueban el destino propuesto, el progreso, la posición de los mandos y las dimensiones táctiles, incluidas 300 × 650 y 260 × 560.
+
+## 124. Mostrar la indicación de desplazamiento completa en el pie del tórax
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la primera medición del BLUE, el pie del tórax truncaba la dirección hacia el punto inferior a 1280 × 720 y la profundidad de la pleura a 1024 × 768.
+
+**Opciones.** Abreviar las referencias espaciales podía confundir la dirección del movimiento. Una ayuda emergente exigiría otro gesto y dificultaría leer a la vez el destino y la distancia.
+
+**Decisión.** La posición, la orientación hacia el destino y la información de contacto pueden ocupar más de una línea dentro de su columna. El contenido lo siguen proporcionando las funciones originales del navegador.
+
+**Consecuencias.** El pie puede ganar altura cuando se indican dos desplazamientos o se especifica la fase respiratoria. Se conservan la unidad de medida y la precisión de la profundidad.
+
+**Verificación.** La prueba de BLUE del segundo paciente comprueba tras la primera medición que los textos visibles caben en sus cajas a 1280 × 720 y 1024 × 768. A continuación completa el mismo recorrido diagnóstico.
+
+## 125. Conservar 44 px táctiles en los controles principales del tórax
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el teléfono de 390 × 844, la regla de compactación del tórax reducía los controles superiores a 40 px de altura. Fallaba la comprobación táctil a 21 px del centro.
+
+**Opciones.** Ampliar la zona táctil con un pseudoelemento podía invadir el grupo desplegado. Mantener la altura del botón y reducir el relleno del grupo conserva la separación de las acciones.
+
+**Decisión.** La vista, la postura, las capas y la apertura del ajuste fino conservan 44 px de alto. En los paneles bajos el selector se abre bajo esa fila y mantiene las opciones de 40 px.
+
+**Consecuencias.** La fila superior ocupa 4 px más en los paneles bajos. Con 144 px o menos de altura disponible sigue habilitado el acceso mediante «Mandos».
+
+**Verificación.** `e2e/humanNavigator.spec.ts` comprueba sin cambios en el umbral que el centro y los puntos situados 21 px por encima y por debajo pertenecen al mismo botón en un contexto táctil con escala 2.
+
+## 126. Evitar afirmaciones y acciones simultáneas en la guía y el examen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El árbol del BLUE marcaba «Sí» tras preguntar por el deslizamiento incluso con líneas B sin medida de movimiento o con perfil C. Una consolidación permite alcanzar esa rama sin medir deslizamiento. Además, con el cine congelado la flecha izquierda en la cuadrícula podía retroceder un cuadro y, en vertical, la ficha podía ocultar las últimas opciones del selector de pacientes.
+
+**Opciones.** Cambiar el perfil modificaría el algoritmo. Ocultar el selector exigiría cerrar la ficha para cambiar de caso.
+
+**Decisión.** En la rama anterior, omitir la afirmación de deslizamiento si los signos no lo demuestran. Reservar las flechas a la cuadrícula cuando tiene el foco. Cerrar la ficha al desplegar la lista.
+
+**Consecuencias.** Se conservan el perfil, las mediciones y el cuadro del cine. Cancelar la selección mantiene al paciente actual y devuelve el foco al selector.
+
+**Verificación.** Comprobar la ruta C y su desenlace en BLUE, la navegación con el cine detenido y el acceso a la última opción a 320 × 568. Refutan el cambio un «Sí» sin medición, un desplazamiento del cine o una opción oculta.

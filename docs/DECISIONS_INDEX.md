@@ -120,3 +120,13 @@ Generado por `npm run docs:index` — no editar a mano.
 | [114](DECISIONS.md#L7295) | Ventana esplénica, grano de la pulpa y confluencia venosa | vigente |
 | [115](DECISIONS.md#L7309) | Extensión de la columna torácica por transmisión a través del derrame | vigente |
 | [116](DECISIONS.md#L7323) | Medir el tejido continuo detrás del derrame tabicado | vigente |
+| [117](DECISIONS.md#L7343) | Leer el espacio explorado junto a las zonas y fuera del sector ecográfico | vigente |
+| [118](DECISIONS.md#L7359) | Mostrar los valores de profundidad y ganancia con los deslizadores plegados | vigente |
+| [119](DECISIONS.md#L7373) | Presentar el motivo de consulta y desplegar la historia por secciones | vigente |
+| [120](DECISIONS.md#L7387) | Separar la respuesta, su justificación y la consulta por zonas | vigente |
+| [121](DECISIONS.md#L7401) | Consultar la rama activa del BLUE junto a la imagen | vigente |
+| [122](DECISIONS.md#L7415) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
+| [123](DECISIONS.md#L7429) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
+| [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
+| [125](DECISIONS.md#L7457) | Conservar 44 px táctiles en los controles principales del tórax | vigente |
+| [126](DECISIONS.md#L7471) | Evitar afirmaciones y acciones simultáneas en la guía y el examen | vigente |

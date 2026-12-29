@@ -91,6 +91,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   // en el centro de D3 y D5 la lesión no llega; se dice que falta buscar, no que esté mal
   for (const code of ['D3', 'D5']) expect(Number((await examine(page, code)).grade)).toBeLessThan(3);
   await conclude(page, /Neumonía/, 'Correcto, con hallazgos insuficientes para afirmarlo');
+  await sheet.getByRole('button', { name: 'Ampliar' }).click();
   const row = sheet.getByRole('row', { name: /^D3/ });
   await expect(row).toContainText('centro 0–1');
   await expect(row).toContainText('busca más');
@@ -114,6 +115,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   await expect(page.locator('#reading')).toContainText('D5 · Consolidación', { timeout: MEASURED_MS });
   await conclude(page, /Neumonía/);
   await expect(sheet).not.toContainText('Hallazgos pendientes');
+  await sheet.getByRole('button', { name: 'Ampliar' }).click();
   await expect(sheet.getByRole('row', { name: /^D5/ })).not.toContainText('busca más');
   await expect(row).toContainText('busca más');
   expect(errors).toEqual([]);

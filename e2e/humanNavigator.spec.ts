@@ -55,6 +55,7 @@ test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin
     await canvas(page).screenshot({ path: info.outputPath(`torax-${id}.png`) });
   }
   expect(cameraPositions.size).toBe(4);
+  await nav.locator('[data-action=views]').click();
   await nav.locator('[data-action=center]').click();
   await settle(page);
   const idle = await stats(page);
@@ -133,7 +134,8 @@ test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada
     }
     // el hombro no se explora: la sonda se queda y se dice por qué. Gesto real, no un setter del motor.
     const before = await pose(page);
-    await page.touchscreen.tap(box.x + box.width * 0.75, box.y + 70);
+    // En el teléfono, el alto del lienzo determina la escala del cuerpo. El hombro queda bajo la barra de vistas.
+    await page.touchscreen.tap(box.x + box.width / 2 + box.height * 0.36, box.y + box.height * 0.27);
     await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
     await settle(page);
     expect(await pose(page)).toEqual(before);
@@ -167,8 +169,10 @@ test('en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada
     // un toque lleva la sonda a ese punto
     await view(page, 'front');
     const [tx, ty] = await contact(page);
-    await page.touchscreen.tap(tx + 5, ty + 45);
-    await expectContact(page, [tx + 5, ty + 45], 'la sonda va adonde se toca');
+    // Unos 45 px sobre el tórax anterior, sin entrar en la franja inferior donde la cámara sube la sonda.
+    const target: [number, number] = [tx - 0.17 * box.height, ty + 0.1 * box.height];
+    await page.touchscreen.tap(...target);
+    await expectContact(page, target, 'la sonda va adonde se toca');
     // en un panel tan bajo, la sonda de una zona basal no queda tras la barra de abajo
     const above = async () => (await nav.locator('.tx-foot').boundingBox())!.y - (await contact(page))[1];
     await page.locator('.zone', { hasText: 'D4' }).click();
@@ -227,9 +231,12 @@ test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por del
   await view(page, 'right');
   const [x, y] = await contact(page);
   const box = (await canvas(page).boundingBox())!;
+  // A 1440 × 900 el ancho fija la escala de la cámara. El alto del visor varía con el examen.
+  // Los puntos se miden desde el centro vertical para tocar las mismas regiones al cambiar el carril.
+  const midY = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x, box.y + 30, { steps: 3 });
+  await page.mouse.move(x, midY - 216, { steps: 3 });
   await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
   await page.mouse.up();
   const axilla = await pose(page);
@@ -246,10 +253,10 @@ test('brazos arriba (decisión 48): por la axilar media, hasta el brazo; por del
   const [fx, fy] = await contact(page);
   await page.mouse.move(fx, fy);
   await page.mouse.down();
-  await page.mouse.move(fx + 24, box.y + 88, { steps: 4 });
+  await page.mouse.move(fx + 24, midY - 158, { steps: 4 });
   await expect(notice(page)).toHaveText('Hombro y brazo: región sin acceso para la sonda');
   expect((await pose(page)).phi).toBeLessThan(0.8 * Math.PI);
-  const over: [number, number] = [fx + 48, box.y + 94];
+  const over: [number, number] = [fx + 48, midY - 152];
   await page.mouse.move(...over, { steps: 4 });
   await expectContact(page, over, 'en la fosa, bajo el puntero');
   await page.mouse.up();

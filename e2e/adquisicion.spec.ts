@@ -24,21 +24,43 @@ const frame = (page: Page) =>
 
 test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclado al congelar', async ({ page }) => {
   test.setTimeout(patience(240_000));
+  await page.setViewportSize({ width: 1280, height: 720 });
   const errors = await boot(page);
   // la imagen manda: ocupa más de dos tercios del ancho
   const image = (await page.locator('.stage').boundingBox())!;
   expect(image.width / 1280).toBeGreaterThan(0.67);
   await expect(page.locator('#acquisition-settings')).toHaveCount(0); // se piden al abrirlos
 
+  // Los dos mandos se abren en la barra, sin tapar la imagen que se está ajustando.
+  const toggle = page.locator('#image-toggle');
+  const controls = page.locator('#image-controls');
   const depth = page.getByLabel('Profundidad', { exact: true });
+  await expect(controls).toBeHidden();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(depth).toBeFocused();
+  await expect(page.getByLabel('Ganancia', { exact: true })).toBeVisible();
+  const popup = (await controls.boundingBox())!;
+  const live = (await page.locator('#sector-wrap').boundingBox())!;
+  expect(popup.y).toBeGreaterThanOrEqual(live.y + live.height - 1);
+  await expect(controls).toBeInViewport({ ratio: 1 });
   await depth.press('Home');
   await depth.press('ArrowRight');
   await expect(depth).toHaveValue('65');
   await expect(depth).toHaveAttribute('aria-valuetext', '6,5 cm');
   await expect(page.locator('#hud-tr')).toContainText('6,5 cm');
   expect(await page.evaluate(() => window.__lusTest!.sim().bmode.depthMm)).toBe(65);
+  await page.keyboard.press('Escape');
+  await expect(controls).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toContainText('6,5 cm');
+  await expect(toggle).toBeFocused();
 
+  await toggle.click();
+  await expect(depth).toBeVisible();
+  await expect(depth).toHaveValue('65');
   await page.locator('#settings-toggle').click();
+  await expect(controls).toBeHidden();
   const settings = page.getByRole('dialog', { name: 'Ajustes' });
   await expect(settings.getByRole('heading', { name: 'Ajustes' })).toBeFocused();
   // no tapan ni oscurecen la imagen que se ajusta
@@ -58,14 +80,16 @@ test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclad
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
   await expect(focus).toBeDisabled();
   await expect(settings.getByRole('button', { name: 'Reanudar' })).toBeFocused();
-  await expect(depth).toBeHidden(); // el cine ocupa su sitio
+  await expect(toggle).toBeHidden(); // el cine ocupa su sitio
+  await expect(depth).toBeHidden();
   await page.keyboard.press(']');
   expect(await page.evaluate(() => window.__lusTest!.sim().bmode.depthMm)).toBe(65);
   // El botón nativo recibe Espacio una sola vez: reanuda, sin que ProbeInput consuma la tecla.
   await page.locator('#freeze').press(' ');
   await expect(page.locator('#live-chip')).toHaveText('En vivo');
   await expect(focus).toBeEnabled();
-  await expect(depth).toBeVisible();
+  await expect(toggle).toBeVisible();
+  await expect(controls).toBeHidden();
 
   // lo avanzado llega plegado; desplegarlo con Espacio no congela
   await expect(settings.getByLabel('Persistencia', { exact: true })).toBeHidden();
@@ -84,8 +108,11 @@ test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclad
   // congelar oculta los deslizadores de la barra y apaga el de la línea M: el foco pasa al botón que reanuda
   await page.locator('#mmode-toggle').click();
   for (const name of ['Profundidad', 'Ganancia', 'Línea']) {
+    if (name !== 'Línea') await toggle.click();
     await page.getByLabel(name, { exact: true }).press(' ');
     await expect(page.locator('#live-chip')).toHaveText('Congelada');
+    await expect(controls).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#freeze')).toBeFocused();
     await page.keyboard.press(' ');
     await expect(page.locator('#live-chip')).toHaveText('En vivo');
@@ -107,7 +134,9 @@ test('cine conserva ubicación, equipo y maniobra del cuadro mostrado', async ({
   await page.getByRole('button', { name: 'Cerrar ajustes' }).click();
   // El historial mezcla ajustes de ganancia a la misma escala polar. Cambiar profundidad inicia
   // otro cine por diseño; esa frontera se comprueba al final del recorrido.
+  await page.locator('#image-toggle').click();
   await page.getByLabel('Ganancia', { exact: true }).press('ArrowRight');
+  await page.keyboard.press('Escape');
   // (decisión 47) sin las tarjetas de los puntos BLUE: la sonda va al PLAPS derecho por el gancho de pruebas
   await page.evaluate(
     (sp) => window.__lusTest!.setPose({ lift: 0, phi: sp.phi, z: sp.z, yaw: sp.yaw, rock: sp.rock ?? 0, tilt: sp.tilt ?? 0 }),
@@ -173,6 +202,7 @@ test('cine conserva ubicación, equipo y maniobra del cuadro mostrado', async ({
   expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(currentPose);
   await expect(page.locator('#hud-tr')).toContainText(`G ${db(changedGainDb)}`);
   // Una profundidad distinta inicia un historial nuevo: no conserva cuadros de la escala anterior.
+  await page.locator('#image-toggle').click();
   await page.getByLabel('Profundidad', { exact: true }).press('Home');
   await expect
     .poll(

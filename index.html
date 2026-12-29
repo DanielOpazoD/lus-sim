@@ -22,39 +22,61 @@
             <path d="M12 13.5 10 25M16 12.8V26M20 13.5 22 25" stroke="#9fe3ef" stroke-width="2" />
           </svg>
           <h1>LUS LAB</h1>
-          <span id="live-chip" class="live" role="status">En vivo</span>
-          <button id="help-toggle" class="ib" aria-label="Ayuda" title="Ayuda" aria-haspopup="dialog" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.3M12 17h.01" />
-            </svg>
-          </button>
         </header>
         <div class="patient">
-          <button id="patient-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="patient-list">
+          <button
+            id="patient-button"
+            aria-describedby="patient-reason"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="patient-list"
+          >
             <span class="sr">Paciente: </span>
             <strong id="patient-name"></strong>
-            <span id="patient-reason"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4" /></svg>
           </button>
           <div id="patient-list" class="options" role="listbox" aria-label="Pacientes" hidden></div>
         </div>
-        <div class="vitals">
-          <dl id="vitals"></dl>
-          <button id="history-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>Historia</button>
-        </div>
+        <button id="history-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H5V2z M14 2v6h5M9 12h6M9 16h5" /></svg>
+          Historia
+        </button>
+        <button id="help-toggle" class="ib" aria-label="Ayuda" title="Ayuda" aria-haspopup="dialog" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.3M12 17h.01" />
+          </svg>
+        </button>
+        <p id="patient-reason"></p>
+        <dl id="vitals" class="vitals"></dl>
         <section class="three" aria-label="Tórax y sonda">
+          <button id="thorax-tools" class="btn" aria-expanded="false" aria-controls="thorax-navigator">
+            <span>Mandos</span><span>Volver al examen</span>
+          </button>
           <div id="thorax-navigator"></div>
           <p class="three-loading">Preparando el tórax…</p>
         </section>
         <section class="exam" aria-labelledby="exam-title">
           <div class="exam-head">
             <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
-            <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled><span>Protocolo </span>BLUE</button>
+            <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9z M12 8v4 M5 16v-4h14v4 M2 16h6v5H2z M16 16h6v5h-6z" /></svg
+              ><span class="sr">Protocolo </span>BLUE
+            </button>
           </div>
-          <div class="zones-head" aria-hidden="true"><span>Anterior</span><span>Lateral</span><span>Posterior</span></div>
-          <div id="zones" class="zones" role="group" aria-label="Zonas del examen"></div>
+          <div class="zones-head" aria-hidden="true">
+            <span>Anterior</span><span>Lateral</span><span>Posterior</span><span class="zone-keys">← ↑ ↓ → Elegir · Intro Explorar</span>
+          </div>
+          <div
+            id="zones"
+            class="zones"
+            role="group"
+            aria-label="Zonas del examen"
+            aria-description="Flechas para seleccionar una zona. Intro para llevar la sonda."
+          ></div>
           <div class="cta">
+            <p id="zone-status" class="sr" role="status"></p>
+            <div id="reading" role="status"></div>
             <button id="measure" class="pri" disabled>Medir zona</button>
             <button id="conclude" class="sec" aria-haspopup="dialog" aria-expanded="false" disabled>Concluir</button>
           </div>
@@ -86,9 +108,12 @@
           <button id="mmode-toggle" aria-pressed="false" aria-label="Modo M" title="Modo M: una línea a lo largo del tiempo">M</button>
         </div>
         <button id="image-toggle" class="values" aria-label="Profundidad y ganancia" aria-expanded="false" aria-controls="image-controls">
-          <span id="image-depth"></span><span id="image-gain"></span>
+          <span><span>Profundidad</span><b id="image-depth"></b></span>
+          <span><span>Ganancia</span><b id="image-gain"></b></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
         </button>
         <div id="image-controls" class="sliders" role="group" aria-label="Imagen"></div>
+        <div class="shortcuts" aria-hidden="true"><kbd>WASD</kbd> Deslizar <kbd>Q E</kbd> Rotar</div>
         <div id="cine-bar" class="cine" role="group" aria-label="Cine" hidden>
           <button id="cine-play" class="ib" aria-label="Reproducir" title="Reproducir o pausar (P)"></button>
           <input type="range" id="cine" min="0" max="0" step="1" value="0" aria-label="Cuadro del cine (← →)" />
@@ -116,20 +141,46 @@
           </svg>
           <span>Ajustes</span>
         </button>
+        <span id="live-chip" class="live" role="status">En vivo</span>
         <button id="freeze" class="freeze" title="Congelar la imagen (Espacio)">
           <svg class="i-freeze" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
           </svg>
           <svg class="i-live" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-          <span id="freeze-label">Congelar</span>
+          <span id="freeze-label">Congelar</span><kbd aria-hidden="true">Espacio</kbd>
         </button>
       </div>
       <div id="scrim" class="scrim" hidden></div>
     </div>
 
+    <!-- Las ramas del protocolo comparten las claves de BlueState. El recorrido usa las mismas etiquetas. -->
+    <template id="blue-scheme">
+      <div class="blue-tree" role="group" aria-label="Árbol de decisión">
+        <h3 data-node="sliding">¿Deslizamiento pleural anterior?</h3>
+        <div class="blue-branch" data-node="front"><b>Sí ·</b> ¿Líneas B o consolidación?</div>
+        <div class="blue-pair"><span data-node="profileB">Perfil B bilateral</span><b data-node="edema">Edema</b></div>
+        <div class="blue-pair">
+          <span data-node="profileMixed">A/B o C · focal</span><b data-node="pneumonia" data-from="profileMixed">Neumonía</b>
+        </div>
+        <div class="blue-pair"><span data-node="profileA">Perfil A · líneas A</span><b data-node="veins">¿Trombosis venosa?</b></div>
+        <div class="blue-pair sub"><span>Con trombosis</span><b data-node="embolism">Embolia pulmonar</b></div>
+        <div class="blue-pair sub"><span>Sin trombosis</span><b data-node="plaps">¿PLAPS?</b></div>
+        <div class="blue-pair sub"><span>PLAPS presente</span><b data-node="pneumonia" data-from="plaps">Neumonía</b></div>
+        <div class="blue-pair sub"><span>PLAPS ausente</span><b data-node="obstructive">EPOC o asma</b></div>
+        <div class="blue-branch" data-node="frontStill"><b>No ·</b> ¿Líneas B?</div>
+        <div class="blue-pair">
+          <span data-node="profileStillB">Sí · Perfil B′</span><b data-node="pneumonia" data-from="profileStillB">Neumonía</b>
+        </div>
+        <div class="blue-pair"><span data-node="profileStill">No · Perfil A′</span><b data-node="lungPoint">¿Punto pulmonar?</b></div>
+        <div class="blue-pair sub"><span>Con punto pulmonar</span><b data-node="pneumothorax">Neumotórax</b></div>
+        <p class="fine">En el simulador se asume ausencia de trombosis venosa profunda.</p>
+      </div>
+    </template>
     <template id="help-content">
       <h3>Mover la sonda</h3>
       <dl class="keys">
+        <dt>En las zonas</dt>
+        <dd>Selecciona con las flechas y pulsa <kbd>Intro</kbd> para llevar la sonda. El borde discontinuo indica la zona siguiente.</dd>
         <dt>Sobre el tórax</dt>
         <dd>Arrastra la sonda, o toca una zona para llevarla allí.</dd>
         <dt>Sobre la imagen</dt>
@@ -173,6 +224,14 @@
       <p>LUS LAB es un simulador para aprender. No es un dispositivo médico y sus pacientes son ficticios.</p>
       <p class="mono"><span id="build-info" data-testid="build"></span> · <span id="status"></span></p>
       <button id="tech-report" class="btn">Descargar diagnóstico técnico</button>
+      <h3>Modelo 3D</h3>
+      <p class="tx-credit">
+        Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science,
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Vértebras
+        lumbares y órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel,
+        <a href="https://doi.org/10.5281/zenodo.22688904" target="_blank" rel="noopener noreferrer">DOI 10.5281/zenodo.22688904</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Modificados.
+      </p>
     </template>
     <script type="module" src="/src/main.ts"></script>
   </body>

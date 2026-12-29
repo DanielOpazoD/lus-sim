@@ -184,6 +184,7 @@ test('sin sitio para ver bajo la pleura no hay un 0: pide más profundidad', asy
   const errors = await start(page, 4);
   await page.locator('.zone', { hasText: 'I5' }).click();
   await expect(page.locator('#measure')).toHaveText('Medir zona I5');
+  await page.locator('#image-toggle').click();
   await page.getByLabel('Profundidad', { exact: true }).fill('60');
   await page.locator('#measure').click();
   await expect(page.locator('#reading')).toContainText('Profundidad insuficiente', { timeout: MEASURED_MS });

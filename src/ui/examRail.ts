@@ -14,7 +14,8 @@ import { Conclusion } from './conclusion';
 import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
-import { Sheet } from './sheet';
+import { icon } from './icons';
+import { ClinicalSheet } from './clinicalSheet';
 import './sheets.css';
 
 export interface ExamRailOptions {
@@ -65,7 +66,7 @@ export class ExamRail {
   private readonly concludeButton = $<HTMLButtonElement>('conclude');
   private readonly historyButton = $<HTMLButtonElement>('history-toggle');
   private readonly blueButton = $<HTMLButtonElement>('blue-toggle');
-  private readonly history = new Sheet({ id: 'history', title: 'Historia clínica', place: 'rail', trigger: this.historyButton });
+  private readonly history = new ClinicalSheet('history', 'Historia clínica', this.historyButton);
   private readonly conclusion: Conclusion;
   /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
   private pills = new Map<string, HTMLButtonElement>();
@@ -85,9 +86,24 @@ export class ExamRail {
     caseId: string,
   ) {
     this.exam = new Exam(options.getSim, options.guide, caseById(caseId));
-    this.card = new ReadingCard($('cards'), this.dismiss);
+    this.card = new ReadingCard(this.dismiss);
+    const tools = $('thorax-tools');
+    tools.addEventListener('click', () => tools.setAttribute('aria-expanded', String(tools.getAttribute('aria-expanded') !== 'true')));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented) this.clear();
+    });
+    // Las flechas recorren la cuadrícula. Solo la activación del botón mueve la sonda.
+    this.zones.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const pills = [...this.pills.values()];
+      const i = pills.indexOf(e.target as HTMLButtonElement);
+      const cols = Number(this.zones.style.getPropertyValue('--columns'));
+      const by = { ArrowUp: -cols, ArrowDown: cols, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (i < 0 || !by) return;
+      e.preventDefault();
+      e.stopPropagation(); // la misma flecha no debe desplazar el cine
+      if ((by === 1 && i % cols === cols - 1) || (by === -1 && i % cols === 0)) return;
+      pills[i + by]?.focus();
     });
     this.conclusion = new Conclusion(this.exam, {
       trigger: this.concludeButton,
@@ -107,7 +123,6 @@ export class ExamRail {
     this.historyButton.addEventListener('click', () => this.history.toggle(this.historyButton));
     this.historyButton.disabled = this.blueButton.disabled = false;
     this.blueButton.addEventListener('click', () => void this.openBlue());
-    this.history.foot.hidden = false;
     button(this.history.foot, 'Explorar', () => this.history.close(), 'pri');
     options.onReplaced(() => {
       if (this.loading) return;
@@ -378,11 +393,6 @@ export class ExamRail {
         return item;
       }),
     );
-    const { body } = this.history;
-    body.replaceChildren(el('p', 'lead', `${c.name}. ${c.reason[0].toUpperCase()}${c.reason.slice(1)}.`));
-    body.append(el('h3', '', 'Anamnesis'));
-    for (const line of c.history) body.append(el('p', '', line));
-    if (c.examination) body.append(el('h3', '', 'Exploración física'), el('p', '', c.examination));
     const list = el('dl', 'facts');
     for (const { name, value } of c.vitals) {
       const item = el('div');
@@ -391,7 +401,23 @@ export class ExamRail {
     }
     const task = el('div', 'callout');
     task.append(el('strong', '', 'Objetivo'), el('p', '', c.task));
-    body.append(el('h3', '', 'Signos vitales'), list, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.'));
+    const [sat, fr] = c.vitals;
+    const brief = el('div', 'brief');
+    brief.append(
+      el('strong', '', c.reason.replace(', ', ' · ')),
+      chemical('p', `SpO₂ ${sat.value}${sat.name.match(/ \(FiO₂ .*\)/)?.[0] ?? ''} · FR ${fr.value}`),
+      el('p', '', '¿Qué diagnóstico es más probable?'),
+    );
+    this.history.sections(
+      ['Caso', el('h3', '', c.name), brief, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.')],
+      ['Anamnesis', ...c.history.map((line) => el('p', '', line))],
+      [
+        'Exploración',
+        ...(c.examination ? [el('h3', '', 'Exploración física'), el('p', '', c.examination)] : []),
+        el('h3', '', 'Signos vitales'),
+        list,
+      ],
+    );
   }
 
   private drawPills(): void {
@@ -450,9 +476,10 @@ export class ExamRail {
     const r = this.exam.result();
     // se concluye con las 12 zonas, sea cual sea el protocolo del docente
     const all = this.conclusion.result();
+    this.progress.style.setProperty('--measured', measured(r) / r.zones.length + 'turn');
     setText(this.progress, `${measured(r)} de ${r.zones.length} zonas`);
     if (!this.measuring) {
-      this.measureButton.replaceChildren('Medir zona');
+      this.measureButton.replaceChildren(icon('scan'), 'Medir zona');
       if (this.here) this.measureButton.append(' ', el('span', '', zoneCode(this.here.label)));
       this.measureButton.disabled = false;
     }
@@ -461,6 +488,6 @@ export class ExamRail {
     this.measureButton.className = complete ? 'sec' : 'pri';
     this.concludeButton.className = complete ? 'pri' : 'sec';
     this.concludeButton.disabled = !this.exam.student.size;
-    this.concludeButton.replaceChildren('Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
+    this.concludeButton.replaceChildren(icon('check'), 'Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
   }
 }

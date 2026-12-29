@@ -81,8 +81,13 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   // la historia se abre sola: por qué consulta, sin el diagnóstico
   const history = page.getByRole('dialog', { name: 'Historia' });
   await expect(history).toBeVisible({ timeout: 60_000 });
-  await expect(history).toContainText('105/65 mmHg');
-  await expect(history).toContainText('Objetivo');
+  await expect(history.locator('.brief')).toHaveText(/66 años · disnea progresiva.*90 %.*24\/min.*¿Qué diagnóstico es más probable\?/);
+  await expect(history.getByText('Objetivo')).toBeVisible();
+  await expect(history.getByText('105/65 mmHg')).toBeHidden();
+  await history.getByRole('button', { name: 'Anamnesis' }).press('Enter');
+  await expect(history.getByText(/ortopnea/)).toBeVisible();
+  await history.getByRole('button', { name: 'Exploración', exact: true }).click();
+  await expect(history.getByText('105/65 mmHg')).toBeVisible();
   await expect(history).not.toContainText(/insuficiencia|edema pulmonar|congesti/i);
   await expect(page.locator('#hud-tl')).toContainText('Paciente 2');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'sitting', wet: true });
@@ -146,9 +151,34 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   const why = conclusion.locator('.verdict + h3');
   await expect(why).toHaveText('Por qué se descarta: neumonía bacteriana');
   await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser focal y unilateral.*no hay consolidación\.$/);
-  await expect(conclusion).toContainText('Hallazgos que sustentan el diagnóstico');
-  await expect(conclusion).not.toContainText('Diagnóstico diferencial');
+  const teaching = conclusion.getByRole('combobox', { name: 'Contenido docente' });
+  await expect(teaching).toBeHidden();
+  await conclusion.getByRole('button', { name: 'Justificación' }).click();
+  await expect(conclusion.getByText('Hallazgos que sustentan el diagnóstico')).toBeVisible();
+  await conclusion.getByRole('button', { name: 'Ampliar' }).click();
+  await expect(teaching).toHaveValue('Zonas medidas');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
+  await withoutImage(page, async () => {
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 768],
+      [300, 650],
+      [260, 560],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const body = conclusion.locator('.sheet-body');
+      const next = conclusion.getByRole('button', { name: 'Siguiente' });
+      await expect.poll(() => body.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      if (width < 400) {
+        await expect(next).toBeEnabled();
+        await next.press('Enter');
+        await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+        await conclusion.getByRole('button', { name: 'Anterior' }).press('Enter');
+        await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBe(0);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
   await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
   await expect(conclusion).toBeHidden();
@@ -179,7 +209,8 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
   // al acertar, el porqué de las otras ocho espera plegado
   const others = conclusion.locator('.why');
   await expect(others.locator('dt').first()).toBeHidden();
-  await others.getByText('Diagnóstico diferencial').click();
+  await conclusion.getByRole('button', { name: 'Ampliar' }).click();
+  await conclusion.getByRole('combobox', { name: 'Contenido docente' }).selectOption({ label: 'Diagnóstico diferencial' });
   await expect(others.locator('dt:visible')).toHaveText([
     'Pulmón normal',
     'Neumonía bacteriana',
@@ -287,6 +318,8 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
   await page.setViewportSize({ width: 1440, height: 900 });
   await zone(page, 'D4').click();
   await still(page);
+  const imageToggle = page.locator('#image-toggle');
+  await imageToggle.click();
   const gain = page.getByRole('slider', { name: 'Ganancia' });
   const preset = await gain.inputValue();
   const unread = async (title: string, todo: string) => {
@@ -303,8 +336,10 @@ test('lo que no se puede leer: cada causa dice qué pasa y qué hacer, y no da g
     await gain.fill((await gain.getAttribute(end))!);
     await measured(page);
     await unread(`D4 · ${title}`, todo);
+    await imageToggle.click();
   }
   await gain.fill(preset);
+  await page.keyboard.press('Escape');
   // muy inclinada: el botón la endereza
   await move(page, { tilt: 0.6 });
   await measured(page);
@@ -452,9 +487,32 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
   await page.keyboard.press('Escape');
 
-  await zone(page, 'D1').press('Enter');
+  // Cuando el foco está en una zona, cambiar de columna no debe rebobinar el cine.
+  await page.locator('#freeze').click();
+  const cine = page.locator('#cine');
+  const frame = await cine.inputValue();
+  expect(Number(frame)).toBeGreaterThan(0);
+  await zone(page, 'D2').press('ArrowLeft');
   await expect(zone(page, 'D1')).toBeFocused();
-  await expect(page.locator('#cards > .sr')).toHaveText('La sonda va a D1 anterior superior');
+  await expect(cine).toHaveValue(frame);
+  await page.locator('#freeze').click();
+
+  // El foco recorre las dos filas sin simular exploraciones ni cambiar la posición.
+  await zone(page, 'D1').focus();
+  for (const [key, code] of [
+    ['ArrowRight', 'D2'],
+    ['ArrowDown', 'I2'],
+    ['ArrowLeft', 'I1'],
+    ['ArrowUp', 'D1'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(zone(page, code)).toBeFocused();
+    await expect(page.locator('.zone-keys')).toBeVisible();
+  }
+  expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
+  await page.keyboard.press('Enter');
+  await expect(zone(page, 'D1')).toBeFocused();
+  await expect(page.locator('#zone-status')).toHaveText('La sonda va a D1 anterior superior');
   await measure(page).press('Enter');
   await reading(page).getByRole('button', { name: 'Ir a D2' }).press('Enter', { timeout: 120_000 });
   await expect(measure(page)).toBeFocused();
@@ -487,6 +545,7 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   expect(popup.y + popup.height).toBeLessThanOrEqual(sheet.y);
   await page.keyboard.press('Escape');
   await expect(page.locator('#image-controls')).toBeHidden();
+  await expect(page.locator('#image-toggle')).toBeFocused();
   await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
@@ -627,8 +686,8 @@ test('sin el código de sus lesiones el paciente no se pone: ni se ve ni se mide
 });
 
 /** Lo que falla en la disposición de ahora; vacío, si todo cabe, nada se pisa y los botones se pueden tocar. */
-const faults = (page: Page) =>
-  page.evaluate(() => {
+const faults = (page: Page, withReading: boolean) =>
+  page.evaluate((withReading) => {
     const out: string[] = [];
     const root = document.documentElement;
     if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) out.push('la página se desplaza');
@@ -651,7 +710,7 @@ const faults = (page: Page) =>
       if (!visible(e) || e.closest('.three')) continue;
       const r = e.getBoundingClientRect();
       const name = e.getAttribute('aria-label') ?? e.textContent;
-      if (r.height < 39.5 || r.width < 32) out.push(`${name}: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
+      if (r.height < 39.5 || r.width < 40) out.push(`${name}: ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
       if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${name} se sale`);
       if (e.scrollWidth > e.clientWidth + 1) out.push(`${name} no cabe en su botón`);
     }
@@ -674,10 +733,30 @@ const faults = (page: Page) =>
       time.top < strip.bottom
     )
       out.push('el instante del cine pisa la franja M');
-    // una tarjeta no se come la imagen
+    // En el sector quedan las tarjetas del calibre.
     const stage = document.querySelector('#sector-wrap')!.getBoundingClientRect();
     const cards = document.querySelector('#cards')!.getBoundingClientRect();
     if (cards.height > 0.45 * stage.height && !document.querySelector('.mmode')) out.push('las tarjetas tapan media imagen');
+    // La lectura del espacio debe seguir visible fuera del sector, también con M y el cine.
+    // #reading puede tener display: contents. La caja que ve el alumno es .card.
+    if (withReading) {
+      const card = document.querySelector('#reading .card');
+      if (!card || !visible(card)) out.push('falta la lectura');
+      else {
+        const r = card.getBoundingClientRect();
+        if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push('la lectura se sale');
+        if (r.left < stage.right && r.right > stage.left && r.top < stage.bottom && r.bottom > stage.top)
+          out.push('la lectura tapa el sector');
+        for (const selector of ['.card-text strong', '.card-text span']) {
+          const text = card.querySelector(selector);
+          if (!text || !visible(text)) out.push(`falta ${selector} en la lectura`);
+        }
+        for (const box of [card, ...card.querySelectorAll('.card-text, .card-text > *')]) {
+          if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1)
+            out.push(`texto recortado en la lectura: ${box.textContent}`);
+        }
+      }
+    }
     // el nombre del paciente se lee entero, también en el teléfono
     const name = document.getElementById('patient-name')!;
     if (!visible(name) || name.scrollWidth > name.clientWidth + 1) out.push('el nombre del paciente sale cortado');
@@ -705,7 +784,7 @@ const faults = (page: Page) =>
       if (inside) out.push(`«${line.textContent}» se escribe sobre la imagen`);
     }
     return out;
-  });
+  }, withReading);
 
 const SIZES = [
   [390, 844],
@@ -720,6 +799,7 @@ const SIZES = [
   [260, 560],
   [768, 1024],
   [1024, 600],
+  [1024, 768],
   [1280, 720],
   [1440, 900],
   [1920, 1080],
@@ -770,10 +850,21 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         const text = conclusion.locator('.verdict + h3 + p');
-        await text.scrollIntoViewIfNeeded();
-        expect(await missing('.verdict + h3, .verdict + h3 + p'), `${title}, ${width} × ${height}`).toBeLessThanOrEqual(0.5);
-        // ni recortado a lo alto
-        expect(await text.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+        // Una respuesta puede abarcar dos páginas. Cada línea debe caber entera en su columna.
+        const fits = () =>
+          text.evaluate((e) => {
+            const body = e.closest('.sheet-body')!;
+            const box = body.getBoundingClientRect();
+            const range = document.createRange();
+            range.setStartBefore(e.previousElementSibling!);
+            range.setEndAfter(e);
+            const step = body.clientWidth + parseFloat(getComputedStyle(body).columnGap);
+            return [...range.getClientRects()].every((r) => {
+              const x = (r.left - box.left + body.scrollLeft) % step;
+              return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && x + r.width <= box.width + 1;
+            });
+          });
+        await expect.poll(fits, { message: `${title}, ${width} × ${height}` }).toBe(true);
       }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -787,13 +878,15 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
   test.setTimeout(patience(600_000));
   const errors = await boot(page);
   await choosePatient(page);
-  const everywhere = (state: string) =>
+  const everywhere = (state: string, withReading = false) =>
     withoutImage(page, async () => {
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
         // los lienzos se ajustan en el cuadro siguiente: antes se vería la geometría anterior
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        await expect.poll(() => faults(page), { message: `${state}, ${width} × ${height}`, timeout: patience(20_000) }).toEqual([]);
+        await expect
+          .poll(() => faults(page, withReading), { message: `${state}, ${width} × ${height}`, timeout: patience(20_000) })
+          .toEqual([]);
       }
     });
   await everywhere('en vivo');
@@ -806,13 +899,28 @@ test('todo cabe sin desplazar la página: en vivo, con los ajustes, con una medi
   await zone(page, 'D4').click();
   await measure(page).click();
   await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
-  await everywhere('con una medida');
+  await everywhere('con una medida', true);
   await page.locator('#mmode-toggle').click();
-  await everywhere('en modo M');
+  await everywhere('en modo M', true);
   // «Reanudar» sigue a la vista con B y M congelados: antes, en el teléfono, quedaba fuera
   await page.locator('#freeze').click();
   await expect(page.locator('#cine-bar')).toBeVisible();
-  await everywhere('congelada');
+  await everywhere('congelada', true);
+  // En el panel más bajo, los mandos del tórax ocupan el examen solo mientras se usan.
+  await page.setViewportSize({ width: 260, height: 560 });
+  const tools = page.locator('#thorax-tools');
+  await expect(tools).toBeVisible();
+  await tools.press('Enter');
+  await expect(tools).toHaveAccessibleName('Volver al examen');
+  await expect(page.locator('.tx-views')).toBeInViewport();
+  await expect(page.locator('.exam')).toBeHidden();
+  await tools.press('Enter');
+  await expect(reading(page).locator('.card')).toBeVisible();
+  await reading(page)
+    .getByRole('button', { name: /Cerrar la lectura/ })
+    .click();
+  await expect(zone(page, 'D4')).toBeVisible();
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   expect(errors).toEqual([]);
 });
 
@@ -822,13 +930,30 @@ test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; 
   const errors = await boot(page);
   await page.locator('#history-toggle').click();
   const history = page.getByRole('dialog', { name: 'Historia' });
-  await expect(history).toHaveAttribute('aria-modal', 'true');
+  await expect(history).toHaveAttribute('aria-modal', 'false');
+  await expect(page.locator('#scrim')).toBeHidden();
+  await expect(page.locator('.three')).toHaveJSProperty('inert', true);
+  await history.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  const sector = (await page.locator('#sector-wrap').boundingBox())!;
+  expect((await history.boundingBox())!.y).toBeGreaterThanOrEqual(sector.y + sector.height - 1);
   // Espacio no congela detrás del cajón
   await page.keyboard.press(' ');
   await expect(page.locator('#live-chip')).toHaveText('En vivo');
-  await page.locator('#scrim').click({ position: { x: 100, y: 20 } });
+  await page.keyboard.press('Escape');
   await expect(history).toBeHidden();
   await expect(page.locator('#history-toggle')).toBeFocused();
+
+  // El selector y la ficha clínica ya no se superponen en vertical.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#history-toggle').click();
+  await expect(history).toBeVisible();
+  await page.locator('#patient-button').click();
+  await expect(history).toBeHidden();
+  const last = page.getByRole('option', { name: /Paciente 7/ });
+  await last.click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#patient-button')).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // arrastrar la cabecera hacia abajo también lo cierra
   await page.locator('#help-toggle').click();

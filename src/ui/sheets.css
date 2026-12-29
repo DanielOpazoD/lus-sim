@@ -1,14 +1,89 @@
 /* Las zonas del examen, el contenido de los cajones y las pistas: llega con el examen, justo tras la primera imagen, no con la entrada. */
 /* Zonas y grados */
+.zones-head {
+  display: grid;
+  margin: 1px 0 4px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 12px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.exam:has(.zones:not([data-protocol='lus12'])) .zones-head {
+  visibility: hidden;
+}
+
+#blue-toggle {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+#blue-toggle svg,
+.cta > button svg {
+  height: 18px;
+  width: 18px;
+}
+.cta > button svg {
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+#exam-progress::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--measured, 0turn), var(--line) 0);
+  mask: radial-gradient(transparent 36%, black 40%);
+}
+.zone-keys,
+.exam:has(.zone:focus-visible) .zones-head > :not(.zone-keys) {
+  display: none;
+}
+.exam:has(.zone:focus-visible) .zone-keys {
+  display: block;
+  grid-column: 1/-1;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+@container exam (max-width:285px) {
+  #blue-toggle svg,
+  .cta > button svg,
+  #exam-progress::before {
+    display: none;
+  }
+}
+.cta:has(.card-btn) > button svg {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
+  .cta > button svg {
+    display: none;
+  }
+}
+@container bar (665px <= width <= 745px) or (810px <= width <= 900px) {
+  .app:not(.frozen) .sliders:not(.open) + .shortcuts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 5px;
+    font-size: 12px;
+  }
+  .shortcuts kbd {
+    padding: 1px 4px;
+    text-align: center;
+  }
+}
 .zone {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  height: 42px;
   gap: 4px;
   padding: 0;
   border-radius: 10px;
-  color: var(--ink-2);
+  color: var(--ink);
   background: var(--soft);
   font-size: 13px;
   font-weight: 600;
@@ -18,13 +93,32 @@
     box-shadow var(--ease);
 }
 .zone[aria-current] {
-  color: var(--accent-ink);
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  color: white;
+  background: var(--accent-ink);
+}
+.zone[aria-current] .grade:not(.none) {
+  box-shadow: 0 0 0 1px white;
+}
+.zone .g0 {
+  background: #3bb985;
+}
+.zone .g3 {
+  background: #b62929;
+}
+.zone[data-value]:not([data-value=''], [aria-current], [data-next]) {
+  background: #e7eff2;
+}
+.zone:focus-visible {
+  outline: 3px solid #994100;
+  outline-offset: 1px;
+  z-index: 1;
 }
 /* la que sigue: propuesta, no elegida */
-.zone[data-next] {
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, var(--soft));
+.zone[data-next]:not(:focus-visible) {
+  color: var(--accent-ink);
+  background: #fff;
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
 }
 .zones:not([data-protocol='lus12']) .zone {
   font-size: 12px;
@@ -42,6 +136,9 @@
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
+}
+.zone .grade.none {
+  display: none;
 }
 .grade.none {
   background: none;
@@ -93,8 +190,8 @@
 
 /* Historia */
 .lead {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 550;
 }
 .fine,
 .hint {
@@ -104,11 +201,6 @@
 }
 .sheet-body > .fine {
   margin-top: 16px;
-}
-.facts {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: 1fr 1fr;
 }
 .facts dt {
   color: var(--ink-2);
@@ -371,10 +463,293 @@ tr:first-child th {
   font-size: 12.5px;
 }
 
+/* Ficha clínica y corrección. El sector permanece libre incluso en vertical. */
+.clinical {
+  --gutter: 16px;
+  container: ficha / size;
+}
+@media (orientation: portrait) {
+  .app .clinical.sheet[data-place='rail'] {
+    grid-column: 1/-1;
+    grid-row: 4/-1;
+    inset: 0;
+    width: auto;
+    height: auto;
+    translate: none;
+    border-radius: 0;
+    animation-name: from-below;
+  }
+  .clinical.sheet[data-place='rail']::before {
+    display: none;
+  }
+}
+.clinical.sheet[data-place='rail'] {
+  width: var(--rail);
+}
+.clinical .sheet-head {
+  padding: 0 8px 0 var(--gutter);
+  min-height: 54px;
+}
+.clinical .sheet-head h2 {
+  font-size: 17px;
+}
+.clinical .sections,
+.clinical .pages {
+  display: flex;
+  align-items: center;
+  margin: 0 var(--gutter);
+}
+.clinical .sections {
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 3px;
+}
+.clinical .sections button {
+  flex: 1 0 auto;
+  padding-inline: 5px;
+  color: var(--ink-2);
+  background: transparent;
+  min-width: 40px;
+}
+.clinical .sections [aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: white;
+  box-shadow: 0 1px 3px #17324330;
+  border-radius: 8px;
+}
+.clinical .pages {
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  padding-bottom: 6px;
+}
+.clinical .pages button {
+  min-width: 40px;
+  padding-inline: 10px;
+  color: var(--accent-ink);
+}
+.clinical .pages button:disabled {
+  color: var(--ink-3);
+  background: white;
+}
+.clinical .sheet-foot {
+  padding: 12px var(--gutter);
+  font-size: 14px;
+}
+.clinical .sheet-body {
+  margin: 18px var(--gutter) 12px;
+  padding: 0;
+  overflow: hidden;
+  columns: 1;
+  column-gap: 16px;
+  column-fill: auto;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+.clinical .sheet-body h3,
+.clinical dt,
+.clinical .lead,
+.clinical .verdict,
+.clinical .total,
+.clinical .answer,
+.clinical legend,
+.clinical .facts dd,
+.clinical .expected strong {
+  color: var(--ink);
+}
+.clinical .sheet-body h3 {
+  margin: 16px 0 6px;
+}
+.clinical .sheet-body h3:first-child,
+.clinical .sheet-body .fine:first-child {
+  margin-top: 0;
+}
+.clinical :is(h3, dt, legend, .expected strong) {
+  break-after: avoid;
+}
+.clinical :is(.facts div, .answer, tr, .total) {
+  break-inside: avoid;
+}
+.clinical :is(.fine, p + p, .expected li + li) {
+  margin-top: 10px;
+}
+.clinical .sheet-body section:first-child > h3:first-child {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 650;
+}
+.brief strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brief p:first-of-type {
+  color: var(--accent-ink);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 6px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.brief p + p {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.clinical .callout {
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  color: var(--accent-ink);
+}
+.clinical .callout p {
+  margin-top: 4px;
+}
+.clinical .facts div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.clinical .facts dd {
+  white-space: nowrap;
+}
+.clinical select {
+  margin: 10px var(--gutter) 0;
+  width: auto;
+  min-height: 40px;
+  flex: none;
+  font-size: 14px;
+}
+.clinical:has(.sections button:last-child[aria-pressed='false']) select {
+  display: none;
+}
+.clinical .results table + table {
+  margin-top: 10px;
+}
+.clinical .verdict:focus-visible {
+  outline-offset: -2px;
+}
+@container ficha (max-width:315px) {
+  .clinical .sections button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .clinical .sheet-foot button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .clinical .pages button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 639px), (max-height: 520px) {
+  .clinical {
+    --gutter: 10px;
+  }
+}
+@container ficha (max-height:610px) {
+  .clinical .sheet-head {
+    min-height: 42px;
+  }
+  .clinical .sheet-head h2 {
+    font-size: 15px;
+  }
+  .clinical .sheet-body {
+    margin-block: 8px;
+    font-size: 13px;
+    line-height: 1.36;
+  }
+  .clinical .sheet-foot {
+    padding-block: 5px;
+  }
+  .clinical .sheet-body h3 {
+    margin: 8px 0 4px;
+    font-size: 13px;
+  }
+  .clinical .sheet-body .fine {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .clinical .sheet-body .brief strong,
+  .clinical .brief p:first-of-type {
+    font-size: 14px;
+    margin: 2px 0;
+  }
+  .clinical .sheet-body .brief p + p,
+  .clinical .lead {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .clinical .callout {
+    padding: 5px 8px;
+    margin-top: 6px;
+  }
+  .clinical .callout p {
+    margin-top: 0;
+  }
+  .clinical .callout strong {
+    font-size: 12px;
+  }
+  .clinical .verdict {
+    padding: 7px;
+  }
+  .clinical .verdict strong,
+  .clinical legend {
+    font-size: 14px;
+  }
+  .clinical .verdict small {
+    font-size: 12px;
+  }
+  .clinical .answer {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .clinical .sheet-body .facts div {
+    padding: 4px 0;
+  }
+  .clinical select {
+    margin-top: 4px;
+  }
+}
+
+@container ficha (max-height:450px) {
+  .clinical:has(.pages:not([hidden])) .sheet-head h2 {
+    clip-path: inset(50%);
+  }
+  .clinical:has(.pages:not([hidden])) .sheet-head:has(h2:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .clinical .pages {
+    position: absolute;
+    inset: 1px 48px auto 0;
+    padding: 0;
+  }
+  .clinical .pages button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .clinical .sheet-head {
+    padding-left: var(--gutter);
+  }
+  .clinical .answers legend {
+    padding-bottom: 5px;
+  }
+}
+@container ficha (max-width:280px) {
+  .clinical .sections button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .clinical .pages {
+    gap: 3px;
+  }
+}
+
 /* Conclusión */
 .answers {
-  display: grid;
-  gap: 8px;
+  min-width: 0;
   padding: 0;
   border: 0;
 }
@@ -387,9 +762,12 @@ tr:first-child th {
 .answer {
   display: flex;
   align-items: center;
-  min-height: 52px;
-  gap: 12px;
-  padding: 10px 14px;
+  min-height: 40px;
+  margin: 0 2px 4px;
+  padding: 3px 8px;
+  gap: 8px;
+  line-height: 1.32;
+  font-size: 14px;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--edge);
   cursor: pointer;
@@ -404,9 +782,10 @@ tr:first-child th {
 }
 .answer:has(:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .answer input {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
@@ -415,15 +794,14 @@ tr:first-child th {
   outline: none;
 }
 .verdict {
-  display: flex;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 14px;
+  padding: 12px;
+  border-radius: 10px;
 }
 .verdict svg {
-  flex: none;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
+  float: left;
+  margin: 0 8px 3px 0;
   padding: 5px;
   border-radius: 50%;
   color: #fff;
@@ -434,6 +812,7 @@ tr:first-child th {
   font-size: 16px;
 }
 .verdict span {
+  margin-top: 6px;
   display: block;
   font-weight: 600;
 }
@@ -472,11 +851,7 @@ tr:first-child th {
   background: linear-gradient(to right, var(--accent) var(--p), var(--line) var(--p));
 }
 .results {
-  display: grid;
-  gap: 16px;
   margin-top: 8px;
-  align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 .results :is(th, td) {
   padding-right: 4px;
@@ -518,8 +893,6 @@ tr:first-child th {
   background: var(--soft);
 }
 .expected {
-  display: grid;
-  gap: 10px;
   padding: 0;
   list-style: none;
 }
@@ -530,19 +903,11 @@ tr:first-child th {
 .expected strong {
   font-weight: 600;
 }
-.expected span,
-.limits :is(p, dd) {
-  color: var(--ink-2);
-}
-.limits {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
-}
 .why dt {
   font-weight: 600;
 }
 .why dd {
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 /* Ayuda */
@@ -643,34 +1008,158 @@ kbd {
   .card-btn {
     padding: 0 8px;
   }
-  /* El detalle de la lectura, a todo el ancho bajo el título y los botones: a su lado, «7 líneas B, 17 % de la línea pleural ·
-     derrame pleural» ocupaba tres renglones y la tarjeta pasaba del 45 % de la imagen */
+}
+
+.cta button {
+  padding: 0 8px;
+}
+.cta #measure span {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* La lectura ocupa todo el ancho. Su acción comparte la fila con Medir y Concluir. */
+#reading .card {
+  grid-column: 1/-1;
+  min-height: 54px;
+  padding: 5px 0 0;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+}
+#reading .card-text span {
+  color: var(--ink-2);
+}
+#reading .card-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--ink-2);
+  border-radius: 8px;
+}
+#reading .card-close svg {
+  width: 18px;
+  height: 18px;
+}
+#reading .card-close:hover {
+  background: var(--soft);
+}
+.cta:has(.card-btn) {
+  grid-template-columns: auto 1fr auto;
+  gap: 8px 5px;
+}
+.cta:has(.card-btn) #measure {
+  background: var(--soft);
+  color: var(--ink);
+}
+.cta:has(.card-btn) #conclude {
+  color: var(--ink-2);
+  background: transparent;
+}
+.cta:has(.card-btn) button:not(.card-close) {
+  font-size: 13px;
+  padding-inline: 6px;
+  line-height: 1.2;
+}
+#reading .card-btn {
+  min-width: 88px;
+}
+#reading .card-btn::after {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg) translateY(-1px);
+}
+@container exam (max-width: 300px) {
   #reading .card {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    row-gap: 0;
+    gap: 5px;
   }
-  #reading .card > .grade {
-    grid-area: 1 / 1;
+  #reading .grade {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
   }
-  #reading .card-text {
-    display: contents;
+}
+@container exam (max-width: 279px) {
+  #reading .card-btn {
+    min-width: 66px;
+  }
+  #reading .card-btn::after {
+    display: none;
   }
   #reading .card-text strong {
-    grid-area: 1 / 2;
-    align-self: center;
-    line-height: 1.3;
+    font-size: 13px;
   }
-  #reading .card-text span {
-    grid-area: 2 / 1 / auto / -1;
-    font-size: 12px;
-    line-height: 1.3;
+  #reading .grade {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
   }
-  #reading .card-btn {
-    grid-area: 1 / 3;
+}
+@container exam (max-width:255px) {
+  .zones {
+    column-gap: 2px;
+  }
+  .cta:has(.card-btn) button:not(.card-close) {
+    padding-inline: 3px;
+  }
+}
+@container exam (max-width:249px) {
+  .zones {
+    column-gap: 0;
+  }
+}
+/* En la tableta vertical el alto disponible para las zonas depende de la barra, la ficha y el sector. */
+@media (orientation: portrait) and (min-width: 640px) and (max-height: 900px) {
+  .exam:has(#reading:not(:empty)) .zones,
+  .exam:has(#reading:not(:empty)) .zones-head {
+    display: none;
+  }
+}
+/* En el teléfono, la lectura sustituye a las zonas. Cerrar o Escape devuelve el selector. */
+@media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
+  .zones-head {
+    display: none;
+  }
+  .exam:has(#reading:not(:empty)) {
+    display: block;
+  }
+  .exam:has(#reading:not(:empty)) :is(.exam-head, .zones) {
+    display: none;
+  }
+  .exam:has(#reading:not(:empty)) .cta {
+    margin-top: 0;
+  }
+  #reading .card {
+    min-height: 78px;
+    border: 0;
+    padding: 0;
   }
   #reading .card-close {
-    grid-area: 1 / 4;
+    color: var(--accent-ink);
+    width: 46px;
+    line-height: 1;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  #reading .card-close::after {
+    content: 'Zonas';
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .exam-head .link {
+    padding: 0 8px;
+  }
+}
+@media (orientation: portrait) and (max-width: 279px) {
+  .exam-head .link {
+    padding: 0 8px;
   }
 }
 

@@ -1,6 +1,6 @@
 import { isBack, type BlueNode, type BluePoint, type BlueSign, type BlueState } from '../lus/blue';
 import type { Side } from '../lus/protocols';
-import { el } from './controls';
+import { $, el } from './controls';
 
 /**
  * Los dos dibujos del BLUE (decisión 81): el tórax de frente, con sus seis puntos y el medio perfil de cada pulmón, y el árbol de decisión
@@ -48,7 +48,7 @@ const LUNG: Record<Side, string> = {
  * Dónde va cada punto (a la derecha del paciente; el otro lado, su espejo). El PLAPS está detrás: de frente quedaría encima del inferior, y se
  * dibuja asomando por el flanco, al final de la horizontal que lo define.
  */
-const SPOT = { upper: [95, 60], lower: [66, 112], plaps: [26, 134] } as const;
+const SPOT = { upper: [95, 60], lower: [75, 112], plaps: [26, 134] } as const;
 const across = (side: Side, x: number): number => (side === 'right' ? x : MAP.width - x);
 
 export interface BlueMark {
@@ -83,11 +83,13 @@ export class BlueMap {
         transform,
       });
     }
-    for (const [x, anchor, text] of [
-      [2, 'start', 'Derecho'],
-      [MAP.width - 2, 'end', 'Izquierdo'],
+    for (const [x, y, anchor, text] of [
+      [2, 13, 'start', 'Derecho'],
+      [2, 171, 'start', 'PLAPS'],
+      [MAP.width - 2, 171, 'end', 'PLAPS'],
+      [MAP.width - 2, 13, 'end', 'Izquierdo'],
     ] as const)
-      draw(svg, 'text', { x, y: 10, 'text-anchor': anchor }).textContent = text;
+      draw(svg, 'text', { x, y, 'text-anchor': anchor }).textContent = text;
     this.el.append(svg);
     this.el.setAttribute('role', 'group');
     this.el.setAttribute('aria-label', 'Puntos del BLUE');
@@ -100,7 +102,7 @@ export class BlueMap {
         const [x, y] = SPOT[p.place as keyof typeof SPOT];
         put(b, across(p.side, x), y);
         b.addEventListener('click', (e) => visit(p, e));
-        if (p.place === 'plaps') b.append(el('small', '', 'PLAPS'));
+        b.append(el('small', '', p.label));
         b.prepend(el('b', 'grade none'));
         this.el.append(b);
         return [p.id, b];
@@ -120,10 +122,15 @@ export class BlueMap {
       const chip = b.querySelector('b')!;
       chip.className = `grade ${sign ? `g${SIGN[sign].tone}` : 'none'}`;
       chip.textContent = sign ? SIGN[sign].text : String(i + 1);
+      const skipped = !sign && state.unseen.some((point) => same(point, p));
+      if (skipped) chip.textContent = '–';
       b.toggleAttribute('data-next', same(state.next, p) && !same(here, p));
       if (same(here, p)) b.setAttribute('aria-current', 'location');
       else b.removeAttribute('aria-current');
-      b.setAttribute('aria-label', `${b.title}: ${sign ? SIGN[sign].said : 'sin medir'}${same(state.next, p) ? ', siguiente' : ''}`);
+      b.setAttribute(
+        'aria-label',
+        `${b.title}: ${sign ? SIGN[sign].said : skipped ? 'no valorado' : 'sin medir'}${same(state.next, p) ? ', siguiente' : ''}`,
+      );
       // los de atrás solo hacen falta si por delante no hay nada
       b.toggleAttribute('data-idle', back && !sign && state.step !== 'plaps');
     });
@@ -138,6 +145,7 @@ export class BlueMap {
       const k = Math.max(-0.4, Math.min(1.1, mark.along));
       const at = (i: 0 | 1): number => SPOT.lower[i] + (SPOT.plaps[i] - SPOT.lower[i]) * k;
       put(probe, across(side, at(0)), SPOT.lower[1] + (k > 0 ? 22 * k * k : 0));
+      probe.style.setProperty('--along', 50 + (k * 100) / 3 + '%');
       probe.toggleAttribute('data-found', mark.found);
     }
   }
@@ -148,98 +156,28 @@ function put(e: HTMLElement, x: number, y: number): void {
 }
 
 // --- El árbol ---------------------------------------------------------------------
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  text: readonly string[];
-  kind: 'question' | 'profile' | 'cause';
-}
-const TREE = { width: 328, height: 352 };
-/** Las cinco columnas: tres con la pleura que se desliza y dos con la quieta. La neumonía, en medio, recibe a las dos partes sin cruces. */
-const COL = [
-  { x: 0, w: 54 },
-  { x: 60, w: 74 },
-  { x: 140, w: 52 },
-  { x: 198, w: 50 },
-  { x: 254, w: 74 },
-] as const;
-const BOXES: Record<BlueNode, Box> = {
-  sliding: { x: 0, y: 0, w: 328, h: 34, text: ['¿Deslizamiento pleural anterior?'], kind: 'question' },
-  front: { x: 0, y: 62, w: 192, h: 34, text: ['¿Líneas B o consolidación?'], kind: 'question' },
-  frontStill: { x: 198, y: 62, w: 130, h: 34, text: ['¿Líneas B?'], kind: 'question' },
-  profileB: { ...COL[0], y: 124, h: 42, text: ['Perfil B', 'bilateral'], kind: 'profile' },
-  profileA: { ...COL[1], y: 124, h: 42, text: ['Perfil A', 'líneas A'], kind: 'profile' },
-  profileMixed: { ...COL[2], y: 124, h: 42, text: ['A/B · C', 'focal'], kind: 'profile' },
-  profileStillB: { ...COL[3], y: 124, h: 42, text: ['Perfil B′'], kind: 'profile' },
-  profileStill: { ...COL[4], y: 124, h: 42, text: ['Perfil A′'], kind: 'profile' },
-  edema: { ...COL[0], y: 194, h: 40, text: ['Edema'], kind: 'cause' },
-  veins: { ...COL[1], y: 194, h: 40, text: ['¿Trombosis', 'venosa?'], kind: 'question' },
-  pneumonia: { x: 140, y: 194, w: 108, h: 40, text: ['Neumonía'], kind: 'cause' },
-  lungPoint: { ...COL[4], y: 194, h: 40, text: ['¿Punto', 'pulmonar?'], kind: 'question' },
-  embolism: { ...COL[0], y: 264, h: 34, text: ['Embolia'], kind: 'cause' },
-  plaps: { ...COL[1], y: 264, h: 34, text: ['¿PLAPS?'], kind: 'question' },
-  pneumothorax: { x: 246, y: 264, w: 82, h: 34, text: ['Neumotórax'], kind: 'cause' },
-  obstructive: { x: 37, y: 322, w: 120, h: 30, text: ['EPOC o asma'], kind: 'cause' },
-};
-const centre = (n: BlueNode): number => BOXES[n].x + BOXES[n].w / 2;
-const foot = (n: BlueNode): number => BOXES[n].y + BOXES[n].h;
-/** Baja recto de una caja a otra, por el centro de la más estrecha. */
-const down = (a: BlueNode, b: BlueNode): string => `M${centre(BOXES[a].w < BOXES[b].w ? a : b)} ${foot(a)}V${BOXES[b].y}`;
-const EDGES: ReadonlyArray<{ from: BlueNode; to: BlueNode; d: string; label?: readonly [string, number, number] }> = [
-  { from: 'sliding', to: 'front', d: down('sliding', 'front'), label: ['Sí', 101, 52] },
-  { from: 'sliding', to: 'frontStill', d: down('sliding', 'frontStill'), label: ['No', 268, 52] },
-  { from: 'front', to: 'profileB', d: down('front', 'profileB') },
-  { from: 'front', to: 'profileA', d: down('front', 'profileA') },
-  { from: 'front', to: 'profileMixed', d: down('front', 'profileMixed') },
-  { from: 'frontStill', to: 'profileStillB', d: down('frontStill', 'profileStillB'), label: ['Sí', 228, 114] },
-  { from: 'frontStill', to: 'profileStill', d: down('frontStill', 'profileStill'), label: ['No', 296, 114] },
-  { from: 'profileB', to: 'edema', d: down('profileB', 'edema') },
-  { from: 'profileA', to: 'veins', d: down('profileA', 'veins') },
-  { from: 'profileMixed', to: 'pneumonia', d: down('profileMixed', 'pneumonia') },
-  { from: 'profileStillB', to: 'pneumonia', d: down('profileStillB', 'pneumonia') },
-  { from: 'profileStill', to: 'lungPoint', d: down('profileStill', 'lungPoint') },
-  { from: 'lungPoint', to: 'pneumothorax', d: down('lungPoint', 'pneumothorax'), label: ['Sí', 296, 254] },
-  { from: 'veins', to: 'plaps', d: down('veins', 'plaps'), label: ['No', 102, 257] },
-  { from: 'veins', to: 'embolism', d: 'M97 234V244Q97 248 93 248H31Q27 248 27 252V264', label: ['Sí', 56, 244] },
-  { from: 'plaps', to: 'pneumonia', d: 'M134 281H190Q194 281 194 277V234', label: ['Sí', 154, 276] },
-  { from: 'plaps', to: 'obstructive', d: down('plaps', 'obstructive'), label: ['No', 102, 314] },
-];
-const HEAD = 'sliding';
-
+/** Cada causa se ilumina solo en la rama recorrida. El perfil y la decisión proceden de BlueState. */
 export class BlueTree {
-  readonly el = canvas(TREE.width, TREE.height, 'blue-tree');
-  private readonly nodes: Map<BlueNode, SVGGElement>;
-  private readonly edges: SVGPathElement[];
+  readonly el = $<HTMLTemplateElement>('blue-scheme').content.firstElementChild!.cloneNode(true) as HTMLElement;
+  readonly route = el('ol', 'blue-route');
+  private readonly nodes = this.el.querySelectorAll<HTMLElement>('[data-node]');
 
   constructor() {
-    this.el.setAttribute('role', 'img');
-    this.edges = EDGES.map(({ d }) => draw(this.el, 'path', { d, class: 'blue-edge' }));
-    for (const { label } of EDGES)
-      if (label) draw(this.el, 'text', { x: label[1], y: label[2], class: 'blue-word' }).textContent = label[0];
-    this.nodes = new Map(
-      (Object.entries(BOXES) as [BlueNode, Box][]).map(([id, b]) => {
-        const g = draw(this.el, 'g', { class: 'blue-node', 'data-kind': b.kind, 'data-node': id });
-        draw(g, 'rect', { x: b.x + 0.75, y: b.y + 0.75, width: b.w - 1.5, height: b.h - 1.5, rx: b.kind === 'cause' ? b.h / 2 : 9 });
-        const middle = b.y + b.h / 2 + 4;
-        b.text.forEach((line, i) => {
-          const y = middle + (i - (b.text.length - 1) / 2) * 13;
-          draw(g, 'text', { x: b.x + b.w / 2, y, class: i && b.kind === 'profile' ? 'blue-sub' : '' }).textContent = line;
-        });
-        return [id, g];
-      }),
-    );
+    this.route.setAttribute('aria-label', 'Secuencia de decisiones');
   }
-
-  render({ path, question, step }: BlueState): void {
-    const reached = [...path, ...(question ? [question] : [])];
-    for (const [id, g] of this.nodes) g.dataset.state = id === question ? 'now' : path.includes(id) ? 'on' : step === 'done' ? 'off' : '';
-    EDGES.forEach(({ from, to }, i) => {
-      const a = reached.indexOf(from);
-      this.edges[i].toggleAttribute('data-on', a >= 0 && reached[a + 1] === to);
-    });
-    const said = (reached.length ? reached : [HEAD as BlueNode]).map((n) => BOXES[n].text.join(' '));
-    this.el.setAttribute('aria-label', `Árbol de decisión. ${said.join(', ')}`);
+  render({ path, question, signs, slidingUnseen }: BlueState): void {
+    // C puede proceder de una consolidación sin medida de movimiento. B tampoco lo garantiza.
+    const sliding = !slidingUnseen && [...signs.values()].every((s) => s !== 'C' && s !== 'B′' && s !== 'A′');
+    const labels = new Map<BlueNode, string>();
+    for (const node of this.nodes) {
+      const key = node.dataset.node as BlueNode;
+      const i = path.indexOf(key);
+      if (key === 'front') node.querySelector('b')!.textContent = sliding && i >= 0 ? 'Sí ·' : '';
+      const reached = i >= 0 && (!node.dataset.from || path[i - 1] === node.dataset.from);
+      node.dataset.state = key === question ? 'now' : reached ? 'on' : '';
+      labels.set(key, node.textContent);
+    }
+    this.route.replaceChildren(...path.map((key) => el('li', '', labels.get(key))));
+    if (question) this.route.append(el('li', 'current', labels.get(question)));
   }
 }
