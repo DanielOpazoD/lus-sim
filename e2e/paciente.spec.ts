@@ -488,6 +488,8 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   await page.keyboard.press('Escape');
 
   // Cuando el foco está en una zona, cambiar de columna no debe rebobinar el cine.
+  // Tras cambiar de paciente la cinta empieza vacía. Tiene que existir un cuadro anterior.
+  await expect.poll(() => page.evaluate(() => window.__lusTest!.sim().renderer.cineCount), { timeout: 60_000 }).toBeGreaterThan(1);
   await page.locator('#freeze').click();
   const cine = page.locator('#cine');
   const frame = await cine.inputValue();
