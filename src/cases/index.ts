@@ -181,16 +181,30 @@ const DIFFUSE: Proof['needs'] = (['right-', 'left-'] as const).map((side) => ({
 
 const entry = (id: string): CaseEntry => CASE_LIST.find((c) => c.id === id)!;
 
+// Mismos nombres y unidades en las siete fichas. La frecuencia cardiaca solo figura si consta en la historia.
+function vitals(
+  spo2: string,
+  rates: number | Pick<typeof P2, 'respiratoryRateMin' | 'heartRateBpm'>,
+  pa: string,
+  t: string,
+  oxygen = 'aire ambiente',
+): Vital[] {
+  const fr = typeof rates === 'number' ? rates : rates.respiratoryRateMin.value;
+  const items = [
+    { short: 'SpO₂', name: 'SpO₂, ' + oxygen, value: spo2 },
+    { short: 'FR', name: 'Frecuencia respiratoria', value: fr + '/min' },
+    { short: 'PA', name: 'Presión arterial', value: pa },
+    { short: 'T', name: 'Temperatura', value: t },
+  ];
+  if (typeof rates !== 'number') items.push({ short: 'FC', name: 'Frecuencia cardiaca', value: rates.heartRateBpm.value + ' lpm' });
+  return items;
+}
+
 const CLINICAL_CASES: readonly ClinicalCase[] = [
   {
     ...entry('patient-1'),
     history: ['Voluntario asintomático, sin antecedentes patológicos.'],
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '98 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: '14/min' },
-      { short: 'PA', name: 'Presión arterial', value: '122/76 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '36,5 °C' },
-    ],
+    vitals: vitals('98 %', 14, '122/76 mmHg', '36,5 °C'),
     task: 'Reconoce el patrón normal en las 12 zonas: es la referencia para los demás casos.',
     question: QUESTION('¿Cuál es el diagnóstico ecográfico?', 'normal'),
     expected: [
@@ -218,13 +232,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
       'Varón. Disnea progresiva de 10 días de evolución, con ortopnea; pasó la última noche sentado y solo tolera el decúbito lateral derecho (trepopnea).',
       'Infarto agudo de miocardio hace 4 años. Abandono del tratamiento farmacológico hace 10 días, con aumento ponderal de 6 kg.',
     ],
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '90 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P2.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '105/65 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '36,4 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P2.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('90 %', P2, '105/65 mmHg', '36,4 °C'),
     examination:
       'Ingurgitación yugular a 45°, tercer ruido (R3) y taquicardia. Crepitantes húmedos bibasales que no se modifican con la tos. En la base derecha, matidez a la percusión y abolición del murmullo vesicular. Edema con fóvea hasta las rodillas.',
     task: 'Explora las 12 zonas y determina la causa de la disnea.',
@@ -289,13 +297,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     examination:
       'Base derecha: matidez, aumento de las vibraciones vocales, soplo tubárico y crepitantes. Sin edema ni ingurgitación yugular.',
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '91 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P3.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '124/72 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '38,9 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P3.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('91 %', P3, '124/72 mmHg', '38,9 °C'),
     task: 'Explora las 12 zonas y determina la causa del dolor pleurítico.',
     question: QUESTION('¿Cuál es la causa más probable del dolor pleurítico?', 'pneumonia'),
     expected: [
@@ -356,13 +358,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     examination:
       'Crepitantes secos, finos y teleinspiratorios bibasales (tipo velcro), que no se modifican con la tos. Acropaquia. Sin edema ni ingurgitación yugular.',
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente (86 % con el esfuerzo)', value: '92 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P4.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '128/74 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '36,6 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P4.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('92 %', P4, '128/74 mmHg', '36,6 °C', 'aire ambiente (86 % con el esfuerzo)'),
     task: 'Explora las 12 zonas y determina la causa de la disnea.',
     question: QUESTION('¿Cuál es la causa más probable de la disnea?', 'fibrosis'),
     expected: [
@@ -432,13 +428,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     examination:
       'Disminución dudosa del murmullo vesicular en el campo superior derecho; percusión normal. Tráquea centrada, sin ingurgitación yugular.',
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '96 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P5.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '126/78 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '36,6 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P5.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('96 %', P5, '126/78 mmHg', '36,6 °C'),
     task: 'Paciente en decúbito supino. Explora las regiones anterior y lateral, y compara ambos hemitórax.',
     question: QUESTION('¿Cuál es la causa más probable del dolor torácico?', 'pneumothorax'),
     expected: [
@@ -489,13 +479,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     examination:
       'Base derecha: matidez y abolición del murmullo vesicular, con soplo pleurítico en el límite superior. Mal estado dentario. Sin edema ni ingurgitación yugular.',
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, aire ambiente', value: '93 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P6.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '112/68 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '38,6 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P6.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('93 %', P6, '112/68 mmHg', '38,6 °C'),
     task: 'Explora las 12 zonas y determina la causa de la fiebre persistente.',
     question: QUESTION('¿Cuál es la causa más probable de la fiebre persistente?', 'empyema'),
     expected: [
@@ -555,13 +539,7 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     examination:
       'Uso de musculatura accesoria. Crepitantes bilaterales. Sin edema de extremidades inferiores ni ingurgitación yugular. Ecocardiograma de hoy: función sistólica conservada y presiones de llenado normales.',
-    vitals: [
-      { short: 'SpO₂', name: 'SpO₂, cánula nasal de alto flujo (FiO₂ 0,6)', value: '91 %' },
-      { short: 'FR', name: 'Frecuencia respiratoria', value: `${P7.respiratoryRateMin.value}/min` },
-      { short: 'PA', name: 'Presión arterial', value: '104/60 mmHg' },
-      { short: 'T', name: 'Temperatura', value: '37,9 °C' },
-      { short: 'FC', name: 'Frecuencia cardiaca', value: `${P7.heartRateBpm.value} lpm` },
-    ],
+    vitals: vitals('91 %', P7, '104/60 mmHg', '37,9 °C', 'cánula nasal de alto flujo (FiO₂ 0,6)'),
     task: 'Paciente en decúbito supino. Explora las 12 zonas y determina la causa de la disnea.',
     question: QUESTION('¿Cuál es la causa más probable de la disnea?', 'ards'),
     expected: [

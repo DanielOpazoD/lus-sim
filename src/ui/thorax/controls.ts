@@ -17,18 +17,6 @@ const VIEWS = [
   { id: 'left', label: 'Izquierdo', short: 'Izq.', azimuth: 0 },
   { id: 'back', label: 'Posterior', short: 'Post.', azimuth: -Math.PI / 2 },
 ] as const;
-const LICENSE: [string, string] = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'];
-/** El crédito que piden las licencias de las mallas: texto, y enlaces como [rótulo, dirección]. */
-const CREDIT: readonly (string | [string, string])[] = [
-  'Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science, ',
-  LICENSE,
-  '. Vértebras lumbares y órganos: conjunto de datos de TotalSegmentator, Jakob Wasserthal y cols., University Hospital Basel, ',
-  ['DOI 10.5281/zenodo.22688904', 'https://doi.org/10.5281/zenodo.22688904'],
-  ', ',
-  LICENSE,
-  '. Modificados.',
-];
-
 export interface ControlActions {
   view(azimuth: number): void;
   center(): void;
@@ -181,17 +169,8 @@ export class ThoraxControls {
     const plane = choice('checkbox', 'Plano de corte', '', (on) => actions.plane(on));
     plane.value = 'plane';
     zones.checked = plane.checked = true;
-    const credit = el(menu, 'p', 'tx-credit');
-    for (const part of CREDIT) {
-      if (typeof part === 'string') {
-        credit.append(part);
-        continue;
-      }
-      const link = document.createElement('a');
-      [link.textContent, link.href] = part;
-      Object.assign(link, { target: '_blank', rel: 'noopener noreferrer' });
-      credit.append(link);
-    }
+    const credit = document.querySelector<HTMLTemplateElement>('#thorax-credit')!;
+    menu.append(credit.content.cloneNode(true));
 
     footer.className = 'tx-foot tx-glass';
     const where = el(footer, 'div', 'tx-where');
