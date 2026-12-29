@@ -383,3 +383,23 @@ export function columnLevel(
   }
   return { lines, columnDb: n ? powerMeanDb(sum, n) : NaN };
 }
+
+/** Módulo de la salida compleja de B antes del pulso. Solo el contraste es comparable con C. */
+export function mirrorField(
+  rgba: Float32Array,
+  samples: number,
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const lines = mirror.length;
+  if (!lines || !Number.isInteger(samples) || samples < 1 || rgba.length !== 4 * lines * samples)
+    throw new RangeError('mirrorField: campo incompleto');
+  const data = new Float32Array(lines * samples);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.hypot(rgba[4 * i], rgba[4 * i + 1]);
+    if (!Number.isFinite(data[i])) throw new RangeError('mirrorField: campo no finito');
+  }
+  const { rawContrastDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
+  return Number.isFinite(rawContrastDb) && Number.isFinite(contrastDb) ? { rawContrastDb, contrastDb } : null;
+}

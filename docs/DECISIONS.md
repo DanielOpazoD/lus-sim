@@ -8439,3 +8439,17 @@ En memoria se reprodujo el registro indebido al medir la zona y desde BLUE. Se c
 lectura válida y un nuevo clip inválido. En `e2e/examen.spec.ts` se mantienen las comprobaciones
 de profundidad y ausencia de grado y se exige además que I5 siga sin medir, el progreso se mantenga
 en cero y la conclusión esté deshabilitada.
+
+## 165. Localizar el contraste del espejo antes de la convolución axial
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la vista posterior izquierda la transmisión con contacto dio +2,48 dB y la salida axial −1,67 dB en la decisión 153.
+
+**Opciones.** Atribuir la inversión al pulso o medir también su entrada.
+
+**Decisión.** En pruebas y sin composición, leer el destino RG de B en el mismo cuadro. Comparar el módulo complejo por potencia en las ventanas de F-T34, con y sin compensación.
+
+**Consecuencias.** El contraste permite localizar la inversión entre etapas. La lectura depende del destino interno del renderizador. No equipara el nivel absoluto de B con el de la envolvente.
+
+**Verificación.** Control en cuadratura de razón dos, campo vacío, dimensiones y finitud. En las cuatro vistas se exige medida válida antes del fallo esperado.

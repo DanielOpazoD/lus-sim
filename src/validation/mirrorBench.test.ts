@@ -19,6 +19,7 @@ import {
   PRESENT_MIN_DB,
   columnLevel,
   mirrorContrast,
+  mirrorField,
   mirrorDepths,
   mirrorPixels,
   mirrorReceiver,
@@ -340,4 +341,16 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     input.bands[0].re[lines * 100] = NaN;
     expect(() => mirrorReceiver(input, m, flat)).toThrow(RangeError);
   });
+});
+
+it('lee el módulo de B en cuadratura y distingue campo ausente de cero dB', () => {
+  const x = new Float32Array(160 * 4),
+    flat = (x: number) => x;
+  for (let k = 0; k < 160; k++) x[4 * k + (k < 80 ? 1 : 0)] = k < 80 ? -2 : 1;
+  expect(mirrorField(x, 160, [80], 160, flat)?.contrastDb).toBeCloseTo(20 * Math.log10(2), 9);
+  expect(mirrorField(x, 160, [80], 160, (db, r) => db + (r < 80 ? 0 : 8))?.contrastDb).toBeLessThan(0);
+  expect(mirrorField(x.fill(0), 160, [80], 160, flat)).toBeNull();
+  expect(() => mirrorField(x, 159, [80], 160, flat)).toThrow(RangeError);
+  x[1] = NaN;
+  expect(() => mirrorField(x, 160, [80], 160, flat)).toThrow(RangeError);
 });
