@@ -622,3 +622,12 @@ fuentes se seleccionan respecto al espejo de su propia línea. Una diferencia de
 de interferencia constructiva o destructiva. No estima la proporción de señal de un órgano. Antes de
 comprobar el mínimo de las cuatro ventanas se exige la paridad en dB entre cada banda de la recepción
 completa y la adquirida en GPU, además del control positivo hacia la columna.
+
+### Efecto del filtro de tendencia en la pared (decisión 154)
+
+En `wallSampling.window` (decisión 154), el control mide en la rejilla nativa el efecto de ampliar el semiancho
+de la media de tendencia hasta el ángulo de 15 columnas reducidas, redondeado a la columna nativa más próxima.
+En cada réplica, `filterGrey` es el cambio de σ debido al filtro sobre los mismos píxeles y `remainderGrey` el
+cambio restante hasta la σ reducida. Este último incluye remuestreo, redondeo, rejilla y detección. El subconjunto
+`interior` exige todos los vecinos dentro de la banda y devuelve `null` si no hay dos
+centros comparables. La reconstrucción con el radio original se contrasta con el T1 oficial en cada réplica.

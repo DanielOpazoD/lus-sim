@@ -8148,3 +8148,32 @@ solo se crean en el banco de pruebas. La imagen y el requisito de 3 dB permanece
 Se prueban también ventanas superpuestas, una banda silenciosa y lecturas inválidas. En las cuatro
 vistas de `imagen.spec.ts`, antes de declarar el fallo esperado, se exige al gemelo completo un error
 menor de 0,01 dB frente a la GPU en cada banda por separado, con la tolerancia de la decisión 20.
+
+## 154. Separar el cambio de ventana de tendencia del cambio de muestreo de la pared
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la decisión 139, reducir el cuadro por bloques de 2 × 2 y volver a medir podía
+aumentar la dispersión residual de la pared. El radio de la media lateral de T1 es de 15 columnas
+en las dos rejillas. En la convexa de C3b-A eso duplica aproximadamente el semiancho angular.
+
+**Opciones.** Modificar T1 en el banco, mantener solo el cambio conjunto o añadir un control pareado
+de la ventana de tendencia en las réplicas del simulador.
+
+**Decisión.** Conservar T1 y la censura. En la misma banda nativa, volver a calcular la dispersión con
+el radio original y con el radio entero más próximo al semiancho angular usado en la rejilla reducida.
+Registrar el cambio por el filtro y la diferencia restante respecto al cuadro reducido. Repetir el
+contraste en los centros con todos los vecinos dentro de la banda. Con menos de dos centros interiores
+se informa el recuento y se dejan sin valor ambas dispersiones interiores.
+
+**Consecuencias.** El semiancho angular aproxima el mismo arco a igual profundidad. La ventana conserva
+distinto número de muestras. La diferencia restante incluye remuestreo, redondeo, redetección y cambios
+de soporte. En las nueve réplicas archivadas de 242cd7d a 70 dB, ampliar el radio de 15 a 30 columnas
+en el original aumentó la dispersión más que el cambio conjunto. En PLAPS no hubo centros interiores.
+Esto limita la interpretación y no justifica modificar el tejido.
+
+**Verificación.** `wallBench.test.ts` contrasta la respuesta analítica de una sinusoide, las filas
+constantes, discontinuidades, la censura y un valor nativo alterado. `calibracion.spec.ts` comprueba el
+ajuste angular a media columna nativa y la suma de diferencias por réplica válida. Se reprodujo el
+experimento archivado con error absoluto menor de 10⁻¹² y se conservaron los resultados de la decisión
+139 al comparar ambas versiones con el mismo motor de JavaScript.

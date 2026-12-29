@@ -143,6 +143,17 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       for (const { native, half } of wall.replicas)
         for (const sample of [native, half])
           if (sample.t1 !== null) expect(sample.sigmaGrey! / (sample.pleuraGrey - sample.wallGrey)).toBeCloseTo(sample.t1, 10);
+      const { radius, matchedRadius, nativeStepRad, halfStepRad } = wall.window;
+      expect(Math.abs(matchedRadius * nativeStepRad - radius * halfStepRad)).toBeLessThanOrEqual(nativeStepRad / 2 + 1e-12);
+      for (const { native, filter, delta } of wall.replicas) {
+        expect(filter === null).toBe(native.sigmaGrey === null);
+        if (!filter) continue;
+        expect(filter.sigmaGrey).toBeCloseTo(native.sigmaGrey!, 8);
+        expect(filter.interior.pixels).toBeLessThanOrEqual(filter.pixels);
+        expect(filter.interior.matchedSigmaGrey === null).toBe(filter.interior.pixels < 2);
+        if (delta) expect(filter.filterGrey + filter.remainderGrey!).toBeCloseTo(delta.sigmaGrey, 8);
+        else expect(filter.remainderGrey).toBeNull();
+      }
       const nativeT1 = wall.replicas.map(({ native }) => native.t1).filter((value) => value !== null);
       if (nativeT1.length === FRAMES) expect(median(nativeT1)).toBeCloseTo(r.metrics['T1.sigmaOverProminence'].median, 10);
       if (r.display.dynamicRangeDb === 70) expect(nativeT1.length).toBeGreaterThan(0);
