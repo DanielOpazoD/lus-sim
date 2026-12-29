@@ -204,7 +204,7 @@ export class HeartFailureControls {
       ),
     );
     const changing = (act: () => void) => () => {
-      const measured = this.exam.student.size > 0;
+      const measured = this.exam.hasRecords;
       act();
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();

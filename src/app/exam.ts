@@ -248,6 +248,15 @@ export class Exam {
     return evaluateProtocol(LUS12, this.onTwelve);
   }
 
+  /** Una zona LUS puede conservar un signo (derrame) sin aportar un grado. */
+  recorded(z: ZoneResult): boolean {
+    return z.value !== null || this.seen.has(z.zone.id);
+  }
+
+  get hasRecords(): boolean {
+    return this.student.size > 0 || this.onTwelve.size > 0 || this.seen.size > 0;
+  }
+
   /** Los signos vistos en una de las 12 zonas. */
   signs(zoneId: string): ReadonlySet<SiteSign> {
     return this.seen.get(zoneId) ?? new Set();
@@ -319,7 +328,8 @@ export class Exam {
     if (!site) return;
     const key = siteKey(site);
     const zone = LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
-    this.seen.set(zone.id, new Set([...this.signs(zone.id), ...siteSigns(o)]));
+    const signs = siteSigns(o);
+    if (signs.length) this.seen.set(zone.id, new Set([...this.signs(zone.id), ...signs]));
     if (o.consolidation || siteReadable(o) || o.unread === 'air') this.onTwelve.set(key, worse(this.onTwelve.get(key), o));
   }
 

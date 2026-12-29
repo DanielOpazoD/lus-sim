@@ -8190,7 +8190,7 @@ adquisiciones del simulador.
 comprobación explícita del único preajuste primario fijado con anterioridad.
 
 **Decisión.** Con `LUS_C3BA_CHECK=1`, tras verificar la adquisición, consultar exclusivamente DR70 en cada
-una de las tres ventanas a los 60 s de apnea. Usar los sujetos de comprobación de la partición publicada.
+una de las tres ventanas en apnea espiratoria a los 60 s del reloj. Usar los sujetos de comprobación de la partición publicada.
 Mantener las filas de ambas líneas A, la dispersión relativa de pared y su ancho lateral. Señalar por separado
 la ausencia de referencia, la falta de medida y el soporte inferior a la mitad de las réplicas. Conservar la
 censura y los criterios de tamaño mínimo del comparador, con la misma ponderación por sujeto.
@@ -8203,3 +8203,24 @@ de cada clip se desconocen. Un ajuste basado en estos resultados abre otra explo
 doble, sin consultar los resultados reservados. Se prueban la separación de sujetos y de clips, cambio de
 rango e instante, el límite de soporte, la censura y la falta de una distribución. El barrido ordinario
 sigue consultando solo la exploración.
+
+## 156. Conservar el valor clínico de un signo sin grado de aireación
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 6 un derrame complejo puede impedir valorar el parénquima. Si es el
+único hallazgo, el examen guardaba los signos pero impedía concluir. La síntesis indicaba cero zonas.
+
+**Opciones.** Exigir otra medición, asignar cero al parénquima o distinguir el registro de un signo
+de la disponibilidad de un grado.
+
+**Decisión.** Habilitar la conclusión si en las doce zonas hay un valor o un signo registrado.
+Identificar la zona y el signo sin inventar un grado. Distinguir este registro al valorar la pérdida
+de datos por cambio del paciente o del agua. Una limitación técnica sin signos no habilita la conclusión.
+
+**Consecuencias.** El alumno puede interpretar el derrame y continuar buscando parénquima valorable.
+El hallazgo por sí solo deja pendiente la puntuación. Un nuevo clip válido puede aportarla.
+
+**Verificación.** En `exam.test.ts` se contrastan la medición directa y la adquisición desde BLUE
+con otro protocolo docente. Se comprueban la limitación aislada, el derrame de la base lateral derecha,
+la conservación de los signos tras otra lectura y el borrado.

@@ -111,7 +111,8 @@ export class Conclusion {
     const { foot } = this.sheet;
     const { question } = this.exam.case;
     const r = this.result();
-    const done = r.zones.filter((z) => z.value !== null).length;
+    const done = r.zones.filter((z) => this.exam.recorded(z)).length;
+    const ungraded = this.withoutGrade(r);
     const form = el('fieldset', 'answers');
     form.append(el('legend', '', question.prompt));
     foot.replaceChildren();
@@ -134,9 +135,14 @@ export class Conclusion {
     const progress = el(
       'p',
       'fine',
-      `Llevas ${done} de ${r.zones.length} zonas.${done < r.zones.length ? ' Puedes responder ya, o seguir explorando. La suma LUS necesita las 12.' : ''}`,
+      `Llevas ${done} de ${r.zones.length} zonas.${ungraded || (done < r.zones.length ? ' Puedes responder ya, o seguir explorando. La suma LUS necesita las 12.' : '')}`,
     );
     this.sheet.sections(['Diagnóstico', form, progress], ['Zonas medidas', this.table(r.zones, false)]);
+  }
+
+  private withoutGrade(r: ProtocolResult): string {
+    const found = r.zones.filter((z) => z.value === null && this.exam.recorded(z)).map((z) => zoneCode(z.zone.label));
+    return found.length ? ` Hallazgo sin grado en ${list(found)}. La suma LUS requiere 12 grados.` : '';
   }
 
   private check(): void {
@@ -153,7 +159,13 @@ export class Conclusion {
     const { foot } = this.sheet;
     const previous = [...foot.querySelectorAll('button')];
     this.savedActions = previous;
-    const warning = el('p', 'repeat-warning', '¿Borrar las medidas y el registro BLUE? No se puede deshacer.');
+    const warning = el(
+      'p',
+      'repeat-warning',
+      this.withoutGrade(this.result())
+        ? '¿Borrar medidas, signos y registro BLUE? No se puede deshacer.'
+        : '¿Borrar las medidas y el registro BLUE? No se puede deshacer.',
+    );
     warning.id = 'repeat-warning';
     foot.replaceChildren(warning);
     const cancel = button(foot, 'Cancelar', () => this.cancelRepeat(true), 'pri');
@@ -252,13 +264,14 @@ export class Conclusion {
       );
       looks.append(item);
     }
-    const summary = el(
-      'p',
-      'fine',
-      enough
-        ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
-        : `Mediste ${measured.length} de ${r.zones.length}.`,
-    );
+    const ungraded = this.withoutGrade(r);
+    const progress =
+      !measured.length && ungraded
+        ? ''
+        : enough
+          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
+          : `Mediste ${measured.length} de ${r.zones.length}.`;
+    const summary = el('p', 'fine', (progress + ungraded).trim());
     const review = enough
       ? ''
       : pendingZone(

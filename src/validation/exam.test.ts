@@ -440,3 +440,50 @@ describe('Calidad de la evidencia de movilidad del caso de SDRA', () => {
     expect(exam.lusResult().total).toBe(before);
   });
 });
+
+describe('Registro clínico sin grado', () => {
+  it.each(['zona', 'BLUE'])('conserva el derrame complejo en D4 sin confundirlo con un grado o una lectura fallida desde %s', (via) => {
+    const sim = simOf('patient-6');
+    const c = caseById('patient-6');
+    let observation: SiteObservation = { count: NaN, confluent: false, unread: 'depth' };
+    const exam = new Exam(
+      () => sim,
+      new ZoneGuide(),
+      c,
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation, counts: [observation.count] };
+      },
+    );
+    if (via === 'BLUE') exam.setProtocol('stress4');
+    Object.assign(
+      sim.pose,
+      zoneCenter(
+        sim.scene,
+        zoneSpan(
+          sim.scene,
+          protocolById('lus12').zones.find((z) => z.id === 'right-lat-bas')!,
+        ),
+      ),
+    );
+    const read = () => (via === 'BLUE' ? exam.look() : exam.measure(false));
+    const zones = () => exam.lusResult().zones;
+    const registered = () => zones().filter((z) => exam.recorded(z));
+    read();
+    expect(registered()).toHaveLength(0);
+    expect(exam.hasRecords).toBe(false);
+    observation = { count: NaN, confluent: false, effusion: true, complexEffusion: true, septated: true, unread: 'effusion' };
+    read();
+    expect(exam.hasRecords).toBe(true);
+    expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: null }]);
+    expect(caseEvidence(c.proof, zones(), (id) => exam.signs(id)).status).toBe('supported');
+    expect(exam.lusResult().complete).toBe(false);
+    observation = { count: 0, confluent: false, sliding: 'present' };
+    read();
+    expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
+    expect(exam.signs('right-lat-bas')).toContain('complexEffusion');
+    exam.clear();
+    expect(registered()).toHaveLength(0);
+    expect(exam.hasRecords).toBe(false);
+  });
+});

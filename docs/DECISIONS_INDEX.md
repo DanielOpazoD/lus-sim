@@ -159,3 +159,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [153](DECISIONS.md#L8122) | Aislar el efecto de la recepción lateral en el espejo diafragmático | vigente |
 | [154](DECISIONS.md#L8152) | Separar el cambio de ventana de tendencia del cambio de muestreo de la pared | vigente |
 | [155](DECISIONS.md#L8181) | Contrastar el preajuste primario con sujetos separados del ajuste | vigente |
+| [156](DECISIONS.md#L8207) | Conservar el valor clínico de un signo sin grado de aireación | vigente |
