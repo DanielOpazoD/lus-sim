@@ -944,8 +944,7 @@ sub {
     background: #fff;
     box-shadow: 0 12px 36px rgba(15, 27, 36, 0.28);
   }
-  .frozen .modes,
-  .frozen #settings-toggle {
+  .frozen .modes {
     display: none;
   }
 }
@@ -1420,6 +1419,16 @@ sub {
 @media (max-width: 279px), (orientation: landscape) and (max-height: 520px) and (max-width: 600px) {
   .app {
     --pad: 5px;
+  }
+}
+/* En el cine siguen disponibles Ajustes y la descarga docente. Cinco botones y el deslizador, ≥40 px cada uno. */
+@media (max-width: 279px) {
+  .frozen .bar {
+    padding-inline: 0;
+    gap: 2px;
+  }
+  .frozen .cine {
+    gap: 2px;
   }
 }
 /* más pequeño no cabe: la página se desplaza, y todo sigue a mano */

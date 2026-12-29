@@ -120,3 +120,5 @@ no equivale necesariamente a distancia anatómica real. No mide automáticamente
 ni excursión, y no valida ninguna conclusión clínica. Solo se mantiene un calibre del cuadro
 actual. M, anotaciones múltiples, DICOM y la reapertura de capturas no forman parte del alcance.
 La compatibilidad con iPhone físico, VoiceOver y otras GPU necesita verificación específica.
+
+Mientras el cuadro está congelado, **Ajustes** mantiene el acceso a Docente también en pantallas estrechas. El control de cine, la descarga de imagen y el calibre permanecen en la barra.

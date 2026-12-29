@@ -8705,3 +8705,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La extensión es aditiva. Sin los dos puntos, con A en el origen o tras un cambio de ángulo queda nula. El PNG de grises sigue sin marcas.
 
 **Verificación.** Comparar JSON, lectura y profundidad con las posiciones de teclado. Comprobar la ausencia en una medición oblicua y en el cine al cambiar de cuadro.
+
+## 184. Mantener el acceso al cuadro docente al congelar en pantallas estrechas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La barra compacta ocultaba Ajustes justo cuando el JSON del cuadro de interés estaba disponible. Reanudar para llegar al menú invalida la medida.
+
+**Opciones.** Exigir rotación, añadir otro menú o mantener Ajustes junto al cine.
+
+**Decisión.** Conservar Ajustes con el cuadro congelado. Hasta 279 px reducir los huecos y el relleno horizontal de esa barra sin cambiar la altura, la imagen ni el mínimo táctil.
+
+**Consecuencias.** Desde 260 px permanecen el deslizador y cinco botones. El panel docente aún puede necesitar desplazamiento interno.
+
+**Verificación.** Comprobar en Chromium los seis controles en 36 anchos. Con Playwright verificar tamaño y separación en 260 y 300 px y descargar la comparación desde 390 px. Usar dos ángulos inequívocamente distintos en el control oblicuo de escritorio.
