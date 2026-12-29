@@ -234,10 +234,7 @@ export interface TestHooks {
    * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea espiratoria y con la profundidad `depthMm`,
    * el contraste en la envolvente de la mirada 0 y el gris de ambas ventanas en el mismo cuadro de 8 bits (`mirrorBench.ts`).
    */
-  mirror: (opts: {
-    pose: ProbePose;
-    depthMm: number;
-  }) => MirrorStats & {
+  mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & {
     column: ColumnStats;
     transmission: ReturnType<typeof mirrorTransmission>;
     support: ReturnType<typeof mirrorSupport>;

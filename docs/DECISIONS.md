@@ -7959,8 +7959,8 @@ finitos de ambos órdenes antes de la censura. Contrastar los recuentos con los 
 
 **Consecuencias.** De los ocho clips de cuatro sujetos, cuatro admiten el análisis de líneas A. Tres aportan r2 y
 uno se excluye por censura. Para r3 los recuentos finitos son 1/60, 5/52, 13/46 y 14/52. Incluso con coincidencia
-máxima, en ningún clip se alcanzaría la mitad de los cuadros. Las estadísticas marginales no identifican parejas
-utilizables ni una distribución de r3/r2. La comparación con nuevos clips sigue pendiente.
+máxima, en ningún clip se alcanzaría la mitad de los cuadros. En el último clip hay al menos cinco
+coincidencias finitas. Los agregados no identifican los cuadros emparejados ni la distribución de r3/r2. La comparación con nuevos clips sigue pendiente.
 
 **Verificación.** `calibrationSplit.test.ts` comprueba los recuentos publicados, la mitad exacta con posible
 disyunción, las exclusiones sucesivas y el rechazo de recuentos incompatibles. `e2e/calibracion.spec.ts` adjunta
