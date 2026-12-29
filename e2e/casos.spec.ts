@@ -82,6 +82,7 @@ test('acertar sin haber visto la lesión no es afirmarla: se dice qué falta, y 
   const sheet = page.getByRole('dialog', { name: 'Conclusión' });
   await conclude(page, /Neumonía/, 'Hipótesis compatible. Evidencia insuficiente.');
   await expect(sheet).toContainText('Hallazgos pendientes');
+  await expect(sheet).toContainText('D4 sin medir');
   await expect(sheet).toContainText('búscala en D4 y en D6');
   // una zona sana no es un apoyo al diagnóstico
   await expect(sheet).toContainText('Mediste 1 de 12.');

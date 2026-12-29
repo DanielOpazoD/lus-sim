@@ -4,7 +4,7 @@ import type { Exam } from '../app/exam';
 import type { Simulator } from '../app/simulator';
 import type { ZoneGuide } from '../app/zoneGuide';
 import { errorLog, errorMessage } from '../app/errorLog';
-import { BLUE, blueAccuracy, isBack, type BlueOutcome, type BluePoint, type BlueProfile, type BlueState } from '../lus/blue';
+import { BLUE, blueAccuracy, isBack, type BluePoint, type BlueProfile, type BlueState } from '../lus/blue';
 import type { Side } from '../lus/protocols';
 import type { ProbePose } from '../probe/probe';
 import { BlueMap, BlueTree, SIGN, type BlueMark } from './blueScheme';
@@ -37,38 +37,38 @@ interface Now {
   aside?: string;
 }
 
-const CAUSE: Record<BlueOutcome, string> = {
-  edema: 'Edema pulmonar hemodinámico',
-  pneumonia: 'Neumonía',
-  pneumothorax: 'Neumotórax',
-  obstructive: 'EPOC o asma',
-};
-/** Qué se vio y qué más da la misma imagen, por perfil. */
-const WHY: Record<BlueProfile, readonly [string, string]> = {
+/** Hallazgo y orientación del BLUE. La rama de orientación no identifica la enfermedad del paciente. */
+const PROFILE: Record<BlueProfile, readonly [title: string, finding: string, caveat: string]> = {
   B: [
-    'Perfil B: líneas B anteriores bilaterales con deslizamiento pleural presente.',
-    'La fibrosis pulmonar y la neumonía difusa también lo producen: valora si la línea pleural es irregular.',
+    'Perfil B',
+    'Líneas B anteriores bilaterales con deslizamiento pleural presente.',
+    'Este perfil también se observa en fibrosis pulmonar y neumonía difusa. Valora la regularidad pleural.',
   ],
   'B′': [
-    'Perfil B′: líneas B anteriores con deslizamiento pleural abolido.',
-    'La abolición del deslizamiento se atribuye a adherencias pleurales inflamatorias. El síndrome de dificultad respiratoria aguda produce el mismo perfil: el BLUE no establece la etiología.',
+    'Perfil B′',
+    'Líneas B anteriores con deslizamiento abolido.',
+    'Puede haber adherencias inflamatorias. El síndrome de dificultad respiratoria aguda (SDRA) también produce este perfil.',
   ],
-  'A/B': ['Perfil A/B: líneas B anteriores en un solo hemitórax.', 'El edema hemodinámico las produce en ambos.'],
+  'A/B': ['Perfil A/B', 'Líneas B anteriores en un hemitórax y patrón A en el otro.', 'El edema hemodinámico suele ser bilateral.'],
   C: [
-    'Perfil C: consolidación o línea pleural irregular en la región anterior.',
-    'La fibrosis pulmonar también altera la línea pleural: integra el contexto clínico.',
+    'Perfil C',
+    'Consolidación anterior o línea pleural irregular con deslizamiento.',
+    'La fibrosis pulmonar también altera la línea pleural.',
   ],
   'A-V-PLAPS': [
-    'Perfil A con PLAPS: región anterior normal y consolidación o derrame posterolateral.',
-    'Un derrame pleural de otra causa también produce PLAPS: caracteriza su contenido.',
+    'Perfil A con PLAPS',
+    'Patrón A anterior y consolidación o derrame posterolateral.',
+    'Un derrame de otra causa también produce PLAPS. Caracteriza su contenido.',
   ],
-  'A′': ['Perfil A′ con punto pulmonar.', 'Cuanto más posterior es el punto pulmonar, mayor es el neumotórax.'],
+  'A′': ['Perfil A′ con punto pulmonar', 'Líneas A con deslizamiento abolido.', 'Un punto más posterior sugiere mayor extensión.'],
   nude: [
-    'Perfil A sin PLAPS: sin hallazgos anteriores ni posterolaterales.',
-    'Orienta a EPOC o asma solo en presencia de insuficiencia respiratoria aguda; sin ella, corresponde a un pulmón normal.',
+    'Perfil A sin PLAPS',
+    'Patrón A anterior sin consolidación ni derrame posterolateral.',
+    'Sin insuficiencia respiratoria aguda es compatible con un pulmón normal.',
   ],
-  A: ['', ''],
+  A: ['Perfil A', '', ''],
 };
+const VENOUS_ASSUMPTION = 'Se presupone ausencia de trombosis venosa profunda. No se ha explorado el sistema venoso.';
 const SIDE: Record<Side, string> = { right: 'derecho', left: 'izquierdo' };
 const OTHER: Record<Side, Side> = { right: 'left', left: 'right' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
@@ -282,7 +282,7 @@ export class BluePanel {
       const how = 'Avanza hacia la axila hasta identificar la transición a pleura con deslizamiento.';
       if (state.outcome)
         return {
-          title: `Neumotórax ${SIDE[OTHER[search]]}`,
+          title: `Punto pulmonar ${SIDE[OTHER[search]]}`,
           detail: `Deslizamiento abolido también en el hemitórax ${SIDE[search]}: busca allí el segundo punto pulmonar. ${how}`,
         };
       return {
@@ -299,7 +299,7 @@ export class BluePanel {
       return {
         title,
         detail: 'Perfil A: región anterior sin hallazgos. Explora la región posterolateral: ¿hay consolidación o derrame?',
-        aside: 'La trombosis venosa profunda no se explora aquí: se asume ausente.',
+        aside: VENOUS_ASSUMPTION,
       };
     return { title, detail: 'Valora el deslizamiento pleural y la presencia de líneas B.' };
   }
@@ -340,15 +340,26 @@ export class BluePanel {
       return { title, detail: `Perfil A′ en el hemitórax ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }
     const { sensitivity, specificity } = blueAccuracy(outcome);
-    const [why, but] = WHY[profile];
+    const [title, finding, caveat] = PROFILE[profile];
     const lost = still.find((side) => !lungPoints[side]);
     const seen = (['right', 'left'] as const).filter((side) => lungPoints[side]);
+    const side = seen.length > 1 ? 'bilateral' : SIDE[seen[0]];
+    const cause = {
+      edema: 'edema pulmonar hemodinámico',
+      pneumonia: 'neumonía',
+      pneumothorax: `neumotórax ${side}`,
+      obstructive: 'EPOC o asma',
+    }[outcome];
+    const veins = state.path.includes('veins') ? ` ${VENOUS_ASSUMPTION}` : '';
+    const observation = lost ? `Punto pulmonar ${side}. ${finding}` : finding;
+    const warning = lost
+      ? `Deslizamiento también abolido en el hemitórax ${SIDE[lost]}, sin punto pulmonar. ${this.quiet(state, lost)}`
+      : caveat;
+    const group = outcome === 'pneumonia' ? ' para los perfiles de neumonía en conjunto' : '';
     return {
-      title: outcome === 'pneumothorax' ? `${CAUSE[outcome]} ${seen.length > 1 ? 'bilateral' : SIDE[seen[0]]}` : CAUSE[outcome],
-      detail: lost
-        ? `${why} El deslizamiento también está abolido en el hemitórax ${SIDE[lost]}, sin punto pulmonar. ${this.quiet(state, lost)}`
-        : `${why} ${but}`,
-      aside: `En el estudio original, sensibilidad ${sensitivity} % y especificidad ${specificity} %, excluidas las causas infrecuentes.`,
+      title,
+      detail: `${observation} ${warning}${veins} En insuficiencia respiratoria aguda, el BLUE orienta a ${cause}.`,
+      aside: `Estudio original en UCI con diagnóstico único definido. Se excluyeron las causas infrecuentes. Sensibilidad del ${sensitivity} % y especificidad del ${specificity} %${group}.`,
     };
   }
 

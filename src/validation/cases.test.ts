@@ -3,7 +3,7 @@ import { caseById, CASES } from '../cases';
 import { CASE_LIST } from '../cases/catalog';
 import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation, type SiteSign } from '../lus/protocols';
 import { validatePatient } from '../physiology/patientState';
-import { compare } from '../ui/conclusion';
+import { compare, pendingZone } from '../ui/conclusion';
 import { describeSite, worse } from '../app/exam';
 import { caseEvidence } from '../app/caseEvidence';
 
@@ -162,6 +162,20 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     expect(verify()).toEqual({ status: 'missing', zone });
     obs.set(key, worse(uncertain, CLIP[0]));
     expect(verify()).toEqual({ status: 'supported' });
+  });
+  it('explica la medición pendiente sin confundir un grado 0 con deslizamiento abolido', () => {
+    const p = protocolById('lus12');
+    const key = siteKey(p.zones[0].sites[0]);
+    const result = (o?: SiteObservation) => evaluateProtocol(p, o ? new Map([[key, o]]) : new Map()).zones[0];
+    const unknown = result({ count: 0, confluent: false });
+    expect(pendingZone(result(), new Set())).toBe('D1 sin medir');
+    const fluid = new Set(siteSigns({ count: NaN, confluent: false, effusion: true }));
+    expect(pendingZone(result(), fluid)).toBe('D1 · derrame');
+    expect(pendingZone(unknown, new Set())).toContain('Falta confirmar el deslizamiento');
+    expect(pendingZone(unknown, new Set(['noSliding']))).toBe('D1 · sin deslizamiento');
+    expect(pendingZone({ ...unknown, partial: true }, new Set())).toContain('Lectura parcial');
+    expect(pendingZone({ ...unknown, value: 'NE' }, new Set())).toContain('Sin grado');
+    expect(pendingZone(result(CLIP[0]), new Set())).toBe('D1 · Grado 0');
   });
   it('un solo grado anómalo contradice la normalidad en cualquiera de las doce zonas', () => {
     const accepted: string[] = [];

@@ -144,3 +144,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [138](DECISIONS.md#L7741) | Separar el efecto de la compensación por profundidad en el contraste del espejo | vigente |
 | [139](DECISIONS.md#L7764) | Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo | vigente |
 | [140](DECISIONS.md#L7789) | Medir la caída entre las dos primeras líneas A con soporte común en cada réplica | vigente |
+| [141](DECISIONS.md#L7813) | Distinguir el perfil observado de la orientación clínica del BLUE | vigente |
+| [142](DECISIONS.md#L7838) | Mostrar la evidencia que debe revisarse en la zona sugerida | vigente |

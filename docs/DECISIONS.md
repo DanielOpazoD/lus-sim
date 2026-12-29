@@ -7809,3 +7809,52 @@ coeficiente de reflexión. Queda pendiente la comprobación independiente en cli
 **Verificación.** `aLineBench.test.ts` altera por separado pleura, primera A, segunda A y fondos locales, y comprueba
 los casos de soporte disjunto, censura e invisibilidad. `e2e/calibracion.spec.ts` comprueba las razones frente a las
 prominencias de la misma réplica. La prueba admite la ausencia de segunda A y conserva las exigencias de adquisición.
+
+## 141. Distinguir el perfil observado de la orientación clínica del BLUE
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En un paciente sin insuficiencia respiratoria aguda, el resultado destacaba «EPOC o asma».
+En la fibrosis o el SDRA podía destacar «Neumonía». El árbol orienta el diagnóstico diferencial en una
+población concreta y no identifica por sí solo la enfermedad individual.
+
+**Opciones.** Mostrar la causa como encabezado, adaptar la conclusión a la identidad del paciente o separar
+el perfil observado, la orientación condicional y los límites del estudio original.
+
+**Decisión.** Encabezar el resultado con el perfil de la misma rama del árbol. Conservar la lateralidad del
+neumotórax en la interpretación y el punto pulmonar en la búsqueda bilateral. Indicar la insuficiencia
+respiratoria aguda como condición de aplicación, así como la ausencia supuesta de trombosis venosa profunda
+cuando la rama pasa por las venas. Referir sensibilidad y especificidad al estudio de UCI y precisar que las
+de neumonía agrupan perfiles (tabla 4, [@lichtenstein-blue-2008]).
+
+**Consecuencias.** El alumno puede contrastar el mismo patrón con distintos contextos. La orientación conserva
+el diagnóstico diferencial y no declara una ecografía venosa realizada. No se altera la clasificación de puntos,
+la secuencia de exploración, el esquema ni las cifras documentadas.
+
+**Verificación.** Playwright comprueba en los siete pacientes el perfil y la orientación cuando se alcanza una
+rama concluyente, la incertidumbre ante movilidad indeterminada y la lateralidad en la búsqueda bilateral.
+Se actualizan los títulos del reparto de pruebas para describir las nuevas comprobaciones.
+
+## 142. Mostrar la evidencia que debe revisarse en la zona sugerida
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Con doce zonas de grado 0 y deslizamiento indeterminado en una, la suma es 0 pero falta
+evidencia de normalidad (decisión 133). El recuento de zonas y la consigna general no localizaban ese dato
+en el texto. La tabla de zonas no distinguía el grado 0 con deslizamiento comprobado.
+
+**Opciones.** Repetir la explicación general, cambiar el grado o localizar la lectura pendiente y conservar el
+puntaje obtenido.
+
+**Decisión.** Tras comprobar la respuesta, presentar el dato registrado para la misma zona que propone la
+acción de exploración. Distinguir la zona sin medir, la lectura parcial, la que no admite grado, el signo
+registrado y el grado 0 con deslizamiento pendiente de confirmar. En la tabla, anotar la movilidad de los
+grados 0 sin signo adicional y permitir el ajuste de los rótulos al ancho de la celda.
+
+**Consecuencias.** El dato pendiente no equivale a deslizamiento abolido. El signo prioritario prevalece si hay varios,
+incluso si el clip no permite asignar grado. La acción dirigida sigue disponible en el protocolo de doce zonas. El puntaje y las condiciones
+de suficiencia de cada caso permanecen intactos.
+
+**Verificación.** Vitest contrasta los estados de la medición con y sin signo. Playwright comprueba que la
+zona indicada en el texto coincide con la acción de la ficha y que la neumonía con una sola zona normal
+continúa requiriendo exploración. Se mantiene el control de la navegación y la paginación.
