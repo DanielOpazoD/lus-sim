@@ -23,12 +23,16 @@ export function aLineBench(metrics: readonly FrameMetrics[]) {
       const contrast = localContrast(p);
       const r = m.A2.ratios[k - 1];
       const usable = supported && p.visible && !censored && positive(contrast.prominenceGrey) && positive(r);
-      return { ...contrast, visible: p.visible, censored, ratio: usable ? r : null };
+      // u no es finito si falta el pico. Además se exige visibilidad y ausencia de censura.
+      const position = usable && positive(aLines[0].u) && positive(p.u) ? p.u / aLines[0].u : null;
+      return { ...contrast, visible: p.visible, censored, ratio: usable ? r : null, position };
     };
     const first = order(2);
     const second = order(3);
     const secondOverFirst = first?.ratio && second?.ratio ? second.ratio / first.ratio : null;
-    return { columns, pleura, first, second, secondOverFirst };
+    // Separación entre las dos réplicas menos una profundidad pleural, en unidades de esa profundidad.
+    const spacingError = first?.position && second?.position ? second.position - first.position - 1 : null;
+    return { columns, pleura, first, second, secondOverFirst, spacingError };
   });
   const pairs = replicas.map((r) => r.secondOverFirst).filter((r) => r !== null);
   return {

@@ -160,6 +160,16 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       const lines = r.aLinePairs!;
       console.log(`ALINE_PAIRS_JSON ${JSON.stringify({ startPoint, display: r.display, ...lines })}`);
       expect(lines.replicas).toHaveLength(FRAMES);
+      for (const { first, second, spacingError } of lines.replicas) {
+        for (const peak of [first, second])
+          if (peak && peak.position !== null) {
+            expect(peak.ratio).toBeGreaterThan(0);
+            expect(peak.visible).toBe(true);
+            expect(peak.censored).toBeNull();
+          }
+        if (first?.position && second?.position) expect(spacingError).toBeCloseTo(second.position - first.position - 1, 9);
+        else expect(spacingError).toBeNull();
+      }
       const ratios = lines.replicas.map((x) => x.secondOverFirst).filter((x) => x !== null);
       expect(lines.usable).toEqual({
         first: lines.replicas.filter((x) => typeof x.first?.ratio === 'number').length,
