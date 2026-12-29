@@ -8027,3 +8027,26 @@ docente no se ha estimado.
 **Verificación.** En `exam.test.ts` se reproducen las dos vías con el caso 7 y D1 superficial, seguida de
 una observación válida y otra fallida. El puntaje permanece constante. `pneumothorax.test.ts` comprueba
 las causas de lectura no interpretable, el punto pulmonar, la abolición y el derrame sin grado.
+
+## 149. Compartir la construcción de las fichas de parámetros en producción
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 144 quedaban 10,2 KiB de margen en el total de JavaScript. El proceso de la
+decisión 129 comparte la evidencia literal repetida, pero conserva los nombres de los campos de cada ficha.
+
+**Opciones.** Mantener los objetos literales, abreviar campos usados por el simulador o generar constructores
+locales para las formas repetidas que ya reconoce el compilador.
+
+**Decisión.** En la transformación de producción, agrupar los objetos con el mismo orden de campos y el mismo
+trío de evidencia. Evaluar valor, unidad y rango en el lugar y el orden originales. Cada llamada conserva su
+propia lista de fuentes. Las formas no reconocidas permanecen intactas.
+
+**Consecuencias.** Sobre dos compilaciones de 242cd7d, la versión ensayada redujo el JavaScript inicial en
+5.573 bytes y el total en 9.076 bytes. La diferencia en la suma de los archivos comprimidos con gzip fue de unos
+300 bytes. El beneficio es el margen de mantenimiento. No se ha medido una aceleración de la aplicación.
+No cambian los presupuestos, las referencias del código fuente ni el contenido de los programas de imagen.
+
+**Verificación.** `evidenceNotes.test.ts` contrasta el orden y número de evaluaciones, los objetos y sus listas,
+las colisiones de nombres y las líneas del archivo. En la comparación de grafos de 242cd7d se obtuvo la misma
+serialización para los 68 conjuntos de parámetros y los 23 programas GLSL.
