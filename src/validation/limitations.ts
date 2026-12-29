@@ -6,6 +6,7 @@
  */
 export const KNOWN_LIMITATIONS: ReadonlySet<string> = new Set([
   'normal-acquisition-only',
+  'case-evidence-scope',
   'navigator-parametric',
   'thorax-body-illustrative',
   // anatomía y fisiología

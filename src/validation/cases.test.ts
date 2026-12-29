@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { caseById, CASES } from '../cases';
 import { CASE_LIST } from '../cases/catalog';
-import { evaluateProtocol, protocolById, siteKey, type SiteObservation, type SiteSign } from '../lus/protocols';
+import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation, type SiteSign } from '../lus/protocols';
 import { validatePatient } from '../physiology/patientState';
-import { compare, proven } from '../ui/conclusion';
+import { compare } from '../ui/conclusion';
+import { worse } from '../app/exam';
+import { caseEvidence } from '../app/caseEvidence';
 
 describe('Pacientes virtuales (decisión 58)', () => {
   it('el selector y los casos son los mismos, y cada estado es válido y nuevo', () => {
@@ -133,7 +135,7 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     for (const [code, g] of Object.entries(grades)) obs.set(siteKey(p.zones.find((z) => z.label.startsWith(code))!.sites[0]), CLIP[g]);
     const zoneOf = (code: string) => p.zones.find((z) => z.label.startsWith(code))!.id;
     const seen = new Map(Object.entries(signs).map(([code, s]) => [zoneOf(code), new Set(s)]));
-    return proven(caseById(id).proof, evaluateProtocol(p, obs).zones, (zone) => seen.get(zone) ?? new Set());
+    return caseEvidence(caseById(id).proof, evaluateProtocol(p, obs).zones, (zone) => seen.get(zone) ?? new Set()).status === 'supported';
   };
   const all = (g: number) => Object.fromEntries(p.zones.map((z) => [z.label.split(' ')[0], g]));
 
@@ -145,6 +147,91 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     const { I6: _, ...eleven } = all(0);
     expect(enough('patient-1', eleven)).toBe(false);
   });
+  it('un solo grado anómalo contradice la normalidad en cualquiera de las doce zonas', () => {
+    const accepted: string[] = [];
+    for (const code of Object.keys(all(0)))
+      for (const grade of [1, 2, 3]) {
+        if (enough('patient-1', { ...all(0), [code]: grade })) accepted.push(code + ':' + grade);
+      }
+    expect(accepted).toHaveLength(0);
+  });
+
+  it('un signo adicional no desaparece por medir un grado 0 en la misma zona', () => {
+    for (const sign of ['noSliding', 'lungPoint', 'effusion', 'complexEffusion', 'irregularPleura'] as const)
+      expect(enough('patient-1', all(0), { D4: [sign] }), sign).toBe(false);
+  });
+
+  it.each(['patient-2', 'patient-4', 'patient-7'])('patrón B bilateral de %s en las 256 combinaciones de cuatro zonas', (id) => {
+    const accepted: number[] = [];
+    const expected: number[] = [];
+    for (let i = 0; i < 256; i++) {
+      const grades = i.toString(4).padStart(4, '0').split('').map(Number);
+      const [D4, I4, D6, I6] = grades;
+      if (grades.every((g) => g === 1 || g === 2)) expected.push(i);
+      if (enough(id, { D4, I4, D6, I6 }, id === 'patient-7' ? { D4: ['noSliding'] } : {})) accepted.push(i);
+    }
+    expect(expected).toHaveLength(16);
+    expect(accepted).toHaveLength(expected.length);
+    expect(accepted).toEqual(expected);
+  });
+
+  it('el SDRA requiere también la abolición del deslizamiento en la distribución prevista', () => {
+    const grades = { D4: 1, D6: 2, I4: 1, I6: 2 };
+    expect(enough('patient-7', grades)).toBe(false);
+    const point = siteSigns({ count: NaN, confluent: false, unread: 'air', sliding: 'lungPoint' });
+    expect(enough('patient-7', grades, { D2: point })).toBe(false);
+    expect(enough('patient-2', grades, { D2: point })).toBe(false);
+    expect(enough('patient-7', grades, { I6: ['noSliding'] })).toBe(false);
+    expect(enough('patient-7', grades, { I4: ['noSliding'] })).toBe(true);
+  });
+
+  it('conserva la positividad aunque haya consolidación en otro espacio o clip, en cualquier orden', () => {
+    const [one, two] = p.zones[0].sites.map(siteKey);
+    const other = new Map(p.zones.slice(1).map((z) => [siteKey(z.sites[0]), CLIP[0]]));
+    const b = { count: 2, confluent: true };
+    const dark = { count: NaN, confluent: false, unread: 'dark' } as const;
+    const first = (a: SiteObservation, b?: SiteObservation) => {
+      const obs = new Map(other);
+      obs.set(one, a);
+      if (b) obs.set(two, b);
+      return evaluateProtocol(p, obs);
+    };
+    for (const r of [first(CLIP[3], b), first(b, CLIP[3]), first(worse(CLIP[3], b)), first(worse(b, CLIP[3]))]) {
+      expect(r.zones[0]).toMatchObject({ value: 3, positive: true });
+      expect(r.positive.right).toBe(1);
+    }
+    expect(first(CLIP[3], dark).zones[0]).toMatchObject({ value: 3, positive: false });
+    expect(first(b, b).positive.right).toBe(1);
+    expect(first(CLIP[0], dark).zones[0]).toMatchObject({ partial: true, positive: false });
+    expect(caseEvidence(CASES[0].proof, first(CLIP[0], dark).zones, () => new Set()).status).toBe('missing');
+    expect(siteSigns({ ...CLIP[0], irregularPleura: true })).toContain('irregularPleura');
+  });
+
+  it('sugiere la zona que falta sin convertir un destino docente en un requisito de medida', () => {
+    const zones = (codes: Record<string, SiteObservation>) =>
+      evaluateProtocol(
+        p,
+        new Map(Object.entries(codes).map(([code, clip]) => [siteKey(p.zones.find((z) => z.label.startsWith(code))!.sites[0]), clip])),
+      ).zones;
+    const empty = () => new Set<SiteSign>();
+    expect(caseEvidence(CASES[1].proof, zones({ D1: CLIP[0], D4: CLIP[1] }), empty)).toMatchObject({
+      status: 'missing',
+      zone: { id: 'left-lat-bas' },
+    });
+    expect(caseEvidence(CASES[0].proof, zones({ D4: CLIP[3] }), empty)).toMatchObject({
+      status: 'discordant',
+      zone: { id: 'right-lat-bas' },
+    });
+    const air = { count: NaN, confluent: false, unread: 'air' } as const;
+    expect(caseEvidence(CASES[4].proof, zones({ D1: air, D2: air }), empty)).toMatchObject({
+      status: 'missing',
+      zone: { id: 'right-ant-inf' },
+    });
+    expect(enough('patient-5', {}, { D3: ['lungPoint'] })).toBe(true);
+    const supine = caseEvidence(CASES[6].proof, zones({ D4: CLIP[1], I4: CLIP[1] }), empty);
+    expect(supine).toMatchObject({ status: 'missing', zone: { id: 'right-ant-sup' } });
+  });
+
   it('el edema y la fibrosis, dos zonas positivas en cada lado', () => {
     for (const id of ['patient-2', 'patient-4']) {
       expect(enough(id, { D4: 1, D6: 2, I4: 1, I6: 1 }), id).toBe(true);
@@ -163,8 +250,8 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     expect(enough('patient-6', { D6: 3 }, { D6: ['effusion'] })).toBe(false);
     expect(enough('patient-6', {}, { D4: ['effusion', 'complexEffusion'] })).toBe(true);
   });
-  it('con el grado esperado en las 12 zonas basta en los que se afirman por el grado', () => {
-    for (const c of CASES.filter((x) => x.proof.needs.every((n) => 'grade' in n))) {
+  it('los clips de referencia bastan en los casos sin requisitos de signos adicionales', () => {
+    for (const c of CASES.filter((x) => x.proof.needs.every((n) => !('sign' in n)))) {
       const grades = Object.fromEntries(
         p.zones.map((z) => [z.label.split(' ')[0], c.expected.find((e) => e.zones.includes(z.id))!.grade![0]]),
       );
