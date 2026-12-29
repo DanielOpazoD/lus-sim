@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { describeSite, describeUnread, Exam, worse } from '../app/exam';
@@ -8,7 +8,16 @@ import { locateProbe, spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from 
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
-import { protocolById, siteScore, type SiteObservation, type Zone } from '../lus/protocols';
+import {
+  evaluateProtocol,
+  PROTOCOLS,
+  protocolById,
+  protocolSites,
+  siteKey,
+  siteScore,
+  type SiteObservation,
+  type Zone,
+} from '../lus/protocols';
 import { defaultPose } from '../probe/probe';
 
 /** El simulador sin GPU: el paciente de un caso y su escena. */
@@ -357,6 +366,15 @@ describe('El examen de un paciente (decisión 58)', () => {
     const measured = (): string[] => exam.lusResult().zones.flatMap((r) => (r.value === null ? [] : [r.zone.id]));
     expect(measured()).toEqual([anterior]);
     const stress = exam.result();
+    // Repetir exactamente ahí con el esquema de ocho zonas conserva una sola contribución al total.
+    exam.setProtocol('zones8count');
+    expect([...guide.values.keys()]).toEqual([anterior]);
+    expect(exam.measure(false).zone?.id).toBe(anterior);
+    expect(exam.result().total).toBe(4);
+    expect(exam.result().flags).toEqual([exam.protocol.flags[0].label]);
+    exam.setProtocol('zones8score');
+    expect(exam.result().total).toBe(1);
+    expect([...guide.values.keys()]).toEqual([anterior]);
     exam.setProtocol('lus12');
     expect(exam.result()).toEqual(exam.lusResult());
     expect([...guide.values.keys()]).toEqual([anterior]);
@@ -370,6 +388,60 @@ describe('El examen de un paciente (decisión 58)', () => {
     expect(exam.result().total).toBe(1);
     exam.clear();
     expect(measured()).toEqual([]);
+    for (const protocol of PROTOCOLS) {
+      exam.setProtocol(protocol.id);
+      expect(exam.student.size).toBe(0);
+    }
+  });
+  it('los cuatro sitios de estrés requieren llegar a su ventana del tercer espacio', () => {
+    const { exam, live, goTo } = setup('patient-2', 0);
+    const { scene, pose } = live.sim;
+    const stress = protocolById('stress4');
+    // El esquema LUS representa el segundo espacio lateral por un sitio del tercero.
+    for (const side of ['right', 'left']) {
+      const span = zoneSpan(scene, lus12(side + '-lat-sup'));
+      for (const a of [0.03, 0.15]) {
+        const theta = span.thetaMin + a * (span.thetaMax - span.thetaMin);
+        const [top, bottom] = zoneHeights(scene, span, theta);
+        Object.assign(pose, { phi: spanPhi(span, theta), z: top + 0.05 * (bottom - top) });
+        expect(locateProbe(scene, pose).ics).toBe(2);
+        expect(nearestSite(live.sim, stress)).toBeNull();
+        expect(exam.measure(false).value).toBe(0);
+      }
+    }
+    expect(exam.student.size).toBe(4);
+    exam.setProtocol('stress4');
+    expect(exam.result()).toMatchObject({ complete: false, band: null, evaluable: { right: 0, left: 0 } });
+    // En los sitios correctos, otro protocolo sí puede compartir sus clips.
+    for (const zone of stress.zones) {
+      goTo(zone.id);
+      exam.setProtocol('blue28');
+      expect(exam.measure(false).value).toBe(0);
+      exam.setProtocol('stress4');
+    }
+    expect(exam.result()).toMatchObject({ complete: true, band: stress.bands[0].label });
+  });
+  it('un barrido ideal longitudinal no sustituye al intercostal, aunque compartan sitios', async () => {
+    const { exam } = setup('patient-2');
+    const sweep = vi.spyOn(await import('../app/heartFailure'), 'measureProtocol').mockImplementation((_, p) => {
+      const sites = protocolSites(p).map((site) => ({ site, observation: { count: 0, confluent: false }, counts: [0] }));
+      return { sites, result: evaluateProtocol(p, new Map(sites.map((s) => [siteKey(s.site), s.observation]))) };
+    });
+    try {
+      exam.measureTruth();
+      expect(exam.truthResult()?.complete).toBe(true);
+      exam.setProtocol('zones8count');
+      expect(exam.truthResult()?.complete).toBe(true);
+      exam.setProtocol('stress4');
+      expect(exam.truthResult()).toBeNull();
+      exam.setProtocol('lus12');
+      expect(exam.truthResult()?.complete).toBe(true);
+      expect(sweep).toHaveBeenCalledOnce();
+      exam.clear();
+      expect(exam.truthResult()).toBeNull();
+    } finally {
+      sweep.mockRestore();
+    }
   });
   it('con las 12 zonas, lo que se concluye es lo mismo que enseña el riel', () => {
     const { exam, goTo } = setup('patient-2');
@@ -475,6 +547,16 @@ describe('Calidad de la evidencia de movilidad del caso de SDRA', () => {
 });
 
 describe('Registro clínico sin grado', () => {
+  it('una pleura inmóvil y otro clip de grado cero sin movilidad valorable conservan la exclusión por derrame', () => {
+    const air: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+    const wet = { count: 0, confluent: false, effusion: true };
+    for (const both of [worse(air, wet), worse(wet, air)]) {
+      expect(both).toMatchObject({ unread: 'air', effusion: true });
+      const repeated = worse(both, { count: 4, confluent: false });
+      const p = protocolById('zones8count');
+      expect(evaluateProtocol(p, new Map([[siteKey(p.zones[3].sites[0]), repeated]])).zones[3].value).toBe('NE');
+    }
+  });
   it.each(['zona', 'BLUE'])('conserva el derrame complejo en D4 sin confundirlo con un grado o una lectura fallida desde %s', (via) => {
     const sim = simOf('patient-6');
     const c = caseById('patient-6');
@@ -515,6 +597,13 @@ describe('Registro clínico sin grado', () => {
     read();
     expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
     expect(exam.signs('right-lat-bas')).toContain('complexEffusion');
+    for (const id of ['zones8count', 'zones8score', 'zones4platz'] as const) {
+      exam.setProtocol(id);
+      const basal = () => exam.result().zones.find((z) => z.zone.id === 'right-lat-bas')!;
+      expect(basal().value).toBe('NE');
+      expect(exam.measure(false).value).toBe('NE');
+      expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
+    }
     exam.clear();
     expect(registered()).toHaveLength(0);
     expect(exam.hasRecords).toBe(false);

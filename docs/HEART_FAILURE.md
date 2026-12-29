@@ -271,6 +271,10 @@ Para asignar una banda se necesita un valor numérico sin parcialidad en cada zo
 excluidas por derrame puede estar completo y tener solo un subtotal. Si ninguna admite recuento se indica «No evaluable».
 Las banderas siguen señalando los umbrales que ya alcanzan las zonas evaluables, dentro de su contexto clínico.
 
+En cada adquisición, la misma posición puede corresponder a sitios distintos según el protocolo (decisión 162). El programa
+solo traslada la lectura a un protocolo que admita la posición de la sonda. Al cambiar de protocolo, la columna del modelo
+utiliza exclusivamente el último barrido de la orientación ideal correspondiente y solo los sitios comunes.
+
 - **Panel «Hemodinamia»**: selector de la variable de mando (PAI, PD2VI, PCWP o EVLWI) con su deslizador en mmHg o mL/kg; el
   aviso de que las tres presiones se tratan como una; fenotipo, PAD y postura; y un control del tiempo («esperar 30 min»,
   reloj acelerado) para ver la cinética, porque las líneas B no cambian en el instante en que se mueve la presión. En el

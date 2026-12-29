@@ -8349,3 +8349,30 @@ del BLUE. El cambio de protocolo sigue actualizando la guía y la presentación 
 **Verificación.** En `e2e/blue.spec.ts` se comparan las seis marcas del primer paciente antes y
 después de pasar por estrés y volver a doce zonas. Se comprueba que se puede concluir y que
 la repetición inicia otro recorrido.
+
+## 162. Registrar cada clip en la zona que corresponde a la sonda en cada protocolo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 157, cuatro líneas en una ventana de D1 medida en estrés y repetida en ocho
+zonas sumaban ocho entre D1 y D3. Se activaba además el umbral de seis líneas. Cuatro lecturas del segundo
+espacio lateral bastaban para completar estrés, que explora el tercero. Un derrame sin grado visto en LUS o BLUE
+podía quedar fuera del registro de conteo.
+
+**Opciones.** Separar los exámenes y perder lecturas compartidas, conservar cada clip con su pose o ubicarlo
+en los protocolos que admiten esa posición al adquirirlo.
+
+**Decisión.** Aplicar las reglas de ubicación de la decisión 56 al mismo clip en cada protocolo. Conservar
+el peor resultado por sitio y la exclusión por derrame en los conteos. En LUS se conserva el signo y se
+puntúa el pulmón valorable. La medición del alumno mantiene el corte que adquirió. Los barridos de referencia
+del modelo solo se comparten en sitios con la misma orientación ideal, porque girar la sonda puede cambiar
+el recuento (`docs/knowledge/clinical.md` §§3.3–3.7 y 5.9, [@mongodi-lusmod-2017]).
+
+**Consecuencias.** Cambiar de protocolo no mueve la sonda ni repite la adquisición. El registro ocupa como
+máximo una observación por sitio y protocolo y conserva el último barrido ideal de cada orientación hasta
+reiniciar. Compartir una lectura no valida una conversión clínica entre protocolos.
+
+**Verificación.** En `src/validation/exam.test.ts` se repite el clip en el límite anterior de ambos lados,
+se contrasta el segundo espacio con el tercero, se prueba la exclusión por derrame desde LUS y BLUE
+y se comprueba que un barrido longitudinal no proporcione una referencia intercostal. Los controles
+usan observaciones sintéticas y la geometría del simulador.
