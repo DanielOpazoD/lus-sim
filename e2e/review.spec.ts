@@ -6,7 +6,13 @@ interface ReviewExport {
   synthetic: boolean;
   containsRawSignal: boolean;
   acquisition: unknown;
-  bmode: unknown;
+  bmode: { depthMm: number };
+  image: {
+    widthPx: number;
+    heightPx: number;
+    sector: { apexXPx: number; apexYPx: number; mmPerPx: number; thetaPositive: string; origin: string };
+  };
+  transducer: { curvatureRadius: number };
   measurement: { distanceMm: number } | null;
 }
 
@@ -33,9 +39,28 @@ async function freeze(page: Page): Promise<void> {
 async function exportData(page: Page): Promise<ReviewExport> {
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
+  const axis = await page.evaluate(() => {
+    const s = window.__lusTest!.sim();
+    const { renderer: r, transducer: tr } = s;
+    const end = r.beamToPixel(0, s.displayed.bmode.depthMm, tr);
+    return { end, oblique: r.beamToPixel(tr.halfSector, 0, tr), width: r.canvas.width, height: r.canvas.height };
+  });
   const download = page.waitForEvent('download');
   await page.locator('#review-json').click();
   const data = JSON.parse(await readFile(await (await download).path(), 'utf8')) as ReviewExport;
+  const { widthPx, heightPx, sector } = data.image;
+  expect([widthPx, heightPx]).toEqual([axis.width, axis.height]);
+  expect(sector).toMatchObject({ thetaPositive: 'left', origin: 'top-left' });
+  expect(sector.apexXPx).toBeCloseTo(axis.end.x, 6);
+  expect(axis.oblique.x).toBeLessThan(sector.apexXPx);
+  for (const [point, d] of [
+    [axis.end, data.bmode.depthMm],
+    [axis.oblique, 0],
+  ] as const)
+    expect(Math.hypot(point.x - sector.apexXPx, point.y - sector.apexYPx) * sector.mmPerPx - data.transducer.curvatureRadius).toBeCloseTo(
+      d,
+      6,
+    );
   await page.getByRole('button', { name: 'Cerrar docente' }).click();
   return data;
 }

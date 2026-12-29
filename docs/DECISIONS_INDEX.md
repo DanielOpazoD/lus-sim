@@ -175,3 +175,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [169](DECISIONS.md#L8499) | Priorizar la profundidad final exacta en las reglas de B y M | vigente |
 | [170](DECISIONS.md#L8513) | Distinguir la profundidad del cursor de la distancia entre dos puntos | vigente |
 | [171](DECISIONS.md#L8527) | Permitir la comparación de dos profundidades sobre un mismo haz | vigente |
+| [172](DECISIONS.md#L8541) | Registrar la escala del sector que se descarga desde Docente | vigente |

@@ -46,6 +46,16 @@ cuadro hay que mantener el cine quieto entre ambas acciones.
 - Los errores de carga/exportación se muestran y se notifican al registro; el fallo del módulo
   diferido permite reintentar sin impedir la exploración B ni ocultar los errores de la consola.
 
+## Geometría del JSON docente
+
+`image.widthPx` y `heightPx` corresponden al lienzo de la descarga, que puede cambiar al abrir
+Docente. En `image.sector`, el origen de píxel es la esquina superior izquierda. Los centros
+son (columna + 0,5, fila + 0,5). Sean dx y dy las coordenadas del centro menos
+`apexXPx` y `apexYPx`. La profundidad desde la cara en mm es
+`hypot(dx, dy) · mmPerPx − transducer.curvatureRadius` y el ángulo en radianes es
+`−atan2(dx, dy)`, positivo hacia la izquierda. Solo se incluyen en una medición los centros
+del sector entre 0 y `bmode.depthMm`, con ángulo absoluto hasta `transducer.halfSector`.
+
 ## Interfaz y coste
 
 La revisión se importa al congelar por primera vez. No añade controles durante la adquisición

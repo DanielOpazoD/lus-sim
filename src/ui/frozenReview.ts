@@ -350,6 +350,9 @@ export class FrozenReview {
     this.busy = true;
     try {
       // Copia ANTES de cualquier espera: cambiar el cine durante toBlob no cambia esta captura.
+      const { apexX, apexY, scale, width, height } = r.display;
+      if (width !== r.canvas.width || height !== r.canvas.height || !(scale > 0) || ![apexX, apexY, scale].every(Number.isFinite))
+        throw new Error('Captura: el tamaño del sector es incompatible con el cuadro mostrado');
       const metadata = structuredClone({
         schema: 'lus-sim.review/v1',
         synthetic: true,
@@ -359,7 +362,11 @@ export class FrozenReview {
         acquisition: s.displayedAcquisition,
         bmode: s.displayed.bmode,
         transducer: s.transducer,
-        image: { widthPx: r.canvas.width, heightPx: r.canvas.height },
+        image: {
+          widthPx: width,
+          heightPx: height,
+          sector: { apexXPx: apexX, apexYPx: apexY, mmPerPx: 1 / scale, thetaPositive: 'left', origin: 'top-left' },
+        },
         measurement: this.caliper.snapshot(s.transducer),
         warning: 'Uso educativo. Distancia geométrica manual en B; no es una medida clínica ni un diagnóstico. M no se exporta.',
       });

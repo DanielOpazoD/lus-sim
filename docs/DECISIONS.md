@@ -8537,3 +8537,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La distancia sigue siendo geométrica. El arrastre posterior es libre. En pantalla estrecha se compactan los controles, se reserva el margen de la regla y se conserva la ayuda accesible.
 
 **Verificación.** Comprobar teclado, conmutación, bloqueo lateral, reinicio, edición libre y medición oblicua en un cuadro del cine. Verificar que la superposición no se guarda en los grises del cuadro.
+
+## 172. Registrar la escala del sector que se descarga desde Docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La apertura de Docente puede modificar el lienzo. El ancho y el alto por sí solos no sitúan la pared ni el perfil radial en milímetros.
+
+**Opciones.** Reconstruir los márgenes en otro programa o conservar el origen y la escala efectivos.
+
+**Decisión.** Añadir a image.sector del JSON el vértice en píxeles, los milímetros por píxel, el origen y el signo angular. Rechazar dimensiones incompatibles.
+
+**Consecuencias.** La escala se refiere al plano del simulador. La resolución acústica y la precisión de un equipo real son otras magnitudes.
+
+**Verificación.** Comprobar la profundidad del fondo central, una muestra oblicua de la cara y el sentido angular en el último cuadro y en uno histórico.
