@@ -7397,3 +7397,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** La consulta detallada requiere uno o dos controles y, en pantallas pequeñas, pasar de página. Tras un error se puede revisar también el diferencial completo. Se conservan la advertencia de evidencia insuficiente, los criterios de comparación y la suma LUS solo con las doce zonas puntuables.
 
 **Verificación.** `e2e/paciente.spec.ts` comprueba el descarte, el acceso al diferencial, las páginas por teclado, la legibilidad de las líneas y la suma. `e2e/casos.spec.ts` abre la comparación de zonas y comprueba los grados, los hallazgos pendientes y la distinción entre el centro y el espacio más afectado.
+
+## 121. Consultar la rama activa del BLUE junto a la imagen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En un portátil de 720 px de altura, los seis puntos, la explicación y el árbol completo superaban el espacio disponible. En vertical, los mandos podían ocultar la lectura.
+
+**Opciones.** Reducir el árbol dificultaba leer los perfiles. Abrir un diálogo sobre el sector interrumpía la exploración. La ficha paginada de la decisión 119 permite separar la pregunta actual de la consulta del algoritmo.
+
+**Decisión.** La guía reúne los puntos, el hallazgo, la secuencia de decisiones y la acción siguiente. «Esquema» permite consultar el árbol en filas, con la rama activa indicada por el estado del BLUE. Solo se marca la vía concreta que conduce a neumonía. En una ficha baja, «Puntos» conserva seis objetivos de al menos 40 px. La guía se sitúa junto al sector en horizontal y debajo en vertical.
+
+**Consecuencias.** Consultar el árbol requiere un toque. En una pantalla pequeña, los controles de página permiten leerlo completo. Se distinguen la posición actual, el siguiente punto y los no valorados. Se conservan las limitaciones diagnósticas, la hipótesis sobre la trombosis venosa y el espacio inferior del PLAPS. El algoritmo y la medición siguen en sus módulos originales.
+
+**Verificación.** En `e2e/blue.spec.ts` se contrasta la última decisión con el esquema en los siete pacientes, incluidas las tres vías hacia neumonía. La prueba del panel comprueba los seis objetivos sin solapamientos, el sector libre, la paginación en móvil y el retorno del foco.

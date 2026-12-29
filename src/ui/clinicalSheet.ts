@@ -1,5 +1,5 @@
 import { button, el } from './controls';
-import { Sheet } from './sheet';
+import { Sheet, type SheetOptions } from './sheet';
 
 type Section = [title: string, ...content: HTMLElement[]];
 
@@ -11,8 +11,8 @@ export class ClinicalSheet extends Sheet {
   private readonly previous = button(this.pages, 'Anterior', () => this.move(-1));
   private readonly next = button(this.pages, 'Siguiente', () => this.move(1));
 
-  constructor(id: string, title: string, trigger: HTMLElement) {
-    super({ id, title, trigger, place: 'rail' });
+  constructor(id: string, title: string, trigger: HTMLElement, options?: Pick<SheetOptions, 'place' | 'closed'>) {
+    super({ id, title, trigger, place: 'rail', ...options });
     this.el.classList.add('clinical');
     this.foot.hidden = false;
     this.body.before(this.menu);
@@ -38,6 +38,10 @@ export class ClinicalSheet extends Sheet {
       this.body.append(panel);
       button(this.menu, title, () => this.choose(panel));
     }
+    this.first();
+  }
+
+  first(): void {
     this.choose(this.body.firstElementChild!);
   }
 
@@ -65,7 +69,7 @@ export class ClinicalSheet extends Sheet {
     host.append(...items[0].slice(1));
   }
 
-  private paginate(): void {
+  paginate(): void {
     const { body, pages } = this;
     pages.hidden = true;
     if (body.scrollWidth > body.clientWidth + 1) {

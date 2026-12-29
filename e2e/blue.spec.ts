@@ -59,6 +59,16 @@ for (const [n, cause, profile, points] of [
     const asked = await follow(page);
     await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
     await expect(panel(page).locator('.blue-now')).toContainText(profile);
+    // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
+    const end = panel(page).locator('.blue-route li').last();
+    const result = await end.innerText();
+    await panel(page).getByRole('button', { name: 'Esquema' }).click();
+    await expect(panel(page).locator('.blue-pair b[data-state=on]').last()).toHaveText(result);
+    if (cause === 'Neumonía') {
+      const hit = panel(page).locator('[data-node=pneumonia][data-state=on]');
+      await expect(hit).toHaveCount(1);
+      await expect(hit).toHaveAttribute('data-from', n === 7 ? 'profileStillB' : n === 4 ? 'profileMixed' : 'plaps');
+    }
     // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
     expect(points, asked.join(' → ')).toContain(new Set(asked.filter((a) => a.startsWith('Medir'))).size);
     // lo medido cuenta también para las 12 zonas
@@ -103,7 +113,11 @@ test('el panel: seis puntos con nombre, el foco vuelve a su botón, y cabe en cu
   await withoutImage(page, async () => {
     for (const [width, height] of [
       [1440, 900],
+      [1280, 720],
+      [1024, 768],
       [1280, 680],
+      [300, 650],
+      [260, 560],
       [820, 1180],
       [390, 844],
       [390, 640],
@@ -114,9 +128,45 @@ test('el panel: seis puntos con nombre, el foco vuelve a su botón, y cabe en cu
       await page.setViewportSize({ width, height });
       await page.locator('#blue-toggle').click();
       await expect(panel(page), at).toBeVisible();
-      const points = panel(page).locator('.blue-point');
+      const sheet = panel(page);
+      await sheet.evaluate(async (d) => {
+        await Promise.all(d.getAnimations().map((a) => a.finished));
+      });
+      const map = sheet.getByRole('button', { name: 'Puntos', exact: true });
+      if (await map.isVisible()) await map.click();
+      const points = sheet.locator('.blue-point');
       await expect(points).toHaveCount(6);
       await expect(points.first()).toHaveAccessibleName(/superior derecho/i);
+      await expect(points.first()).toHaveAttribute('aria-current', 'location');
+      expect(
+        await points.evaluateAll((nodes) => {
+          const boxes = nodes.map((n) => n.getBoundingClientRect());
+          return boxes.every(
+            (r, i) =>
+              r.width >= 40 &&
+              r.height >= 40 &&
+              boxes.slice(i + 1).every((o) => r.right <= o.left || r.bottom <= o.top || r.left >= o.right || r.top >= o.bottom),
+          );
+        }),
+        at,
+      ).toBe(true);
+      expect(
+        await sheet.evaluate((d) => {
+          const r = d.getBoundingClientRect(),
+            s = document.querySelector('#sector-wrap')!.getBoundingClientRect();
+          return r.left >= s.right - 0.5 || r.right <= s.left + 0.5 || r.top >= s.bottom - 0.5 || r.bottom <= s.top + 0.5;
+        }),
+        at,
+      ).toBe(true);
+      await sheet.getByRole('button', { name: 'Esquema' }).click();
+      await expect(sheet.getByRole('group', { name: 'Árbol de decisión' })).toBeVisible();
+      await expect(sheet.locator('[data-node=sliding]')).toHaveAttribute('data-state', 'now');
+      expect(await sheet.locator('.sheet-body').evaluate((e) => e.scrollHeight - e.clientHeight), at).toBeLessThanOrEqual(1);
+      if (width <= 300) {
+        const pages = sheet.locator('.pages');
+        await pages.getByRole('button', { name: 'Siguiente' }).press('Enter');
+        await expect(pages).toContainText('2 /');
+      }
       // los dos botones, enteros dentro de la pantalla en cuanto acaba de entrar, y nada se desborda de lado
       await expect(async () => {
         for (const b of await panel(page).locator('.sheet-foot button:visible').all()) {

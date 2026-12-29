@@ -142,6 +142,29 @@
       <div id="scrim" class="scrim" hidden></div>
     </div>
 
+    <!-- Las ramas del protocolo comparten las claves de BlueState. El recorrido usa las mismas etiquetas. -->
+    <template id="blue-scheme">
+      <div class="blue-tree" role="group" aria-label="Árbol de decisión">
+        <h3 data-node="sliding">¿Deslizamiento pleural anterior?</h3>
+        <div class="blue-branch" data-node="front"><b>Sí ·</b> ¿Líneas B o consolidación?</div>
+        <div class="blue-pair"><span data-node="profileB">Perfil B bilateral</span><b data-node="edema">Edema</b></div>
+        <div class="blue-pair">
+          <span data-node="profileMixed">A/B o C · focal</span><b data-node="pneumonia" data-from="profileMixed">Neumonía</b>
+        </div>
+        <div class="blue-pair"><span data-node="profileA">Perfil A · líneas A</span><b data-node="veins">¿Trombosis venosa?</b></div>
+        <div class="blue-pair sub"><span>Con trombosis</span><b data-node="embolism">Embolia pulmonar</b></div>
+        <div class="blue-pair sub"><span>Sin trombosis</span><b data-node="plaps">¿PLAPS?</b></div>
+        <div class="blue-pair sub"><span>PLAPS presente</span><b data-node="pneumonia" data-from="plaps">Neumonía</b></div>
+        <div class="blue-pair sub"><span>PLAPS ausente</span><b data-node="obstructive">EPOC o asma</b></div>
+        <div class="blue-branch" data-node="frontStill"><b>No ·</b> ¿Líneas B?</div>
+        <div class="blue-pair">
+          <span data-node="profileStillB">Sí · Perfil B′</span><b data-node="pneumonia" data-from="profileStillB">Neumonía</b>
+        </div>
+        <div class="blue-pair"><span data-node="profileStill">No · Perfil A′</span><b data-node="lungPoint">¿Punto pulmonar?</b></div>
+        <div class="blue-pair sub"><span>Con punto pulmonar</span><b data-node="pneumothorax">Neumotórax</b></div>
+        <p class="fine">En el simulador se asume ausencia de trombosis venosa profunda.</p>
+      </div>
+    </template>
     <template id="thorax-credit">
       <p class="tx-credit">
         Modelo ilustrativo: no interviene en la imagen. Huesos: BodyParts3D, © The Database Center for Life Science,
