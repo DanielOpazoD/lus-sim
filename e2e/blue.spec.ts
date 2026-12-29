@@ -329,6 +329,19 @@ test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel 
   const leave = panel(page).getByRole('button', { name: 'Continuar sin valorar este punto' });
   // la sonda ya está en el primer punto
   await expect(primary(page)).toHaveText('Medir superior derecho');
+  // Cerrar antes de adquirir no consume uno de los dos intentos. Se inician las dos acciones en el mismo cuadro.
+  await panel(page)
+    .getByRole('button', { name: /Cerrar protocolo BLUE/i })
+    .evaluate((close) => {
+      const read = document.querySelector<HTMLButtonElement>('#blue .sheet-foot .pri')!;
+      read.click();
+      if (!read.hasAttribute('aria-busy')) throw new Error('No se inició la medición');
+      (close as HTMLButtonElement).click();
+    });
+  await expect(panel(page)).toBeHidden();
+  await page.locator('#blue-toggle').click();
+  await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
+  await expect(panel(page).locator('.blue-now')).not.toContainText('Ganancia insuficiente');
   for (let k = 0; k < 2; k++) {
     await expect(leave).toBeHidden();
     await panel(page)

@@ -108,12 +108,16 @@ export class BluePanel {
   private found: Partial<Record<Side, number>> = {};
   private drawn = '';
   private busy = false;
+  private revision = 0;
 
   constructor(private readonly options: BluePanelOptions) {
     this.blue = new BlueExam(options.getSim, options.exam);
     this.sheet = new ClinicalSheet('blue', 'Protocolo BLUE', options.trigger, {
       place: 'side',
-      closed: () => options.exam.setTarget(null),
+      closed: () => {
+        this.revision++;
+        options.exam.setTarget(null);
+      },
     });
     this.map = new BlueMap(SPOTS, (p, e) => this.visit(p, e));
     this.now.setAttribute('role', 'status');
@@ -146,6 +150,7 @@ export class BluePanel {
 
   /** Otro paciente, o el mismo desde el principio. */
   reset(): void {
+    this.revision++;
     this.blue.reset();
     this.said = null;
     this.found = {};
@@ -191,7 +196,9 @@ export class BluePanel {
   }
 
   private async measure(e: MouseEvent): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || !this.sheet.isOpen) return;
+    const current = this.options.exam.measurementGuard();
+    const revision = this.revision;
     this.options.settle(e);
     this.busy = true;
     this.next.setAttribute('aria-busy', 'true');
@@ -200,6 +207,7 @@ export class BluePanel {
     let failed = true;
     try {
       await atRest(() => this.options.getSim().pose);
+      if (!current() || revision !== this.revision) return;
       const obstacle = this.options.obstacle();
       now = obstacle ? { ...obstacle, retryHere: true } : this.read();
       failed = !!obstacle || this.unread;

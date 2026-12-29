@@ -199,6 +199,26 @@ describe('El examen de un paciente (decisión 58)', () => {
     expect(live.sim.patient.lung!.gas).toHaveLength(gas.length);
     expect(Math.max(...gas.map((g, i) => Math.abs(g - live.sim.patient.lung!.gas[i])))).toBeLessThan(1e-6);
   });
+  it('el movimiento conserva una petición de medida, pero ni reiniciar ni volver al protocolo anterior la recuperan', () => {
+    const { exam, goTo, live } = setup('patient-1');
+    const first = exam.measurementGuard();
+    goTo('right-lat-bas');
+    exam.setTarget('right-lat-bas');
+    expect(first()).toBe(true);
+    exam.setProtocol('stress4');
+    exam.setProtocol('lus12');
+    expect(first()).toBe(false);
+    const beforeReset = exam.measurementGuard();
+    exam.start();
+    expect(beforeReset()).toBe(false);
+    const beforeClear = exam.measurementGuard();
+    exam.clear();
+    expect(beforeClear()).toBe(false);
+    const beforeChange = exam.measurementGuard();
+    live.sim = simOf('patient-2');
+    expect(beforeChange()).toBe(false);
+    expect(exam.measurementGuard()()).toBe(true);
+  });
   it('otro paciente empieza con las 12 zonas; restablecer el mismo conserva el protocolo del docente', () => {
     const { exam, guide, live } = setup('patient-1');
     exam.start();

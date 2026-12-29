@@ -268,12 +268,17 @@ export class HeartFailureControls {
   }
 
   private measureTruth(): void {
+    if (this.truth.hasAttribute('aria-busy')) return;
     if (this.options.lost()) return setText(this.hint, NO_IMAGE);
     if (this.options.frozen()) return setText(this.hint, 'La imagen está congelada: reanúdala para medir.');
+    const current = this.exam.measurementGuard();
     this.truth.setAttribute('aria-busy', 'true');
     setText(this.hint, 'Midiendo cada sitio en su pose ideal…');
     window.setTimeout(() => {
       try {
+        if (!current() || !this.sheet.isOpen) return setText(this.hint, '');
+        if (this.options.lost()) return setText(this.hint, NO_IMAGE);
+        if (this.options.frozen()) return setText(this.hint, 'La imagen está congelada: reanúdala para medir.');
         this.exam.measureTruth();
         setText(this.hint, 'La misma física y el mismo detector, en la pose ideal de cada sitio.');
       } catch (e) {

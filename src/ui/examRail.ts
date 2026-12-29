@@ -304,12 +304,14 @@ export class ExamRail {
 
   private async measure(): Promise<void> {
     if (this.measuring) return;
+    const current = this.exam.measurementGuard();
     this.measuring = true;
     this.measureButton.setAttribute('aria-busy', 'true');
     this.measureButton.textContent = 'Midiendo…';
     try {
       // el tórax la lleva a la zona deslizándola
       await atRest(() => this.options.getSim().pose);
+      if (!current()) return;
       this.sync();
       this.read();
     } catch (e) {
@@ -318,7 +320,7 @@ export class ExamRail {
     } finally {
       this.measuring = false;
       this.measureButton.removeAttribute('aria-busy');
-      this.conclusion.reset();
+      if (current()) this.conclusion.reset();
       this.render();
     }
   }

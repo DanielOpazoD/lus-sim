@@ -161,3 +161,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [155](DECISIONS.md#L8181) | Contrastar el preajuste primario con sujetos separados del ajuste | vigente |
 | [156](DECISIONS.md#L8207) | Conservar el valor clínico de un signo sin grado de aireación | vigente |
 | [157](DECISIONS.md#L8228) | Unificar la localización en el mapa y la conclusión de doce zonas | vigente |
+| [158](DECISIONS.md#L8248) | Descartar las mediciones pendientes al cambiar de examen | vigente |

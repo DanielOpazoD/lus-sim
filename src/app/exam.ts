@@ -195,6 +195,7 @@ export class Exam {
   private readonly seen = new Map<string, Set<SiteSign>>();
   truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
+  private revision = 0;
 
   constructor(
     private readonly sim: () => Simulator,
@@ -227,7 +228,15 @@ export class Exam {
     this.clear();
   }
 
+  /** Una medida diferida solo vale para el examen y el simulador que la pidieron, aunque se vuelva al mismo protocolo. */
+  measurementGuard(): () => boolean {
+    const revision = this.revision;
+    const sim = this.sim();
+    return () => this.revision === revision && this.sim() === sim;
+  }
+
   clear(): void {
+    this.revision++;
     this.sites.clear();
     this.onTwelve.clear();
     this.seen.clear();
@@ -236,6 +245,7 @@ export class Exam {
   }
 
   setProtocol(id: ProtocolId): void {
+    if (id !== this.protocol.id) this.revision++;
     this.protocol = protocolById(id);
     this.publish(null);
   }

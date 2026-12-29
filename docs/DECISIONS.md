@@ -8244,3 +8244,32 @@ adquisición. La decisión 162 trata la transferencia entre protocolos de recuen
 **Verificación.** En `exam.test.ts`, la prueba bilateral reproduce el desplazamiento en los dos
 hemitórax con la implementación anterior. Se verifica la correspondencia de la guía con la
 conclusión, el retorno al protocolo inicial y la repetición en la misma posición.
+
+## 158. Descartar las mediciones pendientes al cambiar de examen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al pulsar «Medir», la interfaz espera a que la sonda se detenga. Si se restablece el paciente
+en ese intervalo, la solicitud podía registrar una medida en el examen nuevo. En BLUE podía consumir un intento
+tras cerrar el cajón. La medición de referencia del docente también se aplaza para mostrar el estado de espera.
+
+**Opciones.** Bloquear la navegación, comparar solo el paciente al terminar la espera o comprobar también
+que el examen y el protocolo siguen vigentes.
+
+**Decisión.** Capturar la identidad del simulador y la revisión del examen al solicitar la medición.
+Invalidarla al borrar los registros, reiniciar el examen o cambiar de protocolo, incluso si se vuelve al
+anterior. Comprobar su vigencia antes de adquirir en el carril, BLUE y el panel docente. En BLUE se invalida
+también al cerrar o reiniciar el recorrido. En el panel docente se vuelve a comprobar la disponibilidad de
+la imagen.
+
+**Consecuencias.** El movimiento dentro de la exploración mantiene la espera hasta que la sonda se detenga.
+Al cancelar se libera el botón sin registrar un clip ni modificar la conclusión del examen posterior. No se
+interrumpe una adquisición síncrona ya comenzada.
+
+**Verificación.** En un ensayo en memoria de las tres rutas, con los botones y las lecturas sustituidos, la
+versión anterior inició las nueve lecturas tras sustituir el simulador, borrar el examen o cambiar de protocolo
+y volver. La nueva descartó las nueve y mantuvo las tres mediciones con movimiento ordinario.
+`exam.test.ts` comprueba la vigencia al volver al mismo protocolo, al reiniciar y al sustituir el simulador.
+En `e2e/paciente.spec.ts` se pide una nueva medición justo antes de restablecer y se exige que el examen siga
+vacío. En `e2e/blue.spec.ts` se cierra el cajón con una medición pendiente y se comprueba que al abrirlo
+queden los dos intentos antes de poder omitir el punto.
