@@ -136,3 +136,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [130](DECISIONS.md#L7527) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |
 | [131](DECISIONS.md#L7556) | Distinguir acceso al centro y acceso parcial en la axila del tórax 3D | vigente |
 | [132](DECISIONS.md#L7581) | Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca | vigente |
+| [133](DECISIONS.md#L7611) | Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología | vigente |

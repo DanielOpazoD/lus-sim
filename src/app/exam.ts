@@ -86,7 +86,14 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
   // El grado depende de la cobertura. También las B3 separadas pueden ocupar más de la mitad de la pleura.
   const pattern = o.confluent ? 'Líneas B coalescentes' : 'Líneas B separadas';
   const finding = main ? main[0].toUpperCase() + main.slice(1) : ['Sin patrón intersticial', pattern, pattern, 'Consolidación'][score];
-  const slides = o.sliding === 'present' ? ['deslizamiento presente'] : o.sliding === 'absent' ? ['deslizamiento abolido'] : [];
+  const slides =
+    o.sliding === 'present'
+      ? ['deslizamiento presente']
+      : o.sliding === 'absent'
+        ? ['deslizamiento abolido']
+        : !o.sliding && score === 0 && !o.effusion
+          ? ['deslizamiento no valorable']
+          : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
   const some = [`${lines}, ${share}`, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
   const detail = [none, some, some, 'pérdida completa de la aireación subpleural'][score];

@@ -23,7 +23,7 @@ export function caseEvidence(proof: Proof, zones: readonly ZoneResult[], signs: 
     const candidates = group.filter((z) => {
       if ('sign' in need) return !signs(z.zone.id).has(need.sign);
       if ('positive' in need) return !z.positive;
-      return z.partial || z.value !== need.grade;
+      return z.partial || z.value !== need.grade || (need.grade === 0 && !z.slidingPresent);
     });
     // Priorizar el hemitórax con menos evidencia y, en él, una zona aún sin explorar.
     const missing = need.count - (group.length - candidates.length);

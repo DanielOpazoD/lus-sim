@@ -7607,3 +7607,26 @@ El estudio de Frasure y cols. [@frasure-postura-2015] emplea un puntaje zonal y 
 solo en los ocho sitios comunes fue de +1,33 a +5,00. Es una comprobación exploratoria de las coordenadas elegidas por el ensayo de
 seis horas. En `e2e/protocolosIC.spec.ts`, una solicitud fuera del arco admitido debe fallar aunque el recuento sea favorable.
 La prueba también exige ocho destinos distintos. Se actualiza el nombre de la prueba en el reparto de la integración continua.
+
+## 133. Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el caso 1 doce grados 0 bastaban incluso si no se pudo valorar el deslizamiento. En el 6 los tabiques
+se interpretaban como prueba de exudado y la persistencia de la fiebre parecía determinar por sí sola el drenaje.
+Evans y cols. [@evans-derrame-2021] documentaron 2 trasudados entre 18 derrames tabicados.
+
+**Opciones.** Modificar el puntaje, dejar el matiz solo en la explicación o comprobar el dato observado por separado
+y distinguir la descripción del derrame de la conducta clínica.
+
+**Decisión.** Para respaldar la respuesta del ejercicio normal se exige un sitio legible con deslizamiento presente por
+zona, además de grado 0 completo y ausencia de signos discordantes. Se indica dónde repetir la exploración. En el caso 6
+se conserva el requisito de reconocer la complejidad y se separan la sospecha de infección, el aspecto del aspirado y
+la valoración del drenaje según el riesgo y la seguridad del acceso [@roberts-pleura-2023].
+
+**Consecuencias.** El requisito de las doce zonas es docente. Se conserva el cálculo de aireación y la prioridad de
+las anomalías. El ejercicio de derrame no simula una punción ni aporta resultados de laboratorio.
+
+**Verificación.** En `cases.test.ts` se omite la movilidad de cada zona por turno y se repite la medición. Con el
+mismo total 0 debe cambiar el respaldo de la respuesta. Revisar la justificación, las alternativas y los límites del
+caso 6 frente a la tabla de Evans y la sección de infección pleural de la guía británica.

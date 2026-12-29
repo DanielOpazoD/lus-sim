@@ -4,7 +4,7 @@ import { CASE_LIST } from '../cases/catalog';
 import { evaluateProtocol, protocolById, siteKey, siteSigns, type SiteObservation, type SiteSign } from '../lus/protocols';
 import { validatePatient } from '../physiology/patientState';
 import { compare } from '../ui/conclusion';
-import { worse } from '../app/exam';
+import { describeSite, worse } from '../app/exam';
 import { caseEvidence } from '../app/caseEvidence';
 
 describe('Pacientes virtuales (decisión 58)', () => {
@@ -124,7 +124,7 @@ describe('Pacientes virtuales (decisión 58)', () => {
 describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
   const p = protocolById('lus12');
   const CLIP: Record<number, SiteObservation> = {
-    0: { count: 0, confluent: false },
+    0: { count: 0, confluent: false, sliding: 'present' },
     1: { count: 4, confluent: false, coverage: 0.3 },
     2: { count: 9, confluent: true, coverage: 0.9 },
     3: { count: 0, confluent: false, consolidation: true },
@@ -146,6 +146,22 @@ describe('Lo que hay que haber visto para afirmar el diagnóstico', () => {
     expect(enough('patient-1', all(0))).toBe(true);
     const { I6: _, ...eleven } = all(0);
     expect(enough('patient-1', eleven)).toBe(false);
+  });
+  it.each(p.zones)('el grado 0 en $label no acredita por sí solo deslizamiento', (zone) => {
+    const obs = new Map(p.zones.map((z) => [siteKey(z.sites[0]), CLIP[0]]));
+    const key = siteKey(zone.sites[0]);
+    const uncertain = { count: 0, confluent: false };
+    const verify = () => {
+      const r = evaluateProtocol(p, obs);
+      expect(r.complete).toBe(true);
+      expect(r.total).toBe(0);
+      return caseEvidence(caseById('patient-1').proof, r.zones, () => new Set());
+    };
+    obs.set(key, uncertain);
+    expect(describeSite(uncertain).detail).toContain('deslizamiento no valorable');
+    expect(verify()).toEqual({ status: 'missing', zone });
+    obs.set(key, worse(uncertain, CLIP[0]));
+    expect(verify()).toEqual({ status: 'supported' });
   });
   it('un solo grado anómalo contradice la normalidad en cualquiera de las doce zonas', () => {
     const accepted: string[] = [];

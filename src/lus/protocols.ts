@@ -62,7 +62,7 @@ export interface SiteObservation {
   effusion?: boolean;
   /** El derrame lleva tabiques o ecos finos (decisión 80). */
   complexEffusion?: boolean;
-  /** Y son tabiques, no solo ecos finos: un trasudado puede tener ecos, pero no tabiques. */
+  /** Tabiques visibles. Orientan a exudado sin excluir un trasudado (decisión 133). */
   septated?: boolean;
   /** ¿Se desliza la pleura? `lungPoint`: a un lado sí y al otro no, en la misma imagen. Sin él, no se pudo saber. */
   sliding?: 'present' | 'absent' | 'lungPoint';
@@ -102,6 +102,8 @@ export interface ZoneResult {
   zone: Zone;
   /** Algún sitio legible con líneas B positivas, aunque la consolidación determine el grado. */
   positive: boolean;
+  /** Deslizamiento demostrado en al menos un sitio legible de la zona. */
+  slidingPresent: boolean;
   /**
    * null: sin medir; 'NE': no evaluable (derrame; en los protocolos que cuentan, consolidación sin tres líneas B; o los sitios legibles
    * no bastan: un sitio ilegible pudo ser el peor); un número con `partial`: cota inferior (el peor de los sitios legibles, y un sitio
@@ -417,6 +419,7 @@ function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservatio
     measured: seen.length,
     partial,
     positive: typeof value === 'number' && positive,
+    slidingPresent: seen.some((o) => siteReadable(o) && o.sliding === 'present'),
   });
   if (seen.length === 0) return done(null, false);
   if (p.value === 'score') {

@@ -923,7 +923,7 @@ Posición sentada si es posible. Si el paciente no puede sentarse, empezar por e
   - Con Vignon, >50 mm a la izquierda predice ≥800 mL (sensibilidad 100 %, especificidad 67 %).
 - **Naturaleza**:
   - Anecoico: trasudado o exudado.
-  - Septado, complejo o ecogénico: exudado [DOCUMENTADO] [@yang-derrame-1992].
+  - Los tabiques orientan a exudado. En la serie de Yang todos los derrames complejos fueron exudados. En la de Evans, 16 de los 18 tabicados fueron exudados y 2 trasudados según los criterios de Light [DOCUMENTADO] [@yang-derrame-1992] [@evans-derrame-2021].
 - **Grados**: I[0,0,0,2,1,3] + Der | D[0,…], LUS = 6.
   - **[DISCREPANCIA]**: ningún enunciado dice cómo puntuar una zona ocupada por derrame. La leyenda de la Fig. 4A de 2026 le daría 3 («consolidación/derrame»), pero D6_7.4 solo nombra la consolidación (§1.0 bis, inconsistencia 1).
   - Aquí se puntúa el pulmón visible.
@@ -1339,7 +1339,8 @@ El enfisema subcutáneo masivo es hoy la principal limitación de la ecografía 
 ### 5.7 Tabiques y ecogenicidad del derrame
 
 - Un derrame anecoico **no garantiza** un trasudado [DOCUMENTADO] [@yang-derrame-1992]; [CONSENSO] [@volpicelli-consenso-2012] (RL-D4-S5), heredado en 2026 (D5_1.2).
-- Los tabiques y el patrón complejo indican exudado.
+- Los tabiques sugieren exudado y también se han descrito en trasudados [@evans-derrame-2021].
+- Ante sospecha de infección pleural, el pus franco confirma empiema. Si el líquido no es purulento, se mide el pH de inmediato. Un pH ≤ 7,2 indica alto riesgo y se recomienda drenaje si el volumen accesible permite hacerlo con seguridad. Entre 7,2 y 7,4, sin incluir los extremos, se integran LDH, glucosa, clínica e imagen. A partir de 7,4 el riesgo es bajo y no se indica drenaje inmediato por este criterio [@roberts-pleura-2023].
 - La ecografía muestra mejor que la TC los tabiques y la fibrina [CONSENSO] [@gargani-howido-2014].
 
 ### 5.8 Pacientes obesos
