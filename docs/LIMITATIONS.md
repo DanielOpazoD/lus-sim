@@ -335,6 +335,8 @@ conservan su identificador (decisiones 10 y 11).
   espejo del diafragma (F-T34) aún no alcanza el contraste compensado de 3 dB en todas las vistas. Los 1,7–2,0 dB de la decisión 37
   corresponden a la envolvente compensada. En la vista axilar posterior izquierda el contraste puede invertirse. La decisión 135 mide
   también el gris del cuadro de 8 bits. La presencia de señal sobre el ruido no demuestra que el órgano virtual sea reconocible.
+  En las dos vistas izquierdas del control de la decisión 136 había bazo en el sector, fuera de las dos bandas de medida.
+  La reproducción del bazo en el trayecto reflejado queda sin verificar.
 - **El estómago es una lente bajo el espacio de Traube** (`stomach-traube-lens`, decisiones 43 y 68): medio elipsoide en las coordenadas de la pared,
   con el contorno de Traube y el volumen en ayunas de Fidler y cols. (167 mL; medido tras el recorte del hígado y el bazo, 158); sin cardias, antro
   ni píloro. Arriba lleva el gas del ayuno (23 mL; medido, 18) y, por debajo, pared plegada, sin las capas de una pared real ni un tejido propio.

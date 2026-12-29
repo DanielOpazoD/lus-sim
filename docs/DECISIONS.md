@@ -3098,7 +3098,7 @@ los dos bordes tapados desde 8 mm (sin el arco, el ápice a 7 px y los bordes a 
 invariancia afín con fast-check (200 corridas por propiedad), la e2e de fidelidad y de calibración con la GPU real. `npm run check` y el CI de la PR (la e2e con
 SwiftShader: con la máquina a carga media 50–150, en local solo se corrió con la GPU real).
 
-## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34) [Estado: sustituida en parte por 68 y 73]
+## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34) [Estado: sustituida en parte por 68, 73, 135 y 136]
 
 **Sustituida en parte por la 68 y la 73 (2026-12-25).** La cúpula es un elipsoide, el diafragma se ve por las costillas y el hígado tiene vasos.
 Siguen vigentes el sitio de los órganos, la cortina y el espejo.
@@ -7684,3 +7684,29 @@ mezclar líneas vecinas. Detectar señal sobre el ruido o un gris mayor que cero
 Comprueba también la lateralidad, la exclusión del propio reflector y la distinción entre una ventana negra y una sin
 muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza imágenes congeladas, errores WebGL, medidas no finitas y ventanas vacías antes
 de aplicar el fallo esperado. Quedan pendientes la causa del déficit de contraste y la lectura clínica independiente.
+
+## 136. Limitar la conclusión de F-T34 a la señal de las ventanas y al control de la columna
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La prueba de presencia de la decisión 37 nombraba al hígado y al bazo virtuales. Mide la señal en dos
+bandas a lo largo de cada línea con reflexión. En dos repeticiones de las vistas izquierdas, el sector incluyó centros
+de muestra con etiqueta esplénica, pero ninguna de las dos bandas los contenía. La decisión 135 permite registrar el
+gris de la imagen, que tampoco identifica el tejido.
+
+**Opciones.** Mantener la atribución anatómica, desplazar la sonda hasta obtener una ventana esplénica o conservar
+las vistas y distinguir lo que acredita la prueba de lo que queda pendiente.
+
+**Decisión.** Conservar las poses, las ventanas y las exigencias de presencia, columna y contraste. Identificar
+el ensayo por la señal del trayecto reflejado y el nivel en la proyección de la columna. Reservar la atribución
+a un órgano para una comprobación específica con soporte anatómico en ambos trayectos.
+
+**Consecuencias.** El contraste negativo en la axilar posterior izquierda describe esas bandas. No permite estimar la
+pérdida de una réplica del bazo. El control de la columna contrasta niveles en la posición proyectada, sin evaluar
+el reconocimiento por un observador. Permanecen pendientes la demostración de la réplica esplénica y la meta de 3 dB.
+
+**Verificación.** Análisis exploratorio de `5f892d3` en Chromium con SwiftShader, dos repeticiones de las cuatro
+vistas de F-T34 a 160 mm en apnea espiratoria. Se contrastó la etiqueta de tejido central de B0 con la clasificación
+de TypeScript en una submuestra sistemática de cada banda. Coincidieron 5871 de 5872 centros. La discrepancia fue
+derecha. Las 3392 muestras de control izquierdas coincidieron sin tejido esplénico en las bandas. Procedimiento y
+límites en `docs/TESTING.md`. Se actualiza el nombre en el reparto de Playwright sin modificar sus aserciones.

@@ -326,11 +326,11 @@ test('el latido (fase 2 del corazón): la GPU y la TS coinciden en cinco fases y
   expect(errors).toEqual([]);
 });
 
-test('F-T34: con el pulmón aireado, el hígado y el bazo virtuales sobre el diafragma y sin columna', async ({ page }) => {
+test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la columna con el pulmón aireado', async ({ page }) => {
   // lus-sim (decisión 37): la sonda bajo el borde del pulmón (la axilar media derecha en el EIC8, la axilar posterior en el EIC10
   // de los dos lados), con el haz hacia la cabeza y 16 cm de profundidad, en apnea espiratoria. La pasada A refleja el rayo en el
-  // primer pulmón del tórax (el espejo, decisión 57) y la B forma lo que encuentra por el camino reflejado: el hígado o el bazo
-  // virtuales. Nada se pinta. Se registra el nivel compensado anterior al mapa de grises y el gris del cuadro en
+  // primer pulmón del tórax (el espejo, decisión 57) y la B forma lo que encuentra por el camino reflejado. El umbral de
+  // señal no identifica el órgano (decisión 136). Se registra el nivel compensado anterior al mapa de grises y el gris del cuadro en
   // 20 mm de tejido real antes del espejo y 20 de virtual detrás (`mirrorBench.ts`). Presente: el virtual a ≥ 6 dB sobre el ruido
   // del receptor (`PRESENT_MIN_DB`; medido con GPU real, 03-10-2026: −69,0 / −76,1 / −70,7 / −76,0 dB; con la mutación de la GLSL
   // «sin espejo, el rayo sigue recto», −89,5 / −88,2 / −87,9 / −88,1: la prueba la ve). La columna: en la cuarta vista 45 líneas,

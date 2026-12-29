@@ -43,7 +43,7 @@
   "humanNavigator.spec.ts › en el teléfono: la sonda se desliza con el dedo, dos dedos acercan y nada se desborda": 20,
   "humanNavigator.spec.ts › sin el modelo detallado hay un cuerpo simple, se dice y la sonda se mueve igual; reintentar lo trae": 10,
   "imagen.spec.ts › F-T08 en el BLUE inferior de la regla de las manos: la línea pleural asoma sobre el negro en el núcleo de la sombra central [aún no se cumple]": 27,
-  "imagen.spec.ts › F-T34: con el pulmón aireado, el hígado y el bazo virtuales sobre el diafragma y sin columna": 25,
+  "imagen.spec.ts › F-T34: señal en el trayecto reflejado y nivel en la proyección de la columna con el pulmón aireado": 25,
   "imagen.spec.ts › F-T34: el virtual ≥ 3 dB más débil que el real en el nivel compensado [aún no se cumple]": 30,
   "imagen.spec.ts › el gas del estómago bajo la cúpula izquierda: su sombra y sus reverberaciones emergen de la física (decisión 43)": 30,
   "imagen.spec.ts › el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobre la pared de delante)": 26,
