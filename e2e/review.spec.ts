@@ -251,13 +251,25 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     const errors = await boot(page);
     await freeze(page);
     const expected = await mark(page, true);
-    for (const width of [720, 320, 390]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const [width, height] of [
+      [720, 844],
+      [320, 844],
+      [300, 650],
+      [260, 560],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
       await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeCloseTo(expected, 5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       // mientras entra la tarjeta, el navegador da su alto con el redondeo de la animación
       await page.locator('#review-card').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      if (width <= 390) {
+        const card = (await page.locator('#review-card').boundingBox())!;
+        const sector = (await page.locator('#sector-wrap').boundingBox())!;
+        expect(card.x + card.width).toBeLessThanOrEqual(sector.x + sector.width - 48);
+        expect(card.height).toBeLessThanOrEqual(sector.height * 0.45);
+      }
       for (const id of ['review-measure', 'review-png', 'review-b', 'review-clear']) {
         const box = (await page.locator(`#${id}`).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
@@ -283,6 +295,12 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await expect(depth).toHaveText('A · ' + initial.toFixed(1).replace('.', ',') + ' mm');
     await page.keyboard.press('Enter');
     await expect(depth).toHaveAccessibleName('Profundidad del punto B');
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(Number(await depth.getAttribute('data-mm'))).toBeGreaterThan(0);
+    await page.locator('#review-clear').click();
+    await page.locator('#review-measure').press('Enter');
+    await page.keyboard.press('Enter');
     const axial = page.locator('#review-axial');
     await axial.press('Enter');
     await expect(axial).toHaveAttribute('aria-pressed', 'true');
