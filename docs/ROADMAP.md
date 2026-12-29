@@ -109,6 +109,18 @@ Objetivos: O4, O5.
   lista, el modo examen ciego y la revisión clínica.
 - Revisión clínica experta en ciego.
 
+### Prioridad de las próximas iteraciones de la fase 4
+
+| Orden                | Pregunta                                                             | Evidencia para cerrar                                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Reglas clínicas   | ¿Se distingue acertar la opción de haber documentado el patrón?      | Controles de los siete guiones, incluidas combinaciones discordantes. Revisión por un ecografista de los requisitos y de la devolución.                           |
+| 2. Reproducibilidad  | ¿Se está comparando el mismo corte?                                  | Dos registros del mismo paso y postura en cada plataforma. Conservar los primeros fallos y localizar las discrepancias sin ampliar los límites.                   |
+| 3. Adquisición       | ¿Se llega al espacio previsto y el gesto produce el cambio esperado? | Revisar las dos celdas pendientes del motor y las ocho limitadas por el brazo en el navegador 3D con un clínico. Documentar el acceso por postura.                |
+| 4. Imagen y medición | ¿Qué se conserva frente a clips reales con el preajuste vigente?     | Banco autorizado separado por sujeto. Validar deslizamiento, líneas B, consolidación y derrame por separado. Conservar controles negativos y casos no valorables. |
+| 5. Uso y docencia    | ¿Se obtiene y justifica un patrón nuevo sin ayuda?                   | Explorar con teclado y tacto en equipos físicos. Observar errores de adquisición, interpretación y abstención en casos reservados.                                |
+
+Cada ciclo registra el defecto, una predicción que pueda fallar, los resultados de primer intento y la decisión de conservar o revisar el cambio. Los controles automáticos y las revisiones clínicas se informan por separado.
+
 ## Fase 5 — Puentes (v1.0.0)
 
 Objetivos: O7, O4.
