@@ -421,6 +421,29 @@ describe('El examen de un paciente (decisión 58)', () => {
     }
     expect(exam.result()).toMatchObject({ complete: true, band: stress.bands[0].label });
   });
+  it('la tolerancia manual de 15 mm no transfiere observaciones fuera de las zonas de estrés', () => {
+    const { exam, live } = setup('patient-2', 0);
+    const stress = protocolById('stress4');
+    exam.setProtocol('blue28');
+    Object.assign(live.sim.pose, { yaw: Math.PI / 2 });
+    // Cuatro posiciones sobre el límite costal de ambos lados, vecinas al tercer espacio.
+    for (const [phi, z] of [
+      [2.788893572, 70.254892],
+      [3.089592654, 116.754222],
+      [0.352699082, 70.254892],
+      [0.052, 116.754222],
+    ]) {
+      Object.assign(live.sim.pose, { phi, z });
+      expect(zoneAt(live.sim.scene, stress, live.sim.pose)).toBeNull();
+      expect(nearestSite(live.sim, stress)).not.toBeNull();
+      expect(exam.measure(false).status).toBe('measured');
+    }
+    exam.setProtocol('stress4');
+    expect(exam.student.size).toBe(0);
+    expect(exam.result().band).toBeNull();
+    expect(exam.measure(false).status).toBe('measured');
+    expect(exam.student.size).toBe(1);
+  });
   it('un barrido ideal longitudinal no sustituye al intercostal, aunque compartan sitios', async () => {
     const { exam } = setup('patient-2');
     const sweep = vi.spyOn(await import('../app/heartFailure'), 'measureProtocol').mockImplementation((_, p) => {
@@ -547,6 +570,27 @@ describe('Calidad de la evidencia de movilidad del caso de SDRA', () => {
 });
 
 describe('Registro clínico sin grado', () => {
+  it.each([1, 2])('conserva el recuento de líneas B aisladas (%i) en cualquier orden de adquisición', (count) => {
+    const a: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+    const b: SiteObservation = { count, confluent: false, sliding: 'absent' };
+    const c: SiteObservation = { count: 0, confluent: false, sliding: 'present' };
+    const p = protocolById('stress4');
+    for (const clips of [
+      [a, b, c],
+      [b, a, c],
+      [a, c, b],
+      [c, a, b],
+      [b, c, a],
+      [c, b, a],
+    ]) {
+      const site = clips.reduce(worse);
+      expect(site).toMatchObject({ count, sliding: 'absent' });
+      expect(siteScore(site)).toBe(0);
+      const result = evaluateProtocol(p, new Map(protocolSites(p).map((s, i) => [siteKey(s), i ? c : site])));
+      expect(result.total).toBe(count);
+      expect(result.band).toBe(p.bands[count - 1].label);
+    }
+  });
   it('una pleura inmóvil y otro clip de grado cero sin movilidad valorable conservan la exclusión por derrame', () => {
     const air: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
     const wet = { count: 0, confluent: false, effusion: true };

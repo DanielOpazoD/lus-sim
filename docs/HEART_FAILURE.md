@@ -272,7 +272,7 @@ excluidas por derrame puede estar completo y tener solo un subtotal. Si ninguna 
 Las banderas siguen señalando los umbrales que ya alcanzan las zonas evaluables, dentro de su contexto clínico.
 
 En cada adquisición, la misma posición puede corresponder a sitios distintos según el protocolo (decisión 162). El programa
-solo traslada la lectura a un protocolo que admita la posición de la sonda. Al cambiar de protocolo, la columna del modelo
+solo traslada la lectura a otro protocolo si la sonda está dentro de sus zonas. El margen manual de 15 mm no se traslada. Al cambiar de protocolo, la columna del modelo
 utiliza exclusivamente el último barrido de la orientación ideal correspondiente y solo los sitios comunes.
 
 - **Panel «Hemodinamia»**: selector de la variable de mando (PAI, PD2VI, PCWP o EVLWI) con su deslizador en mmHg o mL/kg; el

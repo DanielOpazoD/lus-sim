@@ -204,7 +204,14 @@ describe('Lo que el examen hace con ello', () => {
     const zero: SiteObservation = { count: 0, confluent: false };
     for (const o of [worse(quiet, zero), worse(zero, quiet), worse(worse(quiet, zero), quiet)])
       expect(o).toMatchObject({ unread: 'air', sliding: 'absent', count: NaN });
-    expect(worse(quiet, { ...zero, sliding: 'present' }).count).toBe(0);
+    const mobile: SiteObservation = { ...zero, sliding: 'present' };
+    for (const clips of [
+      [quiet, quiet, mobile],
+      [quiet, mobile, quiet],
+      [mobile, quiet, quiet],
+    ]) {
+      expect(clips.reduce(worse)).toMatchObject({ count: 0, sliding: 'present' });
+    }
     expect(worse(quiet, { count: 5, confluent: false }).count).toBe(5);
   });
   it('los tabiques apuntan a un exudado; los ecos finos solos, no lo aseguran', () => {

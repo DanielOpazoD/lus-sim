@@ -8376,3 +8376,14 @@ reiniciar. Compartir una lectura no valida una conversión clínica entre protoc
 se contrasta el segundo espacio con el tercero, se prueba la exclusión por derrame desde LUS y BLUE
 y se comprueba que un barrido longitudinal no proporcione una referencia intercostal. Los controles
 usan observaciones sintéticas y la geometría del simulador.
+
+**Precisión tras la revisión.** En una medición manual fuera de las zonas se conserva el margen de
+15 mm de la decisión 56. Para acreditar automáticamente el clip en otro protocolo se exige que su posición
+pertenezca a una de sus zonas. Una prueba contrastó cuatro lecturas intercostales en el segundo y cuarto
+espacios que completaban indebidamente el recorrido de estrés del tercero. El doble del detector de BLUE
+ahora identifica el sitio real de cada adquisición. Antes devolvía siempre el primero de D1.
+La pleura inmóvil conserva su registro ante otro clip sin líneas ni deslizamiento valorable. Una o dos
+líneas B aisladas aportan recuento aun con grado cero. Se prueban los seis órdenes de adquisición de tres
+clips y ambas cantidades.
+Un cero con deslizamiento visible sigue siendo interpretable al repetir el clip inmóvil. La ausencia
+y el punto pulmonar permanecen en el registro de signos de la zona.

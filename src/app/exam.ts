@@ -54,11 +54,15 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
     ...(a.septated || b.septated ? { septated: true } : {}),
     ...worseSliding(a.sliding, b.sliding),
   };
-  if (air.unread === 'air' && siteReadable(other) && siteScore(other) === 0 && other.sliding !== 'present') return { ...air, ...signs };
+  if (air.unread === 'air' && other.count === 0 && siteScore(other) === 0 && other.sliding !== 'present') return { ...air, ...signs };
   const read = Number.isFinite(a.count) || Number.isFinite(b.count);
   const [ga, gb] = [siteScore(a), siteScore(b)];
+  const count = read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN;
+  // Si un cero tuvo deslizamiento visible, repetir el clip inmóvil no elimina ese soporte.
+  // La ausencia y el punto pulmonar se conservan como signos independientes en el examen.
+  if (count === 0 && [a, b].some((o) => o.count === 0 && o.sliding === 'present')) signs.sliding = 'present';
   return {
-    count: read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN,
+    count,
     ...(read ? {} : { unread: b.unread }),
     confluent: a.confluent || b.confluent,
     coverage: ga === gb ? Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)) : NaNsafe((ga > gb ? a : b).coverage),
@@ -339,7 +343,8 @@ export class Exam {
     const signs = siteSigns(o);
     if (!readable && !signs.length) return;
     for (const [p, sites] of this.records) {
-      const site = p === source ? m.site : nearestSite(this.sim(), p);
+      // La tolerancia manual fuera de zona no acredita otra ventana de forma automática.
+      const site = p === source ? m.site : nearestSite(this.sim(), p, 0);
       if (!site) continue;
       const key = siteKey(site);
       if (p === LUS12 && signs.length) {
