@@ -423,6 +423,18 @@ async function measureMirror(page: Page) {
     expect(v.lines, tag).toBeGreaterThanOrEqual(20);
     expect(v.support.matched + v.support.rejected, tag).toBe(v.lines);
     const { path, single, aperture, coupled } = v.transmission;
+    const { coupled: contact, uncoupled: air } = v.sensitivity!;
+    expect(air.lines, tag).toBe(path.uncoupled);
+    expect(contact.lines + air.lines, tag).toBe(v.lines);
+    expect(contact.inverted + air.inverted, tag).toBe(v.sensitivity!.inverted);
+    expect(v.sensitivity!.realDb, tag).toBeCloseTo(v.realDb, 6);
+    expect(v.sensitivity!.virtualDb, tag).toBeCloseTo(v.virtualDb, 6);
+    for (const group of [contact, air]) {
+      for (const value of [group.realDb, group.virtualDb, group.medianDb]) {
+        if (group.lines) expect(Number.isFinite(value), tag).toBe(true);
+        else expect(value, tag).toBeNull();
+      }
+    }
     expect(path.lines, tag).toBe(v.lines);
     expect(path.clear + path.uncoupled, tag).toBeLessThanOrEqual(v.lines);
     for (const stage of [single, aperture, coupled]) {

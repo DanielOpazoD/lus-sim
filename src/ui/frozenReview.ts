@@ -1,3 +1,4 @@
+import './frozenReview.css';
 import type { Simulator } from '../app/simulator';
 import { FrameCaliper, validPoint, type BeamPoint } from '../measure/manualDistance';
 import { button, el, setHidden, setPressed, setText } from './controls';
@@ -20,6 +21,8 @@ export class FrozenReview {
   private readonly aButton: HTMLButtonElement;
   private readonly bButton: HTMLButtonElement;
   private readonly clearButton: HTMLButtonElement;
+  private readonly axialButton: HTMLButtonElement;
+  private axial = false;
   private active = false;
   private target: 0 | 1 = 0;
   private drag: 0 | 1 | null = null;
@@ -52,6 +55,21 @@ export class FrozenReview {
     this.card.append(text);
     this.aButton = button(this.card, 'A', () => this.edit(0), 'card-btn');
     this.bButton = button(this.card, 'B', () => this.edit(1), 'card-btn');
+    this.axialButton = button(
+      this.card,
+      'Axial',
+      () => {
+        const [a] = this.caliper.endpoints;
+        if (!this.active || this.target !== 1 || !a) return;
+        this.axial = !this.axial;
+        if (this.axial) this.cursor = { theta: a.theta, r: this.cursor.r };
+        this.host.focus({ preventScroll: true });
+        this.sync(this.lost);
+      },
+      'card-btn',
+    );
+    this.axialButton.id = 'review-axial';
+    this.axialButton.title = 'Colocar B en el mismo haz que A';
     this.clearButton = button(this.card, 'Borrar', () => this.clear(), 'card-btn');
     this.aButton.id = 'review-a';
     this.bButton.id = 'review-b';
@@ -93,6 +111,7 @@ export class FrozenReview {
   }
 
   private finish(): void {
+    this.axial = false;
     this.active = false;
     this.host.classList.remove('measuring');
     this.host.removeAttribute('aria-describedby');
@@ -116,7 +135,8 @@ export class FrozenReview {
   }
 
   private commit(point: BeamPoint): void {
-    this.set(this.target, point);
+    // En un sector convexo conservar el ángulo de A y la profundidad radial elegida para B.
+    this.set(this.target, this.axial ? { theta: this.cursor.theta, r: point.r } : point);
     if (this.target === 0 && !this.caliper.endpoints[1]) {
       this.target = 1;
       this.cursor = { ...point };
@@ -189,6 +209,13 @@ export class FrozenReview {
     const r = s.renderer;
     const point = r.beamToPixel(this.cursor.theta, this.cursor.r, s.transducer);
     const step = event.shiftKey ? 10 : 1; // Píxeles CSS; no precisión acústica declarada.
+    if (this.axial) {
+      const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+      const mm = (step * r.canvas.height) / this.host.clientHeight / r.display.scale;
+      this.cursor = { ...this.cursor, r: Math.max(0, Math.min(s.displayed.bmode.depthMm, this.cursor.r + direction * mm)) };
+      this.sync(this.lost);
+      return;
+    }
     const x =
       point.x + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0) * (r.canvas.width / this.host.clientWidth);
     const y =
@@ -224,20 +251,37 @@ export class FrozenReview {
     const result = this.caliper.snapshot(s.transducer);
     setHidden(this.card, !allowed || !(this.active || result || this.notice));
     for (const b of [this.aButton, this.bButton]) setHidden(b, this.active || !result);
+    setHidden(this.axialButton, !this.active || this.target !== 1);
+    setPressed(this.axialButton, this.axial);
+    this.help.classList.toggle('notice', !this.active && !!this.notice);
     setHidden(this.clearButton, !this.active && !result);
-    setText(this.clearButton, this.active ? 'Cancelar' : 'Borrar');
+    const clearName = this.active ? 'Cancelar' : 'Borrar';
+    setText(this.clearButton, clearName);
+    if (this.clearButton.getAttribute('aria-label') !== clearName) this.clearButton.setAttribute('aria-label', clearName);
     setPressed(this.measure, this.active);
-    setText(this.value, result ? `${formatNumber(result.distanceMm, 1)} mm` : 'Distancia');
+    const label = this.target === 0 ? 'A' : 'B';
+    setText(
+      this.value,
+      this.active
+        ? label + ' · ' + formatNumber(this.cursor.r, 1) + ' mm'
+        : result
+          ? `${formatNumber(result.distanceMm, 1)} mm`
+          : 'Distancia',
+    );
+    const meaning = this.active ? 'Profundidad del punto ' + label : 'Distancia entre A y B';
+    if (this.value.getAttribute('aria-label') !== meaning) this.value.setAttribute('aria-label', meaning);
     const mm = result ? String(result.distanceMm) : '';
     if (this.value.dataset.mm !== mm) this.value.dataset.mm = mm;
     setText(
       this.help,
       this.active
-        ? `Toca el punto ${this.target === 0 ? 'A' : 'B'}, o usa las flechas e Intro.`
+        ? this.axial
+          ? 'Mismo haz que A. Ajusta la profundidad con ↑ y ↓ o toca el sector.'
+          : `Toca el punto ${label} o usa flechas e Intro.`
         : this.notice || 'Arrastra A o B para ajustar.',
     );
     const canvas = s.renderer.canvas;
-    const key = JSON.stringify([canvas.width, canvas.height, a, b, this.active, this.cursor, allowed]);
+    const key = JSON.stringify([canvas.width, canvas.height, a, b, this.active, this.axial, this.cursor, allowed]);
     if (key === this.painted) return;
     this.layer.width = canvas.width;
     this.layer.height = canvas.height;
@@ -272,12 +316,25 @@ export class FrozenReview {
       ctx.moveTo(point.x, point.y - d);
       ctx.lineTo(point.x, point.y + d);
       ctx.stroke();
-      ctx.fillText(label, point.x + d, point.y - d);
+      // Mover solo la letra si el extremo está junto al borde. Respetar el origen local del PNG.
+      const left = point.x + 3 * d > r.canvas.width || (label === 'B' && point.x >= 3 * d);
+      const x = left ? point.x - 3 * d : point.x + d;
+      ctx.fillText(label, x, point.y < 3 * d ? point.y + 3 * d : point.y - d);
     };
     projected.forEach((point, i) => {
-      if (point) cross(point, i === 0 ? 'A' : 'B');
+      if (point && !(this.active && i === this.target)) cross(point, i === 0 ? 'A' : 'B');
     });
     if (this.active) {
+      if (this.axial) {
+        const project = (d: number) => r.beamToPixel(this.cursor.theta, d, s.transducer);
+        const start = project(0),
+          end = project(s.displayed.bmode.depthMm);
+        ctx.setLineDash([2 * ratio, 6 * ratio]);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
       ctx.setLineDash([3 * ratio, 3 * ratio]);
       cross(r.beamToPixel(this.cursor.theta, this.cursor.r, s.transducer), this.target === 0 ? 'A' : 'B');
     }
@@ -293,6 +350,9 @@ export class FrozenReview {
     this.busy = true;
     try {
       // Copia ANTES de cualquier espera: cambiar el cine durante toBlob no cambia esta captura.
+      const { apexX, apexY, scale, width, height } = r.display;
+      if (width !== r.canvas.width || height !== r.canvas.height || !(scale > 0) || ![apexX, apexY, scale].every(Number.isFinite))
+        throw new Error('Captura: el tamaño del sector es incompatible con el cuadro mostrado');
       const metadata = structuredClone({
         schema: 'lus-sim.review/v1',
         synthetic: true,
@@ -302,14 +362,25 @@ export class FrozenReview {
         acquisition: s.displayedAcquisition,
         bmode: s.displayed.bmode,
         transducer: s.transducer,
-        image: { widthPx: r.canvas.width, heightPx: r.canvas.height },
+        image: {
+          widthPx: width,
+          heightPx: height,
+          sector: { apexXPx: apexX, apexYPx: apexY, mmPerPx: 1 / scale, thetaPositive: 'left', origin: 'top-left' },
+        },
         measurement: this.caliper.snapshot(s.transducer),
         warning: 'Uso educativo. Distancia geométrica manual en B; no es una medida clínica ni un diagnóstico. M no se exporta.',
       });
       const name = `lus-b-${metadata.build.commit.slice(0, 7)}-${metadata.acquisition.sample.t.toFixed(3).replace('.', '-')}`;
       let blob: Blob;
       if (format === 'json') {
-        blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
+        // Solo el lienzo B. Las capas de regla y calibre son lienzos hermanos.
+        r.represent();
+        const png = r.canvas.toDataURL('image/png');
+        const glError = r.gl.getError();
+        if (!png.startsWith('data:image/png;base64,') || r.gl.isContextLost() || glError !== r.gl.NO_ERROR)
+          throw new Error('Captura: no se pudo leer el cuadro B de la GPU (' + glError + ')');
+        const record = { ...metadata, image: { ...metadata.image, png } };
+        blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
       } else {
         r.represent(); // El framebuffer WebGL puede haberse descartado desde el último RAF congelado.
         const image = document.createElement('canvas');

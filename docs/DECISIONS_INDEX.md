@@ -172,3 +172,9 @@ Generado por `npm run docs:index` — no editar a mano.
 | [166](DECISIONS.md#L8457) | Separar la contribución de las líneas sin dos ventanas de espejo | vigente |
 | [167](DECISIONS.md#L8471) | Estimar la influencia de cada línea en F-T34 | vigente |
 | [168](DECISIONS.md#L8485) | Contrastar el solapamiento de grises con y sin negro en el espejo | vigente |
+| [169](DECISIONS.md#L8499) | Priorizar la profundidad final exacta en las reglas de B y M | vigente |
+| [170](DECISIONS.md#L8513) | Distinguir la profundidad del cursor de la distancia entre dos puntos | vigente |
+| [171](DECISIONS.md#L8527) | Permitir la comparación de dos profundidades sobre un mismo haz | vigente |
+| [172](DECISIONS.md#L8541) | Registrar la escala del sector que se descarga desde Docente | vigente |
+| [173](DECISIONS.md#L8555) | Preservar los grises del cuadro junto a sus datos docentes | vigente |
+| [174](DECISIONS.md#L8569) | Distinguir el contacto en la sensibilidad del espejo | vigente |

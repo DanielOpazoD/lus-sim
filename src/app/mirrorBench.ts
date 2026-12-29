@@ -442,10 +442,12 @@ export function mirrorSensitivity(
   mirror: readonly number[],
   depthMm: number,
   level: (db: number, r: number) => number,
+  coupling: ArrayLike<number>,
 ) {
   const { data, lines, samples } = env;
-  if (mirror.length !== lines || data.length !== lines * samples) throw new RangeError('mirrorSensitivity: cuadro incompatible');
-  const rows: { real: number; virtual: number; n: number; v: number }[] = [];
+  if (coupling.length !== lines || mirror.length !== lines || data.length !== lines * samples)
+    throw new RangeError('mirrorSensitivity: cuadro incompatible');
+  const rows: { coupled: boolean; real: number; virtual: number; n: number; v: number }[] = [];
   const step = depthMm / samples;
   for (const [u, m] of mirror.entries()) {
     if (!eligible(m, depthMm)) continue;
@@ -467,33 +469,43 @@ export function mirrorSensitivity(
       }
     }
     if (!n || !v) throw new RangeError('mirrorSensitivity: ventana sin muestras');
-    rows.push({ real, virtual, n, v });
+    if (!(coupling[u] >= 0 && coupling[u] <= 1)) throw new RangeError('mirrorSensitivity: contacto inválido');
+    rows.push({ coupled: coupling[u] > 0, real, virtual, n, v });
   }
   if (!rows.length) return null;
-  const contrast = ({ real, virtual, n, v }: (typeof rows)[number]) => powerMeanDb(real, n) - powerMeanDb(virtual, v);
-  const d = rows.map(contrast).sort((a, b) => a - b);
-  // Sumar de nuevo evita perder señales pequeñas al restar una contribución dominante.
-  const rest =
-    rows.length > 1
-      ? rows.map((drop) => {
-          let real = 0,
-            virtual = 0,
-            n = 0,
-            v = 0;
-          for (const row of rows)
-            if (row !== drop) {
-              real += row.real;
-              virtual += row.virtual;
-              n += row.n;
-              v += row.v;
-            }
-          return contrast({ real, virtual, n, v });
-        })
-      : [];
+  type Power = Pick<(typeof rows)[number], 'real' | 'virtual' | 'n' | 'v'>;
+  const contrast = ({ real, virtual, n, v }: Power) => powerMeanDb(real, n) - powerMeanDb(virtual, v);
+  function sum(group: typeof rows, drop?: (typeof rows)[number]) {
+    let real = 0,
+      virtual = 0,
+      n = 0,
+      v = 0;
+    for (const row of group)
+      if (row !== drop) {
+        real += row.real;
+        virtual += row.virtual;
+        n += row.n;
+        v += row.v;
+      }
+    return { real, virtual, n, v };
+  }
+  function describe(group: typeof rows) {
+    const d = group.map(contrast).sort((a, b) => a - b);
+    const { real, virtual, n, v } = sum(group);
+    return {
+      lines: d.length,
+      inverted: d.filter((x) => x < 0).length,
+      medianDb: d.length ? (d[Math.floor(d.length / 2)] + d[Math.floor((d.length - 1) / 2)]) / 2 : null,
+      realDb: n ? powerMeanDb(real, n) : null,
+      virtualDb: v ? powerMeanDb(virtual, v) : null,
+    };
+  }
+  // Repetir la suma para no perder señales pequeñas al restar una contribución dominante.
+  const rest = rows.length > 1 ? rows.map((drop) => contrast(sum(rows, drop))) : [];
   return {
-    lines: d.length,
-    inverted: d.filter((x) => x < 0).length,
-    medianDb: (d[Math.floor(d.length / 2)] + d[Math.floor((d.length - 1) / 2)]) / 2,
+    ...describe(rows),
+    coupled: describe(rows.filter((r) => r.coupled)),
+    uncoupled: describe(rows.filter((r) => !r.coupled)),
     withoutOne: rest.length ? { minDb: Math.min(...rest), maxDb: Math.max(...rest) } : null,
   };
 }

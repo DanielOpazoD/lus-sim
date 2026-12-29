@@ -6,7 +6,14 @@ interface ReviewExport {
   synthetic: boolean;
   containsRawSignal: boolean;
   acquisition: unknown;
-  bmode: unknown;
+  bmode: { depthMm: number };
+  image: {
+    png: string;
+    widthPx: number;
+    heightPx: number;
+    sector: { apexXPx: number; apexYPx: number; mmPerPx: number; thetaPositive: string; origin: string };
+  };
+  transducer: { curvatureRadius: number };
   measurement: { distanceMm: number } | null;
 }
 
@@ -33,9 +40,55 @@ async function freeze(page: Page): Promise<void> {
 async function exportData(page: Page): Promise<ReviewExport> {
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
+  await page.locator('#review-json').waitFor();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const download = page.waitForEvent('download');
   await page.locator('#review-json').click();
   const data = JSON.parse(await readFile(await (await download).path(), 'utf8')) as ReviewExport;
+  expect(data.image.png).toMatch(/^data:image\/png;base64,/);
+  const axis = await page.evaluate(async (png) => {
+    const s = window.__lusTest!.sim();
+    const { renderer: r, transducer: tr } = s;
+    const expected = r.readDisplay();
+    const image = new Image();
+    image.src = png;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let different = 0;
+    for (const [i, g] of expected.gray.entries()) {
+      if (rgba[4 * i] !== g || rgba[4 * i + 1] !== g || rgba[4 * i + 2] !== g) different++;
+    }
+    return {
+      end: r.beamToPixel(0, s.displayed.bmode.depthMm, tr),
+      oblique: r.beamToPixel(tr.halfSector, 0, tr),
+      width: r.canvas.width,
+      height: r.canvas.height,
+      different,
+      signal: expected.gray.some((g) => g > 30),
+      size: [canvas.width, canvas.height],
+    };
+  }, data.image.png);
+  const { widthPx, heightPx, sector } = data.image;
+  expect(axis.size).toEqual([axis.width, axis.height]);
+  expect(axis.signal).toBe(true);
+  expect(axis.different).toBe(0);
+  expect([widthPx, heightPx]).toEqual([axis.width, axis.height]);
+  expect(sector).toMatchObject({ thetaPositive: 'left', origin: 'top-left' });
+  expect(sector.apexXPx).toBeCloseTo(axis.end.x, 6);
+  expect(axis.oblique.x).toBeLessThan(sector.apexXPx);
+  for (const [point, d] of [
+    [axis.end, data.bmode.depthMm],
+    [axis.oblique, 0],
+  ] as const)
+    expect(Math.hypot(point.x - sector.apexXPx, point.y - sector.apexYPx) * sector.mmPerPx - data.transducer.curvatureRadius).toBeCloseTo(
+      d,
+      6,
+    );
   await page.getByRole('button', { name: 'Cerrar docente' }).click();
   return data;
 }
@@ -198,13 +251,25 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     const errors = await boot(page);
     await freeze(page);
     const expected = await mark(page, true);
-    for (const width of [720, 320, 390]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const [width, height] of [
+      [720, 844],
+      [320, 844],
+      [300, 650],
+      [260, 560],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
       await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeCloseTo(expected, 5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       // mientras entra la tarjeta, el navegador da su alto con el redondeo de la animación
       await page.locator('#review-card').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      if (width <= 390) {
+        const card = (await page.locator('#review-card').boundingBox())!;
+        const sector = (await page.locator('#sector-wrap').boundingBox())!;
+        expect(card.x + card.width).toBeLessThanOrEqual(sector.x + sector.width - 48);
+        expect(card.height).toBeLessThanOrEqual(sector.height * 0.45);
+      }
       for (const id of ['review-measure', 'review-png', 'review-b', 'review-clear']) {
         const box = (await page.locator(`#${id}`).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
@@ -224,10 +289,34 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await expect(page.locator('#review-measure')).toBeFocused();
     // Recorrido completo sin puntero: dos extremos confirmados por Enter.
     await page.locator('#review-measure').press('Enter');
+    const depth = page.locator('#review-value');
+    await expect(depth).toHaveAccessibleName('Profundidad del punto A');
+    const initial = await page.evaluate(() => window.__lusTest!.sim().displayed.bmode.depthMm / 3);
+    await expect(depth).toHaveText('A · ' + initial.toFixed(1).replace('.', ',') + ' mm');
     await page.keyboard.press('Enter');
+    await expect(depth).toHaveAccessibleName('Profundidad del punto B');
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(Number(await depth.getAttribute('data-mm'))).toBeGreaterThan(0);
+    await page.locator('#review-clear').click();
+    await page.locator('#review-measure').press('Enter');
+    await page.keyboard.press('Enter');
+    const axial = page.locator('#review-axial');
+    await axial.press('Enter');
+    await expect(axial).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sector-wrap')).toBeFocused();
+    const was = await depth.textContent();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(depth).toHaveText(was!);
+    await page.keyboard.press('Enter');
+    expect(Number(await depth.getAttribute('data-mm'))).toBeCloseTo(0, 8);
+    await page.locator('#review-b').click();
+    await expect(axial).toHaveAttribute('aria-pressed', 'false');
+    await axial.tap();
     await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);
+    await expect(depth).toHaveAccessibleName('Distancia entre A y B');
     await page.locator('#freeze').click();
     await expect(page.locator('#review-card')).toBeHidden();
     await freeze(page);

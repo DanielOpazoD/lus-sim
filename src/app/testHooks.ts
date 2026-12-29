@@ -505,7 +505,7 @@ export function createTestHooks(
             support,
             transmission,
             field,
-            sensitivity: mirrorSensitivity(env, mirror, depthMm, level),
+            sensitivity: mirrorSensitivity(env, mirror, depthMm, level, lateral.coupling),
             receiver,
             display,
           };

@@ -8495,3 +8495,87 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Sin soporte se devuelve nulo. Es una descripción de esa resolución, ajena a la distribución espacial y a la capacidad de reconocer una estructura.
 
 **Verificación.** Comprobar negro completo, bandas sin soporte, ecos con y sin coincidencia y masas de distinto tamaño. En GPU se valida el soporte antes de evaluar F-T34.
+
+## 169. Priorizar la profundidad final exacta en las reglas de B y M
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El equipo permite pasos de 5 mm. La regla terminaba en el último centímetro entero o suprimía la última cifra si estaba cerca de otra.
+
+**Opciones.** Redondear el fondo o mantener la marca real y ceder el espacio de la anterior.
+
+**Decisión.** Marcar la profundidad efectiva del cuadro con coma decimal cuando corresponda. Separar las cifras al menos 13 px CSS. Mantener el foco en su profundidad.
+
+**Consecuencias.** El extremo y el selector coinciden sin desplazar muestras ni cambiar el sector. En franjas bajas se muestran menos cifras intermedias.
+
+**Verificación.** Recorrer las 37 profundidades, cuatro alturas y dos densidades. Medir las posiciones de las marcas, las etiquetas y el foco. A 60 mm y 47 px el control anterior terminaba en 5 cm.
+
+## 170. Distinguir la profundidad del cursor de la distancia entre dos puntos
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al colocar el calibre la tarjeta mostraba «Distancia» o el valor anterior. En el borde superior la letra del cursor podía salir del cuadro.
+
+**Opciones.** Añadir una segunda tarjeta o emplear la lectura de la actual según la acción.
+
+**Decisión.** Durante la edición indicar A o B y la profundidad radial desde la cara de la sonda. Tras confirmar se muestra la distancia. Desplazar la letra en los bordes, manteniendo la cruz sobre la muestra.
+
+**Consecuencias.** No se atribuye precisión acústica al decimal. El cursor sin confirmar no se exporta como medida.
+
+**Verificación.** Playwright comprueba la profundidad inicial según el cuadro y los nombres accesibles de A, B y distancia en el recorrido por teclado.
+
+## 171. Permitir la comparación de dos profundidades sobre un mismo haz
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Con dos puntos en haces diferentes la cuerda convexa puede superar la separación axial de dos ecos. El control libre no restringe el ángulo.
+
+**Opciones.** Inferir reverberaciones o permitir que el usuario fije el ángulo al editar B.
+
+**Decisión.** El control Axial conserva el ángulo de A y utiliza la profundidad radial del toque. Arriba y abajo recorren el haz. La guía aparece solo mientras se edita y se retira al confirmar o cancelar.
+
+**Consecuencias.** La distancia sigue siendo geométrica. El arrastre posterior es libre. En pantalla estrecha se compactan los controles, se reserva el margen de la regla y se conserva la ayuda accesible.
+
+**Verificación.** Comprobar teclado, conmutación, bloqueo lateral, reinicio, edición libre y medición oblicua en un cuadro del cine. Verificar que la superposición no se guarda en los grises del cuadro.
+
+## 172. Registrar la escala del sector que se descarga desde Docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La apertura de Docente puede modificar el lienzo. El ancho y el alto por sí solos no sitúan la pared ni el perfil radial en milímetros.
+
+**Opciones.** Reconstruir los márgenes en otro programa o conservar el origen y la escala efectivos.
+
+**Decisión.** Añadir a image.sector del JSON el vértice en píxeles, los milímetros por píxel, el origen y el signo angular. Rechazar dimensiones incompatibles.
+
+**Consecuencias.** La escala se refiere al plano del simulador. La resolución acústica y la precisión de un equipo real son otras magnitudes.
+
+**Verificación.** Comprobar la profundidad del fondo central, una muestra oblicua de la cara y el sentido angular en el último cuadro y en uno histórico.
+
+## 173. Preservar los grises del cuadro junto a sus datos docentes
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una captura ilustrada contiene escala, calibre y encabezado. Esas marcas y su desplazamiento impiden analizar directamente los grises del sector.
+
+**Opciones.** Borrar marcas con procesado posterior, duplicar controles o conservar una copia del lienzo B en los datos de Docente.
+
+**Decisión.** Incluir el lienzo B antes de las superposiciones como PNG sin pérdidas en image.png del JSON sintético. Capturar a petición el destino histórico presentado. Mantener el PNG rotulado habitual.
+
+**Consecuencias.** La descarga local requiere codificar una imagen adicional. La copia recoge persistencia, compresión de rango y conversión de barrido. No recupera la señal cruda.
+
+**Verificación.** Playwright decodifica el PNG y compara los tres canales de cada píxel con la lectura del destino de la GPU. Se comprueba también un cuadro anterior del cine y la presencia de señal.
+
+## 174. Distinguir el contacto en la sensibilidad del espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En GPU para 13ee8ac, la posterior derecha dio 34 de 39 líneas invertidas, con 29 de 39 sin contacto. La mediana global mezcla dos situaciones.
+
+**Opciones.** Excluir las líneas sin contacto de F-T34 o informar dos grupos junto al control íntegro.
+
+**Decisión.** Separar las líneas según acoplamiento nulo o positivo. Informar recuentos, mediana de contrastes y niveles por banda con sus propias muestras. Un grupo vacío carece de estimación.
+
+**Consecuencias.** La señal de una línea sin contacto puede incluir fuentes vecinas. El contacto positivo tampoco garantiza una ventana sin hueso ni un órgano determinado. F-T34 sigue evaluando todo el conjunto.
+
+**Verificación.** Probar un contacto parcial y un grupo sin contacto con energía, además de un grupo vacío. En GPU contrastar los recuentos con la transmisión y ambas potencias globales con el cálculo original.

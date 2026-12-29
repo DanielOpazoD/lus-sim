@@ -379,16 +379,26 @@ it('una sola línea puede invertir el contraste de potencia frente al de la mayo
   const env = { lines: 3, samples: 160, data },
     mirror = [80, 80, 80],
     flat = (db: number) => db;
-  const original = mirrorSensitivity(env, mirror, 160, flat)!;
+  const original = mirrorSensitivity(env, mirror, 160, flat, [1, 1, 1])!;
+  if (original.medianDb === null) throw new Error('Sin mediana de la muestra uniforme');
   expect(original.withoutOne?.minDb).toBeCloseTo(original.medianDb, 9);
   expect(original.withoutOne?.maxDb).toBeCloseTo(original.medianDb, 9);
   for (let i = 0; i < 240; i += 3) data[i] = 10;
-  const r = mirrorSensitivity(env, mirror, 160, flat)!;
+  const r = mirrorSensitivity(env, mirror, 160, flat, [1, 1, 1])!;
   expect(mirrorContrast(env, mirror, 160, flat).contrastDb).toBeGreaterThan(0);
   expect(r.inverted).toBe(2);
+  const partial = mirrorSensitivity(env, mirror, 160, flat, [0.25, 0, 0])!;
+  expect(r.uncoupled).toMatchObject({ lines: 0, realDb: null, virtualDb: null, medianDb: null });
+  expect(partial.coupled).toMatchObject({ lines: 1, inverted: 0 });
+  expect(partial.uncoupled).toMatchObject({ lines: 2, inverted: 2 });
+  expect(partial.uncoupled.realDb).toBeCloseTo(0, 8);
+  expect(partial.uncoupled.virtualDb).toBeCloseTo(20 * Math.log10(2), 8);
+  expect(partial.realDb).toEqual(r.realDb);
+  expect(() => mirrorSensitivity(env, mirror, 160, flat, [1, NaN, 1])).toThrow(RangeError);
+  if (r.medianDb === null) throw new Error('Sin mediana del control con una línea dominante');
   expect(r.medianDb).toBeLessThan(0);
   expect(r.withoutOne!.minDb).toBeCloseTo(r.medianDb, 9);
   expect(r.withoutOne!.maxDb).toBeGreaterThan(0);
-  expect(mirrorSensitivity(env, [-1, 80, -1], 160, flat)?.withoutOne).toBeNull();
-  expect(mirrorSensitivity(env, [-1, -1, -1], 160, flat)).toBeNull();
+  expect(mirrorSensitivity(env, [-1, 80, -1], 160, flat, [1, 1, 1])?.withoutOne).toBeNull();
+  expect(mirrorSensitivity(env, [-1, -1, -1], 160, flat, [1, 1, 1])).toBeNull();
 });

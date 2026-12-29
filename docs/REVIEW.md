@@ -10,6 +10,14 @@ Congela la imagen. El cine ocupa la barra, sin tapar el sector, y se reproduce a
 **Distancia** congela si hace falta y permite colocar A y B con dos toques; también se pueden colocar con
 flechas y Enter. Mayús aumenta el paso del cursor y Escape cancela. Los extremos puestos se arrastran, y los
 botones A/B permiten corregirlos con el teclado. La medida se lee en una tarjeta sobre la imagen.
+Al editar se indica la profundidad radial del cursor desde la cara de la sonda. Al confirmar
+ambos puntos se informa la distancia entre ellos. Para explorar la separación de la pleura y
+una posible línea A, coloca A, activa **Axial** y ajusta B con ↑ y ↓ o toca la profundidad
+deseada. B toma el ángulo de A y la profundidad del toque desde la cara convexa. Se puede
+desactivar antes de confirmar. El modo axial se aplica solo a esta colocación. El arrastre y
+las ediciones posteriores vuelven a ser libres. Una separación regular por sí sola no identifica
+una reverberación.
+
 **Borrar** elimina el calibre, no el cuadro ni la historia del cine.
 
 **Guardar imagen** captura B con su escala, los extremos confirmados y un encabezado que identifica
@@ -37,6 +45,26 @@ cuadro hay que mantener el cine quieto entre ambas acciones.
   se forma en el navegador mediante un Blob; no se añade servidor, telemetría ni almacenamiento.
 - Los errores de carga/exportación se muestran y se notifican al registro; el fallo del módulo
   diferido permite reintentar sin impedir la exploración B ni ocultar los errores de la consola.
+
+## Copia de los grises en el JSON docente
+
+La descarga local de Docente incluye `image.png`, una URL de datos PNG del propio lienzo
+B, sin regla, calibre ni cabecera. Se mantiene `synthetic: true` en el JSON. Para docencia
+conserva esa identificación junto a la copia. Para compartir una vista con rótulo de uso
+educativo utiliza **Guardar imagen**. La copia de grises solo se codifica a petición y aumenta
+el tamaño de la descarga según la resolución. La escala de gris ya incorpora el procesamiento
+y los ajustes del cuadro. Un valor de cero puede deberse al recorte del rango dinámico.
+No se puede deducir la amplitud acústica original de ese valor.
+
+## Geometría del JSON docente
+
+`image.widthPx` y `heightPx` corresponden al lienzo de la descarga, que puede cambiar al abrir
+Docente. En `image.sector`, el origen de píxel es la esquina superior izquierda. Los centros
+son (columna + 0,5, fila + 0,5). Sean dx y dy las coordenadas del centro menos
+`apexXPx` y `apexYPx`. La profundidad desde la cara en mm es
+`hypot(dx, dy) · mmPerPx − transducer.curvatureRadius` y el ángulo en radianes es
+`−atan2(dx, dy)`, positivo hacia la izquierda. Solo se incluyen en una medición los centros
+del sector entre 0 y `bmode.depthMm`, con ángulo absoluto hasta `transducer.halfSector`.
 
 ## Interfaz y coste
 
