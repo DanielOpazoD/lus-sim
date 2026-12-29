@@ -134,3 +134,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [128](DECISIONS.md#L7499) | Volver a la exploración desde una hipótesis sin suficiente respaldo | vigente |
 | [129](DECISIONS.md#L7513) | Reutilizar la descripción de la evidencia repetida en el JavaScript de producción | vigente |
 | [130](DECISIONS.md#L7527) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |
+| [131](DECISIONS.md#L7556) | Distinguir acceso al centro y acceso parcial en la axila del tórax 3D | vigente |

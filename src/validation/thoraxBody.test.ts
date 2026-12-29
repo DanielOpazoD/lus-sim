@@ -3,6 +3,7 @@ import { torsoSkinPoint } from '../anatomy/primitives';
 import { AnatomyScene, BASELINE_INSTANT } from '../anatomy/scene';
 import { THORAX_LINE_NAMES, thoraxLinePhi, type ThoraxLine } from '../anatomy/thoraxLines';
 import { Tissue } from '../anatomy/tissues';
+import { explorationCoverage, probeCenterContent } from '../app/coverage';
 import { locateProbe } from '../app/probeLocation';
 import type { Vec3 } from '../core/vec3';
 import { defaultPatient } from '../physiology/patientState';
@@ -11,6 +12,7 @@ import { decodeBody, type BodyAsset, type BodyMaterial } from '../ui/thorax/asse
 import { patientToView, SCAN_LIMITS } from '../ui/thorax/geometry';
 import { simpleBody } from '../ui/thorax/mannequin';
 import { BodySurface } from '../ui/thorax/surface';
+import { ribOf, ribZ } from './support/chestView';
 import { bodyBytes, bodyFile, bodyManifest, sha256 } from './support/thoraxBody';
 
 const scene = new AnatomyScene(defaultPatient());
@@ -376,6 +378,41 @@ describe('La sonda sobre la piel que se ve', () => {
       const [before, here, after] = [top(i - 3), top(i), top(i + 3)];
       expect(Math.max(Math.min(before, after) - here, here - Math.max(before, after)), `${i}°`).toBeLessThan(5);
     }
+  });
+
+  it('el brazo limita diez centros intercostales, pero deja una ventana en el segundo espacio axilar medio de cada lado', () => {
+    // Mismo centro que usa el motor. Se comprueba la geometría del cuerpo publicado, sin simular el gesto en pantalla.
+    const cells = explorationCoverage(scene).cells.filter((c) => c.kind === 'ics');
+    expect(cells).toHaveLength(128);
+    const blocked: string[] = [];
+    const partial: string[] = [];
+    for (const c of cells) {
+      const target = { ...pose, phi: c.phi, z: c.z };
+      const landings = (['supine', 'sitting'] as const).map((p) => surface.reachable(target, p));
+      if (landings.some((p) => !p.refusal)) continue;
+      expect(
+        landings.every((p) => p.refusal === 'brazo'),
+        c.id,
+      ).toBe(true);
+      blocked.push(c.id);
+
+      // Si el tope supera el borde superior de la costilla caudal, comprobar el apoyo y lo que hay bajo él.
+      const lower = ribZ(scene, c.ics + 1, c.phi) + ribOf(scene, c.ics + 1, c.side).halfWidth;
+      const z = surface.top(c.phi);
+      if (z <= lower) continue;
+      partial.push(c.id);
+      for (const position of ['supine', 'sitting'] as const) {
+        const edge = surface.land(surface.point(c.phi, z), target, position);
+        expect(edge.refusal, c.id).toBeNull();
+        expect(edge.pose.z, c.id).toBeCloseTo(z, 6);
+        expect(edge.pose.phi, c.id).toBeCloseTo(c.phi, 6);
+        expect(locateProbe(scene, edge.pose), c.id).toMatchObject({ line: c.line, ics: c.ics, rib: null });
+        expect(probeCenterContent(scene, edge.pose).content, c.id).toBe('lung');
+      }
+    }
+    const both = (suffixes: string[]) => ['D', 'I'].flatMap((side) => suffixes.map((s) => `${side} ${s}`)).sort();
+    expect(blocked.sort()).toEqual(both(['LAM EIC1', 'LAM EIC2', 'LAP EIC1', 'LAP EIC2', 'LAP EIC3']));
+    expect(partial.sort()).toEqual(both(['LAM EIC2']));
   });
 
   it('al arrastrar por el hombro, la sonda se queda en su borde, cerca del dedo, sin saltar a la axila ni a la espalda', () => {

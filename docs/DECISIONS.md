@@ -7552,3 +7552,28 @@ comparar el brillo. El cambio permite reproducir los cortes seleccionados. Queda
 también en macOS. Los intentos anteriores carecen de datos para atribuirla a una operación concreta. La imagen del alumno se mantiene intacta.
 
 **Verificación.** El primer recorrido en Chromium con SwiftShader completó 14 cortes sin reintentos. La fibrosis dio 0,001536 de error de brillo máximo en 121 líneas sin aire y la neumonía con gas acinar 0,000027 en 138. La repetición debe conservar el instante y la geometría de cada caso. Se refuta la equivalencia si se supera cualquiera de los umbrales originales. La comparación entre plataformas requiere contrastar también los registros de macOS.
+
+## 131. Distinguir acceso al centro y acceso parcial en la axila del tórax 3D
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La decisión 60 identifica ocho espacios fuera del alcance a lo largo de las líneas axilares del cuerpo visible.
+La cobertura del motor se evalúa en el centro de cada espacio. Con el cuerpo publicado, la línea axilar media permite llegar hasta
+z 128 mm y el centro del segundo espacio está a z 131,95 mm en ambos lados. Contar solo los espacios sin acceso omite dos centros.
+
+**Opciones.** Usar solo la cobertura del motor, contar los centros inaccesibles como espacios perdidos o comprobar además si
+la sonda puede apoyarse en un punto del mismo espacio y de la misma línea con pulmón bajo el haz.
+
+**Decisión.** Conservar el criterio de cobertura del motor y añadir una prueba de la superficie publicada. Comparar los 128 centros
+intercostales en decúbito supino y sedestación. Si el brazo impide llegar al centro y el límite supera el borde superior de la
+costilla caudal, verificar en ese límite el apoyo, la línea anatómica, el espacio, la ausencia de costilla en el centro y el pulmón
+bajo la sonda. Los cambios en la lista de espacios requieren revisar la evidencia y la documentación.
+
+**Consecuencias.** En las líneas examinadas hay ocho espacios sin acceso y dos con acceso parcial. La medida del motor conserva su
+propio denominador de 136 celdas, incluidas las ocho del vértice y la fosa supraclavicular. La prueba geométrica deja pendientes la
+interacción con el dedo y el ratón en esas ventanas y la revisión clínica del límite del brazo. Se conservan la malla y la imagen.
+
+**Verificación.** En `src/validation/thoraxBody.test.ts` el brazo excluye en ambos lados el centro de los dos primeros espacios
+de la axilar media y los tres primeros de la posterior. Solo en el segundo espacio axilar medio se conserva una ventana parcial.
+A z 128 mm, `BodySurface.land` admite el apoyo en ambas posturas, `locateProbe` identifica el segundo espacio sin costilla en el
+centro y `probeCenterContent` encuentra pulmón. La prueba falla si se pierde ese apoyo o cambia el conjunto de centros limitados.

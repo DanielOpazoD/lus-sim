@@ -403,8 +403,10 @@ la e2e del navegador 3D recorre la interfaz real: en supino la espalda no se alc
 cruza la columna. `evidenceNotes.test.ts` comprueba que el build vacía las notas de evidencia de todos los módulos
 sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `core/evidence.ts`.
 
-- **Mide el motor, no el ratón.** La prueba pone la sonda en cada celda; no comprueba si se llega tocando el cuerpo que se ve. Con el de la
-  decisión 60 quedan fuera de ese camino ocho celdas (`arms-raised-anatomy`), y ninguna prueba lo vigila.
+- **Alcance del cuerpo publicado** (decisión 131). Aparte de la cobertura del motor, `thoraxBody.test.ts` contrasta el centro de los
+  128 espacios intercostales con el límite de la superficie 3D en supino y sentado. Diez centros quedan fuera por el brazo. En dos
+  de ellos se puede apoyar la sonda más abajo en el mismo espacio, en la misma línea y con pulmón en el eje del haz.
+  Se comprueban la geometría y la localización. Queda por evaluar si un usuario consigue ese apoyo con el ratón o el dedo en pantalla.
 
 ## La imagen, la pared y las costillas (decisiones 67 a 73)
 

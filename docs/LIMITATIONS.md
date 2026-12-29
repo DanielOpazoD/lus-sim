@@ -288,7 +288,9 @@ conservan su identificador (decisiones 10 y 11).
   escapular). La piel y los músculos de la axila no se estiran ni adelgazan con el brazo (cuánto, sin medida en la base). **Hasta dónde
   sube la sonda depende de cómo se mueva**: tocando o arrastrando sobre el cuerpo, hasta el brazo dibujado (z 176 mm en la axilar
   anterior, 128 en la media y 97 en la posterior), lo que deja fuera de ese camino, a cada lado, el 1.er espacio de la axilar media y los
-  tres primeros de la posterior; arrastrando sobre la imagen o con el teclado, hasta z 225, donde por encima de la 1.ª costilla (z 175,5
+  tres primeros de la posterior. Hay además dos centros fuera del alcance en espacios con acceso parcial (decisión 131). En el segundo
+  espacio axilar medio de cada lado se alcanza pulmón a z 128 mm y el centro está a z 131,95 mm. Al arrastrar sobre la imagen o con el
+  teclado se llega hasta z 225, donde por encima de la 1.ª costilla (z 175,5
   en la axilar media) la sonda se apoya en la pared genérica del cilindro y en el paciente están el contenido de la axila y la cabeza del
   húmero (`thorax-cylindrical-cage`). El tope del brazo sale de la piel esculpida, no de una fuente, y no lo ha revisado un clínico.
 - **El cuerpo del tórax 3D es una ilustración** (`thorax-body-illustrative`, decisiones 60 y 71): una sola complexión, que no cambia con el sexo,
