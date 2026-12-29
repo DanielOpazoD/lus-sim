@@ -27,6 +27,7 @@ import { greyOfLevel, levelOfGrey } from '../../ultrasound/greyMap';
 import {
   IFACE_K_DB,
   IFACE_SHIFT_MM,
+  IFACE_REACH_MM,
   curvatureCoherence,
   faceProfile,
   interfaceEchoField,
@@ -34,7 +35,7 @@ import {
 } from '../../ultrasound/interfaceEcho';
 import { anchoredSliceField, hash13, type SpeckleAnchor } from '../../ultrasound/speckleField';
 import { mirrorCrossing } from '../../ultrasound/transmission';
-import type { Vec3 } from '../../core/vec3';
+import { smoothstep, type Vec3 } from '../../core/vec3';
 
 export type V2 = [number, number];
 
@@ -226,7 +227,8 @@ export function simulate(scene: Scene, o: SimOpts): SimOut {
         if (mirrorHit >= 0 && !o.unitS) {
           const cm = Math.sqrt(Math.max(0, 0.5 * (1 - (d0[0] * dRefl[0] + d0[1] * dRefl[1]))));
           if (refl) {
-            const gate = roughnessCoherence(cm, INTERFACES[Interface.PleuraWall].roughnessMm, K0) ** 2;
+            const pair = roughnessCoherence(cm, INTERFACES[Interface.PleuraWall].roughnessMm, K0) ** 2;
+            const gate = 1 - smoothstep(0, 2 * IFACE_REACH_MM, r - mirrorHit) * (1 - pair);
             re *= gate;
             im *= gate;
           }

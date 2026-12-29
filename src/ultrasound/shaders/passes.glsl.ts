@@ -739,7 +739,7 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
       vec3 dn = dRefl - dMirror;
       float ln = length(dn);
       vec3 reflected = ln > 1e-6 ? reflect(dirK, dn / ln) : dirK;
-      if (s > sMirror) tissue *= mirrorReturn(dirK, reflected);
+      if (s > sMirror) tissue *= mirrorReturn(dirK, reflected, s - sMirror);
       tissue += vec2(pleuraEcho(s - sMirror, dirK, reflected, elevSigma(r)), 0.0);
     }
     float dr = uDepth / 1024.0;
@@ -869,9 +869,11 @@ vec2 fieldFor(vec3 m, float se, int tissue, vec3 dir, Warp w) {
 function rawFieldShader(look: Look): string {
   return /* glsl */ `${scattererPrelude(look === 'steered' ? STEERED_RAW_INPUTS_GLSL : LOOK0_RAW_INPUTS_GLSL)}
 // Solo el campo del tejido tras el cruce. Dos reflexiones de amplitud coherente, antes de sumar la cara.
-float mirrorReturn(vec3 incident, vec3 reflected) {
+float mirrorReturn(vec3 incident, vec3 reflected, float separation) {
   vec3 delta = reflected - incident;
-  return exp(-0.25 * uEchoSplit.w * uEchoSplit.w * dot(delta, delta));
+  float coherent = exp(-0.25 * uEchoSplit.w * uEchoSplit.w * dot(delta, delta));
+  // La cara y su imagen reflejada solo se separan al superar la suma de ambos semisoportes.
+  return mix(1.0, coherent, smoothstep(0.0, 2.0 * IFACE_REACH, separation));
 }
 uniform sampler2D uMedium; // B1: el campo del medio de la muestra, sin transmisión (medium.ts)
 uniform float uNoise;
@@ -1031,7 +1033,7 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
   if (wTissue >= CURTAIN_MIN_AIR) {
     // la pleura del diafragma, desde el cruce exacto del espejo
     if (mirrorHit >= 0.0) {
-      if (r > mirrorHit) tissue *= mirrorReturn(dir0, normalize(t1.xyz));
+      if (r > mirrorHit) tissue *= mirrorReturn(dir0, normalize(t1.xyz), r - mirrorHit);
       tissue += vec2(pleuraEcho(r - mirrorHit, dir0, normalize(t1.xyz), elevSigma(r)), 0.0);
     }
     float dr = uDepth / 1024.0;

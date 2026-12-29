@@ -192,3 +192,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [186](DECISIONS.md#L8737) | Incidencia de cada mirada sobre el reflector | vigente |
 | [187](DECISIONS.md#L8751) | Control liso del retorno sin retirar el eco de la cúpula | vigente |
 | [188](DECISIONS.md#L8765) | Exigir el mínimo de F-T34 sin perder el retorno virtual | vigente |
+| [189](DECISIONS.md#L8779) | Transición en el solapamiento de los perfiles de interfaz | vigente |

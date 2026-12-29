@@ -8775,3 +8775,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** No equivale a validación clínica. En el corte posterior derecho desplazado 5 mm hacia caudal el contraste del piloto fue de 0,51 dB. En las bandas izquierdas del ensayo no hay pares esplénicos.
 
 **Verificación.** Con SwiftShader, en apnea a 8 s, las cuatro vistas dan 6,30, 8,90, 6,15 y 17,30 dB. Ejecutar también Playwright con GPU y registrar el resultado de los cuatro cortes vecinos por separado.
+
+## 189. Transición en el solapamiento de los perfiles de interfaz
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La pérdida aplicada desde la primera muestra reflejada redujo el contraste de la cúpula en el banco histórico M7 de 1,80146 a 1,79251, con un mínimo de 1,8. La perturbación se origina antes del pulso y mezcla tejido y eco directo.
+
+**Opciones.** Se descartó cambiar la ganancia, la amplitud de la cúpula o el mínimo histórico. Se compararon el escalón y transiciones de 0,49, 0,70, 0,98 y 2,5 mm en el mismo corte plano.
+
+**Decisión.** Interpolar suavemente el factor de amplitud de uno a la pérdida de dos rebotes al separarse los centros hasta la suma de los semisoportes de las dos caras. Se reutiliza dos veces IFACE_REACH, hoy 0,98 mm. Aplicar antes de sumar la cúpula en ambas miradas y en el gemelo.
+
+**Consecuencias.** Aproximación de resolución calibrada con el banco histórico. No mide la anchura de una interfaz real. La banda de F-T34 empieza a 5 mm, fuera de esta transición. Se mantiene el eco directo sin corrección de amplitud.
+
+**Verificación.** M7 recupera 1,80066 con margen estrecho. Mantener las guardas históricas de brillo, costura y saturación, comprobar de nuevo las cuatro vistas de F-T34 y los cortes vecinos, y revisar la huella del programa central.
