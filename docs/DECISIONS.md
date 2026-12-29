@@ -8579,3 +8579,59 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La señal de una línea sin contacto puede incluir fuentes vecinas. El contacto positivo tampoco garantiza una ventana sin hueso ni un órgano determinado. F-T34 sigue evaluando todo el conjunto.
 
 **Verificación.** Probar un contacto parcial y un grupo sin contacto con energía, además de un grupo vacío. En GPU contrastar los recuentos con la transmisión y ambas potencias globales con el cálculo original.
+
+## 175. Repetir la señal del espejo con la misma realización de ruido
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La inversión izquierda ya existe antes del pulso. Volver a dibujar el cuadro con la misma pose avanza el ruido y el ancla del moteado.
+
+**Opciones.** Comparar cuadros consecutivos o repetir solo el cálculo necesario sobre la transmisión del mismo cuadro.
+
+**Decisión.** En el banco sin composición repetir desde el medio con las amplitudes de interfaz a cero, conservando rugosidad, geometría, ruido y transmisión. Restaurar y recalcular siempre, incluso ante errores.
+
+**Consecuencias.** Se interviene el término de amplitud de la tabla de interfaces. El resto incluye ruido y otros mecanismos. El banco depende de los destinos internos de WebGL y no escribe en el cine ni en la pantalla.
+
+**Verificación.** Exigir igualdad de todas las muestras originales de B y de la envolvente tras la restauración en las cuatro vistas de F-T34.
+
+## 176. Separar potencias y término de interferencia en el espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La diferencia de potencia al silenciar las interfaces también contiene interferencia.
+
+**Opciones.** Restar niveles en dB o separar primero el campo complejo.
+
+**Decisión.** Restar el campo residual del completo antes del pulso. Para cada ventana integrar la potencia de ambos términos y dos veces su producto escalar con la compensación de cada profundidad.
+
+**Consecuencias.** El término cruzado tiene signo. Las potencias medias se expresan en escala lineal. Un componente de energía nula no admite contraste en dB. Ningún componente identifica por sí solo un tejido.
+
+**Verificación.** Cuadratura, oposición y cancelación exacta en señales sintéticas. En GPU comprobar el balance y comparar el contraste con el cálculo previo de B.
+
+## 177. Refutar la hipótesis de suma de campos con una intervención intermedia
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una descomposición construida por resta siempre cierra algebraicamente aunque la intervención no sea lineal.
+
+**Opciones.** Confiar en la identidad o reservar una amplitud que no intervenga en la separación.
+
+**Decisión.** Repetir B con la mitad de amplitud de las interfaces y comparar con el punto medio de ambos campos complejos. Normalizar el error cuadrático medio en raíz por el valor eficaz del campo original de la banda.
+
+**Consecuencias.** El límite técnico de una milésima del valor eficaz equivale a −60 dB de error relativo de amplitud. Solo contrasta este punto de la respuesta. Sin energía se omite el cociente.
+
+**Verificación.** Introducir un desfase artificial solo en el control intermedio y exigir que aparezca el error. Comprobar cada banda en GPU.
+
+## 178. Contrastar la intervención del espejo después de la recepción
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un cambio antes del pulso puede desaparecer al detectar y mezclar líneas.
+
+**Opciones.** Extrapolar el resultado de B o volver a calcular la recepción.
+
+**Decisión.** Pasar el campo residual por los filtros axial y lateral del equipo. Medir sus niveles con las mismas ventanas y la misma compensación. Mantener intacto el criterio de 3 dB sobre el original.
+
+**Consecuencias.** Es una intervención de ensayo. El efecto tras la detección incluye interferencia y recepción lateral. No permite suponer presencia de bazo o hígado.
+
+**Verificación.** Verificar cobertura y niveles finitos en la prueba ordinaria de F-T34, separada del fallo esperado del contraste mínimo.

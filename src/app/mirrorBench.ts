@@ -509,3 +509,72 @@ export function mirrorSensitivity(
     withoutOne: rest.length ? { minDb: Math.min(...rest), maxDb: Math.max(...rest) } : null,
   };
 }
+
+/**
+ * Separación coherente antes del pulso. R es el campo al silenciar las amplitudes de interfaz.
+ * I = B − R conserva la fase. El cruce firmado 2 Re(I·R*) puede cancelar potencia.
+ * El ensayo intermedio es otra lectura de GPU, independiente de esa resta.
+ */
+export function mirrorComponents(
+  fields: { reference: Float32Array; muted: Float32Array; half: Float32Array },
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const { reference, muted, half } = fields;
+  const samples = reference.length / (4 * mirror.length);
+  if (
+    !Number.isInteger(samples) ||
+    samples < 1 ||
+    muted.length !== reference.length ||
+    half.length !== reference.length ||
+    !(depthMm > 0 && Number.isFinite(depthMm))
+  )
+    throw new RangeError('Espejo: campos incompatibles');
+  const band = () => ({ n: 0, total: 0, residual: 0, interfaces: 0, cross: 0, error: 0 });
+  const real = band(),
+    virtual = band();
+  for (const [line, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    for (let k = 0; k < samples; k++) {
+      const r = ((k + 0.5) * depthMm) / samples;
+      if (!inWindow(Math.abs(r - m))) continue;
+      const b = r < m ? real : virtual;
+      const weight = 10 ** (level(0, r) / 10);
+      if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Espejo: compensación inválida');
+      const i = 4 * (k * mirror.length + line);
+      b.n++;
+      for (const j of [i, i + 1]) {
+        const full = reference[j],
+          rest = muted[j],
+          face = full - rest;
+        const error = half[j] - (rest + 0.5 * face);
+        if (!Number.isFinite(error)) throw new RangeError('Espejo: campo no finito en la ventana');
+        b.total += weight * full ** 2;
+        b.residual += weight * rest ** 2;
+        b.interfaces += weight * face ** 2;
+        b.cross += weight * 2 * face * rest;
+        b.error += weight * error ** 2;
+      }
+    }
+  }
+  const summarize = (b: typeof real) =>
+    b.n
+      ? {
+          samples: b.n,
+          power: b.total / b.n,
+          residualPower: b.residual / b.n,
+          interfacePower: b.interfaces / b.n,
+          crossPower: b.cross / b.n,
+          halfRelativeRms: b.total ? Math.sqrt(b.error / b.total) : null,
+        }
+      : null;
+  const contrast = (a: number, b: number) => (a > 0 && b > 0 ? 10 * Math.log10(a / real.n / (b / virtual.n)) : null);
+  return {
+    real: summarize(real),
+    virtual: summarize(virtual),
+    contrastDb: contrast(real.total, virtual.total),
+    residualDb: contrast(real.residual, virtual.residual),
+    interfaceDb: contrast(real.interfaces, virtual.interfaces),
+  };
+}
