@@ -220,7 +220,8 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     ],
     proof: {
       needs: [{ zones: ALL, grade: 0, count: ALL.length }],
-      missing: 'Verifica el grado 0 en las 12 zonas y el deslizamiento pleural. Una zona sin explorar puede ocultar una lesión focal.',
+      missing:
+        'Verifica el grado 0 y el deslizamiento pleural en cada zona. Si el movimiento no es valorable, explora otro espacio de la misma zona.',
     },
     patient: defaultPatient,
     filling: null,
@@ -532,11 +533,11 @@ const CLINICAL_CASES: readonly ClinicalCase[] = [
     }),
     filling: null,
     answer: {
-      diagnosis: 'Derrame paraneumónico complicado, probable empiema.',
+      diagnosis: 'Sospecha de derrame paraneumónico complicado. Posible empiema.',
       findings:
-        'Derrame pleural en la base derecha, lateral y posterior, con tabiques de fibrina y ecos en suspensión, y atelectasia compresiva del pulmón subyacente. Los tabiques indican exudado: un trasudado, como el de la insuficiencia cardiaca, puede contener ecos finos, pero no tabiques. Con fiebre persistente están indicados la toracocentesis precoz y, casi siempre, el drenaje pleural: el tratamiento antibiótico aislado es insuficiente. El resto del parénquima es normal.',
+        'Derrame basal derecho, lateral y posterior, con tabiques de fibrina, ecos en suspensión y atelectasia compresiva. El resto del parénquima es normal. La fiebre persistente sugiere infección pleural. Si el acceso es seguro, se indica toracocentesis ecoguiada precoz con cultivo. El pus confirma empiema. En su ausencia se mide el pH de inmediato. Ante pus o alto riesgo de infección se añade drenaje a los antibióticos si es técnicamente seguro.',
       limits:
-        'la ecografía demuestra un derrame complejo, no su carácter purulento, que establecen la toracocentesis, el pH y el cultivo. Un derrame anecoico tampoco garantiza que sea simple. El modelo no representa engrosamiento pleural, colecciones loculadas a distancia de la base ni restricción del movimiento pulmonar, y la consolidación neumónica se confunde aquí con la atelectasia compresiva. El corazón y la vena cava inferior corresponden a un adulto sano.',
+        'los tabiques sugieren exudado. Un trasudado puede contener ecos finos e incluso tabiques. Un derrame anecoico también puede ser un exudado. La ecografía no confirma la presencia de pus. El modelo no representa engrosamiento pleural, colecciones loculadas a distancia de la base ni restricción del movimiento pulmonar, y la consolidación neumónica se confunde aquí con la atelectasia compresiva. El corazón y la vena cava inferior corresponden a un adulto sano.',
     },
   },
   {

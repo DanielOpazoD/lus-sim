@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { COLUMN_HALF_MM, MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths } from '../app/mirrorBench';
+import { CONVEX_C35, type Transducer } from '../probe/probe';
+import { pixelToBeam, type SectorLayout } from '../ultrasound/sectorGeometry';
+import { greyOfLevel } from '../ultrasound/greyMap';
+import { COLUMN_HALF_MM, MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths, mirrorPixels } from '../app/mirrorBench';
 
 /**
  * La medida del espejo del diafragma (lus-sim, decisión 37; meta F-T34, que la e2e mide sobre la envolvente de la GPU): con
@@ -9,6 +12,14 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
   const lines = 4;
   const samples = 160;
   const depth = 160;
+  function rendered(display: SectorLayout, gray: Uint8Array) {
+    return {
+      display,
+      readDisplay: () => ({ ...display, gray }),
+      pixelToBeam: (x: number, y: number, t: Transducer, mm: number) => pixelToBeam(display, t, mm, x, y),
+    };
+  }
+
   /** Envolvente de amplitud `a` antes del espejo y `b` detrás, con el espejo de cada línea. */
   function frame(mirror: number[], a: number, b: number) {
     const data = new Float32Array(lines * samples);
@@ -35,8 +46,8 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(r.realDb).toBeCloseTo(0, 9);
   });
 
-  it('mide en el nivel mostrado: una TGC que compensa la atenuación del camino de más borra esa diferencia', () => {
-    // la envolvente cae 0,3 dB/mm (la atenuación de ida y vuelta); la TGC la devuelve: el contraste mostrado es 0, el crudo no
+  it('mide en el nivel compensado: una TGC que compensa la atenuación del camino de más borra esa diferencia', () => {
+    // la envolvente cae 0,3 dB/mm (la atenuación de ida y vuelta); la TGC la devuelve: el contraste compensado es 0, el crudo no
     const mirror = [100, 100, 100, 100];
     const data = new Float32Array(lines * samples);
     for (let k = 0; k < samples; k++) for (let u = 0; u < lines; u++) data[k * lines + u] = 10 ** ((-0.3 * (k + 0.5)) / 20);
@@ -48,14 +59,41 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
 
   it('mutación «sin espejo, el rayo sigue recto»: detrás del espejo solo el ruido: el virtual no está presente', () => {
     const mirror = [100, 100, 100, 100];
-    // el real a −70 dB mostrados, el virtual en el ruido (−100): bajo el umbral de presencia; con el espejo, a −72, sobre él
+    // el real a −70 dB compensados, el virtual en el ruido (−100): bajo el umbral de presencia; con el espejo, a −72, sobre él
     const absent = mirrorContrast(frame(mirror, 10 ** (-70 / 20), 1e-5), mirror, depth, flat);
     expect(absent.virtualDb).toBeLessThan(PRESENT_MIN_DB);
     const present = mirrorContrast(frame(mirror, 10 ** (-70 / 20), 10 ** (-72 / 20)), mirror, depth, flat);
     expect(present.virtualDb).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
   });
 
-  it('la columna: el nivel mostrado a ±3 mm de donde la línea recta la encontraría', () => {
+  it('puede haber señal y 4 dB de contraste con las dos ventanas en negro en una escala de 70 dB', () => {
+    const mirror = Array<number>(lines).fill(80);
+    const r = mirrorContrast(frame(mirror, 10 ** (-72 / 20), 10 ** (-76 / 20)), mirror, depth, flat);
+    expect(r.virtualDb).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
+    expect(r.contrastDb).toBeCloseTo(4, 5);
+    const layout = { width: 1, height: depth, apexX: 0.5, apexY: -CONVEX_C35.curvatureRadius, scale: 1 };
+    const gray = Uint8Array.from({ length: depth }, (_, y) => Math.round(255 * greyOfLevel(1 + (y < 80 ? -72 : -76) / 70)));
+    const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, mirror, depth);
+    expect(pixels.real).toEqual({ pixels: 20, black: 20, mean: 0 });
+    expect(pixels.virtual).toEqual(pixels.real);
+  });
+
+  it('en el cuadro de 8 bits cuenta cada píxel una vez, con θ positivo a la izquierda y sin incluir el propio espejo', () => {
+    const layout = { width: 2, height: depth, apexX: 1, apexY: -CONVEX_C35.curvatureRadius, scale: 1 };
+    // Solo la línea izquierda tiene espejo. A la derecha hay blanco. En la izquierda, un eco aislado en cada ventana.
+    const gray = Uint8Array.from({ length: 2 * depth }, (_, i) => (i % 2 ? 255 : 0));
+    gray[2 * 56] = 100;
+    gray[2 * 80] = 255;
+    gray[2 * 90] = 255;
+    const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth);
+    expect(pixels.real).toEqual({ pixels: 20, black: 19, mean: 5 });
+    expect(pixels.virtual).toEqual({ pixels: 20, black: 19, mean: 12.75 });
+    const empty = mirrorPixels(rendered(layout, gray), CONVEX_C35, [20, 150], depth);
+    expect(empty.virtual).toEqual({ pixels: 0, black: 0, mean: null });
+    expect(() => mirrorPixels(rendered(layout, new Uint8Array()), CONVEX_C35, [-1, 80], depth)).toThrow(RangeError);
+  });
+
+  it('la columna: el nivel compensado a ±3 mm de donde la línea recta la encontraría', () => {
     const data = new Float32Array(lines * samples).fill(0.5);
     for (let u = 0; u < lines; u++) data[130 * lines + u] = 50;
     const c = columnLevel({ lines, samples, data }, [100, 100, 100, 100], [130.5, -1, 130.5, -1], depth, flat);

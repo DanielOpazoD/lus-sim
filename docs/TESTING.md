@@ -425,6 +425,41 @@ sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `
   y el modo M.
 - **Lo que ninguna prueba dice** es si la imagen parece real: tras un cambio se comparan las mismas vistas, antes y después, a tamaño normal.
 
+### Espejo diafragmático (F-T34, decisión 135)
+
+En `e2e/imagen.spec.ts` se registran las cuatro vistas del espejo. Para cada una se informa de `rawContrastDb`
+(antes de la compensación), `contrastDb` (después de la compensación y la ganancia) y `display` (modo B de 8 bits).
+Un contraste negativo indica que la señal media virtual supera a la real. En cada ventana, `black / pixels` da la fracción
+de píxeles de valor cero y `mean` el gris medio. Las medias de señal se calculan en potencia y las del cuadro en gris.
+Solo la meta de contraste compensado de 3 dB sigue marcada como fallo esperado. Si se alcanza en las cuatro vistas,
+el éxito inesperado exige revisar la limitación. Un error de adquisición debe detener la prueba antes de esa marca.
+
+#### Alcance anatómico de las ventanas (decisión 136)
+
+La prueba comprueba presencia de señal en el trayecto reflejado. Para investigar la identidad anatómica se realizó
+un control separado en la versión `5f892d3`. No forma parte de la ejecución rutinaria. El procedimiento en una
+compilación de diagnóstico conserva el mismo cuadro entre lecturas.
+
+1. Usar las cuatro poses de `measureMirror`, profundidad de 160 mm, apnea espiratoria y mirada 0. Leer en el mismo
+   cuadro la envolvente, la transmisión y el destino RGBA32F de B0. Rechazar errores de WebGL o dimensiones incompatibles.
+2. Para cada línea cuyo espejo admite las dos bandas de 5 a 25 mm, emparejar las muestras por distancia al espejo,
+   desde la más próxima hacia fuera. Hay 128 pares por línea a 1024 muestras axiales. Comprobar que la diferencia
+   de distancias no supera un paso axial y que la banda posterior sigue el trayecto reflejado.
+3. En la cuarta componente de B0, −1 indica ausencia de tejido. Para las demás muestras, la parte entera módulo 64
+   identifica el tejido central (`medium.ts`, `tissues.ts`). Contar cada banda y el sector entero por separado.
+   En cada línea, clasificar también un centro de cada 16 por banda en orden de profundidad creciente con
+   `classifyWorld`. Desde el punto de incidencia, seguir la dirección de reflexión de A para la banda posterior.
+4. Informar de los pares con el mismo órgano a ambos lados y de los valores íntegros de las ventanas. Si no hay
+   pares del órgano, su contraste queda sin estimar. La etiqueta central no identifica todos los ecos que contribuyen
+   a un píxel.
+
+En dos repeticiones, los pares con centro hepático representaron el 81–86 % de cada ventana derecha. En la axilar
+posterior izquierda hubo 7168 centros por banda y en la vista hacia la columna, 6400. Ninguno fue esplénico, aunque
+B0 clasificó más de 14 000 centros esplénicos en el sector completo en cada una de esas adquisiciones. Predominó
+`Tissue.Bowel`, categoría que incluye tejido abdominal residual. No permite identificar una estructura digestiva
+concreta. El control de indexación comparte el trazado de A y la anatomía del modelo. No aporta una referencia
+clínica independiente.
+
 ## La imagen sin tarjeta gráfica (decisión 74)
 
 SwiftShader, el dibujo por software del CI, pone en línea cada llamada de un programa. Si crece demasiado, el proceso gráfico muere al dibujarlo por

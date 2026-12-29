@@ -72,14 +72,13 @@ export const EXPLAIN: Readonly<Record<string, Readonly<Record<string, string>>>>
   },
   'patient-6': {
     normal: 'Hay derrame pleural en la base derecha, lateral y posterior. La región anterior es normal.',
-    edema: 'Su derrame es un trasudado sin tabiques, habitualmente bilateral y acompañado de líneas B. Aquí es unilateral y tabicado.',
+    edema: 'Suele producir un trasudado bilateral con líneas B. Aquí el derrame es unilateral y tabicado.',
     pneumonia:
-      'Fue el proceso inicial, pero no explica la fiebre persistente con el antibiótico adecuado. La explica el derrame complicado, que requiere drenaje: ' +
-      'mantener el diagnóstico de neumonía lo retrasa.',
+      'La persistencia de la fiebre pese a la antibioterapia de la neumonía obliga a investigar infección pleural y valorar el drenaje.',
     fibrosis: 'No cursa con fiebre ni derrame pleural, y es bilateral.',
     pneumothorax:
       'El derrame transmite el ultrasonido y permite ver las estructuras profundas; el aire no. Además, el deslizamiento está presente en la región anterior.',
-    effusion: 'Un derrame simple no presenta tabiques. Este los presenta: es un exudado, y su tratamiento es distinto.',
+    effusion: 'Los tabiques definen un patrón complejo. La clasificación como exudado requiere análisis del líquido.',
     atelectasis: 'El pulmón subyacente ha perdido la aireación por compresión del derrame: es la consecuencia, no la causa.',
     ards: 'Es bilateral y cursa con líneas B en la región anterior. Aquí el resto del parénquima es normal: la afectación es basal y unilateral.',
   },

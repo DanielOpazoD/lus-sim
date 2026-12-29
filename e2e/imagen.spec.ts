@@ -326,35 +326,39 @@ test('el latido (fase 2 del corazón): la GPU y la TS coinciden en cinco fases y
   expect(errors).toEqual([]);
 });
 
-test('F-T34: con el pulmón aireado, el hígado y el bazo virtuales sobre el diafragma y sin columna', async ({ page }) => {
+test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la columna con el pulmón aireado', async ({ page }) => {
   // lus-sim (decisión 37): la sonda bajo el borde del pulmón (la axilar media derecha en el EIC8, la axilar posterior en el EIC10
   // de los dos lados), con el haz hacia la cabeza y 16 cm de profundidad, en apnea espiratoria. La pasada A refleja el rayo en el
-  // primer pulmón del tórax (el espejo, decisión 57) y la B forma lo que encuentra por el camino reflejado: el hígado o el bazo
-  // virtuales. Nada se pinta. Se mide en el nivel mostrado (la TGC nominal y la ganancia del preajuste: lo que ve el alumno), en
+  // primer pulmón del tórax (el espejo, decisión 57) y la B forma lo que encuentra por el camino reflejado. El umbral de
+  // señal no identifica el órgano (decisión 136). Se registra el nivel compensado anterior al mapa de grises y el gris del cuadro en
   // 20 mm de tejido real antes del espejo y 20 de virtual detrás (`mirrorBench.ts`). Presente: el virtual a ≥ 6 dB sobre el ruido
   // del receptor (`PRESENT_MIN_DB`; medido con GPU real, 03-10-2026: −69,0 / −76,1 / −70,7 / −76,0 dB; con la mutación de la GLSL
   // «sin espejo, el rayo sigue recto», −89,5 / −88,2 / −87,9 / −88,1: la prueba la ve). La columna: en la cuarta vista 45 líneas,
-  // rectas tras el espejo, la encontrarían; ahí el nivel (−72,9) no pasa del tejido real (−66,4): no se ve. La tercera parte, el
-  // virtual ≥ 3 dB más débil que el real, no se cumple (1,7–2,0 dB en las tres primeras; sin compensar, 9–10: la atenuación del
-  // camino de más): va aparte, con `test.fail`
+  // rectas tras el espejo, la encontrarían; ahí el nivel (−72,9) no supera el del tejido real (−66,4). La tercera parte, el
+  // virtual ≥ 3 dB más débil que el real tras la compensación, se comprueba aparte. El gris se registra sin inferir visibilidad clínica.
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const views = await measureMirror(page);
   const tag = JSON.stringify(views);
+  console.log('F-T34', tag);
   for (const v of views) {
-    expect(v.lines, tag).toBeGreaterThanOrEqual(20);
-    expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
     if (v.column.lines > 0) expect(v.column.columnDb, tag).toBeLessThanOrEqual(v.realDb);
   }
   expect(views[3].column.lines, tag).toBeGreaterThanOrEqual(20);
   expect(errors).toEqual([]);
 });
 
-test.fail('F-T34: el virtual ≥ 3 dB más débil que el real en el nivel mostrado [aún no se cumple]', async ({ page }) => {
+test('F-T34: el virtual ≥ 3 dB más débil que el real en el nivel compensado [aún no se cumple]', async ({ page }) => {
   test.setTimeout(patience(300_000));
-  await openBench(page);
+  const errors = await openBench(page);
   const views = await measureMirror(page);
-  for (const v of views) expect(v.contrastDb, JSON.stringify(views)).toBeGreaterThanOrEqual(3);
+  const tag = JSON.stringify(views);
+  console.log('F-T34 contraste', tag);
+  expect(errors).toEqual([]);
+  // Solo esta diferencia de nivel compensado es una limitación conocida. Un fallo al adquirir o medir debe fallar en CI.
+  const minimum = Math.min(...views.map((v) => v.contrastDb));
+  test.fail(true, 'F-T34: el contraste compensado mínimo aún no alcanza 3 dB');
+  expect(minimum, tag).toBeGreaterThanOrEqual(3);
 });
 
 test('el gas del estómago bajo la cúpula izquierda: su sombra y sus reverberaciones emergen de la física (decisión 43)', async ({
@@ -395,10 +399,10 @@ test('el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobr
   expect(gas.faceDb - gas.beforeDb, JSON.stringify(gas)).toBeGreaterThanOrEqual(6);
 });
 
-/** Las tres vistas del espejo de F-T34 (decisión 37). */
+/** Las cuatro vistas del espejo de F-T34 (decisiones 37 y 135). */
 async function measureMirror(page: Page) {
   const flat = { lift: 0, yaw: 0, tilt: 0, rock: 0.7 };
-  return page.evaluate(
+  const views = await page.evaluate(
     (poses) => poses.map((pose) => window.__lusTest!.mirror({ pose, depthMm: 160 })),
     [
       { ...flat, phi: Math.PI, z: -49.6 },
@@ -409,6 +413,18 @@ async function measureMirror(page: Page) {
       { ...flat, phi: -0.125 * Math.PI, z: -79, yaw: 0.3, tilt: 0.4 },
     ],
   );
+  expect(views).toHaveLength(4);
+  for (const v of views) {
+    const tag = JSON.stringify(v);
+    expect(v.lines, tag).toBeGreaterThanOrEqual(20);
+    expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
+    expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb].every(Number.isFinite), tag).toBe(true);
+    for (const band of [v.display.real, v.display.virtual]) {
+      expect(band.pixels, tag).toBeGreaterThan(0);
+      expect(Number.isFinite(band.mean), tag).toBe(true);
+    }
+  }
+  return views;
 }
 
 test('el moteado del músculo de la pared es el de cuatro subbandas: ni una red de ceros ni una mancha lisa', async ({ page }) => {

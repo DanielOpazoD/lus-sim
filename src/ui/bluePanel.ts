@@ -69,11 +69,6 @@ const WHY: Record<BlueProfile, readonly [string, string]> = {
   ],
   A: ['', ''],
 };
-/** El perfil B cuando en algún punto no se vio moverse la pleura: la imagen no dice cuál de los dos es. */
-const B_UNSEEN: readonly [string, string] = [
-  'Líneas B anteriores bilaterales; el deslizamiento pleural no fue valorable en todos los puntos.',
-  'Con el deslizamiento abolido sería un perfil B′, que orienta a neumonía. La fibrosis pulmonar también produce líneas B: valora si la línea pleural es irregular.',
-];
 const SIDE: Record<Side, string> = { right: 'derecho', left: 'izquierdo' };
 const OTHER: Record<Side, Side> = { right: 'left', left: 'right' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
@@ -107,7 +102,7 @@ export class BluePanel {
   /** El último punto medido no se pudo leer: también vale probar en el espacio de debajo. */
   private unread = false;
   /** Lo último que se dijo y la pose en que vale: al mover la sonda, vuelve a decirse qué toca. */
-  private said: { now: Now; pose: ProbePose } | null = null;
+  private said: { now: Now; pose: ProbePose; failed: boolean } | null = null;
   /** Dónde se vio el punto pulmonar en cada lado, en partes del arco entre el punto inferior y el PLAPS. */
   private found: Partial<Record<Side, number>> = {};
   private drawn = '';
@@ -201,9 +196,12 @@ export class BluePanel {
     this.next.setAttribute('aria-busy', 'true');
     this.next.textContent = 'Midiendo…';
     let now: Now;
+    let failed = true;
     try {
       await atRest(() => this.options.getSim().pose);
-      now = this.options.obstacle() ?? this.read();
+      const obstacle = this.options.obstacle();
+      now = obstacle ?? this.read();
+      failed = !!obstacle || this.unread;
     } catch (error) {
       errorLog.report('ui', error);
       now = { title: 'No se pudo medir', detail: errorMessage(error) };
@@ -211,7 +209,7 @@ export class BluePanel {
       this.busy = false;
       this.next.removeAttribute('aria-busy');
     }
-    this.said = { now, pose: this.options.getSim().pose };
+    this.said = { now, failed, pose: this.options.getSim().pose };
     this.options.measured();
     this.sheet.first();
     this.render();
@@ -271,7 +269,8 @@ export class BluePanel {
   /** Qué se acaba de medir o, si ya se movió la sonda, qué toca. */
   private say(state: BlueState, here: BluePoint | null): void {
     const done = state.step === 'done';
-    const now = done ? this.result(state) : (this.said?.now ?? this.instruction(state, here));
+    // Un intento fallido conserva el último B? y explica por qué no se pudo repetir.
+    const now = done && !(state.next && this.said?.failed) ? this.result(state) : (this.said?.now ?? this.instruction(state, here));
     this.now.toggleAttribute('data-done', done);
     this.now.replaceChildren(el('strong', '', now.title), el('p', '', now.detail));
     if (now.aside) this.now.append(el('p', 'fine', now.aside));
@@ -307,15 +306,23 @@ export class BluePanel {
 
   /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
   private quiet({ signs }: BlueState, side: Side): string {
-    // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
-    return BLUE.zones.some((p) => p.side === side && ['A', 'B'].includes(signs.get(p.id) ?? ''))
+    const own = BLUE.zones.filter((p) => p.side === side).map((p) => signs.get(p.id));
+    if (own.includes('B?') || own.includes('B′'))
+      return 'En otro punto de ese lado hay líneas B, que indican contacto pleural local. Repite el punto sin deslizamiento.';
+    if (own.includes('C')) return 'El perfil C en otro punto exige correlación con la imagen. Repite el punto sin deslizamiento.';
+    return own.includes('A') || own.includes('B')
       ? 'Otro punto de ese hemitórax conserva el deslizamiento, lo que excluye un neumotórax completo. Repite el punto sin deslizamiento.'
       : 'Puede tratarse de un neumotórax completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.';
   }
 
   private result(state: BlueState): Now {
-    const { outcome, profile, still, lungPoints, slidingUnseen, unseen } = state;
+    const { outcome, profile, still, lungPoints, unseen } = state;
     if (!outcome || !profile) {
+      if (state.next)
+        return {
+          title: 'Deslizamiento no valorable',
+          detail: `Líneas B en el punto ${state.next.name}. Repite la medición para distinguir entre deslizamiento presente y abolido antes de asignar un perfil.`,
+        };
       const title = 'Algoritmo no concluyente';
       if (!still.length) {
         const names = [...new Set(unseen.map((p) => p.name))].join(', ');
@@ -328,12 +335,12 @@ export class BluePanel {
         return {
           title,
           detail:
-            'Perfil A′ bilateral sin punto pulmonar: puede tratarse de un neumotórax bilateral completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.',
+            'Perfil A′ bilateral sin punto pulmonar. El deslizamiento abolido puede deberse a neumotórax u otras causas. Se requiere otra prueba de imagen para valorar la extensión.',
         };
       return { title, detail: `Perfil A′ en el hemitórax ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }
     const { sensitivity, specificity } = blueAccuracy(outcome);
-    const [why, but] = profile === 'B' && slidingUnseen ? B_UNSEEN : WHY[profile];
+    const [why, but] = WHY[profile];
     const lost = still.find((side) => !lungPoints[side]);
     const seen = (['right', 'left'] as const).filter((side) => lungPoints[side]);
     return {
@@ -352,6 +359,14 @@ export class BluePanel {
     const fresh = this.said !== null;
     other.hidden = false;
     if (state.step === 'done') {
+      const retry = state.next;
+      if (retry) {
+        const ready = here?.id === retry.id;
+        other.textContent = 'Concluir';
+        next.textContent = ready ? 'Medir otra vez' : 'Revalorar';
+        this.act = { other: () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
+        return;
+      }
       other.textContent = 'Repetir';
       next.textContent = 'Concluir';
       this.act = {

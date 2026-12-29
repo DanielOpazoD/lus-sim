@@ -332,8 +332,11 @@ conservan su identificador (decisiones 10 y 11).
   (decisión 22),
   cuyo peso es 0 en la pared: junto a ella bajan menos que la cúpula, sin deslizar sobre el peritoneo
   (`respiratory-field-vertical`). Sin hepatomegalia ni esplenomegalia (el tamaño variable de VExUS, `sizeFactor`, no se porta). El
-  espejo del diafragma (F-T34) deja el virtual 1,7–2,0 dB bajo el real en el nivel mostrado (medido en la 37), no los ≥ 3 que pide la base (meta
-  pendiente).
+  espejo del diafragma (F-T34) aún no alcanza el contraste compensado de 3 dB en todas las vistas. Los 1,7–2,0 dB de la decisión 37
+  corresponden a la envolvente compensada. En la vista axilar posterior izquierda el contraste puede invertirse. La decisión 135 mide
+  también el gris del cuadro de 8 bits. La presencia de señal sobre el ruido no demuestra que el órgano virtual sea reconocible.
+  En las dos vistas izquierdas del control de la decisión 136 había bazo en el sector, fuera de las dos bandas de medida.
+  La reproducción del bazo en el trayecto reflejado queda sin verificar.
 - **El estómago es una lente bajo el espacio de Traube** (`stomach-traube-lens`, decisiones 43 y 68): medio elipsoide en las coordenadas de la pared,
   con el contorno de Traube y el volumen en ayunas de Fidler y cols. (167 mL; medido tras el recorte del hígado y el bazo, 158); sin cardias, antro
   ni píloro. Arriba lleva el gas del ayuno (23 mL; medido, 18) y, por debajo, pared plegada, sin las capas de una pared real ni un tejido propio.
@@ -446,9 +449,9 @@ conservan su identificador (decisiones 10 y 11).
   del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. Si entre dos costillas se ve tan poca pleura que no se sabe si se desliza, «Medir zona» puntúa igual y no dice que se deslice; el
   BLUE pide medir otra vez. En un
   paciente también dejan la pleura quieta una apnea o una intubación selectiva; el simulador no trae esos casos.
-- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisiones 81 y 99): las venas de las piernas se dan por libres, así que el árbol nunca acaba
+- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisiones 81, 99 y 134): las venas de las piernas se dan por libres, así que el árbol nunca acaba
   en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante que se desliza cuenta como perfil C, así que
-  una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
+  una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). «B?» señala líneas B con movilidad no valorable. En el ejercicio se exige repetir esos puntos antes de atribuir un perfil B o A/B. Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
 - **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. La adherencia por sí sola no engrosa la línea ni reduce el volumen pulmonar.
   No hay bridas. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.

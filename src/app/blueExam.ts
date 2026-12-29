@@ -137,8 +137,12 @@ export class BlueExam {
         return o.sliding === 'lungPoint'
           ? describeUnread(o, p)
           : { finding: 'Deslizamiento abolido con líneas A', detail: 'Hallazgo compatible con neumotórax.' };
+      case 'B?':
       case 'B':
-        return { finding: 'Tres o más líneas B', detail: describeSite(o).detail };
+        return {
+          finding: o.confluent ? 'Líneas B coalescentes' : 'Tres o más líneas B',
+          detail: describeSite(o).detail + (o.sliding === 'present' ? '' : ' · deslizamiento no valorable'),
+        };
       case 'B′':
         return { finding: 'Líneas B con deslizamiento abolido', detail: describeSite(o).detail };
       default:

@@ -3098,7 +3098,7 @@ los dos bordes tapados desde 8 mm (sin el arco, el ápice a 7 px y los bordes a 
 invariancia afín con fast-check (200 corridas por propiedad), la e2e de fidelidad y de calibración con la GPU real. `npm run check` y el CI de la PR (la e2e con
 SwiftShader: con la máquina a carga media 50–150, en local solo se corrió con la GPU real).
 
-## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34) [Estado: sustituida en parte por 68 y 73]
+## 37. El hígado y el bazo bajo las cúpulas: las bases de la cobertura, el signo de la cortina y el espejo (F-T34) [Estado: sustituida en parte por 68, 73, 135 y 136]
 
 **Sustituida en parte por la 68 y la 73 (2026-12-25).** La cúpula es un elipsoide, el diafragma se ve por las costillas y el hígado tiene vasos.
 Siguen vigentes el sitio de los órganos, la cortina y el espejo.
@@ -6573,7 +6573,7 @@ base los mide. La ecografía sospecha un empiema; no lo confirma. El caso lo dic
 **Verificación.** `src/validation/pneumothorax.test.ts`: un derrame simple no lleva nada a la GPU, los tabiques ocupan el líquido según el mando y la medida separa simple de complejo.
 `e2e/neumotorax.spec.ts`: lo mismo con la imagen de la GPU. `lungSolid.test.ts`: una cuña gris de menos de 10 mm sigue sin ser líquido.
 
-## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado [Estado: sustituida en parte por 83 y 84]
+## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado [Estado: sustituida en parte por 83, 84 y 134]
 
 **Sustituida en parte (2026-12-26).** Por la 83, el perfil B′, que ahora sale de la medida. Por la 84, la búsqueda del punto pulmonar en un solo lado.
 
@@ -7607,3 +7607,106 @@ El estudio de Frasure y cols. [@frasure-postura-2015] emplea un puntaje zonal y 
 solo en los ocho sitios comunes fue de +1,33 a +5,00. Es una comprobación exploratoria de las coordenadas elegidas por el ensayo de
 seis horas. En `e2e/protocolosIC.spec.ts`, una solicitud fuera del arco admitido debe fallar aunque el recuento sea favorable.
 La prueba también exige ocho destinos distintos. Se actualiza el nombre de la prueba en el reparto de la integración continua.
+
+## 133. Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el caso 1 doce grados 0 bastaban incluso si no se pudo valorar el deslizamiento. En el 6 los tabiques
+se interpretaban como prueba de exudado y la persistencia de la fiebre parecía determinar por sí sola el drenaje.
+Evans y cols. [@evans-derrame-2021] documentaron 2 trasudados entre 18 derrames tabicados.
+
+**Opciones.** Modificar el puntaje, dejar el matiz solo en la explicación o comprobar el dato observado por separado
+y distinguir la descripción del derrame de la conducta clínica.
+
+**Decisión.** Para respaldar la respuesta del ejercicio normal se exige un sitio legible con deslizamiento presente por
+zona, además de grado 0 completo y ausencia de signos discordantes. Se indica dónde repetir la exploración. En el caso 6
+se conserva el requisito de reconocer la complejidad y se separan la sospecha de infección, el aspecto del aspirado y
+la valoración del drenaje según el riesgo y la seguridad del acceso [@roberts-pleura-2023].
+
+**Consecuencias.** El requisito de las doce zonas es docente. Se conserva el cálculo de aireación y la prioridad de
+las anomalías. El ejercicio de derrame no simula una punción ni aporta resultados de laboratorio.
+
+**Verificación.** En `cases.test.ts` se omite la movilidad de cada zona por turno y se repite la medición. Con el
+mismo total 0 debe cambiar el respaldo de la respuesta. Revisar la justificación, las alternativas y los límites del
+caso 6 frente a la tabla de Evans y la sección de infección pleural de la guía británica.
+
+## 134. Conservar las líneas B sin asignar un perfil que exige deslizamiento no comprobado
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El perfil B del BLUE requiere deslizamiento anterior [@lichtenstein-blue-2008]. Aunque se omitía el «Sí»
+del esquema (decisión 126), cuatro puntos con líneas B y movimiento no valorable aún daban edema y cifras de exactitud.
+También se infería movilidad en otro punto del lado de un A′. La confluencia podía anunciarse como tres líneas o más
+cuando se habían contado dos.
+
+**Opciones.** Descartar el clip completo, dejar una advertencia junto a la causa o retener la evidencia de líneas B
+y separar la incertidumbre sobre la movilidad.
+
+**Decisión.** Mostrar «B?» en un punto con líneas B positivas y movilidad no valorable. Es una indicación local del
+simulador. Cuando de esa incertidumbre depende concluir B o A/B se deja abierta la pregunta de movilidad, sin causa
+ni cifras de exactitud. Se permite volver directamente al primer punto pendiente y medir de nuevo. Si falla la repetición, se explica la incidencia sin perder lo ya medido. Se conserva la
+prioridad de A′, C y B′ documentados. Para la confluencia se nombra el patrón observado sin inferir un recuento mínimo.
+
+**Consecuencias.** La exigencia de resolver todos los puntos dudosos antes de concluir B o A/B es una precaución
+docente. No se extrapola el rendimiento del estudio original a esos casos. Una línea B demuestra contacto local
+sin demostrar movimiento. El registro de las doce zonas sigue su regla de conservar los peores hallazgos.
+
+**Verificación.** `blue.test.ts` cubre las 16 combinaciones de movilidad presente o indeterminada con líneas B,
+el patrón unilateral, las prioridades y la repetición de un solo punto. Incluye dos líneas coalescentes. En
+Playwright se contrasta el trayecto del esquema con el resultado del panel y las marcas del mapa.
+
+## 135. Separar el nivel compensado del gris del cuadro en la prueba del espejo diafragmático
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** F-T34 (decisión 37) compara la potencia del tejido real y del virtual en la envolvente tras compensación y
+ganancia. El umbral de presencia de −82 dB procede del ruido del receptor. Con un rango dinámico de 70 dB, dos campos
+uniformes de −72 y −76 dB cumplen los criterios de señal y contraste de 3 dB y, sin embargo, ambos se representan en negro.
+Además, marcar la prueba completa como fallo esperado podía admitir un error de adquisición en lugar de la discrepancia conocida.
+
+**Opciones.** Mantener solo la envolvente, deducir el gris de la potencia media o medir el gris del cuadro en las mismas
+ventanas. El mapa de grises es no lineal y recorta los valores bajos. Transformar la media oculta ese recorte.
+
+**Decisión.** Conservar el contraste bruto y el compensado, sus ventanas y los umbrales históricos. En las cuatro vistas
+se lee también el cuadro de 8 bits de la misma adquisición mediante `readDisplay`, después de la conversión de barrido, la curva de grises y
+la persistencia (cero con este preajuste). Se excluyen las superposiciones de la interfaz y la respuesta del monitor.
+Se proyecta cada centro de píxel del
+sector mediante `pixelToBeam` y se usa el espejo de la línea más próxima. A ambos lados, a más de 5 mm y hasta 25 mm del
+espejo, se registran el número de píxeles, cuántos son negros y el gris medio. El fallo esperado se declara tras verificar
+la adquisición y las medidas, justo antes de exigir que el mínimo de los cuatro contrastes compensados alcance 3 dB.
+
+**Consecuencias.** La potencia se promedia por muestras de envolvente y el gris por píxeles de pantalla. El barrido puede
+mezclar líneas vecinas. Detectar señal sobre el ruido o un gris mayor que cero no acredita que un observador reconozca el
+órgano virtual. Se mantienen el ajuste del equipo y la imagen. La lectura adicional de la GPU se limita al ensayo.
+
+**Verificación.** `mirrorBench.test.ts` reproduce los dos campos uniformes de 0/255 con 4 dB de contraste compensado.
+Comprueba también la lateralidad, la exclusión del propio reflector y la distinción entre una ventana negra y una sin
+muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza imágenes congeladas, errores WebGL, medidas no finitas y ventanas vacías antes
+de aplicar el fallo esperado. Quedan pendientes la causa del déficit de contraste y la lectura clínica independiente.
+
+## 136. Limitar la conclusión de F-T34 a la señal de las ventanas y al control de la columna
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La prueba de presencia de la decisión 37 nombraba al hígado y al bazo virtuales. Mide la señal en dos
+bandas a lo largo de cada línea con reflexión. En dos repeticiones de las vistas izquierdas, el sector incluyó centros
+de muestra con etiqueta esplénica, pero ninguna de las dos bandas los contenía. La decisión 135 permite registrar el
+gris de la imagen, que tampoco identifica el tejido.
+
+**Opciones.** Mantener la atribución anatómica, desplazar la sonda hasta obtener una ventana esplénica o conservar
+las vistas y distinguir lo que acredita la prueba de lo que queda pendiente.
+
+**Decisión.** Conservar las poses, las ventanas y las exigencias de presencia, columna y contraste. Identificar
+el ensayo por la señal del trayecto reflejado y el nivel en la proyección de la columna. Reservar la atribución
+a un órgano para una comprobación específica con soporte anatómico en ambos trayectos.
+
+**Consecuencias.** El contraste negativo en la axilar posterior izquierda describe esas bandas. No permite estimar la
+pérdida de una réplica del bazo. El control de la columna contrasta niveles en la posición proyectada, sin evaluar
+el reconocimiento por un observador. Permanecen pendientes la demostración de la réplica esplénica y la meta de 3 dB.
+
+**Verificación.** Análisis exploratorio de `5f892d3` en Chromium con SwiftShader, dos repeticiones de las cuatro
+vistas de F-T34 a 160 mm en apnea espiratoria. Se contrastó la etiqueta de tejido central de B0 con la clasificación
+de TypeScript en una submuestra sistemática de cada banda. Coincidieron 5871 de 5872 centros. La discrepancia fue
+derecha. Las 3392 muestras de control izquierdas coincidieron sin tejido esplénico en las bandas. Procedimiento y
+límites en `docs/TESTING.md`. Se actualiza el nombre en el reparto de Playwright sin modificar sus aserciones.

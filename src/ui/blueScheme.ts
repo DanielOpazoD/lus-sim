@@ -28,7 +28,8 @@ function canvas(width: number, height: number, className: string): SVGSVGElement
 export const SIGN: Record<BlueSign, { text: string; tone: 0 | 2 | 3; said: string }> = {
   A: { text: 'A', tone: 0, said: 'deslizamiento presente, líneas A' },
   'A′': { text: 'A′', tone: 3, said: 'deslizamiento abolido, líneas A' },
-  B: { text: 'B', tone: 2, said: 'líneas B' },
+  B: { text: 'B', tone: 2, said: 'líneas B con deslizamiento presente' },
+  'B?': { text: 'B?', tone: 2, said: 'líneas B con deslizamiento no valorable' },
   'B′': { text: 'B′', tone: 3, said: 'líneas B con deslizamiento abolido' },
   C: { text: 'C', tone: 3, said: 'consolidación o línea pleural irregular' },
   plaps: { text: 'Sí', tone: 3, said: 'con PLAPS' },
@@ -165,9 +166,9 @@ export class BlueTree {
   constructor() {
     this.route.setAttribute('aria-label', 'Secuencia de decisiones');
   }
-  render({ path, question, signs, slidingUnseen }: BlueState): void {
-    // C puede proceder de una consolidación sin medida de movimiento. B tampoco lo garantiza.
-    const sliding = !slidingUnseen && [...signs.values()].every((s) => s !== 'C' && s !== 'B′' && s !== 'A′');
+  render({ path, question, signs }: BlueState): void {
+    // C puede proceder de una consolidación sin medida de movimiento. B? indica que no se pudo valorar.
+    const sliding = [...signs.values()].every((s) => s !== 'B?' && s !== 'C' && s !== 'B′' && s !== 'A′');
     const labels = new Map<BlueNode, string>();
     for (const node of this.nodes) {
       const key = node.dataset.node as BlueNode;

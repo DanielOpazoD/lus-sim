@@ -14,7 +14,8 @@ import { clampPose, defaultPose, type ProbePose } from '../probe/probe';
 
 /** El protocolo BLUE (decisión 81): las reglas (`lus/blue.ts`) y el examen que las alimenta (`app/blueExam.ts`). El detector y la imagen, en `e2e/blue.spec.ts`. */
 const A: SiteObservation = { count: 0, confluent: false, sliding: 'present' };
-const B: SiteObservation = { count: 5, confluent: false, coverage: 0.3 };
+const UNCERTAIN: SiteObservation = { count: 5, confluent: false, coverage: 0.3 };
+const B: SiteObservation = { ...UNCERTAIN, sliding: 'present' };
 const STILL: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
 const POINT: SiteObservation = { ...STILL, sliding: 'lungPoint' };
 const FLUID: SiteObservation = { count: NaN, confluent: false, unread: 'effusion', effusion: true };
@@ -62,8 +63,8 @@ describe('Lo que dice un punto', () => {
     // decisión 99: el árbol pregunta antes por el deslizamiento; quieta, con líneas B y además irregular (el SDRA), sigue siendo B′
     expect(sign({ ...B, sliding: 'absent', irregularPleura: true })).toBe('B′');
     expect(sign({ ...B, sliding: 'present', irregularPleura: true })).toBe('C');
-    // decisión 105: irregular sin saber si se desliza no es un C; con líneas B queda en B, y sin ellas no dice nada
-    expect(sign({ ...B, irregularPleura: true })).toBe('B');
+    // decisión 105: irregular sin saber si se desliza no es un C; con líneas B queda pendiente la movilidad
+    expect(sign({ ...UNCERTAIN, irregularPleura: true })).toBe('B?');
     expect(sign({ count: 0, confluent: false, irregularPleura: true })).toBeNull();
     expect(sign({ count: 2, confluent: false, sliding: 'present' })).toBe('A');
   });
@@ -166,10 +167,23 @@ describe('El árbol', () => {
 });
 
 describe('Lo que no se vio', () => {
-  it('con líneas B sin ver la pleura moverse sigue siendo el perfil B, y se avisa', () => {
-    const moving = { ...B, sliding: 'present' as const };
-    expect(state(front(B, moving, moving, moving))).toMatchObject({ profile: 'B', slidingUnseen: true });
-    expect(state(front(moving, moving, moving, moving)).slidingUnseen).toBe(false);
+  it('sin confirmar la movilidad en todos los puntos B no se atribuye edema ni la variante unilateral', () => {
+    for (let mask = 0; mask < 16; mask++) {
+      const site = (i: number) => (mask & (1 << i) ? UNCERTAIN : B);
+      const s = state(front(site(0), site(1), site(2), site(3)));
+      if (!mask) expect(s).toMatchObject({ profile: 'B', outcome: 'edema', next: null });
+      else {
+        const first = BLUE.zones.find((_, i) => site(i) === UNCERTAIN)!;
+        expect(s).toMatchObject({ step: 'done', profile: null, outcome: null, next: first, path: [], question: 'sliding' });
+        expect(s.signs.get(first.id)).toBe('B?');
+      }
+    }
+    expect(state(front(A, A, B, UNCERTAIN))).toMatchObject({ outcome: null, profile: null, next: { id: 'left-lower' } });
+  });
+  it('la duda sobre el movimiento no oculta un A′, una consolidación ni un B′ comprobados', () => {
+    expect(state(front(STILL, UNCERTAIN, A, A))).toMatchObject({ profile: 'A′', step: 'lungPoint' });
+    expect(state(front(UNCERTAIN, B, SOLID, A))).toMatchObject({ profile: 'C', next: null });
+    expect(state(front(UNCERTAIN, { ...B, sliding: 'absent' }, B, B))).toMatchObject({ profile: 'B′', next: null });
   });
   it('un punto que se deja sin ver no detiene el árbol, pero no se elige una causa sin él', () => {
     const skip = (points: Parameters<typeof state>[0], ...ids: BluePointId[]) =>
@@ -209,6 +223,25 @@ describe('El examen BLUE', () => {
   }
   const point = (id: BluePointId) => BLUE.zones.find((p) => p.id === id)!;
 
+  it('dos líneas coalescentes mantienen el recuento y basta con volver al punto dudoso', () => {
+    let seen: SiteObservation = { count: 2, coverage: 0.18, confluent: true };
+    const { blue, go } = setup(() => seen);
+    const upper = point('right-upper');
+    go(blue.pose(upper));
+    const first = blue.measure();
+    expect(first.finding).toBe('Líneas B coalescentes');
+    expect(first.detail).toMatch(/2 líneas B.*deslizamiento no valorable/);
+    seen = B;
+    for (let i = 0; i < 3; i++) {
+      go(blue.pose(blue.state().next!));
+      blue.measure();
+    }
+    expect(blue.state()).toMatchObject({ outcome: null, next: upper });
+    go(blue.pose(upper));
+    blue.measure();
+    expect(blue.state()).toMatchObject({ profile: 'B', outcome: 'edema', next: null });
+    expect(blue.state().signs.size).toBe(4);
+  });
   it('ir a cada punto deja la sonda en él, también en el espacio de debajo del PLAPS', () => {
     const { blue, go } = setup(() => A);
     for (const p of BLUE.zones) {
@@ -357,7 +390,7 @@ describe('El examen BLUE', () => {
       blue.measure();
     }
     go(blue.searchStep('right').pose);
-    seen = B;
+    seen = UNCERTAIN;
     expect(blue.measure().finding).toContain('en contacto con la pared');
     seen = { count: 0, confluent: false };
     expect(blue.measure()).toMatchObject({ status: 'unreadable', finding: 'Deslizamiento no valorable' });

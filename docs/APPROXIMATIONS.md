@@ -134,7 +134,7 @@ manual; la cara del gas del tubo digestivo (`Interface.GasLumen`: rugosidad 0,06
 los 40 de VExUS y la atenuación del camino por el tejido), [ESTIMADO].
 
 El bazo carece de la heterogeneidad lenta del hígado (`hetGain`). Su textura se estima en la tabla anterior (114). El «presente» de F-T34
-(el virtual a ≥ 6 dB sobre el ruido del receptor medido, −82 dB mostrados, `PRESENT_MIN_DB`) es una cota de la prueba [SUPUESTO]; y la
+(el virtual a ≥ 6 dB sobre el ruido del receptor medido, −82 dB compensados antes del mapa de grises, `PRESENT_MIN_DB`) es una cota de la prueba [SUPUESTO]; y la
 distancia a la frontera junto al hígado y el bazo toma la de sus formas y la de la cúpula por 0,5 (`ORGAN_SDF_LIPSCHITZ`: la cota
 que deja la medida por debajo de la real, rastreada en 200 direcciones).
 
