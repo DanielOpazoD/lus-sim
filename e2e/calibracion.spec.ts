@@ -5,6 +5,7 @@ import { median } from '../src/measure/fidelity/stats';
 import { calibrationReference, type CalibrationGroup } from '../tools/fidelity/calibration';
 import type { ReferenceStats } from '../tools/fidelity/reference';
 import { calibrationSupport } from './support/calibrationSupport';
+import { confirmPreset } from './support/confirmPreset';
 import { patience } from './support/software';
 
 /**
@@ -38,11 +39,10 @@ const CLIPPING = [
 const split = JSON.parse(readFileSync('docs/reference-bank/calibration-split.json', 'utf8')) as {
   id: string;
   exploration: CalibrationGroup;
+  checking: CalibrationGroup;
 };
-const reference = calibrationReference(
-  JSON.parse(readFileSync('docs/reference-bank/reference-stats.json', 'utf8')) as ReferenceStats,
-  split.exploration,
-);
+const stats = JSON.parse(readFileSync('docs/reference-bank/reference-stats.json', 'utf8')) as ReferenceStats;
+const reference = calibrationReference(stats, split.exploration);
 const convex = reference.strata.find((s) => s.pattern === 'normal' && s.probe === 'convex');
 if (!convex) throw new Error('calibración: falta el estrato normal/convex del banco de referencia');
 
@@ -143,6 +143,17 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       for (const { native, half } of wall.replicas)
         for (const sample of [native, half])
           if (sample.t1 !== null) expect(sample.sigmaGrey! / (sample.pleuraGrey - sample.wallGrey)).toBeCloseTo(sample.t1, 10);
+      const { radius, matchedRadius, nativeStepRad, halfStepRad } = wall.window;
+      expect(Math.abs(matchedRadius * nativeStepRad - radius * halfStepRad)).toBeLessThanOrEqual(nativeStepRad / 2 + 1e-12);
+      for (const { native, filter, delta } of wall.replicas) {
+        expect(filter === null).toBe(native.sigmaGrey === null);
+        if (!filter) continue;
+        expect(filter.sigmaGrey).toBeCloseTo(native.sigmaGrey!, 8);
+        expect(filter.interior.pixels).toBeLessThanOrEqual(filter.pixels);
+        expect(filter.interior.matchedSigmaGrey === null).toBe(filter.interior.pixels < 2);
+        if (delta) expect(filter.filterGrey + filter.remainderGrey!).toBeCloseTo(delta.sigmaGrey, 8);
+        else expect(filter.remainderGrey).toBeNull();
+      }
       const nativeT1 = wall.replicas.map(({ native }) => native.t1).filter((value) => value !== null);
       if (nativeT1.length === FRAMES) expect(median(nativeT1)).toBeCloseTo(r.metrics['T1.sigmaOverProminence'].median, 10);
       if (r.display.dynamicRangeDb === 70) expect(nativeT1.length).toBeGreaterThan(0);
@@ -173,4 +184,12 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       expect(Number.isFinite(r.metrics['M.wall'].median)).toBe(true);
     }
     expect(errors).toEqual([]);
+    // Fuera del barrido ordinario. Se evalúa una sola configuración, tras las comprobaciones de adquisición.
+    if (process.env.LUS_C3BA_CHECK === '1') {
+      const primary = result.reports.find((r) => r.display.dynamicRangeDb === 70)!;
+      const check = confirmPreset(stats, split, primary);
+      const body = JSON.stringify({ startPoint, acquisition: primary.acquisition, display: primary.display, ...check });
+      await testInfo.attach(`comprobacion-${startPoint}.json`, { body, contentType: 'application/json' });
+      console.log(`PRESET_CHECK_JSON ${body}`);
+    }
   });

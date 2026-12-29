@@ -54,6 +54,7 @@ import {
   mirrorContrast,
   mirrorDepths,
   mirrorPixels,
+  mirrorReceiver,
   mirrorSupport,
   mirrorTransmission,
   type ColumnStats,
@@ -237,6 +238,7 @@ export interface TestHooks {
   mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & {
     column: ColumnStats;
     transmission: ReturnType<typeof mirrorTransmission>;
+    receiver: ReturnType<typeof mirrorReceiver>;
     support: ReturnType<typeof mirrorSupport>;
     display: ReturnType<typeof mirrorPixels>;
   };
@@ -466,6 +468,24 @@ export function createTestHooks(
             return { crossing, tissues: (d) => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue] };
           });
           const transmission = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
+          const lateral = sim.renderer.readLateralInputs();
+          if (!tr.drawn || lateral.lines !== env.lines || lateral.samples !== env.samples)
+            throw new RangeError('Espejo: recepción incompatible con la envolvente');
+          const receiver = mirrorReceiver(
+            {
+              ...lateral,
+              depthMm,
+              coarseRows: tr.samples,
+              focusMm: sim.bmode.focusMm,
+              curvatureRadius: t.curvatureRadius,
+              halfSector: t.halfSector,
+              beam: bmodeBeam(sim.profile, sim.bmode),
+              drawn: tr.drawn,
+              envelope: env.data,
+            },
+            mirror,
+            level,
+          );
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
           const { gl } = sim.renderer;
@@ -476,6 +496,7 @@ export function createTestHooks(
             column: columnLevel(env, mirror, vertebra, depthMm, level),
             support,
             transmission,
+            receiver,
             display,
           };
         });

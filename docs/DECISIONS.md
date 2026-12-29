@@ -8118,3 +8118,88 @@ mantiene los datos previos. La síntesis sigue dependiendo de la distribución o
 elegir el punto superior contralateral en el mapa y medir con el teclado. Comprobar que solo se
 sustituye ese punto y que el perfil B′ aparece al reunirse el criterio bilateral. Las adquisiciones
 de los siete casos simulados se comprueban por separado en `e2e/blue.spec.ts`.
+
+## 153. Aislar el efecto de la recepción lateral en el espejo diafragmático
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la vista posterior izquierda de F-T34, la transmisión con contacto daba un contraste
+compensado de unos 2,5 dB y la envolvente de unos −2,1 dB en la misma adquisición. Entre ambos se
+forman el campo de dispersores, la respuesta axial y la mezcla lateral. La discrepancia por sí sola
+no localiza la inversión del contraste ni identifica el órgano reflejado.
+
+**Opciones.** Alterar el haz al adquirir otro cuadro, comparar niveles sobre el gris final o reutilizar
+el campo complejo y el gemelo de recepción de la decisión 20 sobre la misma mirada central.
+
+**Decisión.** Medir las bandas de la decisión 145 tras detectar las cuatro subbandas de la salida
+axial de C sin mezcla lateral. Reproducir también la recepción lateral D completa y repetirla, por
+separado para cada banda, con el campo de C anulado fuera de esa banda. Cada fuente se clasifica
+respecto del espejo de su propia línea. Se mantienen los destinos, los pesos, el contacto y la
+compensación. Las líneas sin dos ventanas completas no aportan fuentes en el control restringido.
+
+**Consecuencias.** Se puede comprobar si el contraste ya se invierte antes de la mezcla lateral y si
+es sensible a fuentes vecinas ajenas a la ventana. La interferencia puede reforzar o cancelar el eco.
+La diferencia entre niveles no representa una fracción de energía ni demuestra la visibilidad de un
+órgano. C ya contiene los efectos de la formación del campo y del filtro axial. Las copias del campo
+solo se crean en el banco de pruebas. La imagen y el requisito de 3 dB permanecen intactos.
+
+**Verificación.** En `mirrorBench.test.ts`, cuatro subbandas con fases alternas y relación de amplitudes
+2 a 1 dan 6,0206 dB sin mezcla. Una fuente intensa de una vecina sin espejo puede invertir el contraste.
+Se prueban también ventanas superpuestas, una banda silenciosa y lecturas inválidas. En las cuatro
+vistas de `imagen.spec.ts`, antes de declarar el fallo esperado, se exige al gemelo completo un error
+menor de 0,01 dB frente a la GPU en cada banda por separado, con la tolerancia de la decisión 20.
+
+## 154. Separar el cambio de ventana de tendencia del cambio de muestreo de la pared
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la decisión 139, reducir el cuadro por bloques de 2 × 2 y volver a medir podía
+aumentar la dispersión residual de la pared. El radio de la media lateral de T1 es de 15 columnas
+en las dos rejillas. En la convexa de C3b-A eso duplica aproximadamente el semiancho angular.
+
+**Opciones.** Modificar T1 en el banco, mantener solo el cambio conjunto o añadir un control pareado
+de la ventana de tendencia en las réplicas del simulador.
+
+**Decisión.** Conservar T1 y la censura. En la misma banda nativa, volver a calcular la dispersión con
+el radio original y con el radio entero más próximo al semiancho angular usado en la rejilla reducida.
+Registrar el cambio por el filtro y la diferencia restante respecto al cuadro reducido. Repetir el
+contraste en los centros con todos los vecinos dentro de la banda. Con menos de dos centros interiores
+se informa el recuento y se dejan sin valor ambas dispersiones interiores.
+
+**Consecuencias.** El semiancho angular aproxima el mismo arco a igual profundidad. La ventana conserva
+distinto número de muestras. La diferencia restante incluye remuestreo, redondeo, redetección y cambios
+de soporte. En las nueve réplicas archivadas de 242cd7d a 70 dB, ampliar el radio de 15 a 30 columnas
+en el original aumentó la dispersión más que el cambio conjunto. En PLAPS no hubo centros interiores.
+Esto limita la interpretación y no justifica modificar el tejido.
+
+**Verificación.** `wallBench.test.ts` contrasta la respuesta analítica de una sinusoide, las filas
+constantes, discontinuidades, la censura y un valor nativo alterado. `calibracion.spec.ts` comprueba el
+ajuste angular a media columna nativa y la suma de diferencias por réplica válida. Se reprodujo el
+experimento archivado con error absoluto menor de 10⁻¹² y se conservaron los resultados de la decisión
+139 al comparar ambas versiones con el mismo motor de JavaScript.
+
+## 155. Contrastar el preajuste primario con sujetos separados del ajuste
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** C3b-A sitúa las métricas de la imagen frente a la partición de exploración. Una fila ausente
+puede deberse a la falta de datos de referencia. Una única réplica medida tampoco caracteriza las tres
+adquisiciones del simulador.
+
+**Opciones.** Mezclar todos los clips, evaluar el barrido completo contra la reserva o separar una
+comprobación explícita del único preajuste primario fijado con anterioridad.
+
+**Decisión.** Con `LUS_C3BA_CHECK=1`, tras verificar la adquisición, consultar exclusivamente DR70 en cada
+una de las tres ventanas a los 60 s de apnea. Usar los sujetos de comprobación de la partición publicada.
+Mantener las filas de ambas líneas A, la dispersión relativa de pared y su ancho lateral. Señalar por separado
+la ausencia de referencia, la falta de medida y el soporte inferior a la mitad de las réplicas. Conservar la
+censura y los criterios de tamaño mínimo del comparador, con la misma ponderación por sujeto.
+
+**Consecuencias.** La comprobación es descriptiva. No selecciona preajustes ni establece una precisión clínica.
+Hay dos sujetos de comprobación y sus agregados históricos ya eran conocidos. La escala física y el equipo
+de cada clip se desconocen. Un ajuste basado en estos resultados abre otra exploración y requiere datos nuevos.
+
+**Verificación.** En `calibrationSplit.test.ts` se ensaya la función usando el grupo de exploración como
+doble, sin consultar los resultados reservados. Se prueban la separación de sujetos y de clips, cambio de
+rango e instante, el límite de soporte, la censura y la falta de una distribución. El barrido ordinario
+sigue consultando solo la exploración.

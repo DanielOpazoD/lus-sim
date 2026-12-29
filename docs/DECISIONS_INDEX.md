@@ -156,3 +156,6 @@ Generado por `npm run docs:index` — no editar a mano.
 | [150](DECISIONS.md#L8054) | Exigir distribución bilateral antes de atribuir el perfil B′ | vigente |
 | [151](DECISIONS.md#L8077) | Ofrecer la repetición en la misma ventana ante una limitación técnica de la búsqueda | vigente |
 | [152](DECISIONS.md#L8100) | Permitir la comprobación contralateral de un hallazgo unilateral desde el mapa | vigente |
+| [153](DECISIONS.md#L8122) | Aislar el efecto de la recepción lateral en el espejo diafragmático | vigente |
+| [154](DECISIONS.md#L8152) | Separar el cambio de ventana de tendencia del cambio de muestreo de la pared | vigente |
+| [155](DECISIONS.md#L8181) | Contrastar el preajuste primario con sujetos separados del ajuste | vigente |

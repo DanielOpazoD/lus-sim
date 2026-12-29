@@ -490,7 +490,7 @@ function measureFidelity(
     },
     metrics: analysis.summary,
     ...(opts.calibrationDetails
-      ? { wallSampling: wallBench(frames, truth, mmPerPx, analysis.perFrame), aLinePairs: aLineBench(analysis.perFrame) }
+      ? { wallSampling: wallBench(frames, truth, mmPerPx, analysis), aLinePairs: aLineBench(analysis.perFrame) }
       : {}),
     stack: analysis.stack,
     structures: analysis.meanStructures,
