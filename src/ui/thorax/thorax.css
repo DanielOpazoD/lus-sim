@@ -371,7 +371,6 @@
   display: grid;
   grid-template-columns: 62px minmax(0, 1fr) 58px;
   align-items: center;
-  min-height: 34px;
   font-size: 12px;
 }
 .tx-levels output {
@@ -386,7 +385,7 @@
   grid-row: 1;
   grid-column: 2;
   width: 100%;
-  height: 24px;
+  height: 40px;
   margin: 0;
   accent-color: #35c4d6;
 }
@@ -534,8 +533,9 @@
     padding-top: 4px;
   }
 
-  .tx-levels label {
-    min-height: 32px;
+  .tx[data-fine] .tx-foot {
+    max-height: calc(100cqh - 48px);
+    overflow: auto;
   }
 }
 /* En los paneles bajos quedan dos grupos a los lados, con el centro libre para la sonda. */
@@ -587,10 +587,6 @@
   }
   .tx-place {
     font-size: 11.5px;
-  }
-  .tx[data-fine] .tx-foot {
-    max-height: calc(100cqh - 48px);
-    overflow: auto;
   }
 }
 /* Cuando ni siquiera caben dos filas, el botón abre los mandos en el espacio del examen.
