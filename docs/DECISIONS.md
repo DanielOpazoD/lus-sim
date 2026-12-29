@@ -7722,7 +7722,8 @@ lateralidad de la sonda. Falta un control anatómico reproducible en cada adquis
 ramas con el gemelo de transmisión y la anatomía del mismo instante.
 
 **Decisión.** Para cada línea elegible de la GPU, registrar si el cruce de TypeScript admite las dos ventanas
-y concuerda dentro de un segmento axial. En las líneas concordantes, muestrear a distancias iguales del
+y concuerda dentro de un segmento axial. En el lado pulmonar se usa la normal de la cúpula como en A0.
+En las líneas concordantes, muestrear a distancias iguales del
 cruce de TypeScript, con separación de hasta un segmento. Contar los centros hepáticos y esplénicos de cada
 rama y los pares de la misma clase. Exigir mayoría de líneas concordantes en cada vista y mayoría de pares
 hepáticos en las dos derechas como control positivo geométrico. El criterio de mayoría es operativo.
@@ -7732,7 +7733,9 @@ exacta de cada muestra de GPU ni implica que se observe el mismo punto material 
 Se conservan las cuatro poses, el gris, el contraste y la meta de 3 dB. El código solo se carga en pruebas.
 
 **Verificación.** Pruebas sintéticas de ramas distintas, pares, ventanas truncadas, cruces ausentes y discrepantes
-en `mirrorBench.test.ts`. Las dos pruebas F-T34 de Playwright verifican la correspondencia y el control hepático
+en `mirrorBench.test.ts`. En la axilar media derecha, usar la normal de la interfaz local en vez de la de la cúpula
+dejó cero pares hepáticos con 641 centros directos en Chromium. Se comprueba la reflexión también con la escena de TS.
+Las dos pruebas F-T34 de Playwright verifican la correspondencia y el control hepático
 antes de aislar el fallo conocido de contraste. La ausencia de pares esplénicos no se fija como requisito.
 
 ## 138. Separar el efecto de la compensación por profundidad en el contraste del espejo

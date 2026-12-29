@@ -20,12 +20,12 @@ import {
 } from './equivalenceSweep';
 import { contactCoupling } from '../probe/contact';
 import { defaultOperator, type OperatorState } from '../probe/operator';
-import { pointOnLine, type ProbePose } from '../probe/probe';
+import { lineDirection, pointOnLine, type ProbePose } from '../probe/probe';
 import { Interface, isRibInterface, isWallLayerInterface } from '../anatomy/interfaces';
 import { TISSUES, Tissue } from '../anatomy/tissues';
 import { acinarAt } from '../anatomy/organs/acinarAir';
 import { lungMapZ } from '../anatomy/organs/lungFill';
-import { add, scale, sub, type Vec3 } from '../core/vec3';
+import { add, scale, type Vec3 } from '../core/vec3';
 import type { AnatomyScene } from '../anatomy/scene';
 import { FRAME_PASSES, type PassId } from '../ultrasound/passGraph';
 import {
@@ -449,7 +449,7 @@ export function createTestHooks(
           const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, (u) => {
             const theta = -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
             const point = (r: number) => pointOnLine(sim.frame, t, theta, r);
-            const hit = transmissionHitsLine(q, point(0), sub(point(1), point(0)), depthMm, tr.samples);
+            const hit = transmissionHitsLine(q, point(0), lineDirection(sim.frame, theta), depthMm, tr.samples);
             const crossing = hit.mirrorR;
             const origin = point(crossing);
             return { crossing, tissues: (d) => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue] };

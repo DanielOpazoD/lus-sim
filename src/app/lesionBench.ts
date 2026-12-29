@@ -2,6 +2,7 @@ import { lungFillAt, lungMapZ } from '../anatomy/organs/lungFill';
 import { LUNG_LESION_RUNTIME } from '../anatomy/organs/lungFillBake';
 import { registerLungLesions } from '../anatomy/organs/lungLesionRuntime';
 import { phiAtWallArc, wallArc } from '../anatomy/organs/wall';
+import { diaphragmHeight } from '../anatomy/primitives';
 import { Tissue } from '../anatomy/tissues';
 import { dot, normalize, type Vec3 } from '../core/vec3';
 import { validateLesions, type LungLesions } from '../physiology/lungLesions';
@@ -43,12 +44,23 @@ export const pleuraPose = (sim: Simulator, u: number, z: number, yaw = 0): Probe
 export function hitsQuery(sim: Simulator): HitsLineQuery {
   const scene = sim.scene;
   const instant = sim.anatomy.instantFor(sim.sample);
+  const dome = (x: number, y: number) => diaphragmHeight(x, y, scene.diaphragm, scene.torso);
   const mat = (p: Vec3): Vec3 => sim.anatomy.deformation.toMaterial(p, sim.sample.resp);
   return {
     at: (p) => {
       const m = mat(p);
       const c = scene.classify(m, instant);
-      return { tissue: c.tissue, normal: c.boundaryNormal, curtain: c.tissue === Tissue.Lung && scene.inLungRecess(m) };
+      if (c.tissue !== Tissue.Lung) return { tissue: c.tissue, normal: c.boundaryNormal, curtain: false };
+      return {
+        tissue: c.tissue,
+        curtain: scene.inLungRecess(m),
+        // Solo al reflejar. El aire puede carecer de interfaz local. Misma derivada que sdDome y AnatomyScene.fillNormal.
+        get normal(): Vec3 {
+          const h = 0.5;
+          const [x, y] = m;
+          return normalize([(dome(x + h, y) - dome(x - h, y)) / (2 * h), (dome(x, y + h) - dome(x, y - h)) / (2 * h), -1]);
+        },
+      };
     },
     behind: (p) => scene.classify(mat(p), instant, false).tissue,
     insideWall: (p) => scene.insideWallMm(mat(p)),

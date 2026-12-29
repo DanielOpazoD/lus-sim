@@ -1,3 +1,11 @@
+import { AnatomyScene } from '../anatomy/scene';
+import { hitsQuery } from '../app/lesionBench';
+import type { Simulator } from '../app/simulator';
+import { add, scale } from '../core/vec3';
+import { defaultPatient } from '../physiology/patientState';
+import { lineAngle, lineDirection, pointOnLine } from '../probe/probe';
+import { transmissionHitsLine } from '../ultrasound/transmission';
+import { chestView } from './support/chestView';
 import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
 import { CONVEX_C35, type Transducer } from '../probe/probe';
@@ -140,6 +148,22 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
 });
 
 describe('Soporte anatómico del espejo', () => {
+  it('en la axilar media derecha el rayo reflejado por la cúpula vuelve a atravesar parénquima hepático', () => {
+    const scene = new AnatomyScene(defaultPatient());
+    const v = chestView(scene, { phi: Math.PI, z: -49.6, rock: 0.7, lift: 0, tilt: 0, yaw: 0 });
+    const q = hitsQuery({ scene, anatomy: v.query, sample: { resp: v.resp, heartPhase: 0 } } as Simulator);
+    const { frame } = v.contact;
+    let paired = 0;
+    for (let u = 0; u < v.tr.lines; u += 4) {
+      const theta = lineAngle(u, v.tr);
+      const point = (r: number) => pointOnLine(frame, v.tr, theta, r);
+      const { mirrorR: m, dir } = transmissionHitsLine(q, point(0), lineDirection(frame, theta), 160, 160);
+      if (m < 25 || m > 135) continue;
+      if (q.at(point(m - 15)).tissue === Tissue.Liver && q.at(add(point(m), scale(dir, 15))).tissue === Tissue.Liver) paired++;
+    }
+    expect(paired).toBeGreaterThan(0);
+  });
+
   it('distingue pares del mismo órgano de los tejidos de una sola rama', () => {
     const r = mirrorSupport([40, 80], 160, 1, (u) => ({
       crossing: u ? 81 : 40,
