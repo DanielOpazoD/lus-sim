@@ -7577,3 +7577,33 @@ interacción con el dedo y el ratón en esas ventanas y la revisión clínica de
 de la axilar media y los tres primeros de la posterior. Solo en el segundo espacio axilar medio se conserva una ventana parcial.
 A z 128 mm, `BodySurface.land` admite el apoyo en ambas posturas, `locateProbe` identifica el segundo espacio sin costilla en el
 centro y `probeCenterContent` encuentra pulmón. La prueba falla si se pierde ese apoyo o cambia el conjunto de centros limitados.
+
+## 132. Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la [prueba del cambio postural](https://github.com/DanielOpazoD/lus-sim/actions/runs/52442866223/job/162230288626)
+la suma de las medias pasó de 73,67 a 72,33 al adoptar el decúbito y, en el reintento, de 69,67 a 76.
+La prueba de 15 minutos solicitaba las mismas 16 coordenadas en sedestación y en decúbito. En el tórax de referencia,
+`clampPose` limita en decúbito los arcos de 300 y 371 mm de cada lado a unos 291,20 mm. Cambian ocho ubicaciones
+y coinciden las dos de altura 40 mm por lado. Frente a 16 posiciones distintas en sedestación hay 14 en decúbito.
+Esta diferencia impide atribuir todo el cambio a la postura. Se desconoce la contribución de la fase y la mano en aquellos intentos.
+
+**Opciones.** Conservar el panel completo mezcla el efecto de la postura con el cambio de ventana. Ignorar el tope
+permitiría medir posiciones que el alumno no puede reproducir. El panel anterolateral de la prueba de seis horas ya
+define ocho posiciones comunes a las dos posturas.
+
+**Decisión.** Usar los ocho sitios anterolaterales existentes para comparar la sedestación con el decúbito a los 15 minutos
+y a las seis horas. Comprobar en cada adquisición la altura y el ángulo nominal después de aplicar el límite de la sonda.
+Registrar el paso inicial de cada sitio y la media de tres clips de dos cuadros. Conservar los 16 sitios en sedestación para
+evaluar el gradiente basal y posterior y la simetría de los vértices. El movimiento de la mano y la respiración siguen activos.
+
+**Consecuencias.** Sustituye el alcance de la comparación de las decisiones 65 y 72. Se siguen exigiendo un aumento estricto a los
+15 minutos y la ausencia de descenso a las seis horas. Las sumas anteriores de 16 sitios mezclaban ubicaciones y ya no sirven
+de referencia para comparar magnitudes. La comprobación se limita al sentido del cambio agregado del simulador.
+El estudio de Frasure y cols. [@frasure-postura-2015] emplea un puntaje zonal y no permite validar esta suma de recuentos.
+
+**Verificación.** En siete registros de seis ejecuciones previas en macOS, incluido el primer fallo, el cambio calculado a posteriori
+solo en los ocho sitios comunes fue de +1,33 a +5,00. Es una comprobación exploratoria de las coordenadas elegidas por el ensayo de
+seis horas. En `e2e/protocolosIC.spec.ts`, una solicitud fuera del arco admitido debe fallar aunque el recuento sea favorable.
+La prueba también exige ocho destinos distintos. Se actualiza el nombre de la prueba en el reparto de la integración continua.

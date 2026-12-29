@@ -135,3 +135,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [129](DECISIONS.md#L7513) | Reutilizar la descripción de la evidencia repetida en el JavaScript de producción | vigente |
 | [130](DECISIONS.md#L7527) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |
 | [131](DECISIONS.md#L7556) | Distinguir acceso al centro y acceso parcial en la axila del tórax 3D | vigente |
+| [132](DECISIONS.md#L7581) | Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca | vigente |

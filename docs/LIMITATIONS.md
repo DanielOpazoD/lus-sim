@@ -415,9 +415,10 @@ conservan su identificador (decisiones 10 y 11).
   pulmón entero cruza de golpe el umbral de las trampas. La suma es muy sensible: medio mmHg la mueve de 7 a 12 líneas. Las cifras, en las
   tablas de la decisión 65: **la cantidad de líneas B no debe enseñarse como la de esa presión**. El suelo del sano, el ejercicio (P-T10) y
   las cohortes virtuales (P-T2, P-T9) están por medir. No hay variabilidad entre pacientes (capa 6).
-- **El efecto de la postura es una calibración** (`hf-postural-gain`, decisión 65): al acostarse hay más líneas B en minutos y al sentarse
-  se aclaran, como en las series junto a la cama (C-T31) [@frasure-postura-2015], y su tamaño es del orden del de esas series. Las dos constantes que
-  lo producen no son las publicadas: la presión de llenado sube 0,25 mmHg en el modelo y 5 ± 4 en los pacientes [@santos-ee-2015], porque
+- **El efecto de la postura es una calibración** (`hf-postural-gain`, decisiones 65 y 132). El ejercicio representa un aumento de
+  líneas B al adoptar el decúbito y su disminución al sentarse. La serie clínica (C-T31) [@frasure-postura-2015] comparó un puntaje de 0 a 2 por
+  zona. El ensayo del simulador compara recuentos en ocho sitios anterolaterales comunes a ambas posturas. La dirección del cambio es
+  contrastable, pero las magnitudes no son intercambiables. Las dos constantes del modelo difieren de las publicadas: la presión de llenado sube 0,25 mmHg en el modelo y 5 ± 4 en los pacientes [@santos-ee-2015], porque
   la cadena convierte cada mmHg en demasiadas líneas (`hf-partial-calibration`). Sirve para enseñar el sentido del cambio, no su mecanismo
   en cifras.
 - **El examen anota el derrame, pero no lo puntúa** (`hf-effusion-not-scored`, decisión 64): en el protocolo de 12 zonas, una zona con
