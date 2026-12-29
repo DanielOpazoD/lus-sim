@@ -582,8 +582,6 @@
   .tx-tools {
     padding: 1px;
   }
-  .tx-views button,
-  .tx-tools button,
   .tx-camera button {
     height: 40px;
   }
@@ -599,10 +597,10 @@
   }
   .tx-camera,
   .tx-menu {
-    top: 50px;
+    top: 54px;
     left: 4px;
     right: 4px;
-    padding: 4px;
+    padding: 3px;
     gap: 2px;
   }
   .tx-foot {

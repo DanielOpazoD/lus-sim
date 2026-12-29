@@ -128,3 +128,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [122](DECISIONS.md#L7415) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
 | [123](DECISIONS.md#L7429) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
 | [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
+| [125](DECISIONS.md#L7457) | Conservar 44 px táctiles en los controles principales del tórax | vigente |

@@ -7453,3 +7453,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** El pie puede ganar altura cuando se indican dos desplazamientos o se especifica la fase respiratoria. Se conservan la unidad de medida y la precisión de la profundidad.
 
 **Verificación.** La prueba de BLUE del segundo paciente comprueba tras la primera medición que los textos visibles caben en sus cajas a 1280 × 720 y 1024 × 768. A continuación completa el mismo recorrido diagnóstico.
+
+## 125. Conservar 44 px táctiles en los controles principales del tórax
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el teléfono de 390 × 844, la regla de compactación del tórax reducía los controles superiores a 40 px de altura. Fallaba la comprobación táctil a 21 px del centro.
+
+**Opciones.** Ampliar la zona táctil con un pseudoelemento podía invadir el grupo desplegado. Mantener la altura del botón y reducir el relleno del grupo conserva la separación de las acciones.
+
+**Decisión.** La vista, la postura, las capas y la apertura del ajuste fino conservan 44 px de alto. En los paneles bajos el selector se abre bajo esa fila y mantiene las opciones de 40 px.
+
+**Consecuencias.** La fila superior ocupa 4 px más en los paneles bajos. Con 144 px o menos de altura disponible sigue habilitado el acceso mediante «Mandos».
+
+**Verificación.** `e2e/humanNavigator.spec.ts` comprueba sin cambios en el umbral que el centro y los puntos situados 21 px por encima y por debajo pertenecen al mismo botón en un contexto táctil con escala 2.
