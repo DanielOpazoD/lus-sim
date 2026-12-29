@@ -15,6 +15,7 @@ interface ReviewExport {
   };
   transducer: { curvatureRadius: number };
   measurement: { distanceMm: number } | null;
+  axialComparison: { depthRatioBA: number; deltaMm: number } | null;
 }
 
 async function boot(page: Page): Promise<string[]> {
@@ -153,6 +154,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(data.acquisition).toEqual(before.acquisition);
   expect(data.bmode).toEqual(before.bmode);
   expect(data.measurement).not.toBeNull();
+  expect(data.axialComparison).toBeNull();
   if (!data.measurement) throw new Error('La exportación perdió el calibre confirmado');
   expect(data.measurement.distanceMm).toBeCloseTo(expected, 5);
   const pngDownload = page.waitForEvent('download');
@@ -194,6 +196,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(historicalData.acquisition).toEqual(historic.acquisition);
   expect(historicalData.bmode).toEqual(historic.bmode);
   expect(historicalData.measurement).toBeNull();
+  expect(historicalData.axialComparison).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -305,6 +308,8 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await axial.press('Enter');
     await expect(axial).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#sector-wrap')).toBeFocused();
+    const ratio = page.locator('#review-ratio');
+    await expect(ratio).toHaveText('B/A 1,00');
     const was = await depth.textContent();
     await page.keyboard.press('Shift+ArrowLeft');
     await expect(depth).toHaveText(was!);
@@ -312,11 +317,37 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     expect(Number(await depth.getAttribute('data-mm'))).toBeCloseTo(0, 8);
     await page.locator('#review-b').click();
     await expect(axial).toHaveAttribute('aria-pressed', 'false');
+    await expect(ratio).toBeHidden();
     await axial.tap();
     await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);
     await expect(depth).toHaveAccessibleName('Distancia entre A y B');
+    const d = Number(await depth.getAttribute('data-mm'));
+    const q = 1 + d / initial;
+    await expect(ratio).toHaveText('B/A ' + q.toFixed(2).replace('.', ','));
+    for (const [width, height] of [
+      [300, 650],
+      [260, 560],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(ratio).toBeVisible();
+      await expect
+        .poll(() =>
+          ratio.evaluate(
+            (e) =>
+              e.scrollWidth <= e.clientWidth &&
+              e.getBoundingClientRect().right <= document.querySelector('#review-a')!.getBoundingClientRect().left,
+          ),
+        )
+        .toBe(true);
+      const card = await page.locator('#review-card').boundingBox();
+      expect(card!.height).toBeLessThan((await page.locator('#sector-wrap').boundingBox())!.height / 2);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const exported = await exportData(page);
+    expect(exported.axialComparison?.depthRatioBA).toBeCloseTo(q, 6);
+    expect(exported.axialComparison?.deltaMm).toBeCloseTo(d, 6);
     await page.locator('#freeze').click();
     await expect(page.locator('#review-card')).toBeHidden();
     await freeze(page);
