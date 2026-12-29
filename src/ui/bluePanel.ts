@@ -385,9 +385,10 @@ export class BluePanel {
       const retry = state.next;
       if (retry) {
         const ready = here?.id === retry.id;
-        other.textContent = 'Concluir';
+        const review = !ready && here && !isBack(here) && state.signs.get(retry.id) === 'B′';
+        other.textContent = review ? 'Medir aquí' : 'Concluir';
         next.textContent = ready ? 'Medir otra vez' : 'Revalorar';
-        this.act = { other: () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
+        this.act = { other: review ? measure : () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
         return;
       }
       other.textContent = 'Repetir';

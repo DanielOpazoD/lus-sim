@@ -155,3 +155,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [149](DECISIONS.md#L8031) | Compartir la construcción de las fichas de parámetros en producción | vigente |
 | [150](DECISIONS.md#L8054) | Exigir distribución bilateral antes de atribuir el perfil B′ | vigente |
 | [151](DECISIONS.md#L8077) | Ofrecer la repetición en la misma ventana ante una limitación técnica de la búsqueda | vigente |
+| [152](DECISIONS.md#L8100) | Permitir la comprobación contralateral de un hallazgo unilateral desde el mapa | vigente |

@@ -8096,3 +8096,25 @@ La exploración puede finalizar sin un punto pulmonar demostrado.
 `e2e/blue.spec.ts` exige que, al restaurar la ganancia en la misma posición, se lea el deslizamiento
 abolido y vuelva la opción de avanzar. Antes solo comprobaba el final del trayecto, compatible con una
 secuencia de mediciones fallidas.
+
+## 152. Permitir la comprobación contralateral de un hallazgo unilateral desde el mapa
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la revisión de la decisión 150, al seleccionar un punto anterior distinto del que
+mostraba el hallazgo unilateral, solo se podía volver al punto sugerido o concluir la exploración.
+
+**Opciones.** Reiniciar las cuatro mediciones, añadir un tercer botón o permitir la medición del punto
+seleccionado mediante la acción secundaria.
+
+**Decisión.** Con un único lado positivo para patrón B sin deslizamiento, ofrecer «Medir aquí» en los
+demás puntos anteriores. Mantener «Revalorar» para volver al punto sugerido, donde se puede repetir
+o concluir. Conservar las demás ventanas, el perfil pendiente y el acceso mediante teclado.
+
+**Consecuencias.** Se puede verificar el lado opuesto sin reiniciar el recorrido. Una lectura fallida
+mantiene los datos previos. La síntesis sigue dependiendo de la distribución observada.
+
+**Verificación.** En Chromium, partir de cuatro observaciones sintéticas con un único punto B′,
+elegir el punto superior contralateral en el mapa y medir con el teclado. Comprobar que solo se
+sustituye ese punto y que el perfil B′ aparece al reunirse el criterio bilateral. Las adquisiciones
+de los siete casos simulados se comprueban por separado en `e2e/blue.spec.ts`.
