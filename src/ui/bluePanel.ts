@@ -102,7 +102,7 @@ export class BluePanel {
   /** El último punto medido no se pudo leer: también vale probar en el espacio de debajo. */
   private unread = false;
   /** Lo último que se dijo y la pose en que vale: al mover la sonda, vuelve a decirse qué toca. */
-  private said: { now: Now; pose: ProbePose } | null = null;
+  private said: { now: Now; pose: ProbePose; failed: boolean } | null = null;
   /** Dónde se vio el punto pulmonar en cada lado, en partes del arco entre el punto inferior y el PLAPS. */
   private found: Partial<Record<Side, number>> = {};
   private drawn = '';
@@ -196,9 +196,12 @@ export class BluePanel {
     this.next.setAttribute('aria-busy', 'true');
     this.next.textContent = 'Midiendo…';
     let now: Now;
+    let failed = true;
     try {
       await atRest(() => this.options.getSim().pose);
-      now = this.options.obstacle() ?? this.read();
+      const obstacle = this.options.obstacle();
+      now = obstacle ?? this.read();
+      failed = !!obstacle || this.unread;
     } catch (error) {
       errorLog.report('ui', error);
       now = { title: 'No se pudo medir', detail: errorMessage(error) };
@@ -206,7 +209,7 @@ export class BluePanel {
       this.busy = false;
       this.next.removeAttribute('aria-busy');
     }
-    this.said = { now, pose: this.options.getSim().pose };
+    this.said = { now, failed, pose: this.options.getSim().pose };
     this.options.measured();
     this.sheet.first();
     this.render();
@@ -266,7 +269,8 @@ export class BluePanel {
   /** Qué se acaba de medir o, si ya se movió la sonda, qué toca. */
   private say(state: BlueState, here: BluePoint | null): void {
     const done = state.step === 'done';
-    const now = done ? this.result(state) : (this.said?.now ?? this.instruction(state, here));
+    // Un intento fallido conserva el último B? y explica por qué no se pudo repetir.
+    const now = done && !(state.next && this.said?.failed) ? this.result(state) : (this.said?.now ?? this.instruction(state, here));
     this.now.toggleAttribute('data-done', done);
     this.now.replaceChildren(el('strong', '', now.title), el('p', '', now.detail));
     if (now.aside) this.now.append(el('p', 'fine', now.aside));

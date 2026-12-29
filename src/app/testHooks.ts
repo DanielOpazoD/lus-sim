@@ -442,6 +442,10 @@ export function createTestHooks(
             return -1;
           });
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
+          // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
+          const { gl } = sim.renderer;
+          const error = gl.getError();
+          if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error(`Espejo: error de adquisición WebGL 0x${error.toString(16)}`);
           return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level), display };
         });
       } finally {

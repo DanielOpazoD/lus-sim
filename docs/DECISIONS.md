@@ -7645,7 +7645,7 @@ y separar la incertidumbre sobre la movilidad.
 
 **Decisión.** Mostrar «B?» en un punto con líneas B positivas y movilidad no valorable. Es una indicación local del
 simulador. Cuando de esa incertidumbre depende concluir B o A/B se deja abierta la pregunta de movilidad, sin causa
-ni cifras de exactitud. Se permite volver directamente al primer punto pendiente y medir de nuevo. Se conserva la
+ni cifras de exactitud. Se permite volver directamente al primer punto pendiente y medir de nuevo. Si falla la repetición, se explica la incidencia sin perder lo ya medido. Se conserva la
 prioridad de A′, C y B′ documentados. Para la confluencia se nombra el patrón observado sin inferir un recuento mínimo.
 
 **Consecuencias.** La exigencia de resolver todos los puntos dudosos antes de concluir B o A/B es una precaución
@@ -7682,5 +7682,5 @@ mezclar líneas vecinas. Detectar señal sobre el ruido o un gris mayor que cero
 
 **Verificación.** `mirrorBench.test.ts` reproduce los dos campos uniformes de 0/255 con 4 dB de contraste compensado.
 Comprueba también la lateralidad, la exclusión del propio reflector y la distinción entre una ventana negra y una sin
-muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza medidas no finitas y ventanas vacías antes
+muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza errores WebGL, medidas no finitas y ventanas vacías antes
 de aplicar el fallo esperado. Quedan pendientes la causa del déficit de contraste y la lectura clínica independiente.

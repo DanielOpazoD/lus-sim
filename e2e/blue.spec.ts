@@ -103,6 +103,16 @@ for (const [n, cause, profile, points] of [
         if ((await primary(page).innerText()) === 'Revalorar') await primary(page).press('Enter');
         await expect(primary(page)).toHaveText('Medir otra vez');
         await expect(uncertain.first()).toHaveAttribute('aria-current', 'location');
+        // Un intento ilegible debe explicarse y conservar el punto previo, sin modificar los restantes.
+        const marks = panel(page).locator('.blue-point b');
+        const before = await marks.allTextContents();
+        await page.evaluate(() => {
+          const s = window.__lusTest!.sim();
+          s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb: -60 } };
+        });
+        await primary(page).press('Enter');
+        await expect(panel(page).locator('.blue-now strong')).toHaveText('Ganancia insuficiente', { timeout: MEASURED_MS });
+        await expect(marks).toHaveText(before);
         await panel(page).getByRole('button', { name: 'Esquema' }).click();
         await expect(panel(page).locator('[data-node=sliding][data-state=now]')).toHaveCount(1);
         await expect(panel(page).locator('[data-node][data-state=on]')).toHaveCount(0);
