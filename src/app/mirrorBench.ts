@@ -445,7 +445,7 @@ export function mirrorSensitivity(
 ) {
   const { data, lines, samples } = env;
   if (mirror.length !== lines || data.length !== lines * samples) throw new RangeError('mirrorSensitivity: cuadro incompatible');
-  const rows = [];
+  const rows: { real: number; virtual: number; n: number; v: number }[] = [];
   const step = depthMm / samples;
   for (const [u, m] of mirror.entries()) {
     if (!eligible(m, depthMm)) continue;
