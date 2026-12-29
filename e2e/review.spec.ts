@@ -230,6 +230,18 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await expect(depth).toHaveText('A · ' + initial.toFixed(1).replace('.', ',') + ' mm');
     await page.keyboard.press('Enter');
     await expect(depth).toHaveAccessibleName('Profundidad del punto B');
+    const axial = page.locator('#review-axial');
+    await axial.press('Enter');
+    await expect(axial).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sector-wrap')).toBeFocused();
+    const was = await depth.textContent();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(depth).toHaveText(was!);
+    await page.keyboard.press('Enter');
+    expect(Number(await depth.getAttribute('data-mm'))).toBeCloseTo(0, 8);
+    await page.locator('#review-b').click();
+    await expect(axial).toHaveAttribute('aria-pressed', 'false');
+    await axial.tap();
     await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);

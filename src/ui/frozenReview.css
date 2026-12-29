@@ -1,0 +1,45 @@
+#review-axial[aria-pressed='true'] {
+  background: #ffc857;
+  color: #142330;
+}
+@media (max-width: 520px), (max-height: 520px) {
+  #review-card {
+    gap: 4px;
+    padding: 5px;
+  }
+  #review-card .card-btn {
+    padding: 0 5px;
+  }
+  #review-value {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  #review-card #review-help:not(.notice) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #review-clear {
+    font-size: 0;
+  }
+  #review-clear::before {
+    content: '×';
+    font-size: 21px;
+  }
+}
+
+/* Reservar el margen de la regla incluso con la tarjeta activa. */
+@container stage (max-width: 450px) {
+  #cards:has(#review-card:not([hidden])) {
+    width: calc(100% - 64px);
+  }
+  #review-card {
+    gap: 3px;
+    padding: 4px;
+  }
+  #review-card .card-btn {
+    padding-inline: 4px;
+  }
+}

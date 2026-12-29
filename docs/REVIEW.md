@@ -10,6 +10,14 @@ Congela la imagen. El cine ocupa la barra, sin tapar el sector, y se reproduce a
 **Distancia** congela si hace falta y permite colocar A y B con dos toques; también se pueden colocar con
 flechas y Enter. Mayús aumenta el paso del cursor y Escape cancela. Los extremos puestos se arrastran, y los
 botones A/B permiten corregirlos con el teclado. La medida se lee en una tarjeta sobre la imagen.
+Al editar se indica la profundidad radial del cursor desde la cara de la sonda. Al confirmar
+ambos puntos se informa la distancia entre ellos. Para explorar la separación de la pleura y
+una posible línea A, coloca A, activa **Axial** y ajusta B con ↑ y ↓ o toca la profundidad
+deseada. B toma el ángulo de A y la profundidad del toque desde la cara convexa. Se puede
+desactivar antes de confirmar. El modo axial se aplica solo a esta colocación. El arrastre y
+las ediciones posteriores vuelven a ser libres. Una separación regular por sí sola no identifica
+una reverberación.
+
 **Borrar** elimina el calibre, no el cuadro ni la historia del cine.
 
 **Guardar imagen** captura B con su escala, los extremos confirmados y un encabezado que identifica

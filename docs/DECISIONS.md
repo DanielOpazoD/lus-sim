@@ -8523,3 +8523,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** No se atribuye precisión acústica al decimal. El cursor sin confirmar no se exporta como medida.
 
 **Verificación.** Playwright comprueba la profundidad inicial según el cuadro y los nombres accesibles de A, B y distancia en el recorrido por teclado.
+
+## 171. Permitir la comparación de dos profundidades sobre un mismo haz
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Con dos puntos en haces diferentes la cuerda convexa puede superar la separación axial de dos ecos. El control libre no restringe el ángulo.
+
+**Opciones.** Inferir reverberaciones o permitir que el usuario fije el ángulo al editar B.
+
+**Decisión.** El control Axial conserva el ángulo de A y utiliza la profundidad radial del toque. Arriba y abajo recorren el haz. La guía aparece solo mientras se edita y se retira al confirmar o cancelar.
+
+**Consecuencias.** La distancia sigue siendo geométrica. El arrastre posterior es libre. En pantalla estrecha se compactan los controles, se reserva el margen de la regla y se conserva la ayuda accesible.
+
+**Verificación.** Comprobar teclado, conmutación, bloqueo lateral, reinicio, edición libre y medición oblicua en un cuadro del cine. Verificar que la superposición no se guarda en los grises del cuadro.
