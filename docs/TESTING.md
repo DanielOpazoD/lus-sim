@@ -371,6 +371,13 @@ El banco examina la ventana completa y puede omitir el recorte asimétrico de un
 La exigencia de más de 50 columnas de la comprobación de coherencia de DR70 se aplica al primer cuadro por otra vía.
 El recuento de columnas del perfil se registra por réplica.
 
+En `aLineReference` (decisión 146), `hasDistribution` indica si el banco publicó una distribución del orden.
+La posición respecto a ella se rige por el comparador habitual, incluido el tamaño mínimo de la muestra.
+Los recuentos `missing`, `sparse` y `censored` son exclusiones sucesivas de clips aptos para líneas A.
+Para cada clip, con N cuadros analizados y n₂ y n₃ valores finitos de cada orden, entre max(0, n₂ + n₃ − N)
+y min(n₂, n₃) cuadros contienen ambas medidas antes de la censura. `belowHalfEvenAtMax` señala si la cota superior
+queda por debajo de la mitad de los cuadros. El solapamiento de medidas utilizables sigue sin conocerse.
+
 ### Opciones de comparación
 
 `npm run fidelity:compare -- [opciones] informe.json ...` admite informes con una lista `reports`:
@@ -590,3 +597,18 @@ bloqueo a la llamada nativa o al transporte de la evaluación. Se conservan los 
 
 El build controla entrada inicial y módulo 3D diferido por separado y también la suma. Estas pruebas
 no establecen rendimiento en GPU física ni certifican fidelidad anatómica o visual del modelo.
+
+### Transmisión en las ventanas de F-T34 (decisión 145)
+
+En las dos adquisiciones de F-T34, `transmission` conserva todas las líneas elegibles y la resolución axial de A.
+`single` mide un rayo, `aperture` la apertura con sus ponderaciones y `coupled` aplica a esta última el factor de
+contacto de la línea al formar el campo. Se leen las amplitudes de la misma adquisición. El valor nulo indica que
+no se pudo formar el cociente de potencias. Las categorías de `path` pueden coincidir. `clear` cuenta líneas con
+contacto positivo sin hueso, gas previo ni pleura anterior registrados. Es un control del trayecto central.
+Las líneas vecinas pueden contribuir al campo. El acoplamiento procede de la textura del cuadro, cuya
+discretización angular difiere de la empleada al trazar el centro del haz.
+
+Como control aritmético, aplicar una pérdida de 0,3005 dB por mm y sustituir el segmento de 1 mm del espejo
+por una pérdida de 0,5 dB. Con dos bandas idénticas separadas 30 mm, el contraste es
+29 × 0,3005 + 0,5 = 9,2145 dB. Compensar 0,25 dB por mm deja 1,7145 dB. Son entradas sintéticas del ensayo.
+El criterio de aceptación de la envolvente sigue en 3 dB en cada una de las cuatro vistas.

@@ -4,6 +4,7 @@ import { compareToReference, simValuesOf } from '../src/measure/fidelity/compare
 import { median } from '../src/measure/fidelity/stats';
 import { calibrationReference, type CalibrationGroup } from '../tools/fidelity/calibration';
 import type { ReferenceStats } from '../tools/fidelity/reference';
+import { calibrationSupport } from './support/calibrationSupport';
 import { patience } from './support/software';
 
 /**
@@ -100,8 +101,10 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       dynamicRangeDb: r.display.dynamicRangeDb,
       rows: compareToReference(simValuesOf(r.metrics, null), convex.metrics, METRICS, 'subjects'),
     }));
+    const aLineReference = { split: split.id, group: 'exploration', ...calibrationSupport(reference, convex) };
+    console.log(`ALINE_REFERENCE_JSON ${JSON.stringify({ startPoint, ...aLineReference })}`);
     const file = testInfo.outputPath(`calibracion-${startPoint}.json`);
-    writeFileSync(file, JSON.stringify({ ...result, gpu: process.env.LUS_E2E_GPU === '1', comparison }, null, 1));
+    writeFileSync(file, JSON.stringify({ ...result, gpu: process.env.LUS_E2E_GPU === '1', comparison, aLineReference }, null, 1));
     await testInfo.attach(`calibracion-${startPoint}.json`, { path: file, contentType: 'application/json' });
     // Una línea por candidato, consultable por la API de logs aunque no se descargue el artefacto completo.
     for (const [i, r] of result.reports.entries())

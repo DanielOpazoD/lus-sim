@@ -7914,3 +7914,55 @@ la pose y el instante congelado, además del registro de los errores provocados.
 fallo de dibujo exigen recuperar la vista en la nueva zona. La prueba de restauración automática conserva sus
 aserciones. La inyección aísla el contexto del tórax y no reproduce una pérdida simultánea de ambos contextos.
 Se comprueba también la conservación de una medida, la recuperación del foco y la carga tras un error de red.
+
+## 145. Separar transmisión, contacto y envolvente en la prueba del espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En F-T34 hay pares hepáticos centrales incluso detrás de una costilla. La presencia de la misma
+clase a ambos lados del espejo no permite atribuirle el nivel de toda la banda. El mínimo de las cuatro vistas
+puede seguir fallando aunque la vista hacia la columna, que ya cumple los 3 dB, pierda el contraste.
+
+**Opciones.** Descartar las líneas con hueso o comparar etapas de la misma adquisición manteniendo el sector,
+las poses, el umbral y las bandas de 5 a 25 mm a cada lado del reflector.
+
+**Decisión.** En el banco leer la transmisión de un rayo y de la apertura en su rejilla original de A.
+Evaluar también la apertura multiplicada por el contacto de la línea de salida, como control del campo antes de
+la dispersión. Comparar los contrastes bruto y compensado en potencia. Contar por separado los trayectos con
+contacto nulo, hueso, gas previo y pleura registrada. Exigir los 3 dB de la vista hacia la columna antes de
+declarar el fallo esperado del mínimo.
+
+**Consecuencias.** Un medio homogéneo puede quedar por debajo de 3 dB tras la compensación aunque se atenúe
+el trayecto reflejado. Las etapas intermedias comparten la geometría de la simulación. Su diferencia con la
+envolvente incluye la interpolación axial, la dispersión, el haz y el receptor. No identifica la pérdida de la
+reflexión ni demuestra visibilidad de un órgano. No se altera la imagen presentada.
+
+**Verificación.** Control uniforme en dos bandas separadas 30 mm, control de una línea desacoplada y rechazo
+de lecturas incompatibles en `mirrorBench.test.ts`. La prueba anatómica traza por el centro del téxel de A0.
+`imagen.spec.ts` exige las tres lecturas en las cuatro ventanas y protege por separado la vista positiva.
+
+## 146. Explicar el soporte de las líneas A cuando falta una referencia en C3b-A
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** C3b-A solicita el cociente de prominencias de cada línea A respecto de la pleura. La comparación
+solo devuelve métricas comunes. En la exploración normal con sonda convexa, la segunda A (r3) desaparecía del
+informe comparativo aunque el detector midiera algunos cuadros. El simulador sí dispone de parejas en DR70.
+
+**Opciones.** Mantener la omisión, estimar una caída entre órdenes a partir de sus medianas marginales o mostrar
+cuántos clips contribuyen y acotar el solapamiento que permiten los datos publicados.
+
+**Decisión.** Conservar el comparador y sus umbrales. Informar por separado del soporte de r2 y r3 con la misma
+partición de exploración y el mismo estrato. Desglosar las exclusiones sucesivas por control de calidad de líneas A,
+falta de medida, medida en menos de la mitad de los cuadros y censura. Acotar por clip la coincidencia de valores
+finitos de ambos órdenes antes de la censura. Contrastar los recuentos con los del banco cuando hay distribución.
+
+**Consecuencias.** De los ocho clips de cuatro sujetos, cuatro admiten el análisis de líneas A. Tres aportan r2 y
+uno se excluye por censura. Para r3 los recuentos finitos son 1/60, 5/52, 13/46 y 14/52. Incluso con coincidencia
+máxima, en ningún clip se alcanzaría la mitad de los cuadros. En el último clip hay al menos cinco
+coincidencias finitas. Los agregados no identifican los cuadros emparejados ni la distribución de r3/r2. La comparación con nuevos clips sigue pendiente.
+
+**Verificación.** `calibrationSplit.test.ts` comprueba los recuentos publicados, la mitad exacta con posible
+disyunción, las exclusiones sucesivas y el rechazo de recuentos incompatibles. `e2e/calibracion.spec.ts` adjunta
+el soporte a cada ventana y lo registra como `ALINE_REFERENCE_JSON`. El ensayo conserva las adquisiciones y la
+comparación por sujetos originales.
