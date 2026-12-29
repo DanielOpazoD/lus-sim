@@ -255,13 +255,16 @@ test('las dos ventanas basales se adquieren con teclado sin modificar la gananci
   test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const trigger = page.locator('#settings-toggle');
+  await page.keyboard.press('-');
   const gain = await page.evaluate(() => window.__lusTest!.sim().bmode.gainDb);
   for (const { label, pose } of BASAL_WINDOWS) {
     await trigger.press('Enter');
     const button = page.getByRole('button', { name: label, exact: true });
     await expect(button).toBeVisible();
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-    await button.press('Enter');
+    for (let i = 0; i < 5 && !(await button.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(trigger).toBeFocused();
     await expect
       .poll(

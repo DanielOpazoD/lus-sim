@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASAL_WINDOWS } from '../app/basalWindows';
+import { BASAL_DEPTH_MM, BASAL_WINDOWS } from '../app/basalWindows';
 import { Interface } from '../anatomy/interfaces';
 import { vertebralBody } from '../anatomy/organs/spine';
 import { phiAtWallArc } from '../anatomy/organs/wall';
@@ -63,7 +63,7 @@ describe('Ventana esplénica (114)', () => {
       if (!contactCoupling(v.contact, theta)) continue;
       const seen = new Set<Tissue>();
       let vein = false;
-      for (let r = 1; r < DEFAULT_BMODE.depthMm; r += 0.75) {
+      for (let r = 1; r < (n === 1 ? BASAL_DEPTH_MM : DEFAULT_BMODE.depthMm); r += 0.75) {
         const p = v.material(pointOnLine(v.contact.frame, v.tr, theta, r));
         const t = v.scene.classify(p, v.instant).tissue;
         if (t === Tissue.Air && !seen.size) continue;

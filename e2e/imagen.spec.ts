@@ -881,8 +881,8 @@ test('F-T34: soporte hepático despejado en la ventana oblicua y dos cortes adya
   const [lateral, ...scan] = await page.evaluate(
     ({ poses, depthMm }) =>
       poses.map((pose) => {
-        const { transmission, clearSupport, contrastDb, virtualDb, display } = window.__lusTest!.mirror({ pose, depthMm });
-        return { path: transmission.path, clearSupport, contrastDb, virtualDb, grey: display.virtual.mean };
+        const { transmission, clearSupport, clearEnvelope, contrastDb, display } = window.__lusTest!.mirror({ pose, depthMm });
+        return { path: transmission.path, clearSupport, clearEnvelope, globalContrast: contrastDb, globalGrey: display.virtual.mean };
       }),
     {
       depthMm: BASAL_DEPTH_MM,
@@ -896,9 +896,10 @@ test('F-T34: soporte hepático despejado en la ventana oblicua y dos cortes adya
     expect(s.matched + s.rejected, tag).toBe(path.clear);
     expect(s.liver.paired, tag).toBeGreaterThan(lateral.clearSupport.liver.paired);
     expect(s.liver.paired, tag).toBeGreaterThan(s.pairs / 2);
-    expect(view.virtualDb, tag).toBeGreaterThan(PRESENT_MIN_DB);
-    expect(view.contrastDb, tag).toBeGreaterThanOrEqual(3);
-    expect(view.grey, tag).toBeGreaterThan(0);
+    expect(view.clearEnvelope?.lines, tag).toBe(path.clear);
+    expect(view.clearEnvelope?.virtualDb, tag).toBeGreaterThan(PRESENT_MIN_DB);
+    expect(view.globalContrast, tag).toBeGreaterThanOrEqual(3);
+    expect(view.globalGrey, tag).toBeGreaterThan(0);
   }
   expect(errors).toEqual([]);
 });

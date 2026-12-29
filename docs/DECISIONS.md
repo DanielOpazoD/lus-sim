@@ -8896,7 +8896,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Modificar el retorno acústico, prescribir una imagen por caso o permitir dos posiciones reproducibles.
 
-**Decisión.** Ofrecer en Ajustes una orientación oblicua derecha y otra coronal izquierda a 16 cm. Las coordenadas son maniobras de exploración empíricas del avatar, comunes a todos los casos. Se conservan la posición corporal, el contacto calculado, el ciclo y la ganancia.
+**Decisión.** Ofrecer en Ajustes una orientación oblicua derecha y otra coronal izquierda a 16 cm. Las coordenadas son maniobras de exploración empíricas del avatar, comunes a todos los casos. La separación se restablece a cero y el contacto se recalcula. Se conservan la posición corporal, el ciclo y la ganancia.
 
 **Consecuencias.** El contacto puede ser parcial. La posición inicial requiere ajuste y el tejido visible depende del paciente. La presencia de bazo en el campo directo no demuestra espejo.
 
@@ -8910,7 +8910,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Extrapolar por proporción o intersectar ambas observaciones por índice de línea.
 
-**Decisión.** Conservar la referencia completa y repetir el recuento anatómico sobre las líneas con contacto positivo y sin los obstáculos del banco de transmisión. Mantener los rechazos del gemelo.
+**Decisión.** Conservar la referencia completa y repetir el recuento anatómico sobre las líneas con contacto positivo y sin los obstáculos del banco de transmisión. Mantener los rechazos del gemelo. Medir también la envolvente en ese subconjunto de líneas de la GPU y distinguirla del gris y el contraste globales.
 
 **Consecuencias.** El control se limita al rayo central. La apertura, la magnitud del acoplamiento y la interferencia siguen afectando al eco.
 
