@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { describeSite, describeUnread, Exam, worse } from '../app/exam';
-import { nearestSite, observeAt } from '../app/heartFailure';
+import { caseEvidence } from '../app/caseEvidence';
+import { nearestSite, observe, observeAt } from '../app/heartFailure';
 import { locateProbe, spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
@@ -384,5 +385,58 @@ describe('El examen de un paciente (decisión 58)', () => {
     const graded = exam.measure(false);
     expect(graded.value).toBe(3);
     expect(graded.detail).not.toContain('no cuenta');
+  });
+});
+
+describe('Calidad de la evidencia de movilidad del caso de SDRA', () => {
+  it.each(['medición de zona', 'BLUE'])('un clip sin profundidad suficiente en D1 no acredita el SDRA desde %s', (via) => {
+    const sim = simOf('patient-7');
+    let observation: SiteObservation = { count: 4, confluent: false, sliding: 'present' };
+    const exam = new Exam(
+      () => sim,
+      new ZoneGuide(),
+      caseById('patient-7'),
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation, counts: [observation.count] };
+      },
+    );
+    exam.start();
+    const goTo = (id: string) => {
+      const zone = exam.protocol.zones.find((z) => z.id === id)!;
+      Object.assign(sim.pose, zoneCenter(sim.scene, zoneSpan(sim.scene, zone)));
+    };
+    const evidence = () => caseEvidence(exam.case.proof, exam.lusResult().zones, (id) => exam.signs(id)).status;
+    for (const id of ['right-lat-bas', 'right-post-bas', 'left-lat-bas', 'left-post-bas']) {
+      goTo(id);
+      expect(exam.measure(false).status).toBe('measured');
+    }
+    expect(evidence()).toBe('missing');
+    const anterior = 'right-ant-sup';
+    goTo(anterior);
+    const before = exam.lusResult().total;
+    const clip = (mm: number) =>
+      observe({
+        clip: { count: 0, confluent: false, visibleMm: mm, whiteFraction: 0, saturated: false },
+        solid: { lines: [], surfaceMm: [], airMm: mm, tissueMm: 0, fluidMm: 0, shallow: mm === 0 },
+        sliding: { state: 'absent', slidingMm: 0, stillMm: 40, blocks: [] },
+      } as unknown as Parameters<typeof observe>[0]);
+    const sample = (mm: number) => {
+      observation = clip(mm);
+      if (via === 'BLUE') exam.look();
+      else expect(exam.measure(false).status).toBe(mm ? 'measured' : 'unreadable');
+    };
+    sample(0);
+    expect(observation.unread).toBe('depth');
+    expect(evidence()).toBe('missing');
+    expect(exam.signs(anterior).has('noSliding')).toBe(false);
+    expect(exam.lusResult().total).toBe(before);
+    sample(50);
+    expect(observation.unread).toBe('air');
+    expect(evidence()).toBe('supported');
+    expect(exam.signs(anterior).has('noSliding')).toBe(true);
+    sample(0);
+    expect(evidence()).toBe('supported');
+    expect(exam.lusResult().total).toBe(before);
   });
 });

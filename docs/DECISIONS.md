@@ -8004,3 +8004,26 @@ la movilidad desconocida y la repetición. En la base 242cd7d fallaron cinco de 
 En `e2e/blue.spec.ts` se comprueban el esquema B′ en el SDRA y la recuperación de una lectura con
 ganancia insuficiente durante la búsqueda en el neumotórax completo. Los controles sintéticos no estiman
 la frecuencia de estos errores en pacientes o en adquisiciones con GPU.
+
+## 148. Exigir una observación válida de movilidad antes de acreditar el caso de SDRA
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El examen conserva los signos aunque un clip no permita puntuar una zona. En el caso 7, cuatro
+zonas positivas con deslizamiento presente y una ventana anterior con profundidad insuficiente podían satisfacer
+el requisito de deslizamiento abolido. El defecto se reproducía tanto al medir la zona como desde BLUE.
+
+**Opciones.** Descartar todo clip sin grado, filtrar las conclusiones de cada caso o comprobar la validez al
+convertir la observación en signos compartidos.
+
+**Decisión.** Reconocer la abolición en una lectura interpretable o en la observación específica de pleura
+inmóvil sin líneas B (`air`). Una limitación técnica que impida valorar el clip no aporta ese signo.
+Conservar el punto pulmonar válido y los derrames que impiden graduar la zona.
+
+**Consecuencias.** Una medición fallida no acredita el SDRA ni invalida un signo previamente demostrado. El
+detector, los requisitos por zona y el cálculo de grados se mantienen. La frecuencia del error en la práctica
+docente no se ha estimado.
+
+**Verificación.** En `exam.test.ts` se reproducen las dos vías con el caso 7 y D1 superficial, seguida de
+una observación válida y otra fallida. El puntaje permanece constante. `pneumothorax.test.ts` comprueba
+las causas de lectura no interpretable, el punto pulmonar, la abolición y el derrame sin grado.
