@@ -156,7 +156,7 @@ export class HeartFailureControls {
     const data = this.group('Datos');
     this.data = button(data, 'Datos del cuadro congelado (JSON)', options.exportData);
     this.data.id = 'review-json';
-    data.append(el('p', 'hint', 'Congela la imagen para guardar los de ese cuadro.'));
+    data.append(el('p', 'hint', 'Congela para guardar el cuadro B sin marcas, su escala y los ajustes.'));
   }
 
   private group(title: string): HTMLElement {

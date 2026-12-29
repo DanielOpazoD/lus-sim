@@ -8551,3 +8551,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La escala se refiere al plano del simulador. La resolución acústica y la precisión de un equipo real son otras magnitudes.
 
 **Verificación.** Comprobar la profundidad del fondo central, una muestra oblicua de la cara y el sentido angular en el último cuadro y en uno histórico.
+
+## 173. Preservar los grises del cuadro junto a sus datos docentes
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una captura ilustrada contiene escala, calibre y encabezado. Esas marcas y su desplazamiento impiden analizar directamente los grises del sector.
+
+**Opciones.** Borrar marcas con procesado posterior, duplicar controles o conservar una copia del lienzo B en los datos de Docente.
+
+**Decisión.** Incluir el lienzo B antes de las superposiciones como PNG sin pérdidas en image.png del JSON sintético. Capturar a petición el destino histórico presentado. Mantener el PNG rotulado habitual.
+
+**Consecuencias.** La descarga local requiere codificar una imagen adicional. La copia recoge persistencia, compresión de rango y conversión de barrido. No recupera la señal cruda.
+
+**Verificación.** Playwright decodifica el PNG y compara los tres canales de cada píxel con la lectura del destino de la GPU. Se comprueba también un cuadro anterior del cine y la presencia de señal.

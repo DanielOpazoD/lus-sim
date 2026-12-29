@@ -373,7 +373,14 @@ export class FrozenReview {
       const name = `lus-b-${metadata.build.commit.slice(0, 7)}-${metadata.acquisition.sample.t.toFixed(3).replace('.', '-')}`;
       let blob: Blob;
       if (format === 'json') {
-        blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
+        // Solo el lienzo B. Las capas de regla y calibre son lienzos hermanos.
+        r.represent();
+        const png = r.canvas.toDataURL('image/png');
+        const glError = r.gl.getError();
+        if (!png.startsWith('data:image/png;base64,') || r.gl.isContextLost() || glError !== r.gl.NO_ERROR)
+          throw new Error('Captura: no se pudo leer el cuadro B de la GPU (' + glError + ')');
+        const record = { ...metadata, image: { ...metadata.image, png } };
+        blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
       } else {
         r.represent(); // El framebuffer WebGL puede haberse descartado desde el último RAF congelado.
         const image = document.createElement('canvas');

@@ -176,3 +176,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [170](DECISIONS.md#L8513) | Distinguir la profundidad del cursor de la distancia entre dos puntos | vigente |
 | [171](DECISIONS.md#L8527) | Permitir la comparación de dos profundidades sobre un mismo haz | vigente |
 | [172](DECISIONS.md#L8541) | Registrar la escala del sector que se descarga desde Docente | vigente |
+| [173](DECISIONS.md#L8555) | Preservar los grises del cuadro junto a sus datos docentes | vigente |

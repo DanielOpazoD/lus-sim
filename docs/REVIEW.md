@@ -46,6 +46,16 @@ cuadro hay que mantener el cine quieto entre ambas acciones.
 - Los errores de carga/exportación se muestran y se notifican al registro; el fallo del módulo
   diferido permite reintentar sin impedir la exploración B ni ocultar los errores de la consola.
 
+## Copia de los grises en el JSON docente
+
+La descarga local de Docente incluye `image.png`, una URL de datos PNG del propio lienzo
+B, sin regla, calibre ni cabecera. Se mantiene `synthetic: true` en el JSON. Para docencia
+conserva esa identificación junto a la copia. Para compartir una vista con rótulo de uso
+educativo utiliza **Guardar imagen**. La copia de grises solo se codifica a petición y aumenta
+el tamaño de la descarga según la resolución. La escala de gris ya incorpora el procesamiento
+y los ajustes del cuadro. Un valor de cero puede deberse al recorte del rango dinámico.
+No se puede deducir la amplitud acústica original de ese valor.
+
 ## Geometría del JSON docente
 
 `image.widthPx` y `heightPx` corresponden al lienzo de la descarga, que puede cambiar al abrir

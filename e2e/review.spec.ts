@@ -8,6 +8,7 @@ interface ReviewExport {
   acquisition: unknown;
   bmode: { depthMm: number };
   image: {
+    png: string;
     widthPx: number;
     heightPx: number;
     sector: { apexXPx: number; apexYPx: number; mmPerPx: number; thetaPositive: string; origin: string };
@@ -39,16 +40,43 @@ async function freeze(page: Page): Promise<void> {
 async function exportData(page: Page): Promise<ReviewExport> {
   await page.locator('#settings-toggle').click();
   await page.getByRole('button', { name: /^Docente/ }).click();
-  const axis = await page.evaluate(() => {
-    const s = window.__lusTest!.sim();
-    const { renderer: r, transducer: tr } = s;
-    const end = r.beamToPixel(0, s.displayed.bmode.depthMm, tr);
-    return { end, oblique: r.beamToPixel(tr.halfSector, 0, tr), width: r.canvas.width, height: r.canvas.height };
-  });
+  await page.locator('#review-json').waitFor();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const download = page.waitForEvent('download');
   await page.locator('#review-json').click();
   const data = JSON.parse(await readFile(await (await download).path(), 'utf8')) as ReviewExport;
+  expect(data.image.png).toMatch(/^data:image\/png;base64,/);
+  const axis = await page.evaluate(async (png) => {
+    const s = window.__lusTest!.sim();
+    const { renderer: r, transducer: tr } = s;
+    const expected = r.readDisplay();
+    const image = new Image();
+    image.src = png;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let different = 0;
+    for (const [i, g] of expected.gray.entries()) {
+      if (rgba[4 * i] !== g || rgba[4 * i + 1] !== g || rgba[4 * i + 2] !== g) different++;
+    }
+    return {
+      end: r.beamToPixel(0, s.displayed.bmode.depthMm, tr),
+      oblique: r.beamToPixel(tr.halfSector, 0, tr),
+      width: r.canvas.width,
+      height: r.canvas.height,
+      different,
+      signal: expected.gray.some((g) => g > 30),
+      size: [canvas.width, canvas.height],
+    };
+  }, data.image.png);
   const { widthPx, heightPx, sector } = data.image;
+  expect(axis.size).toEqual([axis.width, axis.height]);
+  expect(axis.signal).toBe(true);
+  expect(axis.different).toBe(0);
   expect([widthPx, heightPx]).toEqual([axis.width, axis.height]);
   expect(sector).toMatchObject({ thetaPositive: 'left', origin: 'top-left' });
   expect(sector.apexXPx).toBeCloseTo(axis.end.x, 6);
