@@ -99,12 +99,31 @@ describe('El árbol', () => {
     expect(state(front(A, B, A, B))).toMatchObject({ profile: 'B', outcome: 'edema', lungs: { right: 'B', left: 'B' } });
     expect(state(front(B, B, A, A))).toMatchObject({ profile: 'A/B', outcome: 'pneumonia' });
     const stuck = { ...B, sliding: 'absent' as const };
-    expect(state(front(stuck, B, B, B))).toMatchObject({
+    expect(state(front(stuck, B, B, stuck))).toMatchObject({
       profile: 'B′',
       outcome: 'pneumonia',
       path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'],
     });
     expect(state({ 'right-upper': stuck })).toMatchObject({ path: ['sliding'], question: 'frontStill', still: [] });
+  });
+  it('el perfil B′ exige evidencia anterior en ambos hemitórax', () => {
+    const stuck = { ...B, sliding: 'absent' as const };
+    for (const other of [A, B]) {
+      for (const index of [0, 1, 2, 3]) {
+        const views: SiteObservation[] = [other, other, other, other];
+        views[index] = stuck;
+        const one = state(front(views[0], views[1], views[2], views[3]));
+        expect(one).toMatchObject({ step: 'done', profile: null, outcome: null, next: BLUE.zones[index], question: 'frontStill' });
+        expect(one.signs.get(BLUE.zones[index].id)).toBe('B′');
+        expect(one.path).not.toContain('pneumonia');
+        views[index ^ 1] = stuck;
+        expect(state(front(views[0], views[1], views[2], views[3])).outcome).toBeNull();
+        views[index ^ 2] = stuck;
+        expect(state(front(views[0], views[1], views[2], views[3]))).toMatchObject({ profile: 'B′', outcome: 'pneumonia', next: null });
+      }
+    }
+    expect(state(front(stuck, A, SOLID, A)).profile).toBe('C');
+    expect(state(front(stuck, A, STILL, A))).toMatchObject({ step: 'lungPoint', profile: 'A′' });
   });
   it('una consolidación por delante es neumonía, haya lo que haya en los otros', () => {
     expect(state(front(A, SOLID, B, B))).toMatchObject({
@@ -207,13 +226,15 @@ describe('Lo que no se vio', () => {
       }
       expect(state(front(isolated, STILL, A, A))).toMatchObject({ step: 'lungPoint', profile: 'A′' });
       expect(state(front(isolated, SOLID, A, A))).toMatchObject({ profile: 'C' });
-      expect(state(front(isolated, { ...B, sliding: 'absent' }, A, A))).toMatchObject({ profile: 'B′' });
+      expect(state(front(isolated, { ...B, sliding: 'absent' }, A, A))).toMatchObject({ profile: null, outcome: null });
     }
   });
   it('la duda sobre el movimiento no oculta un A′, una consolidación ni un B′ comprobados', () => {
     expect(state(front(STILL, UNCERTAIN, A, A))).toMatchObject({ profile: 'A′', step: 'lungPoint' });
     expect(state(front(UNCERTAIN, B, SOLID, A))).toMatchObject({ profile: 'C', next: null });
-    expect(state(front(UNCERTAIN, { ...B, sliding: 'absent' }, B, B))).toMatchObject({ profile: 'B′', next: null });
+    const stuck = { ...B, sliding: 'absent' as const };
+    expect(state(front(UNCERTAIN, stuck, B, B))).toMatchObject({ profile: null, next: BLUE.zones[0] });
+    expect(state(front(UNCERTAIN, stuck, stuck, B))).toMatchObject({ profile: 'B′', next: null });
   });
   it('un punto que se deja sin ver no detiene el árbol, pero no se elige una causa sin él', () => {
     const skip = (points: Parameters<typeof state>[0], ...ids: BluePointId[]) =>

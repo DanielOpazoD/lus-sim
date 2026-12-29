@@ -153,3 +153,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [147](DECISIONS.md#L7974) | Separar el contacto pleural del perfil B′ y exigir una medición válida del punto pulmonar | vigente |
 | [148](DECISIONS.md#L8008) | Exigir una observación válida de movilidad antes de acreditar el caso de SDRA | vigente |
 | [149](DECISIONS.md#L8031) | Compartir la construcción de las fichas de parámetros en producción | vigente |
+| [150](DECISIONS.md#L8054) | Exigir distribución bilateral antes de atribuir el perfil B′ | vigente |

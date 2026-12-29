@@ -8050,3 +8050,26 @@ No cambian los presupuestos, las referencias del código fuente ni el contenido 
 **Verificación.** `evidenceNotes.test.ts` contrasta el orden y número de evaluaciones, los objetos y sus listas,
 las colisiones de nombres y las líneas del archivo. En la comparación de grafos de 242cd7d se obtuvo la misma
 serialización para los 68 conjuntos de parámetros y los 23 programas GLSL.
+
+## 150. Exigir distribución bilateral antes de atribuir el perfil B′
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 147, un punto con patrón B y deslizamiento abolido y tres puntos A
+seguían bastando para asignar el perfil B′. La base clínica del proyecto describe un patrón anterior
+bilateral con deslizamiento abolido (`docs/knowledge/clinical.md` §1.6, [@lichtenstein-blue-2008],
+[@lichtenstein-luci-2014]).
+
+**Opciones.** Atribuir el perfil por un solo punto, exigir cuatro puntos concordantes o exigir el hallazgo
+al menos en un punto de cada lado, con los cuatro anteriores evaluados.
+
+**Decisión.** Mantener la marca B′ en el punto observado. Asignar el perfil solo si se cumple el criterio
+en ambos hemitórax. Ante el hallazgo unilateral aislado, proponer revisar las ventanas anteriores sin
+atribuir una causa ni mostrar las cifras del estudio. Explicitar la distribución en el esquema.
+
+**Consecuencias.** Se conserva la prioridad de A′ y C. El peor punto por lado sigue siendo una
+aproximación a la distribución. No cuantifica la simetría ni permite distinguir neumonía de SDRA.
+
+**Verificación.** Tres pruebas de regresión de `blue.test.ts` fallaron con la regla anterior. Se contrasta
+el hallazgo unilateral a derecha e izquierda, la discordancia de movilidad y el control bilateral.
+En `e2e/blue.spec.ts` se exige una marca B′ en cada lado antes de aceptar el resultado del paciente 7.

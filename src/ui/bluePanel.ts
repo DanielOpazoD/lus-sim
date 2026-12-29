@@ -46,7 +46,7 @@ const PROFILE: Record<BlueProfile, readonly [title: string, finding: string, cav
   ],
   'B′': [
     'Perfil B′',
-    'Líneas B anteriores con deslizamiento abolido.',
+    'Patrón B anterior bilateral con deslizamiento abolido.',
     'Puede haber adherencias inflamatorias. El síndrome de dificultad respiratoria aguda (SDRA) también produce este perfil.',
   ],
   'A/B': ['Perfil A/B', 'Líneas B anteriores en un hemitórax y patrón A en el otro.', 'El edema hemodinámico suele ser bilateral.'],
@@ -318,6 +318,11 @@ export class BluePanel {
   private result(state: BlueState): Now {
     const { outcome, profile, still, lungPoints, unseen } = state;
     if (!outcome || !profile) {
+      if (state.next && state.signs.get(state.next.id) === 'B′')
+        return {
+          title: 'Hallazgo unilateral',
+          detail: `En el punto ${state.next.name} hay patrón B con deslizamiento abolido. Para asignar el perfil B′ se requiere este hallazgo en ambos hemitórax. Revisa los puntos anteriores.`,
+        };
       if (state.next && state.signs.get(state.next.id) === 'isolated')
         return {
           title: 'Deslizamiento abolido',

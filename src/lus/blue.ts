@@ -5,13 +5,13 @@ import { sitePositive, siteReadable, type Side, type SiteLine, type SiteObservat
  * El protocolo BLUE (decisión 81; `docs/knowledge/clinical.md` §1.6) [@lichtenstein-blue-2008] [@lichtenstein-luci-2014]: de lo medido en
  * seis puntos, el perfil y la causa que sugiere en una insuficiencia respiratoria aguda. Reglas puras: ni ven la imagen ni saben qué
  * paciente es. El orden es el del árbol original: primero el deslizamiento por delante; con él, las líneas B; sin ellas, las venas de las
- * piernas y el punto posterolateral (PLAPS). Sin deslizamiento, las líneas B indican contacto local y el patrón B da el perfil B′. Sin ellas, se busca
+ * piernas y el punto posterolateral (PLAPS). Sin deslizamiento, las líneas B indican contacto local y el patrón B bilateral da el perfil B′. Sin ellas, se busca
  * el punto pulmonar, en cada lado donde la pleura esté quieta.
  *
  *  - [SUPUESTO] El medio perfil de cada pulmón sale de sus dos puntos de delante, y vale el peor: las fuentes dicen «predominio», sin contar
  *    puntos.
- *  - Una pleura irregular por delante que se desliza equivale al perfil C [@lichtenstein-luci-2014]; quieta y con patrón B, el árbol ya ha
- *    contestado antes: perfil B′ (decisión 99).
+ *  - Una pleura irregular por delante que se desliza equivale al perfil C [@lichtenstein-luci-2014]; quieta y con patrón B, aporta
+ *    evidencia local para B′ (decisiones 99 y 150).
  *  - El PLAPS extendido: si en el punto no hay nada, se baja un espacio [@lichtenstein-libro-2016]. Sentado, el líquido queda más abajo.
  *  - Las líneas B del PLAPS no cuentan: atrás pueden ser de la gravedad.
  *  - Las venas no se exploran aquí: se dan por libres, y la interfaz lo dice.
@@ -208,13 +208,18 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   const both = [lungs.right!, lungs.left!];
   const mixed: BlueProfile | null = both.includes('C') ? 'C' : both.includes('B′') ? 'B′' : both[0] !== both[1] ? 'A/B' : null;
   const path: BlueNode[] = ['sliding', 'front'];
-  if (mixed === 'B′')
-    return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'] });
+  if (both.every((sign) => sign === 'B′'))
+    return at({ step: 'done', profile: 'B′', outcome: 'pneumonia', path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'] });
   // Antes de atribuir B o A/B, volver al primer punto sin patrón concluyente o sin movilidad valorable.
   const retry = FRONT.find((p) => signs.get(p.id) === 'isolated' || signs.get(p.id) === 'B?');
   if (retry && mixed !== 'C') {
     if (signs.get(retry.id) === 'isolated') return at({ step: 'done', next: retry, path: ['sliding'], question: 'frontStill' });
     return at({ step: 'done', next: retry, path: [], question: 'sliding' });
+  }
+  if (mixed === 'B′') {
+    // Hallazgo unilateral. Se puede revisar ese punto sin atribuir una causa a todo el examen.
+    const unilateral = FRONT.find((p) => signs.get(p.id) === 'B′')!;
+    return at({ step: 'done', next: unilateral, path: ['sliding'], question: 'frontStill' });
   }
   if (mixed) return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: [...path, 'profileMixed', 'pneumonia'] });
   if (both[0] === 'B') return at({ step: 'done', profile: 'B', outcome: 'edema', path: [...path, 'profileB', 'edema'] });

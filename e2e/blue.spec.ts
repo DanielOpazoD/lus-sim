@@ -128,7 +128,10 @@ for (const [n, cause, profile, points] of [
         if (n === 4) await expect(now).toContainText('La fibrosis pulmonar también');
         if (n === 7) {
           await expect(now).toContainText('SDRA');
-          await expect(panel(page).locator('.blue-point b').filter({ hasText: 'B′' }).first()).toBeVisible();
+          for (const side of ['derecho', 'izquierdo']) {
+            const marks = panel(page).locator(`.blue-point[aria-label*="${side}"] b`).filter({ hasText: 'B′' });
+            await expect(marks.first()).toBeVisible();
+          }
         }
         if (cause === 'Neumonía') await expect(now).toContainText('perfiles de neumonía en conjunto');
         // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
@@ -142,7 +145,7 @@ for (const [n, cause, profile, points] of [
           await expect(hit).toHaveCount(1);
           await expect(hit).toHaveAttribute('data-from', n === 7 ? 'profileStillB' : n === 4 ? 'profileMixed' : 'plaps');
           if (n === 7) {
-            await expect(panel(page).locator('[data-node=profileStillB][data-state=on]')).toContainText('≥3 o coalescentes');
+            await expect(panel(page).locator('[data-node=profileStillB][data-state=on]')).toContainText('Patrón B bilateral');
             await expect(panel(page).locator('.blue-tree')).toContainText('líneas B aisladas');
           }
         }
