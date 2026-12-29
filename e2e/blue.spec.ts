@@ -30,6 +30,7 @@ async function follow(page: Page, enough: (asked: readonly string[]) => boolean 
     await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
     const label = (await primary(page).innerText()).trim();
     if (label === 'Concluir' || enough(asked)) return asked;
+    if (['Revalorar', 'Medir otra vez'].includes(label) && (await panel(page).locator('.blue-now[data-done]').count())) return asked;
     asked.push(label);
     await primary(page).click();
     if (label.startsWith('Medir')) await expect(primary(page)).not.toHaveText(label, { timeout: MEASURED_MS });
@@ -51,57 +52,84 @@ for (const [n, cause, profile, points] of [
   // las pleuras pegadas del SDRA: líneas B sin deslizamiento en los cuatro puntos de delante
   [7, 'Neumonía', 'Perfil B′', [4]],
 ] as const)
-  test(`paciente ${n}: el BLUE acaba en «${cause}»`, async ({ page }) => {
-    test.setTimeout(patience(480_000));
-    const errors = await open(page, n);
-    await page.locator('#blue-toggle').click();
-    await expect(panel(page)).toBeVisible();
-    const asked: string[] = [];
-    if (n === 2) {
-      // En el trayecto al siguiente punto se leen tanto la dirección como la profundidad.
-      asked.push(...(await follow(page, (steps) => steps.some((label) => label.startsWith('Medir')))));
-      await withoutImage(page, async () => {
-        for (const [width, height] of [
-          [1280, 720],
-          [1024, 768],
-        ]) {
-          await page.setViewportSize({ width, height });
-          const info = page.locator('.tx-where');
-          await expect(info.locator('.tx-place')).toContainText('Hacia');
-          await expect(info.locator('.tx-detail')).toBeVisible();
-          expect(
-            await info
-              .locator('> *')
-              .evaluateAll((lines) =>
-                lines.every((line) => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1),
-              ),
-          ).toBe(true);
+  test(
+    n === 2 ? 'paciente 2: el BLUE exige deslizamiento para atribuir edema' : `paciente ${n}: el BLUE acaba en «${cause}»`,
+    async ({ page }) => {
+      test.setTimeout(patience(480_000));
+      const errors = await open(page, n);
+      await page.locator('#blue-toggle').click();
+      await expect(panel(page)).toBeVisible();
+      const asked: string[] = [];
+      if (n === 2) {
+        // En el trayecto al siguiente punto se leen tanto la dirección como la profundidad.
+        asked.push(...(await follow(page, (steps) => steps.some((label) => label.startsWith('Medir')))));
+        await withoutImage(page, async () => {
+          for (const [width, height] of [
+            [1280, 720],
+            [1024, 768],
+          ]) {
+            await page.setViewportSize({ width, height });
+            const info = page.locator('.tx-where');
+            await expect(info.locator('.tx-place')).toContainText('Hacia');
+            await expect(info.locator('.tx-detail')).toBeVisible();
+            expect(
+              await info
+                .locator('> *')
+                .evaluateAll((lines) =>
+                  lines.every((line) => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1),
+                ),
+            ).toBe(true);
+          }
+          await page.setViewportSize({ width: 1440, height: 900 });
+        });
+      }
+      asked.push(...(await follow(page)));
+      // Decisión 134. Comprobar el dato del mapa antes de contrastar la conclusión. Un punto B? no es un perfil B.
+      const uncertain = panel(page).locator('.blue-point[aria-label*="deslizamiento no valorable"]');
+      if (n === 2) {
+        for (const side of ['right', 'left']) {
+          const anterior = panel(page)
+            .locator(`.blue-point[data-point^="${side}-"] b`)
+            .filter({ hasText: /^B\??$/ });
+          await expect(anterior.first()).toBeVisible();
         }
-        await page.setViewportSize({ width: 1440, height: 900 });
-      });
-    }
-    asked.push(...(await follow(page)));
-    await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
-    await expect(panel(page).locator('.blue-now')).toContainText(profile);
-    // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
-    const end = panel(page).locator('.blue-route li').last();
-    const result = await end.innerText();
-    if (n === 4) await expect(panel(page).locator('.blue-route')).not.toContainText('Sí ·');
-    await panel(page).getByRole('button', { name: 'Esquema' }).click();
-    await expect(panel(page).locator('.blue-pair b[data-state=on]').last()).toHaveText(result);
-    if (cause === 'Neumonía') {
-      const hit = panel(page).locator('[data-node=pneumonia][data-state=on]');
-      await expect(hit).toHaveCount(1);
-      await expect(hit).toHaveAttribute('data-from', n === 7 ? 'profileStillB' : n === 4 ? 'profileMixed' : 'plaps');
-    }
-    // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
-    expect(points, asked.join(' → ')).toContain(new Set(asked.filter((a) => a.startsWith('Medir'))).size);
-    // lo medido cuenta también para las 12 zonas
-    await page.keyboard.press('Escape');
-    await expect(panel(page)).toBeHidden();
-    await expect(page.locator('#exam-progress')).not.toHaveText('0 de 12 zonas');
-    expect(errors).toEqual([]);
-  });
+      }
+      if (n === 2 && (await uncertain.count())) {
+        await expect(uncertain.first().locator('b')).toHaveText('B?');
+        await expect(panel(page).locator('.blue-now strong')).toHaveText('Deslizamiento no valorable');
+        await expect(panel(page).locator('.blue-now')).not.toContainText('%');
+        await expect(panel(page).locator('.blue-route li')).toHaveCount(1);
+        await expect(panel(page).locator('.blue-route li')).toHaveClass('current');
+        if ((await primary(page).innerText()) === 'Revalorar') await primary(page).press('Enter');
+        await expect(primary(page)).toHaveText('Medir otra vez');
+        await expect(uncertain.first()).toHaveAttribute('aria-current', 'location');
+        await panel(page).getByRole('button', { name: 'Esquema' }).click();
+        await expect(panel(page).locator('[data-node=sliding][data-state=now]')).toHaveCount(1);
+        await expect(panel(page).locator('[data-node][data-state=on]')).toHaveCount(0);
+      } else {
+        await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
+        await expect(panel(page).locator('.blue-now')).toContainText(profile);
+        // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
+        const end = panel(page).locator('.blue-route li').last();
+        const result = await end.innerText();
+        if (n === 4) await expect(panel(page).locator('.blue-route')).not.toContainText('Sí ·');
+        await panel(page).getByRole('button', { name: 'Esquema' }).click();
+        await expect(panel(page).locator('.blue-pair b[data-state=on]').last()).toHaveText(result);
+        if (cause === 'Neumonía') {
+          const hit = panel(page).locator('[data-node=pneumonia][data-state=on]');
+          await expect(hit).toHaveCount(1);
+          await expect(hit).toHaveAttribute('data-from', n === 7 ? 'profileStillB' : n === 4 ? 'profileMixed' : 'plaps');
+        }
+      }
+      // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
+      expect(points, asked.join(' → ')).toContain(new Set(asked.filter((a) => a.startsWith('Medir'))).size);
+      // lo medido cuenta también para las 12 zonas
+      await page.keyboard.press('Escape');
+      await expect(panel(page)).toBeHidden();
+      await expect(page.locator('#exam-progress')).not.toHaveText('0 de 12 zonas');
+      expect(errors).toEqual([]);
+    },
+  );
 
 test('con aire en los dos lados se busca el punto pulmonar en cada uno: hacia la axila, acostado, hasta verlo', async ({ page }) => {
   test.setTimeout(patience(480_000));

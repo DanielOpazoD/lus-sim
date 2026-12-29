@@ -67,7 +67,7 @@ const FRONT = BLUE.zones.filter((p) => !isBack(p));
 const BACK = BLUE.zones.filter(isBack);
 
 /** Lo que dice un punto. Por delante, las letras del protocolo; atrás, si hay consolidación o derrame (`plaps`) o no (`clear`). */
-export type BlueSign = 'A' | 'A′' | 'B' | 'B′' | 'C' | 'plaps' | 'clear';
+export type BlueSign = 'A' | 'A′' | 'B' | 'B?' | 'B′' | 'C' | 'plaps' | 'clear';
 
 /** El signo de un punto, o null si lo medido no basta para decirlo: sin saber si la pleura se desliza no se descarta un neumotórax. */
 export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null {
@@ -82,12 +82,12 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
   // la pleura irregular equivale al perfil C si se desliza: sin saber si lo hace (el clip no lo deja decidir), se queda en lo que digan sus
   // líneas B, y no pasa por delante de un B′ del mismo pulmón (decisión 105: con la línea engrosada el SDRA da más pleura irregular)
   if (o.irregularPleura && o.sliding === 'present') return 'C';
-  if (sitePositive(o)) return 'B';
+  if (sitePositive(o)) return o.sliding === 'present' ? 'B' : 'B?';
   return o.sliding === 'present' ? 'A' : null;
 }
 
 /** Lo que manda en un pulmón, de más a menos: el neumotórax es lo que no puede esperar. */
-const WEIGHT: readonly BlueSign[] = ['A′', 'C', 'B′', 'B', 'A'];
+const WEIGHT: readonly BlueSign[] = ['A′', 'C', 'B′', 'B?', 'B', 'A'];
 
 export type BlueProfile = 'A' | 'A′' | 'B' | 'B′' | 'A/B' | 'C' | 'A-V-PLAPS' | 'nude';
 /** Los nudos del árbol: las preguntas, los perfiles y las causas. */
@@ -131,8 +131,6 @@ export interface BlueState {
   lungPoints: Partial<Record<Side, boolean | null>>;
   /** El lado donde toca buscarlo. Con la causa ya dicha, queda por mirar el otro pulmón. */
   search: Side | null;
-  /** Hay líneas B y en alguno de sus puntos no se supo si la pleura se desliza: si no lo hiciera, sería el perfil B′. */
-  slidingUnseen: boolean;
   /** Los puntos que se dejaron sin ver. */
   unseen: BluePoint[];
   profile: BlueProfile | null;
@@ -178,7 +176,6 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
     still,
     lungPoints,
     search: null,
-    slidingUnseen: FRONT.some((p) => signs.get(p.id) === 'B' && points.get(p.id)!.sliding !== 'present'),
     unseen: BLUE.zones.filter((p) => skipped.has(p.id) && !signs.has(p.id)),
     ...rest,
   });
@@ -211,6 +208,9 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   const path: BlueNode[] = ['sliding', 'front'];
   if (mixed === 'B′')
     return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'] });
+  // Las líneas B acreditan contacto local. B y A/B requieren resolver también la movilidad (decisión 134).
+  const uncertain = FRONT.find((p) => signs.get(p.id) === 'B?');
+  if (uncertain && mixed !== 'C') return at({ step: 'done', next: uncertain, path: [], question: 'sliding' });
   if (mixed) return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: [...path, 'profileMixed', 'pneumonia'] });
   if (both[0] === 'B') return at({ step: 'done', profile: 'B', outcome: 'edema', path: [...path, 'profileB', 'edema'] });
   path.push('profileA', 'veins');

@@ -69,11 +69,6 @@ const WHY: Record<BlueProfile, readonly [string, string]> = {
   ],
   A: ['', ''],
 };
-/** El perfil B cuando en algún punto no se vio moverse la pleura: la imagen no dice cuál de los dos es. */
-const B_UNSEEN: readonly [string, string] = [
-  'Líneas B anteriores bilaterales; el deslizamiento pleural no fue valorable en todos los puntos.',
-  'Con el deslizamiento abolido sería un perfil B′, que orienta a neumonía. La fibrosis pulmonar también produce líneas B: valora si la línea pleural es irregular.',
-];
 const SIDE: Record<Side, string> = { right: 'derecho', left: 'izquierdo' };
 const OTHER: Record<Side, Side> = { right: 'left', left: 'right' };
 /** Los seis puntos que se dibujan: el espacio de debajo del PLAPS va con él. */
@@ -307,15 +302,22 @@ export class BluePanel {
 
   /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
   private quiet({ signs }: BlueState, side: Side): string {
-    // si en ese pulmón la pleura se mueve en otro punto, aire por todo el lado no hay
-    return BLUE.zones.some((p) => p.side === side && ['A', 'B'].includes(signs.get(p.id) ?? ''))
+    const own = BLUE.zones.filter((p) => p.side === side).map((p) => signs.get(p.id));
+    if (own.includes('B?') || own.includes('B′'))
+      return 'En otro punto de ese lado hay líneas B, que indican contacto pleural local. Repite el punto sin deslizamiento.';
+    return own.includes('A') || own.includes('B')
       ? 'Otro punto de ese hemitórax conserva el deslizamiento, lo que excluye un neumotórax completo. Repite el punto sin deslizamiento.'
       : 'Puede tratarse de un neumotórax completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.';
   }
 
   private result(state: BlueState): Now {
-    const { outcome, profile, still, lungPoints, slidingUnseen, unseen } = state;
+    const { outcome, profile, still, lungPoints, unseen } = state;
     if (!outcome || !profile) {
+      if (state.next)
+        return {
+          title: 'Deslizamiento no valorable',
+          detail: `Líneas B en el punto ${state.next.name}. Repite la medición para distinguir entre deslizamiento presente y abolido antes de asignar un perfil.`,
+        };
       const title = 'Algoritmo no concluyente';
       if (!still.length) {
         const names = [...new Set(unseen.map((p) => p.name))].join(', ');
@@ -333,7 +335,7 @@ export class BluePanel {
       return { title, detail: `Perfil A′ en el hemitórax ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }
     const { sensitivity, specificity } = blueAccuracy(outcome);
-    const [why, but] = profile === 'B' && slidingUnseen ? B_UNSEEN : WHY[profile];
+    const [why, but] = WHY[profile];
     const lost = still.find((side) => !lungPoints[side]);
     const seen = (['right', 'left'] as const).filter((side) => lungPoints[side]);
     return {
@@ -352,6 +354,14 @@ export class BluePanel {
     const fresh = this.said !== null;
     other.hidden = false;
     if (state.step === 'done') {
+      const retry = state.next;
+      if (retry) {
+        const ready = here?.id === retry.id;
+        other.textContent = 'Concluir';
+        next.textContent = ready ? 'Medir otra vez' : 'Revalorar';
+        this.act = { other: () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
+        return;
+      }
       other.textContent = 'Repetir';
       next.textContent = 'Concluir';
       this.act = {

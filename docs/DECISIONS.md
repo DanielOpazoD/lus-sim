@@ -7630,3 +7630,28 @@ las anomalías. El ejercicio de derrame no simula una punción ni aporta resulta
 **Verificación.** En `cases.test.ts` se omite la movilidad de cada zona por turno y se repite la medición. Con el
 mismo total 0 debe cambiar el respaldo de la respuesta. Revisar la justificación, las alternativas y los límites del
 caso 6 frente a la tabla de Evans y la sección de infección pleural de la guía británica.
+
+## 134. Conservar las líneas B sin asignar un perfil que exige deslizamiento no comprobado
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El perfil B del BLUE requiere deslizamiento anterior [@lichtenstein-blue-2008]. Aunque se omitía el «Sí»
+del esquema (decisión 126), cuatro puntos con líneas B y movimiento no valorable aún daban edema y cifras de exactitud.
+También se infería movilidad en otro punto del lado de un A′. La confluencia podía anunciarse como tres líneas o más
+cuando se habían contado dos.
+
+**Opciones.** Descartar el clip completo, dejar una advertencia junto a la causa o retener la evidencia de líneas B
+y separar la incertidumbre sobre la movilidad.
+
+**Decisión.** Mostrar «B?» en un punto con líneas B positivas y movilidad no valorable. Es una indicación local del
+simulador. Cuando de esa incertidumbre depende concluir B o A/B se deja abierta la pregunta de movilidad, sin causa
+ni cifras de exactitud. Se permite volver directamente al primer punto pendiente y medir de nuevo. Se conserva la
+prioridad de A′, C y B′ documentados. Para la confluencia se nombra el patrón observado sin inferir un recuento mínimo.
+
+**Consecuencias.** La exigencia de resolver todos los puntos dudosos antes de concluir B o A/B es una precaución
+docente. No se extrapola el rendimiento del estudio original a esos casos. Una línea B demuestra contacto local
+sin demostrar movimiento. El registro de las doce zonas sigue su regla de conservar los peores hallazgos.
+
+**Verificación.** `blue.test.ts` cubre las 16 combinaciones de movilidad presente o indeterminada con líneas B,
+el patrón unilateral, las prioridades y la repetición de un solo punto. Incluye dos líneas coalescentes. En
+Playwright se contrasta el trayecto del esquema con el resultado del panel y las marcas del mapa.

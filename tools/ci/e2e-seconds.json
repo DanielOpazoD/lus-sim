@@ -6,7 +6,7 @@
   "blue.spec.ts › el neumotórax completo no tiene punto pulmonar: el árbol no concluye": 25,
   "blue.spec.ts › el panel: seis puntos con nombre, el foco vuelve a su botón, y cabe en cualquier pantalla": 13,
   "blue.spec.ts › paciente 1: el BLUE acaba en «EPOC o asma»": 27,
-  "blue.spec.ts › paciente 2: el BLUE acaba en «Edema pulmonar hemodinámico»": 21,
+  "blue.spec.ts › paciente 2: el BLUE exige deslizamiento para atribuir edema": 21,
   "blue.spec.ts › paciente 3: el BLUE acaba en «Neumonía»": 21,
   "blue.spec.ts › paciente 4: el BLUE acaba en «Neumonía»": 17,
   "blue.spec.ts › paciente 5: el BLUE acaba en «Neumotórax derecho»": 18,
