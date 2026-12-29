@@ -69,10 +69,15 @@ describe('Notas de evidencia en el build (tools/build/evidenceNotes.ts)', () => 
     const src = [
       "import { defineParameters } from './core/evidence';",
       'const __lusEvidence0 = 1;',
+      'let n = 0;',
+      'const next = () => ++n;',
       "const keys = ['a-1'];",
       "export const P = defineParameters('test', {",
       ...['a', 'b', 'c'].map(
         (id) => `${id}: { value: __lusEvidence0, unit: 'mm', evidence: 'derivado', sources: ['a-1'],\n note: 'a' + 'b' },`,
+      ),
+      ...['f', 'g', 'h'].map(
+        (id) => `${id}: { value: next(), unit:\n String(next()), range: [0, next()], evidence: 'derivado', sources: ['a-1'], note: 'n' },`,
       ),
       "d: { value: 2, unit: 'mm', evidence: 'derivado', sources: keys, note: 'n' },",
       "e: { value: 3, unit: 'mm', evidence: 'estimado', range: [2, 4], sources: [], note: String(__lusEvidence0) },",
@@ -81,6 +86,7 @@ describe('Notas de evidencia en el build (tools/build/evidenceNotes.ts)', () => 
     const stripped = stripEvidenceNotes(src);
     const out = compactEvidence(stripped);
     expect(out).not.toBe(stripped);
+    expect(out).not.toContain('value: next()');
     expect(out.split('\n')).toHaveLength(src.split('\n').length);
     const core = join(SRC, 'core/evidence.ts');
     const files = new Map([
@@ -91,7 +97,15 @@ describe('Notas de evidencia en el build (tools/build/evidenceNotes.ts)', () => 
     const { params } = read(out);
     expect(params).toStrictEqual(read(stripped).params);
     expect(params.a.sources).not.toBe(params.b.sources);
+    expect(params.f.range).not.toBe(params.g.range);
+    expect(params.h).toMatchObject({ value: 7, unit: '8', range: [0, 9] });
     expect(Object.keys(params.a)).toEqual(['value', 'unit', 'evidence', 'sources', 'note']);
+  });
+
+  it('conserva las formas que no reconoce aunque se repitan los literales de evidencia', () => {
+    const fields = "unit: 'mm', value: 2, range: [1, 3], evidence: 'derivado', sources: ['x'], note: '·'";
+    const src = `export const P = defineParameters('x', {a:{${fields}}, b:{${fields}}, c:{${fields}}});`;
+    expect(compactEvidence(src)).toBe(src);
   });
 
   it('los conjuntos reales conservan todos los datos y su orden tras compactar', () => {

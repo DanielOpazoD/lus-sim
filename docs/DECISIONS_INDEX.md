@@ -86,67 +86,73 @@ Generado por `npm run docs:index` — no editar a mano.
 | [80](DECISIONS.md#L6549) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
 | [81](DECISIONS.md#L6576) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83, 84 y 134 |
 | [82](DECISIONS.md#L6609) | «Medir» lee una respiración entera | vigente |
-| [83](DECISIONS.md#L6637) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
-| [84](DECISIONS.md#L6661) | El punto pulmonar se busca en los dos lados | vigente |
-| [85](DECISIONS.md#L6676) | Lo que lee el alumno, en lenguaje médico | vigente |
-| [86](DECISIONS.md#L6698) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
-| [87](DECISIONS.md#L6733) | La base del cuello no es un pulmón consolidado | vigente |
-| [88](DECISIONS.md#L6752) | La e2e con GPU, y sin repetir lo que ya está en verde | vigente |
-| [89](DECISIONS.md#L6790) | La neblina es la pared reflejada, y las caras rugosas devuelven también eco difuso | vigente |
-| [90](DECISIONS.md#L6827) | Las líneas B no son todas iguales, y la línea pleural tiene tramos | vigente |
-| [91](DECISIONS.md#L6847) | La pared del tórax es la del hábito que describe la historia | vigente |
-| [92](DECISIONS.md#L6865) | La pared de las ramas portales se ve ecogénica | vigente |
-| [93](DECISIONS.md#L6877) | La retícula de la neblina se queda como está: los arcos de los cortes transversales no se corrigen | vigente |
-| [94](DECISIONS.md#L6909) | El deslizamiento llega hasta la clavícula en todo el contorno | vigente |
-| [95](DECISIONS.md#L6943) | La retícula de la neblina va girada en el marco de la pared: sin arcos en los cortes transversales | vigente |
-| [96](DECISIONS.md#L6966) | La hondura de la cara del pulmón entra en la retícula de la neblina: sin rayas bajo un derrame | vigente |
-| [97](DECISIONS.md#L6980) | El contenido del derrame complejo se mueve: los tabiques ondean y los ecos finos giran | vigente |
-| [98](DECISIONS.md#L6996) | La pleura fibrosa es gruesa y con relieve en toda la línea | vigente |
-| [99](DECISIONS.md#L7013) | La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento | vigente |
-| [100](DECISIONS.md#L7028) | La respiración tranquila no es un metrónomo | vigente |
-| [101](DECISIONS.md#L7051) | La lengua de atelectasia del derrame grande es una cuña, no un casquete | vigente |
-| [102](DECISIONS.md#L7069) | Sentado, el pulmón colapsado flota sobre una bolsa de líquido y su lengua aletea | vigente |
-| [103](DECISIONS.md#L7088) | Las líneas B dejan de ser raíles idénticos: anchura propia y borde suave, sin perder el ideal de libro | vigente |
-| [104](DECISIONS.md#L7109) | Líneas B en vidrio deslustrado entre el patrón septal y la confluencia | vigente |
-| [105](DECISIONS.md#L7131) | Grosor aparente de la línea pleural con la convexa y en el SDRA | vigente |
-| [106](DECISIONS.md#L7151) | El broncograma aéreo también tiene focos de aire, no solo ramas enteras | vigente |
-| [107](DECISIONS.md#L7170) | Aire alveolar residual en la consolidación neumónica | vigente |
-| [108](DECISIONS.md#L7190) | Persistencia de las líneas B discretas con la compensación distal del preajuste pulmonar | vigente |
-| [109](DECISIONS.md#L7204) | Segunda réplica de la línea pleural en pulmón aireado | vigente |
-| [110](DECISIONS.md#L7218) | Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias | vigente |
-| [111](DECISIONS.md#L7232) | Persistencia de las líneas B según el contenido de la trampa subpleural | vigente |
-| [112](DECISIONS.md#L7248) | Áreas respetadas y consolidaciones subpleurales anteriores en el SDRA | vigente |
-| [113](DECISIONS.md#L7275) | Tabiques de fibrina curvos y comunicados en el derrame complejo | vigente |
-| [114](DECISIONS.md#L7295) | Ventana esplénica, grano de la pulpa y confluencia venosa | vigente |
-| [115](DECISIONS.md#L7309) | Extensión de la columna torácica por transmisión a través del derrame | vigente |
-| [116](DECISIONS.md#L7323) | Medir el tejido continuo detrás del derrame tabicado | vigente |
-| [117](DECISIONS.md#L7343) | Leer el espacio explorado junto a las zonas y fuera del sector ecográfico | vigente |
-| [118](DECISIONS.md#L7359) | Mostrar los valores de profundidad y ganancia con los deslizadores plegados | vigente |
-| [119](DECISIONS.md#L7373) | Presentar el motivo de consulta y desplegar la historia por secciones | vigente |
-| [120](DECISIONS.md#L7387) | Separar la respuesta, su justificación y la consulta por zonas | vigente |
-| [121](DECISIONS.md#L7401) | Consultar la rama activa del BLUE junto a la imagen | vigente |
-| [122](DECISIONS.md#L7415) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
-| [123](DECISIONS.md#L7429) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
-| [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
-| [125](DECISIONS.md#L7457) | Conservar 44 px táctiles en los controles principales del tórax | vigente |
-| [126](DECISIONS.md#L7471) | Evitar afirmaciones y acciones simultáneas en la guía y el examen | vigente |
-| [127](DECISIONS.md#L7485) | Separar el grado LUS, la positividad por líneas B y los signos de cada zona | vigente |
-| [128](DECISIONS.md#L7499) | Volver a la exploración desde una hipótesis sin suficiente respaldo | vigente |
-| [129](DECISIONS.md#L7513) | Reutilizar la descripción de la evidencia repetida en el JavaScript de producción | vigente |
-| [130](DECISIONS.md#L7527) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |
-| [131](DECISIONS.md#L7556) | Distinguir acceso al centro y acceso parcial en la axila del tórax 3D | vigente |
-| [132](DECISIONS.md#L7581) | Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca | vigente |
-| [133](DECISIONS.md#L7611) | Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología | vigente |
-| [134](DECISIONS.md#L7634) | Conservar las líneas B sin asignar un perfil que exige deslizamiento no comprobado | vigente |
-| [135](DECISIONS.md#L7659) | Separar el nivel compensado del gris del cuadro en la prueba del espejo diafragmático | vigente |
-| [136](DECISIONS.md#L7688) | Limitar la conclusión de F-T34 a la señal de las ventanas y al control de la columna | vigente |
-| [137](DECISIONS.md#L7714) | Comprobar el soporte anatómico de las ventanas de F-T34 | vigente |
-| [138](DECISIONS.md#L7741) | Separar el efecto de la compensación por profundidad en el contraste del espejo | vigente |
-| [139](DECISIONS.md#L7764) | Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo | vigente |
-| [140](DECISIONS.md#L7789) | Medir la caída entre las dos primeras líneas A con soporte común en cada réplica | vigente |
-| [141](DECISIONS.md#L7813) | Distinguir el perfil observado de la orientación clínica del BLUE | vigente |
-| [142](DECISIONS.md#L7838) | Mostrar la evidencia que debe revisarse en la zona sugerida | vigente |
-| [143](DECISIONS.md#L7862) | Confirmar el borrado del examen en el pie de la conclusión | vigente |
-| [144](DECISIONS.md#L7889) | Reintentar la navegación torácica sin reiniciar la exploración | vigente |
-| [145](DECISIONS.md#L7918) | Separar transmisión, contacto y envolvente en la prueba del espejo | vigente |
-| [146](DECISIONS.md#L7944) | Explicar el soporte de las líneas A cuando falta una referencia en C3b-A | vigente |
+| [83](DECISIONS.md#L6637) | Las pleuras pegadas, el perfil B′ y el paciente 7 | sustituida en parte por 147 |
+| [84](DECISIONS.md#L6663) | El punto pulmonar se busca en los dos lados | vigente |
+| [85](DECISIONS.md#L6678) | Lo que lee el alumno, en lenguaje médico | vigente |
+| [86](DECISIONS.md#L6700) | Broncograma ramificado, pleura fibrótica fragmentada y ramas del hígado | vigente |
+| [87](DECISIONS.md#L6735) | La base del cuello no es un pulmón consolidado | vigente |
+| [88](DECISIONS.md#L6754) | La e2e con GPU, y sin repetir lo que ya está en verde | vigente |
+| [89](DECISIONS.md#L6792) | La neblina es la pared reflejada, y las caras rugosas devuelven también eco difuso | vigente |
+| [90](DECISIONS.md#L6829) | Las líneas B no son todas iguales, y la línea pleural tiene tramos | vigente |
+| [91](DECISIONS.md#L6849) | La pared del tórax es la del hábito que describe la historia | vigente |
+| [92](DECISIONS.md#L6867) | La pared de las ramas portales se ve ecogénica | vigente |
+| [93](DECISIONS.md#L6879) | La retícula de la neblina se queda como está: los arcos de los cortes transversales no se corrigen | vigente |
+| [94](DECISIONS.md#L6911) | El deslizamiento llega hasta la clavícula en todo el contorno | vigente |
+| [95](DECISIONS.md#L6945) | La retícula de la neblina va girada en el marco de la pared: sin arcos en los cortes transversales | vigente |
+| [96](DECISIONS.md#L6968) | La hondura de la cara del pulmón entra en la retícula de la neblina: sin rayas bajo un derrame | vigente |
+| [97](DECISIONS.md#L6982) | El contenido del derrame complejo se mueve: los tabiques ondean y los ecos finos giran | vigente |
+| [98](DECISIONS.md#L6998) | La pleura fibrosa es gruesa y con relieve en toda la línea | vigente |
+| [99](DECISIONS.md#L7015) | La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento | sustituida en parte por 147 |
+| [100](DECISIONS.md#L7032) | La respiración tranquila no es un metrónomo | vigente |
+| [101](DECISIONS.md#L7055) | La lengua de atelectasia del derrame grande es una cuña, no un casquete | vigente |
+| [102](DECISIONS.md#L7073) | Sentado, el pulmón colapsado flota sobre una bolsa de líquido y su lengua aletea | vigente |
+| [103](DECISIONS.md#L7092) | Las líneas B dejan de ser raíles idénticos: anchura propia y borde suave, sin perder el ideal de libro | vigente |
+| [104](DECISIONS.md#L7113) | Líneas B en vidrio deslustrado entre el patrón septal y la confluencia | vigente |
+| [105](DECISIONS.md#L7135) | Grosor aparente de la línea pleural con la convexa y en el SDRA | vigente |
+| [106](DECISIONS.md#L7155) | El broncograma aéreo también tiene focos de aire, no solo ramas enteras | vigente |
+| [107](DECISIONS.md#L7174) | Aire alveolar residual en la consolidación neumónica | vigente |
+| [108](DECISIONS.md#L7194) | Persistencia de las líneas B discretas con la compensación distal del preajuste pulmonar | vigente |
+| [109](DECISIONS.md#L7208) | Segunda réplica de la línea pleural en pulmón aireado | vigente |
+| [110](DECISIONS.md#L7222) | Deslizamiento reducido en regiones intersticiales y límite de deformación junto a las adherencias | vigente |
+| [111](DECISIONS.md#L7236) | Persistencia de las líneas B según el contenido de la trampa subpleural | vigente |
+| [112](DECISIONS.md#L7252) | Áreas respetadas y consolidaciones subpleurales anteriores en el SDRA | vigente |
+| [113](DECISIONS.md#L7279) | Tabiques de fibrina curvos y comunicados en el derrame complejo | vigente |
+| [114](DECISIONS.md#L7299) | Ventana esplénica, grano de la pulpa y confluencia venosa | vigente |
+| [115](DECISIONS.md#L7313) | Extensión de la columna torácica por transmisión a través del derrame | vigente |
+| [116](DECISIONS.md#L7327) | Medir el tejido continuo detrás del derrame tabicado | vigente |
+| [117](DECISIONS.md#L7347) | Leer el espacio explorado junto a las zonas y fuera del sector ecográfico | vigente |
+| [118](DECISIONS.md#L7363) | Mostrar los valores de profundidad y ganancia con los deslizadores plegados | vigente |
+| [119](DECISIONS.md#L7377) | Presentar el motivo de consulta y desplegar la historia por secciones | vigente |
+| [120](DECISIONS.md#L7391) | Separar la respuesta, su justificación y la consulta por zonas | vigente |
+| [121](DECISIONS.md#L7405) | Consultar la rama activa del BLUE junto a la imagen | vigente |
+| [122](DECISIONS.md#L7419) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
+| [123](DECISIONS.md#L7433) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
+| [124](DECISIONS.md#L7447) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
+| [125](DECISIONS.md#L7461) | Conservar 44 px táctiles en los controles principales del tórax | vigente |
+| [126](DECISIONS.md#L7475) | Evitar afirmaciones y acciones simultáneas en la guía y el examen | vigente |
+| [127](DECISIONS.md#L7489) | Separar el grado LUS, la positividad por líneas B y los signos de cada zona | vigente |
+| [128](DECISIONS.md#L7503) | Volver a la exploración desde una hipótesis sin suficiente respaldo | vigente |
+| [129](DECISIONS.md#L7517) | Reutilizar la descripción de la evidencia repetida en el JavaScript de producción | vigente |
+| [130](DECISIONS.md#L7531) | Comparar los gemelos de cada lesión en un instante reproducible | vigente |
+| [131](DECISIONS.md#L7560) | Distinguir acceso al centro y acceso parcial en la axila del tórax 3D | vigente |
+| [132](DECISIONS.md#L7585) | Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca | vigente |
+| [133](DECISIONS.md#L7615) | Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología | vigente |
+| [134](DECISIONS.md#L7638) | Conservar las líneas B sin asignar un perfil que exige deslizamiento no comprobado | vigente |
+| [135](DECISIONS.md#L7663) | Separar el nivel compensado del gris del cuadro en la prueba del espejo diafragmático | vigente |
+| [136](DECISIONS.md#L7692) | Limitar la conclusión de F-T34 a la señal de las ventanas y al control de la columna | vigente |
+| [137](DECISIONS.md#L7718) | Comprobar el soporte anatómico de las ventanas de F-T34 | vigente |
+| [138](DECISIONS.md#L7745) | Separar el efecto de la compensación por profundidad en el contraste del espejo | vigente |
+| [139](DECISIONS.md#L7768) | Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo | vigente |
+| [140](DECISIONS.md#L7793) | Medir la caída entre las dos primeras líneas A con soporte común en cada réplica | vigente |
+| [141](DECISIONS.md#L7817) | Distinguir el perfil observado de la orientación clínica del BLUE | vigente |
+| [142](DECISIONS.md#L7842) | Mostrar la evidencia que debe revisarse en la zona sugerida | vigente |
+| [143](DECISIONS.md#L7866) | Confirmar el borrado del examen en el pie de la conclusión | vigente |
+| [144](DECISIONS.md#L7893) | Reintentar la navegación torácica sin reiniciar la exploración | vigente |
+| [145](DECISIONS.md#L7922) | Separar transmisión, contacto y envolvente en la prueba del espejo | vigente |
+| [146](DECISIONS.md#L7948) | Explicar el soporte de las líneas A cuando falta una referencia en C3b-A | vigente |
+| [147](DECISIONS.md#L7974) | Separar el contacto pleural del perfil B′ y exigir una medición válida del punto pulmonar | vigente |
+| [148](DECISIONS.md#L8008) | Exigir una observación válida de movilidad antes de acreditar el caso de SDRA | vigente |
+| [149](DECISIONS.md#L8031) | Compartir la construcción de las fichas de parámetros en producción | vigente |
+| [150](DECISIONS.md#L8054) | Exigir distribución bilateral antes de atribuir el perfil B′ | vigente |
+| [151](DECISIONS.md#L8077) | Ofrecer la repetición en la misma ventana ante una limitación técnica de la búsqueda | vigente |
+| [152](DECISIONS.md#L8100) | Permitir la comprobación contralateral de un hallazgo unilateral desde el mapa | vigente |

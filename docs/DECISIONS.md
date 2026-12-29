@@ -6634,7 +6634,9 @@ solo una parte (`GPU ? … : …`); con la tarjeta gráfica, todo.
 **Verificación.** `lungSolid.test.ts`, `bLineDetector.test.ts` y `pneumothorax.test.ts`: lo que se sostiene y lo que no, sobre cuadros sintéticos. `e2e/peorEspacio.spec.ts`, las 12 zonas de los siete
 pacientes. Con aire delante del pulmón, ninguno de 252 clips dijo que la pleura se deslizaba.
 
-## 83. Las pleuras pegadas, el perfil B′ y el paciente 7
+## 83. Las pleuras pegadas, el perfil B′ y el paciente 7 [Estado: sustituida en parte por 147]
+
+**Sustituida en parte (2026-12-29).** Se sustituye la atribución de B′ por una o dos líneas B aisladas sin deslizamiento. Se conserva el contacto local.
 
 **Fecha.** 2026-12-26.
 
@@ -7010,7 +7012,9 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 
 **Verificación.** `lungLesions.test.ts`: la mayor parte de la línea conservada lleva relieve desigual y sin cicatriz no hay ninguno. La e2e completa y el banco de lo esperado de los siete pacientes.
 
-## 99. La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento
+## 99. La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento [Estado: sustituida en parte por 147]
+
+**Sustituida en parte (2026-12-29).** Se precisa el requisito de patrón B para B′. Se mantiene la prioridad del deslizamiento sobre la irregularidad pleural.
 
 **Fecha.** 2026-12-27.
 
@@ -7966,3 +7970,151 @@ coincidencias finitas. Los agregados no identifican los cuadros emparejados ni l
 disyunción, las exclusiones sucesivas y el rechazo de recuentos incompatibles. `e2e/calibracion.spec.ts` adjunta
 el soporte a cada ventana y lo registra como `ALINE_REFERENCE_JSON`. El ensayo conserva las adquisiciones y la
 comparación por sujetos originales.
+
+## 147. Separar el contacto pleural del perfil B′ y exigir una medición válida del punto pulmonar
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la búsqueda dirigida del BLUE, un clip sintético con profundidad insuficiente y una marca
+de punto pulmonar bastaba para orientar a neumotórax. El mismo clip no acreditaba el signo en las doce zonas.
+Además, una sola línea B con deslizamiento abolido y tres puntos A orientaba a neumonía por perfil B′.
+Una línea B aporta evidencia de contacto pleural en ese punto. El patrón B exige líneas múltiples
+(`docs/knowledge/clinical.md` §§1.2, 1.5 y 1.6, [@lichtenstein-blue-2008], [@lichtenstein-luci-2014],
+[@volpicelli-actualizacion-2026]).
+
+**Opciones.** Conservar el cierre con una advertencia, descartar todas las lecturas con menos de tres líneas B
+o distinguir la validez de un signo, el contacto local y el patrón que aporta cada punto.
+
+**Decisión.** Compartir `siteSigns` con el examen para reconocer el punto pulmonar, también durante la búsqueda.
+La guía describe la exploración sin dar por demostrado el aire ni anticipar dónde se verá el punto.
+Con deslizamiento abolido, solo un punto positivo por `sitePositive` (tres o más líneas B o coalescencia)
+puede aportar B′. Una o dos líneas B aisladas indican contacto local. Si de esa lectura depende el
+resultado, se marca «?» y se pide repetir, sin causa ni cifras de exactitud. El esquema distingue esa
+situación del patrón B y de la ausencia de líneas B. Cuando el deslizamiento no es valorable se dice.
+
+**Consecuencias.** Se conserva la búsqueda bilateral y la prioridad de A′, C y B′ sustentados por otras
+mediciones. Se mantiene la aproximación del peor punto anterior por hemitórax y el criterio bilateral del
+perfil B. El recuento, el grado por zona y el detector permanecen intactos. La nueva solicitud de repetir
+es una precaución docente del simulador.
+
+**Verificación.** La prueba de búsqueda en `src/validation/blue.test.ts` combina ocho motivos de lectura
+inválida por lado con marcas de punto pulmonar y exige que solo el control válido aporte el signo.
+Se contrastan 64 distribuciones de una o dos líneas B aisladas con otros tres puntos A o B, la coalescencia,
+la movilidad desconocida y la repetición. En la base 242cd7d fallaron cinco de las 29 pruebas de esta batería.
+En `e2e/blue.spec.ts` se comprueban el esquema B′ en el SDRA y la recuperación de una lectura con
+ganancia insuficiente durante la búsqueda en el neumotórax completo. Los controles sintéticos no estiman
+la frecuencia de estos errores en pacientes o en adquisiciones con GPU.
+
+## 148. Exigir una observación válida de movilidad antes de acreditar el caso de SDRA
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El examen conserva los signos aunque un clip no permita puntuar una zona. En el caso 7, cuatro
+zonas positivas con deslizamiento presente y una ventana anterior con profundidad insuficiente podían satisfacer
+el requisito de deslizamiento abolido. El defecto se reproducía tanto al medir la zona como desde BLUE.
+
+**Opciones.** Descartar todo clip sin grado, filtrar las conclusiones de cada caso o comprobar la validez al
+convertir la observación en signos compartidos.
+
+**Decisión.** Reconocer la abolición en una lectura interpretable o en la observación específica de pleura
+inmóvil sin líneas B (`air`). Una limitación técnica que impida valorar el clip no aporta ese signo.
+Conservar el punto pulmonar válido y los derrames que impiden graduar la zona.
+
+**Consecuencias.** Una medición fallida no acredita el SDRA ni invalida un signo previamente demostrado. El
+detector, los requisitos por zona y el cálculo de grados se mantienen. La frecuencia del error en la práctica
+docente no se ha estimado.
+
+**Verificación.** En `exam.test.ts` se reproducen las dos vías con el caso 7 y D1 superficial, seguida de
+una observación válida y otra fallida. El puntaje permanece constante. `pneumothorax.test.ts` comprueba
+las causas de lectura no interpretable, el punto pulmonar, la abolición y el derrame sin grado.
+
+## 149. Compartir la construcción de las fichas de parámetros en producción
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 144 quedaban 10,2 KiB de margen en el total de JavaScript. El proceso de la
+decisión 129 comparte la evidencia literal repetida, pero conserva los nombres de los campos de cada ficha.
+
+**Opciones.** Mantener los objetos literales, abreviar campos usados por el simulador o generar constructores
+locales para las formas repetidas que ya reconoce el compilador.
+
+**Decisión.** En la transformación de producción, agrupar los objetos con el mismo orden de campos y el mismo
+trío de evidencia. Evaluar valor, unidad y rango en el lugar y el orden originales. Cada llamada conserva su
+propia lista de fuentes. Las formas no reconocidas permanecen intactas.
+
+**Consecuencias.** Sobre dos compilaciones de 242cd7d, la versión ensayada redujo el JavaScript inicial en
+5.573 bytes y el total en 9.076 bytes. La diferencia en la suma de los archivos comprimidos con gzip fue de unos
+300 bytes. El beneficio es el margen de mantenimiento. No se ha medido una aceleración de la aplicación.
+No cambian los presupuestos, las referencias del código fuente ni el contenido de los programas de imagen.
+
+**Verificación.** `evidenceNotes.test.ts` contrasta el orden y número de evaluaciones, los objetos y sus listas,
+las colisiones de nombres y las líneas del archivo. En la comparación de grafos de 242cd7d se obtuvo la misma
+serialización para los 68 conjuntos de parámetros y los 23 programas GLSL.
+
+## 150. Exigir distribución bilateral antes de atribuir el perfil B′
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 147, un punto con patrón B y deslizamiento abolido y tres puntos A
+seguían bastando para asignar el perfil B′. La base clínica del proyecto describe un patrón anterior
+bilateral con deslizamiento abolido (`docs/knowledge/clinical.md` §1.6, [@lichtenstein-blue-2008],
+[@lichtenstein-luci-2014]).
+
+**Opciones.** Atribuir el perfil por un solo punto, exigir cuatro puntos concordantes o exigir el hallazgo
+al menos en un punto de cada lado, con los cuatro anteriores evaluados.
+
+**Decisión.** Mantener la marca B′ en el punto observado. Asignar el perfil solo si se cumple el criterio
+en ambos hemitórax. Ante el hallazgo unilateral aislado, proponer revisar las ventanas anteriores sin
+atribuir una causa ni mostrar las cifras del estudio. Explicitar la distribución en el esquema.
+
+**Consecuencias.** Se conserva la prioridad de A′ y C. El peor punto por lado sigue siendo una
+aproximación a la distribución. No cuantifica la simetría ni permite distinguir neumonía de SDRA.
+
+**Verificación.** Tres pruebas de regresión de `blue.test.ts` fallaron con la regla anterior. Se contrasta
+el hallazgo unilateral a derecha e izquierda, la discordancia de movilidad y el control bilateral.
+En `e2e/blue.spec.ts` se exige una marca B′ en cada lado antes de aceptar el resultado del paciente 7.
+
+## 151. Ofrecer la repetición en la misma ventana ante una limitación técnica de la búsqueda
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una lectura con ganancia insuficiente durante la búsqueda del punto pulmonar dejaba el
+avance como acción principal. Era posible terminar el recorrido sin haber recuperado una ventana válida.
+
+**Opciones.** Avanzar tras cada intento, repetir siempre ante una lectura no valorable o distinguir
+los ajustes técnicos de las situaciones en las que conviene desplazar la sonda.
+
+**Decisión.** Priorizar «Medir otra vez» si se debe corregir la ganancia o la profundidad, si la
+adquisición está bloqueada o si falla la medición. Conservar el desplazamiento manual como acción
+secundaria. Cuando se requiere otra ventana, mantener la indicación de movimiento. Para las líneas B
+aisladas, precisar que el desplazamiento se realiza dentro del mismo espacio intercostal.
+
+**Consecuencias.** Se conserva el control del equipo y de la sonda. No hay reintento automático.
+La exploración puede finalizar sin un punto pulmonar demostrado.
+
+**Verificación.** `blue.test.ts` distingue limitaciones técnicas y ventanas no adecuadas.
+`e2e/blue.spec.ts` exige que, al restaurar la ganancia en la misma posición, se lea el deslizamiento
+abolido y vuelva la opción de avanzar. Antes solo comprobaba el final del trayecto, compatible con una
+secuencia de mediciones fallidas.
+
+## 152. Permitir la comprobación contralateral de un hallazgo unilateral desde el mapa
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la revisión de la decisión 150, al seleccionar un punto anterior distinto del que
+mostraba el hallazgo unilateral, solo se podía volver al punto sugerido o concluir la exploración.
+
+**Opciones.** Reiniciar las cuatro mediciones, añadir un tercer botón o permitir la medición del punto
+seleccionado mediante la acción secundaria.
+
+**Decisión.** Con un único lado positivo para patrón B sin deslizamiento, ofrecer «Medir aquí» en los
+demás puntos anteriores. Mantener «Revalorar» para volver al punto sugerido, donde se puede repetir
+o concluir. Conservar las demás ventanas, el perfil pendiente y el acceso mediante teclado.
+
+**Consecuencias.** Se puede verificar el lado opuesto sin reiniciar el recorrido. Una lectura fallida
+mantiene los datos previos. La síntesis sigue dependiendo de la distribución observada.
+
+**Verificación.** En Chromium, partir de cuatro observaciones sintéticas con un único punto B′,
+elegir el punto superior contralateral en el mapa y medir con el teclado. Comprobar que solo se
+sustituye ese punto y que el perfil B′ aparece al reunirse el criterio bilateral. Las adquisiciones
+de los siete casos simulados se comprueban por separado en `e2e/blue.spec.ts`.

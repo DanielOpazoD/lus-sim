@@ -79,16 +79,16 @@ function applyEdits(code: string, edits: Array<[number, number, string]>): strin
 }
 
 /**
- * Tras vaciar notas y fuentes, muchos parámetros acaban con las mismas tres propiedades. Una función local al módulo
- * por cada trío repetido devuelve las tres en su orden y con una lista de fuentes nueva en cada llamada. Solo se
- * sustituyen literales. El valor, las unidades, el rango y cualquier expresión quedan donde estaban.
+ * Una función local construye los parámetros con la misma forma y el mismo trío literal de evidencia. El valor,
+ * la unidad y el rango, si lo hay, se evalúan como argumentos en el mismo lugar y orden del original. Cada llamada
+ * crea su propia lista de fuentes. Se conservan las líneas y se dejan intactas las formas no reconocidas.
  */
 export function compactEvidence(code: string, fileName = 'module.ts'): string {
   const t = typescript();
   const sf = t.createSourceFile(fileName, code, t.ScriptTarget.Latest, true, t.ScriptKind.TS);
   if (!t.isExternalModule(sf)) return code;
   const names = new Set<string>();
-  const groups = new Map<string, Array<[number, number]>>();
+  const groups = new Map<string, TS.ObjectLiteralExpression[]>();
   const field = (p: TS.ObjectLiteralElementLike, key: string) =>
     t.isPropertyAssignment(p) && t.isIdentifier(p.name) && p.name.text === key ? p.initializer : undefined;
   const visit = (node: TS.Node): void => {
@@ -98,8 +98,10 @@ export function compactEvidence(code: string, fileName = 'module.ts'): string {
       if (params && t.isObjectLiteralExpression(params))
         for (const p of params.properties) {
           if (!t.isPropertyAssignment(p) || !t.isObjectLiteralExpression(p.initializer)) continue;
-          const tail = p.initializer.properties.slice(-3);
-          if (tail.length !== 3) continue;
+          const fields = p.initializer.properties;
+          if (fields.length !== 5 && fields.length !== 6) continue;
+          if (!field(fields[0], 'value') || !field(fields[1], 'unit') || (fields.length === 6 && !field(fields[2], 'range'))) continue;
+          const tail = fields.slice(-3);
           const kind = field(tail[0], 'evidence');
           const keys = field(tail[1], 'sources');
           const note = field(tail[2], 'note');
@@ -109,9 +111,11 @@ export function compactEvidence(code: string, fileName = 'module.ts'): string {
           const parts = literalParts(t, note);
           if (parts?.map((s) => s.text).join('') !== STRIPPED_NOTE) continue;
           const body = JSON.stringify({ evidence: kind.text, sources: key ? [STRIPPED_SOURCE] : [], note: STRIPPED_NOTE });
-          const spans = groups.get(body) ?? [];
-          spans.push([tail[0].getStart(sf), tail[2].end]);
-          groups.set(body, spans);
+          const args = fields.length === 6 ? 'value,unit,range' : 'value,unit';
+          const factory = `(${args}){return {${args},${body.slice(1, -1)}}}`;
+          const group = groups.get(factory) ?? [];
+          group.push(p.initializer);
+          groups.set(factory, group);
         }
     }
     t.forEachChild(node, visit);
@@ -120,12 +124,20 @@ export function compactEvidence(code: string, fileName = 'module.ts'): string {
   const edits: Array<[number, number, string]> = [];
   let helpers = '';
   let id = 0;
-  for (const [body, spans] of groups) {
-    if (spans.length < 3) continue; // amortizar la función y las llamadas
+  const replace = (a: number, b: number, text: string) => edits.push([a, b, text + '\n'.repeat(code.slice(a, b).split('\n').length - 1)]);
+  for (const [factory, group] of groups) {
+    if (group.length < 3) continue; // amortizar la función y las llamadas
     while (names.has(`__lusEvidence${id}`)) id++;
     const name = `__lusEvidence${id++}`;
-    helpers += `;function ${name}(){return ${body}}`;
-    for (const [a, b] of spans) edits.push([a, b, `...${name}()` + '\n'.repeat(code.slice(a, b).split('\n').length - 1)]);
+    helpers += `;function ${name}${factory}`;
+    for (const obj of group) {
+      // «{value: x, unit: y, range: z, evidence: …}» pasa a «nombre(x, y, z,)». Cada expresión permanece en su línea.
+      const props = obj.properties;
+      for (const [i, p] of props.slice(0, -3).entries()) {
+        if (t.isPropertyAssignment(p)) replace(i ? p.getStart(sf) : obj.getStart(sf), p.initializer.getStart(sf), i ? '' : name + '(');
+      }
+      replace(props[props.length - 3].getStart(sf), obj.end, ')');
+    }
   }
   if (!helpers) return code;
   const end = sf.statements[sf.statements.length - 1].end;

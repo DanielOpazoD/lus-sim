@@ -35,6 +35,7 @@ interface Now {
   detail: string;
   /** Lo que conviene saber antes de creerlo, en letra pequeña. */
   aside?: string;
+  retryHere?: boolean;
 }
 
 /** Hallazgo y orientación del BLUE. La rama de orientación no identifica la enfermedad del paciente. */
@@ -46,7 +47,7 @@ const PROFILE: Record<BlueProfile, readonly [title: string, finding: string, cav
   ],
   'B′': [
     'Perfil B′',
-    'Líneas B anteriores con deslizamiento abolido.',
+    'Patrón B anterior bilateral con deslizamiento abolido.',
     'Puede haber adherencias inflamatorias. El síndrome de dificultad respiratoria aguda (SDRA) también produce este perfil.',
   ],
   'A/B': ['Perfil A/B', 'Líneas B anteriores en un hemitórax y patrón A en el otro.', 'El edema hemodinámico suele ser bilateral.'],
@@ -200,11 +201,11 @@ export class BluePanel {
     try {
       await atRest(() => this.options.getSim().pose);
       const obstacle = this.options.obstacle();
-      now = obstacle ?? this.read();
+      now = obstacle ? { ...obstacle, retryHere: true } : this.read();
       failed = !!obstacle || this.unread;
     } catch (error) {
       errorLog.report('ui', error);
-      now = { title: 'No se pudo medir', detail: errorMessage(error) };
+      now = { title: 'No se pudo medir', detail: errorMessage(error), retryHere: true };
     } finally {
       this.busy = false;
       this.next.removeAttribute('aria-busy');
@@ -226,6 +227,7 @@ export class BluePanel {
           ? `${capital(r.point.name)}: ${r.finding[0].toLowerCase()}${r.finding.slice(1)}`
           : r.finding,
       detail: r.detail,
+      retryHere: r.retryHere,
     };
   }
 
@@ -307,7 +309,7 @@ export class BluePanel {
   /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
   private quiet({ signs }: BlueState, side: Side): string {
     const own = BLUE.zones.filter((p) => p.side === side).map((p) => signs.get(p.id));
-    if (own.includes('B?') || own.includes('B′'))
+    if (own.includes('B?') || own.includes('B′') || own.includes('isolated'))
       return 'En otro punto de ese lado hay líneas B, que indican contacto pleural local. Repite el punto sin deslizamiento.';
     if (own.includes('C')) return 'El perfil C en otro punto exige correlación con la imagen. Repite el punto sin deslizamiento.';
     return own.includes('A') || own.includes('B')
@@ -318,6 +320,16 @@ export class BluePanel {
   private result(state: BlueState): Now {
     const { outcome, profile, still, lungPoints, unseen } = state;
     if (!outcome || !profile) {
+      if (state.next && state.signs.get(state.next.id) === 'B′')
+        return {
+          title: 'Hallazgo unilateral',
+          detail: `En el punto ${state.next.name} hay patrón B con deslizamiento abolido. Para asignar el perfil B′ se requiere este hallazgo en ambos hemitórax. Revisa los puntos anteriores.`,
+        };
+      if (state.next && state.signs.get(state.next.id) === 'isolated')
+        return {
+          title: 'Deslizamiento abolido',
+          detail: `En el punto ${state.next.name} las líneas B aisladas indican contacto pleural local. Desplaza la sonda unos milímetros en el mismo espacio y repite la medición.`,
+        };
       if (state.next)
         return {
           title: 'Deslizamiento no valorable',
@@ -373,9 +385,10 @@ export class BluePanel {
       const retry = state.next;
       if (retry) {
         const ready = here?.id === retry.id;
-        other.textContent = 'Concluir';
+        const review = !ready && here && !isBack(here) && state.signs.get(retry.id) === 'B′';
+        other.textContent = review ? 'Medir aquí' : 'Concluir';
         next.textContent = ready ? 'Medir otra vez' : 'Revalorar';
-        this.act = { other: () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
+        this.act = { other: review ? measure : () => this.options.conclude(), next: ready ? measure : (e) => this.visit(retry, e) };
         return;
       }
       other.textContent = 'Repetir';
@@ -405,9 +418,11 @@ export class BluePanel {
         return;
       }
       other.hidden = step.kind === 'start';
-      other.textContent = fresh ? 'Medir otra vez' : label;
-      next.textContent = step.kind === 'start' || fresh ? label : 'Medir aquí';
-      this.act = step.kind === 'start' || fresh ? { next: move, other: measure } : { next: measure, other: move };
+      const advanceFirst = step.kind === 'start' || (fresh && !this.said?.now.retryHere);
+      const readLabel = fresh ? 'Medir otra vez' : 'Medir aquí';
+      other.textContent = advanceFirst ? readLabel : label;
+      next.textContent = advanceFirst ? label : readLabel;
+      this.act = advanceFirst ? { next: move, other: measure } : { next: measure, other: move };
       return;
     }
     const due = here && pending(state, here) && !(state.step === 'front' && isBack(here));

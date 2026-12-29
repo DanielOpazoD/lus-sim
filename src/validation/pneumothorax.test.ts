@@ -148,6 +148,14 @@ describe('Lo que el examen hace con ello', () => {
     // una pleura sana que se desliza no es ningún signo
     expect(siteSigns({ count: 0, confluent: false, sliding: 'present' })).toEqual([]);
   });
+  it('una lectura no interpretable no confirma abolición del deslizamiento ni punto pulmonar', () => {
+    for (const unread of ['bright', 'dark', 'noPleura', 'depth', 'tissue', 'oblique', 'effusion', 'still'] as const)
+      for (const sliding of ['absent', 'lungPoint'] as const)
+        expect(siteSigns({ count: NaN, confluent: false, unread, sliding }), unread).toEqual([]);
+    expect(siteSigns({ count: NaN, confluent: false, sliding: 'absent' })).toEqual([]);
+    expect(siteSigns({ count: NaN, confluent: false, sliding: 'absent', unread: 'effusion', effusion: true })).toEqual(['effusion']);
+  });
+
   it('con una línea B no hay aire delante: una pleura quieta está pegada', () => {
     const solid = { lines: [], surfaceMm: [], airMm: 60, tissueMm: 0, fluidMm: 0 };
     const seen = (count: number, state = 'absent') =>
