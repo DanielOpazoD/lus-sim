@@ -178,3 +178,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [172](DECISIONS.md#L8541) | Registrar la escala del sector que se descarga desde Docente | vigente |
 | [173](DECISIONS.md#L8555) | Preservar los grises del cuadro junto a sus datos docentes | vigente |
 | [174](DECISIONS.md#L8569) | Distinguir el contacto en la sensibilidad del espejo | vigente |
+| [175](DECISIONS.md#L8583) | Repetir la señal del espejo con la misma realización de ruido | vigente |
+| [176](DECISIONS.md#L8597) | Separar potencias y término de interferencia en el espejo | vigente |
+| [177](DECISIONS.md#L8611) | Refutar la hipótesis de suma de campos con una intervención intermedia | vigente |
+| [178](DECISIONS.md#L8625) | Contrastar la intervención del espejo después de la recepción | vigente |

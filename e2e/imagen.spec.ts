@@ -338,10 +338,23 @@ test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la col
   // virtual ≥ 3 dB más débil que el real tras la compensación, se comprueba aparte. El gris se registra sin inferir visibilidad clínica.
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
-  const views = await measureMirror(page);
+  const views = await measureMirror(page, true);
   const tag = JSON.stringify(views);
   console.log('F-T34', tag);
   for (const v of views) {
+    const c = v.components!;
+    expect(c.contrastDb, tag).toBeCloseTo(v.field!.contrastDb, 4);
+    expect(c.received.lines, tag).toBe(v.lines);
+    expect([c.residualDb, c.received.realDb, c.received.virtualDb].every(Number.isFinite), tag).toBe(true);
+    if (c.real!.interfacePower && c.virtual!.interfacePower) expect(Number.isFinite(c.interfaceDb), tag).toBe(true);
+    else expect(c.interfaceDb, tag).toBeNull();
+    for (const band of [c.real!, c.virtual!]) {
+      expect(band.samples, tag).toBeGreaterThan(0);
+      expect(band.power, tag).toBeGreaterThan(0);
+      expect((band.residualPower + band.interfacePower + band.crossPower) / band.power, tag).toBeCloseTo(1, 8);
+      // Comprobar la linealidad con el campo medido a media amplitud, no reconstruido por resta.
+      expect(band.halfRelativeRms, tag).toBeLessThan(0.001);
+    }
     if (v.column.lines > 0) expect(v.column.columnDb, tag).toBeLessThanOrEqual(v.realDb);
   }
   expect(views[3].column.lines, tag).toBeGreaterThanOrEqual(20);
@@ -400,18 +413,21 @@ test('el gas del estómago: su cara brilla (la reflexión del gas, ≥ 6 dB sobr
 });
 
 /** Las cuatro vistas del espejo de F-T34 (decisiones 37 y 135). */
-async function measureMirror(page: Page) {
+async function measureMirror(page: Page, components = false) {
   const flat = { lift: 0, yaw: 0, tilt: 0, rock: 0.7 };
   const views = await page.evaluate(
-    (poses) => poses.map((pose) => window.__lusTest!.mirror({ pose, depthMm: 160 })),
-    [
-      { ...flat, phi: Math.PI, z: -49.6 },
-      { ...flat, phi: 1.125 * Math.PI, z: -79 },
-      { ...flat, phi: -0.125 * Math.PI, z: -79 },
-      // la LAP izquierda con el haz hacia la cabeza y la columna (yaw 0,3, tilt 0,4): 3 de cada 24 líneas, rectas tras el espejo,
-      // encontrarían la columna sobre el diafragma
-      { ...flat, phi: -0.125 * Math.PI, z: -79, yaw: 0.3, tilt: 0.4 },
-    ],
+    ({ poses, components }) => poses.map((pose) => window.__lusTest!.mirror({ pose, depthMm: 160, components })),
+    {
+      components,
+      poses: [
+        { ...flat, phi: Math.PI, z: -49.6 },
+        { ...flat, phi: 1.125 * Math.PI, z: -79 },
+        { ...flat, phi: -0.125 * Math.PI, z: -79 },
+        // la LAP izquierda con el haz hacia la cabeza y la columna (yaw 0,3, tilt 0,4): 3 de cada 24 líneas, rectas tras el espejo,
+        // encontrarían la columna sobre el diafragma
+        { ...flat, phi: -0.125 * Math.PI, z: -79, yaw: 0.3, tilt: 0.4 },
+      ],
+    },
   );
   expect(views).toHaveLength(4);
   // La vista hacia la columna ya cumple. Una regresión aquí debe fallar antes de test.fail.

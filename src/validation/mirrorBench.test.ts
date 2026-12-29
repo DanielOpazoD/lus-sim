@@ -20,6 +20,7 @@ import {
   columnLevel,
   mirrorContrast,
   mirrorField,
+  mirrorComponents,
   mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
@@ -401,4 +402,44 @@ it('una sola línea puede invertir el contraste de potencia frente al de la mayo
   expect(r.withoutOne!.maxDb).toBeGreaterThan(0);
   expect(mirrorSensitivity(env, [-1, 80, -1], 160, flat, [1, 1, 1])?.withoutOne).toBeNull();
   expect(mirrorSensitivity(env, [-1, -1, -1], 160, flat, [1, 1, 1])).toBeNull();
+});
+
+describe('campo del espejo con amplitudes de interfaz controladas', () => {
+  // 60 mm. Ventanas de 5–25 mm a ambos lados del cruce de 30 mm.
+  const field = (x: number, y: number) => Float32Array.from({ length: 240 }, (_, i) => [x, y, 0, 0][i % 4]);
+  const level = (db: number) => db;
+  it('separa un eco en cuadratura y otro en oposición sin perder la fase', () => {
+    const reference = field(3, 4),
+      muted = field(3, 0),
+      half = field(3, 2);
+    for (let k = 30; k < 60; k++) {
+      reference.set([1, 0], 4 * k);
+      half.set([2, 0], 4 * k);
+    }
+    const c = mirrorComponents({ reference, muted, half }, [30], 60, level);
+    expect(c.real).toEqual({ samples: 20, power: 25, interfacePower: 16, residualPower: 9, crossPower: 0, halfRelativeRms: 0 });
+    expect(c.virtual).toEqual({ samples: 20, power: 1, interfacePower: 4, residualPower: 9, crossPower: -12, halfRelativeRms: 0 });
+    expect(c.interfaceDb).toBeCloseTo(6.0206, 4);
+    expect(c.residualDb).toBe(0);
+    expect(c.contrastDb).toBeCloseTo(13.9794, 4);
+  });
+  it('detecta un control intermedio falso y compensa a la profundidad de cada muestra', () => {
+    const c = mirrorComponents({ reference: field(2, 0), muted: field(0, 0), half: field(1, 1) }, [30], 60, (_, r) => (r < 30 ? 10 : 0));
+    expect(c.real?.power).toBe(40);
+    expect(c.virtual?.power).toBe(4);
+    expect(c.real?.halfRelativeRms).toBe(0.5);
+    expect(c.residualDb).toBeNull();
+  });
+  it('distingue cancelación, ausencia de ventanas y lecturas dañadas', () => {
+    const fields = { reference: field(0, 0), muted: field(1, 0), half: field(0.5, 0) };
+    const c = mirrorComponents(fields, [30], 60, level);
+    expect(c.real?.power).toBe(0);
+    expect(c.real?.halfRelativeRms).toBeNull();
+    expect(c.contrastDb).toBeNull();
+    expect(mirrorComponents(fields, [24], 60, level).real).toBeNull();
+    expect(() => mirrorComponents(fields, [30], 60, () => NaN)).toThrow(/compensación/);
+    expect(() => mirrorComponents({ ...fields, half: new Float32Array(4) }, [30], 60, level)).toThrow(/incompatibles/);
+    fields.muted[32] = NaN;
+    expect(() => mirrorComponents(fields, [30], 60, level)).toThrow(/no finito/);
+  });
 });

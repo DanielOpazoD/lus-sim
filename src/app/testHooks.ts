@@ -53,6 +53,7 @@ import {
   columnLevel,
   mirrorContrast,
   mirrorField,
+  mirrorComponents,
   mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
@@ -62,6 +63,7 @@ import {
   type ColumnStats,
   type MirrorStats,
 } from './mirrorBench';
+import { replayInterfaces } from './signalReplay';
 import { gasWindows, type GasStats } from './gasBench';
 import { fidelityBench, type FidelityBenchOptions, type FidelityBenchReport } from './fidelityBench';
 import {
@@ -237,11 +239,12 @@ export interface TestHooks {
    * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea espiratoria y con la profundidad `depthMm`,
    * el contraste en la envolvente de la mirada 0 y el gris de ambas ventanas en el mismo cuadro de 8 bits (`mirrorBench.ts`).
    */
-  mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & {
+  mirror: (opts: { pose: ProbePose; depthMm: number; components?: boolean }) => MirrorStats & {
     column: ColumnStats;
     transmission: ReturnType<typeof mirrorTransmission>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
     field: ReturnType<typeof mirrorField>;
+    components: (ReturnType<typeof mirrorComponents> & { received: MirrorStats }) | null;
     receiver: ReturnType<typeof mirrorReceiver>;
     support: ReturnType<typeof mirrorSupport>;
     display: ReturnType<typeof mirrorPixels>;
@@ -494,6 +497,10 @@ export function createTestHooks(
             mirror,
             level,
           );
+          const replay = opts.components ? replayInterfaces(sim) : null;
+          const components = replay
+            ? { ...mirrorComponents(replay, mirror, depthMm, level), received: mirrorContrast(replay.envelope, mirror, depthMm, level) }
+            : null;
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
           const { gl } = sim.renderer;
@@ -505,6 +512,7 @@ export function createTestHooks(
             support,
             transmission,
             field,
+            components,
             sensitivity: mirrorSensitivity(env, mirror, depthMm, level, lateral.coupling),
             receiver,
             display,
