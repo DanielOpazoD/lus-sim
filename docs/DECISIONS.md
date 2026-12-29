@@ -6634,7 +6634,9 @@ solo una parte (`GPU ? … : …`); con la tarjeta gráfica, todo.
 **Verificación.** `lungSolid.test.ts`, `bLineDetector.test.ts` y `pneumothorax.test.ts`: lo que se sostiene y lo que no, sobre cuadros sintéticos. `e2e/peorEspacio.spec.ts`, las 12 zonas de los siete
 pacientes. Con aire delante del pulmón, ninguno de 252 clips dijo que la pleura se deslizaba.
 
-## 83. Las pleuras pegadas, el perfil B′ y el paciente 7
+## 83. Las pleuras pegadas, el perfil B′ y el paciente 7 [Estado: sustituida en parte por 147]
+
+**Sustituida en parte (2026-12-29).** Se sustituye la atribución de B′ por una o dos líneas B aisladas sin deslizamiento. Se conserva el contacto local.
 
 **Fecha.** 2026-12-26.
 
@@ -7010,7 +7012,9 @@ Por encima de la clavícula sigue siendo cero. Lo que más cambia es lo alto de 
 
 **Verificación.** `lungLesions.test.ts`: la mayor parte de la línea conservada lleva relieve desigual y sin cicatriz no hay ninguno. La e2e completa y el banco de lo esperado de los siete pacientes.
 
-## 99. La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento
+## 99. La pleura anterior del SDRA es irregular, y el BLUE pregunta antes por el deslizamiento [Estado: sustituida en parte por 147]
+
+**Sustituida en parte (2026-12-29).** Se precisa el requisito de patrón B para B′. Se mantiene la prioridad del deslizamiento sobre la irregularidad pleural.
 
 **Fecha.** 2026-12-27.
 
@@ -7966,3 +7970,37 @@ coincidencias finitas. Los agregados no identifican los cuadros emparejados ni l
 disyunción, las exclusiones sucesivas y el rechazo de recuentos incompatibles. `e2e/calibracion.spec.ts` adjunta
 el soporte a cada ventana y lo registra como `ALINE_REFERENCE_JSON`. El ensayo conserva las adquisiciones y la
 comparación por sujetos originales.
+
+## 147. Separar el contacto pleural del perfil B′ y exigir una medición válida del punto pulmonar
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la búsqueda dirigida del BLUE, un clip sintético con profundidad insuficiente y una marca
+de punto pulmonar bastaba para orientar a neumotórax. El mismo clip no acreditaba el signo en las doce zonas.
+Además, una sola línea B con deslizamiento abolido y tres puntos A orientaba a neumonía por perfil B′.
+Una línea B aporta evidencia de contacto pleural en ese punto. El patrón B exige líneas múltiples
+(`docs/knowledge/clinical.md` §§1.2, 1.5 y 1.6, [@lichtenstein-blue-2008], [@lichtenstein-luci-2014],
+[@volpicelli-actualizacion-2026]).
+
+**Opciones.** Conservar el cierre con una advertencia, descartar todas las lecturas con menos de tres líneas B
+o distinguir la validez de un signo, el contacto local y el patrón que aporta cada punto.
+
+**Decisión.** Compartir `siteSigns` con el examen para reconocer el punto pulmonar, también durante la búsqueda.
+La guía describe la exploración sin dar por demostrado el aire ni anticipar dónde se verá el punto.
+Con deslizamiento abolido, solo un punto positivo por `sitePositive` (tres o más líneas B o coalescencia)
+puede aportar B′. Una o dos líneas B aisladas indican contacto local. Si de esa lectura depende el
+resultado, se marca «?» y se pide repetir, sin causa ni cifras de exactitud. El esquema distingue esa
+situación del patrón B y de la ausencia de líneas B. Cuando el deslizamiento no es valorable se dice.
+
+**Consecuencias.** Se conserva la búsqueda bilateral y la prioridad de A′, C y B′ sustentados por otras
+mediciones. Se mantiene la aproximación del peor punto anterior por hemitórax y el criterio bilateral del
+perfil B. El recuento, el grado por zona y el detector permanecen intactos. La nueva solicitud de repetir
+es una precaución docente del simulador.
+
+**Verificación.** La prueba de búsqueda en `src/validation/blue.test.ts` combina ocho motivos de lectura
+inválida por lado con marcas de punto pulmonar y exige que solo el control válido aporte el signo.
+Se contrastan 64 distribuciones de una o dos líneas B aisladas con otros tres puntos A o B, la coalescencia,
+la movilidad desconocida y la repetición. En la base 242cd7d fallaron cinco de las 29 pruebas de esta batería.
+En `e2e/blue.spec.ts` se comprueban el esquema B′ en el SDRA y la recuperación de una lectura con
+ganancia insuficiente durante la búsqueda en el neumotórax completo. Los controles sintéticos no estiman
+la frecuencia de estos errores en pacientes o en adquisiciones con GPU.

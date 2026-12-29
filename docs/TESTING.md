@@ -551,7 +551,7 @@ Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegado
 - **El neumotórax y el derrame complicado** (`src/validation/pneumothorax.test.ts`, `e2e/neumotorax.spec.ts`, decisiones 79 y 80): dónde llega el
   aire, la pleura que pasa de quieta a deslizarse al ir hacia la axila y, en medio, el punto pulmonar; en el derrame, los tabiques y el
   líquido con ecos.
-- **El protocolo BLUE** (`src/validation/blue.test.ts`, `e2e/blue.spec.ts`, decisiones 81, 83 y 84): cada rama del árbol, la búsqueda del punto pulmonar en los dos lados y
+- **El protocolo BLUE** (`src/validation/blue.test.ts`, `e2e/blue.spec.ts`, decisiones 81, 83, 84 y 147). Se comprueban cada rama del árbol, la distinción entre contacto por líneas B aisladas y patrón B, la calidad del clip en la búsqueda del punto pulmonar en ambos lados y
   adónde llega cada uno de los siete pacientes con la imagen de la GPU; el cajón, en siete tamaños de pantalla.
 - **Lo esperado en cada zona** (`e2e/peorEspacio.spec.ts`, decisión 66) es un banco, no una guarda: recorre las 12 zonas de los siete pacientes
   y compara su peor espacio y su centro con `expected`. Lee una respiración entera en 36 sitios de cada zona y tarda unos 2 min y medio por paciente con la GPU real y no corre en el CI (se salta sin

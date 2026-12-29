@@ -307,7 +307,7 @@ export class BluePanel {
   /** Un lado con la pleura quieta donde no apareció el punto pulmonar: qué puede ser. */
   private quiet({ signs }: BlueState, side: Side): string {
     const own = BLUE.zones.filter((p) => p.side === side).map((p) => signs.get(p.id));
-    if (own.includes('B?') || own.includes('B′'))
+    if (own.includes('B?') || own.includes('B′') || own.includes('isolated'))
       return 'En otro punto de ese lado hay líneas B, que indican contacto pleural local. Repite el punto sin deslizamiento.';
     if (own.includes('C')) return 'El perfil C en otro punto exige correlación con la imagen. Repite el punto sin deslizamiento.';
     return own.includes('A') || own.includes('B')
@@ -318,6 +318,11 @@ export class BluePanel {
   private result(state: BlueState): Now {
     const { outcome, profile, still, lungPoints, unseen } = state;
     if (!outcome || !profile) {
+      if (state.next && state.signs.get(state.next.id) === 'isolated')
+        return {
+          title: 'Deslizamiento abolido',
+          detail: `En el punto ${state.next.name} las líneas B aisladas indican contacto pleural local. Repite en una ventana adyacente antes de asignar un perfil.`,
+        };
       if (state.next)
         return {
           title: 'Deslizamiento no valorable',

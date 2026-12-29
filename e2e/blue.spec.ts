@@ -126,7 +126,10 @@ for (const [n, cause, profile, points] of [
         if (n === 1 || n === 3 || n === 6) await expect(now).toContainText('No se ha explorado el sistema venoso');
         if (n === 1) await expect(now).toContainText('compatible con un pulmón normal');
         if (n === 4) await expect(now).toContainText('La fibrosis pulmonar también');
-        if (n === 7) await expect(now).toContainText('SDRA');
+        if (n === 7) {
+          await expect(now).toContainText('SDRA');
+          await expect(panel(page).locator('.blue-point b').filter({ hasText: 'B′' }).first()).toBeVisible();
+        }
         if (cause === 'Neumonía') await expect(now).toContainText('perfiles de neumonía en conjunto');
         // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
         const end = panel(page).locator('.blue-route li').last();
@@ -138,6 +141,10 @@ for (const [n, cause, profile, points] of [
           const hit = panel(page).locator('[data-node=pneumonia][data-state=on]');
           await expect(hit).toHaveCount(1);
           await expect(hit).toHaveAttribute('data-from', n === 7 ? 'profileStillB' : n === 4 ? 'profileMixed' : 'plaps');
+          if (n === 7) {
+            await expect(panel(page).locator('[data-node=profileStillB][data-state=on]')).toContainText('≥3 o coalescentes');
+            await expect(panel(page).locator('.blue-tree')).toContainText('líneas B aisladas');
+          }
         }
       }
       // puntos distintos: un clip que no se deja leer se repite, y no es otro punto
@@ -197,9 +204,29 @@ test('el neumotórax completo no tiene punto pulmonar: el árbol no concluye', a
   const errors = await open(page, 5);
   await page.evaluate(() => window.__lusTest!.setLungLesions({ pneumothorax: { rightMl: 2900, leftMl: 0 } }));
   await page.locator('#blue-toggle').click();
-  // la búsqueda entera son trece medidas, que sin GPU no caben en el plazo: ahí se siguen dos sitios, y el final lo da `blue.test.ts`
+  const start = await follow(page, (a) => a.includes('Empezar la búsqueda'));
+  expect(start).toContain('Empezar la búsqueda');
+  if (GPU) {
+    // La ganancia impide valorar la primera ventana. Debe poder repetirse sin declarar un neumotórax.
+    const gain = await page.evaluate(() => {
+      const s = window.__lusTest!.sim();
+      const initial = s.equipment.bmode.gainDb;
+      s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb: -60 } };
+      return initial;
+    });
+    await primary(page).click();
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Ganancia insuficiente', { timeout: MEASURED_MS });
+    await expect(panel(page).locator('.blue-now')).not.toHaveAttribute('data-done');
+    await page.evaluate((gainDb) => {
+      const s = window.__lusTest!.sim();
+      s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb } };
+    }, gain);
+    await panel(page).getByRole('button', { name: 'Medir otra vez' }).click();
+    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
+    await expect(panel(page).locator('.blue-now')).not.toContainText('Persiste el aire pleural');
+  }
+  // La búsqueda entera son trece medidas. Sin GPU se siguen dos sitios y el final lo da `blue.test.ts`.
   const asked = await follow(page, (a) => !GPU && a.filter((x) => x === 'Medir aquí').length === 2);
-  expect(asked).toContain('Empezar la búsqueda');
   if (GPU) {
     expect(asked.at(-1)).toBe('No identificado');
     await expect(panel(page).locator('.blue-now strong')).toHaveText('Algoritmo no concluyente');

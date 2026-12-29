@@ -30,6 +30,7 @@ export const SIGN: Record<BlueSign, { text: string; tone: 0 | 2 | 3; said: strin
   'A′': { text: 'A′', tone: 3, said: 'deslizamiento abolido, líneas A' },
   B: { text: 'B', tone: 2, said: 'líneas B con deslizamiento presente' },
   'B?': { text: 'B?', tone: 2, said: 'líneas B con deslizamiento no valorable' },
+  isolated: { text: '?', tone: 2, said: 'líneas B aisladas con deslizamiento abolido, pendientes de revisión' },
   'B′': { text: 'B′', tone: 3, said: 'líneas B con deslizamiento abolido' },
   C: { text: 'C', tone: 3, said: 'consolidación o línea pleural irregular' },
   plaps: { text: 'Sí', tone: 3, said: 'con PLAPS' },
@@ -168,7 +169,7 @@ export class BlueTree {
   }
   render({ path, question, signs }: BlueState): void {
     // C puede proceder de una consolidación sin medida de movimiento. B? indica que no se pudo valorar.
-    const sliding = [...signs.values()].every((s) => s !== 'B?' && s !== 'C' && s !== 'B′' && s !== 'A′');
+    const sliding = [...signs.values()].every((s) => s !== 'B?' && s !== 'isolated' && s !== 'C' && s !== 'B′' && s !== 'A′');
     const labels = new Map<BlueNode, string>();
     for (const node of this.nodes) {
       const key = node.dataset.node as BlueNode;

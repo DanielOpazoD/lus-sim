@@ -5,12 +5,12 @@ import { sitePositive, siteReadable, type Side, type SiteLine, type SiteObservat
  * El protocolo BLUE (decisión 81; `docs/knowledge/clinical.md` §1.6) [@lichtenstein-blue-2008] [@lichtenstein-luci-2014]: de lo medido en
  * seis puntos, el perfil y la causa que sugiere en una insuficiencia respiratoria aguda. Reglas puras: ni ven la imagen ni saben qué
  * paciente es. El orden es el del árbol original: primero el deslizamiento por delante; con él, las líneas B; sin ellas, las venas de las
- * piernas y el punto posterolateral (PLAPS). Sin deslizamiento, las líneas B dicen que el pulmón toca la pared (perfil B′); sin ellas, se busca
+ * piernas y el punto posterolateral (PLAPS). Sin deslizamiento, las líneas B indican contacto local y el patrón B da el perfil B′. Sin ellas, se busca
  * el punto pulmonar, en cada lado donde la pleura esté quieta.
  *
  *  - [SUPUESTO] El medio perfil de cada pulmón sale de sus dos puntos de delante, y vale el peor: las fuentes dicen «predominio», sin contar
  *    puntos.
- *  - Una pleura irregular por delante que se desliza equivale al perfil C [@lichtenstein-luci-2014]; quieta y con líneas B, el árbol ya ha
+ *  - Una pleura irregular por delante que se desliza equivale al perfil C [@lichtenstein-luci-2014]; quieta y con patrón B, el árbol ya ha
  *    contestado antes: perfil B′ (decisión 99).
  *  - El PLAPS extendido: si en el punto no hay nada, se baja un espacio [@lichtenstein-libro-2016]. Sentado, el líquido queda más abajo.
  *  - Las líneas B del PLAPS no cuentan: atrás pueden ser de la gravedad.
@@ -67,7 +67,7 @@ const FRONT = BLUE.zones.filter((p) => !isBack(p));
 const BACK = BLUE.zones.filter(isBack);
 
 /** Lo que dice un punto. Por delante, las letras del protocolo; atrás, si hay consolidación o derrame (`plaps`) o no (`clear`). */
-export type BlueSign = 'A' | 'A′' | 'B' | 'B?' | 'B′' | 'C' | 'plaps' | 'clear';
+export type BlueSign = 'A' | 'A′' | 'B' | 'B?' | 'isolated' | 'B′' | 'C' | 'plaps' | 'clear';
 
 /** El signo de un punto, o null si lo medido no basta para decirlo: sin saber si la pleura se desliza no se descarta un neumotórax. */
 export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null {
@@ -76,9 +76,11 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
   if (o.consolidation) return 'C';
   if (still) return 'A′';
   if (!siteReadable(o)) return null;
-  // quieta y con alguna línea B, aunque sean menos de tres: el pulmón toca la pared, y no es un neumotórax. El árbol pregunta antes por el
-  // deslizamiento que por la pleura (decisión 99): quieta y además irregular, como en el SDRA, sigue siendo B′
-  if (o.sliding === 'absent') return 'B′';
+  // Una B aislada indica contacto local. El perfil B′ exige patrón B (decisión 147), también con pleura irregular.
+  if (o.sliding === 'absent') {
+    if (sitePositive(o)) return 'B′';
+    return o.count > 0 ? 'isolated' : null;
+  }
   // la pleura irregular equivale al perfil C si se desliza: sin saber si lo hace (el clip no lo deja decidir), se queda en lo que digan sus
   // líneas B, y no pasa por delante de un B′ del mismo pulmón (decisión 105: con la línea engrosada el SDRA da más pleura irregular)
   if (o.irregularPleura && o.sliding === 'present') return 'C';
@@ -87,7 +89,7 @@ export function blueSign(place: BluePlace, o: SiteObservation): BlueSign | null 
 }
 
 /** Lo que manda en un pulmón, de más a menos: el neumotórax es lo que no puede esperar. */
-const WEIGHT: readonly BlueSign[] = ['A′', 'C', 'B′', 'B?', 'B', 'A'];
+const WEIGHT: readonly BlueSign[] = ['A′', 'C', 'B′', 'isolated', 'B?', 'B', 'A'];
 
 export type BlueProfile = 'A' | 'A′' | 'B' | 'B′' | 'A/B' | 'C' | 'A-V-PLAPS' | 'nude';
 /** Los nudos del árbol: las preguntas, los perfiles y las causas. */
@@ -184,7 +186,7 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   if (front) {
     const some = FRONT.some((p) => signs.has(p.id));
     if (still.length) return at({ step: 'front', next: front, path: ['sliding', 'frontStill', 'profileStill'] });
-    const stuck = [...signs.values()].includes('B′');
+    const stuck = [...signs.values()].some((s) => s === 'B′' || s === 'isolated');
     return at({ step: 'front', next: front, path: some ? ['sliding'] : [], question: some ? (stuck ? 'frontStill' : 'front') : 'sliding' });
   }
   if (still.length) {
@@ -208,9 +210,12 @@ export function blueState({ points, lungPoint, skipped = new Set() }: BlueFindin
   const path: BlueNode[] = ['sliding', 'front'];
   if (mixed === 'B′')
     return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: ['sliding', 'frontStill', 'profileStillB', 'pneumonia'] });
-  // Las líneas B acreditan contacto local. B y A/B requieren resolver también la movilidad (decisión 134).
-  const uncertain = FRONT.find((p) => signs.get(p.id) === 'B?');
-  if (uncertain && mixed !== 'C') return at({ step: 'done', next: uncertain, path: [], question: 'sliding' });
+  // Antes de atribuir B o A/B, volver al primer punto sin patrón concluyente o sin movilidad valorable.
+  const retry = FRONT.find((p) => signs.get(p.id) === 'isolated' || signs.get(p.id) === 'B?');
+  if (retry && mixed !== 'C') {
+    if (signs.get(retry.id) === 'isolated') return at({ step: 'done', next: retry, path: ['sliding'], question: 'frontStill' });
+    return at({ step: 'done', next: retry, path: [], question: 'sliding' });
+  }
   if (mixed) return at({ step: 'done', profile: mixed, outcome: 'pneumonia', path: [...path, 'profileMixed', 'pneumonia'] });
   if (both[0] === 'B') return at({ step: 'done', profile: 'B', outcome: 'edema', path: [...path, 'profileB', 'edema'] });
   path.push('profileA', 'veins');

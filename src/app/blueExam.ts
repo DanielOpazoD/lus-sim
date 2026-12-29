@@ -1,5 +1,5 @@
 import { BLUE, blueSign, blueState, isBack, type BluePoint, type BluePointId, type BlueState } from '../lus/blue';
-import { sitePositive, type Side, type SiteObservation } from '../lus/protocols';
+import { siteReadable, siteSigns, type Side, type SiteObservation } from '../lus/protocols';
 import { clampPose, type PatientPosition, type ProbePose } from '../probe/probe';
 import { phiAtSkinArc, skinArcOf } from './blueHands';
 import { describeSite, describeUnread, type Exam } from './exam';
@@ -90,12 +90,19 @@ export class BlueExam {
     const p = point!;
     if (!blueSign(p.place, o)) {
       this.misses.set(p.id, (this.misses.get(p.id) ?? 0) + 1);
+      if (!o.unread && o.count > 0)
+        return {
+          status: 'unreadable',
+          point,
+          finding: UNSEEN.finding,
+          detail: 'Las líneas B aisladas indican contacto pleural local. Repite la medición para valorar el deslizamiento.',
+        };
       return { status: 'unreadable', point, ...(o.unread ? describeUnread(o, p) : UNSEEN) };
     }
     this.points.set(p.id, o);
     this.skipped.delete(p.id);
     // detrás se busca líquido o consolidación: una pleura quieta allí no contesta la pregunta de delante
-    const seen = o.sliding === 'lungPoint' && !isBack(p);
+    const seen = !isBack(p) && siteSigns(o).includes('lungPoint');
     return { status: 'measured', point, ...(seen ? { lungPoint: p.side } : {}), ...this.describe(p, o) };
   }
 
@@ -132,7 +139,7 @@ export class BlueExam {
               : 'Las líneas B posteriores no se consideran: pueden ser gravitacionales.',
         };
       case 'A':
-        return { finding: 'Deslizamiento presente con líneas A', detail: 'Descarta neumotórax en este punto.' };
+        return { finding: 'Patrón A', detail: describeSite(o).detail + '. Se descarta neumotórax en este punto.' };
       case 'A′':
         return o.sliding === 'lungPoint'
           ? describeUnread(o, p)
@@ -142,6 +149,11 @@ export class BlueExam {
         return {
           finding: o.confluent ? 'Líneas B coalescentes' : 'Tres o más líneas B',
           detail: describeSite(o).detail + (o.sliding === 'present' ? '' : ' · deslizamiento no valorable'),
+        };
+      case 'isolated':
+        return {
+          finding: 'Líneas B aisladas con deslizamiento abolido',
+          detail: describeSite(o).detail + '. Indican contacto pleural local.',
         };
       case 'B′':
         return { finding: 'Líneas B con deslizamiento abolido', detail: describeSite(o).detail };
@@ -153,8 +165,13 @@ export class BlueExam {
   private search(point: BluePoint | null, o: SiteObservation): BlueReading {
     const { scene, pose, patient } = this.sim();
     const { side } = locateProbe(scene, pose);
-    // unas líneas B o un pulmón sin aire también dicen que toca la pared: con aire delante no se verían
-    const slides = o.sliding === 'present' || sitePositive(o) || !!o.consolidation;
+    // Como en las 12 zonas, el movimiento detectado en un clip ilegible no acredita un punto pulmonar.
+    if (side && siteSigns(o).includes('lungPoint')) {
+      this.lungPoint[side] = true;
+      return { status: 'measured', point, lungPoint: side, ...describeUnread(o, point ?? BLUE.zones[0]) };
+    }
+    // Una sola línea B basta para el contacto local aunque no alcance el umbral del patrón B.
+    const slides = !o.unread && (o.sliding === 'present' || (siteReadable(o) && (o.count > 0 || o.confluent)) || !!o.consolidation);
     // lo que falla por la ganancia o por cómo está puesta la sonda se arregla ahí mismo; no saberlo con la imagen bien, moviéndola
     const unsure = !slides && (!o.unread || o.unread === 'noPleura');
     if (side && (slides || unsure || o.unread === 'air'))
@@ -164,23 +181,19 @@ export class BlueExam {
         arc: skinArcOf(pose.phi, scene.torso),
         slides: unsure ? null : slides,
       });
-    if (side && o.sliding === 'lungPoint') {
-      this.lungPoint[side] = true;
-      return { status: 'measured', point, lungPoint: side, ...describeUnread(o, point ?? BLUE.zones[0]) };
-    }
     if (o.unread === 'air')
       return {
         status: 'measured',
         point,
         finding: 'Deslizamiento abolido',
-        detail: 'Persiste el aire pleural: avanza hacia la axila.',
+        detail: 'Sin líneas B en esta ventana. Avanza hacia la axila en busca del punto pulmonar.',
       };
     if (slides)
       return {
         status: 'measured',
         point,
         finding: o.sliding === 'present' ? 'Deslizamiento presente' : 'Pulmón en contacto con la pared',
-        detail: 'El punto pulmonar es más anterior: retrocede unos milímetros.',
+        detail: 'Explora la transición hacia la región sin deslizamiento.',
       };
     if (!o.unread)
       return { status: 'unreadable', point, finding: UNSEEN.finding, detail: 'Desplaza la sonda unos milímetros y mide de nuevo.' };

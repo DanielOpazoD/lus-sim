@@ -449,9 +449,9 @@ conservan su identificador (decisiones 10 y 11).
   del simulador. En lo alto de la axila y de la espalda no distingue un pulmón sano de uno con aire, y lo dice en vez de dar un grado. Si entre dos costillas se ve tan poca pleura que no se sabe si se desliza, «Medir zona» puntúa igual y no dice que se deslice; el
   BLUE pide medir otra vez. En un
   paciente también dejan la pleura quieta una apnea o una intubación selectiva; el simulador no trae esos casos.
-- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisiones 81, 99 y 134): las venas de las piernas se dan por libres, así que el árbol nunca acaba
+- **El BLUE lleva supuestos propios** (`blue-assumptions`, decisiones 81, 99, 134 y 147): las venas de las piernas se dan por libres, así que el árbol nunca acaba
   en «Embolia»; el perfil de un pulmón es el peor de sus dos puntos de delante; y una pleura irregular por delante que se desliza cuenta como perfil C, así que
-  una fibrosis acaba en «Neumonía»; quieta y con líneas B es perfil B′ (decisión 99). «B?» señala líneas B con movilidad no valorable. En el ejercicio se exige repetir esos puntos antes de atribuir un perfil B o A/B. Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
+  una fibrosis acaba en «Neumonía»; con deslizamiento abolido y patrón B aporta B′. Una o dos líneas B aisladas con deslizamiento abolido indican contacto local y se señalan con «?» para repetir la exploración. «B?» señala un patrón B con movilidad no valorable. En el ejercicio se exige repetir esos puntos antes de atribuir un perfil B o A/B. Ningún paciente enseña el perfil A/B. La sensibilidad y la especificidad son las del estudio original,
   no las del simulador.
 - **Las pleuras pegadas son un área lisa por lado** (`adhesion-simple`, decisión 83): pegadas del todo en el centro y sueltas fuera. La adherencia por sí sola no engrosa la línea ni reduce el volumen pulmonar.
   No hay bridas. En el SDRA el engrosamiento procede de la inflamación subpleural (decisión 105). El área y el sitio del paciente 7 son estimaciones. No tiene el derrame que acompaña a dos de cada tres.
