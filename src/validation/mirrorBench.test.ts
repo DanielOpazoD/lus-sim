@@ -305,6 +305,7 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     for (const { re } of input.bands) for (let k = 80; k < samples; k++) re[k * lines] = 20;
     const before = structuredClone(input.bands);
     const mixed = mirrorReceiver(input, m, flat);
+    expect(mixed.eligibleOnly).toEqual(original.confined);
     expect(mixed.axial).toEqual(original.axial);
     expect(mixed.confined).toEqual(original.confined);
     expect(mixed.twin?.realDb).toEqual(original.twin?.realDb);
@@ -317,6 +318,7 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     for (const { re } of input.bands) for (let k = 85; k < 105; k++) re[k * lines] = 20;
     // Las dos ventanas coinciden en profundidad, con 30 mm de separación entre los cruces.
     const r = mirrorReceiver(input, [110, 80, -1], flat);
+    expect(r.eligibleOnly).toEqual(r.twin);
     expect(r.twin!.realDb).toBeGreaterThan(r.confined!.realDb);
     expect(r.twin!.virtualDb).toBeGreaterThan(r.confined!.virtualDb);
   });
@@ -332,6 +334,14 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     expect(r.twin).not.toBeNull();
     expect(r.axial).toBeNull();
     expect(r.confined).toBeNull();
+  });
+
+  it('la interferencia de una línea sin cruce puede ser destructiva', () => {
+    const input = source();
+    for (const { im } of input.bands) for (let k = 80; k < 160; k++) im[k * lines] = -im[k * lines + 1];
+    const mixed = mirrorReceiver(input, m, flat);
+    expect(mixed.twin!.virtualDb).toBeLessThan(mixed.eligibleOnly!.virtualDb);
+    expect(mixed.eligibleOnly).toEqual(mixed.confined);
   });
 
   it('rechaza una lectura incompleta o no finita del receptor', () => {

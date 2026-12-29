@@ -169,3 +169,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [163](DECISIONS.md#L8391) | Localizar los signos sin grado en la guía y el mapa docente | vigente |
 | [164](DECISIONS.md#L8418) | Exigir una ventana interpretable para registrar la irregularidad pleural | vigente |
 | [165](DECISIONS.md#L8443) | Localizar el contraste del espejo antes de la convolución axial | vigente |
+| [166](DECISIONS.md#L8457) | Separar la contribución de las líneas sin dos ventanas de espejo | vigente |

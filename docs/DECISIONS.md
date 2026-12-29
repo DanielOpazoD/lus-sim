@@ -8453,3 +8453,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El contraste permite localizar la inversión entre etapas. La lectura depende del destino interno del renderizador. No equipara el nivel absoluto de B con el de la envolvente.
 
 **Verificación.** Control en cuadratura de razón dos, campo vacío, dimensiones y finitud. En las cuatro vistas se exige medida válida antes del fallo esperado.
+
+## 166. Separar la contribución de las líneas sin dos ventanas de espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la posterior derecha la mezcla lateral pasó de +3,34 dB con fuentes confinadas a +2,25 dB completas. El confinamiento excluía dos grupos a la vez.
+
+**Opciones.** Cambiar el haz o reintroducir las fuentes en el gemelo de recepción.
+
+**Decisión.** Restituir el campo completo de las líneas con ambas ventanas. Comparar con la recepción confinada y la completa en los mismos destinos, sin renormalizar.
+
+**Consecuencias.** El cambio final aísla el efecto de añadir las demás líneas, incluidas las de ventana truncada. Por interferencia el efecto depende del orden y puede ser negativo.
+
+**Verificación.** Ensayar una vecina sin cruce, dos bandas opuestas a la misma profundidad e interferencia destructiva. Exigir contraste finito en las cuatro vistas.

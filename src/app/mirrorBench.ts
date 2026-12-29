@@ -302,6 +302,7 @@ export function mirrorReceiver(input: LateralParityInputs, mirror: readonly numb
   const axial = new Float32Array(count);
   const twin = new Float32Array(count);
   const confined = new Float32Array(count);
+  const eligibleOnly = new Float32Array(count);
   const masked = { ...input, bands: bands.map(() => ({ re: new Float32Array(count), im: new Float32Array(count) })) };
   const step = depthMm / samples;
   for (const virtual of [false, true]) {
@@ -333,11 +334,30 @@ export function mirrorReceiver(input: LateralParityInputs, mirror: readonly numb
       im.fill(0);
     }
   }
+  // Restituir todo el campo de las líneas con las dos ventanas, incluidas las fuentes fuera
+  // de banda. Conservar la fase, el acoplamiento, los pesos y la sombra del cuadro original.
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    for (let i = u; i < count; i += lines)
+      for (const b of bands.keys()) {
+        masked.bands[b].re[i] = bands[b].re[i];
+        masked.bands[b].im[i] = bands[b].im[i];
+      }
+  }
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    for (let k = 0; k < samples; k++) {
+      if (!inWindow(Math.abs((k + 0.5) * step - m))) continue;
+      const i = k * lines + u;
+      eligibleOnly[i] = lateralTwin(masked, u, k);
+      if (!Number.isFinite(eligibleOnly[i])) throw new RangeError('mirrorReceiver: mezcla no finita');
+    }
+  }
   function levels(data: Float32Array) {
     const { realDb, virtualDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
     return Number.isFinite(contrastDb) ? { realDb, virtualDb, contrastDb } : null;
   }
-  return { axial: levels(axial), twin: levels(twin), confined: levels(confined) };
+  return { eligibleOnly: levels(eligibleOnly), axial: levels(axial), twin: levels(twin), confined: levels(confined) };
 }
 
 export interface ColumnStats {

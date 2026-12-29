@@ -434,7 +434,7 @@ async function measureMirror(page: Page) {
     expect(Number.isFinite(v.field?.rawContrastDb), tag).toBe(true);
     expect(Number.isFinite(v.field?.contrastDb), tag).toBe(true);
     const { axial, twin, confined } = v.receiver;
-    for (const stage of [axial, twin, confined]) expect(Number.isFinite(stage?.contrastDb), tag).toBe(true);
+    for (const stage of [axial, twin, confined, v.receiver.eligibleOnly]) expect(Number.isFinite(stage?.contrastDb), tag).toBe(true);
     expect(Math.abs(twin!.realDb - v.realDb), tag).toBeLessThan(0.01);
     expect(Math.abs(twin!.virtualDb - v.virtualDb), tag).toBeLessThan(0.01);
     expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
