@@ -1,6 +1,7 @@
 import type { CaseEntry } from '../cases/catalog';
 import { $, el, setText } from './controls';
 import { icon } from './icons';
+import { closeSheet } from './sheet';
 
 /** «66 años, disnea progresiva» → la edad y el motivo, separados por un punto. */
 export const reasonLine = (c: CaseEntry): string => c.reason[0].toUpperCase() + c.reason.slice(1).replace(/, /, ' · ');
@@ -74,6 +75,7 @@ export class PatientPicker {
   }
 
   open(): void {
+    closeSheet();
     this.list.hidden = false;
     this.button.setAttribute('aria-expanded', 'true');
     this.options[this.current].focus({ preventScroll: true });

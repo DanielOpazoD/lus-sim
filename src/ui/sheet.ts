@@ -28,6 +28,10 @@ const setCurrent = (sheet: Sheet): void => {
 /** Lo que un cajón puede tapar. */
 const REGIONS = '#help-toggle, #history-toggle, .patient, .three, .exam, .stage, .bar, .modes button';
 
+export function closeSheet(): void {
+  current?.close(false);
+}
+
 export class Sheet {
   readonly el = el('section', 'sheet');
   readonly body = el('div', 'sheet-body');

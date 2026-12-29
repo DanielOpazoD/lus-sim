@@ -101,6 +101,7 @@ export class ExamRail {
       const by = { ArrowUp: -cols, ArrowDown: cols, ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (i < 0 || !by) return;
       e.preventDefault();
+      e.stopPropagation(); // la misma flecha no debe desplazar el cine
       if ((by === 1 && i % cols === cols - 1) || (by === -1 && i % cols === 0)) return;
       pills[i + by]?.focus();
     });

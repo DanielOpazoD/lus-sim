@@ -129,3 +129,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [123](DECISIONS.md#L7429) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
 | [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
 | [125](DECISIONS.md#L7457) | Conservar 44 px táctiles en los controles principales del tórax | vigente |
+| [126](DECISIONS.md#L7471) | Evitar afirmaciones y acciones simultáneas en la guía y el examen | vigente |

@@ -487,6 +487,16 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
   await page.keyboard.press('Escape');
 
+  // Cuando el foco está en una zona, cambiar de columna no debe rebobinar el cine.
+  await page.locator('#freeze').click();
+  const cine = page.locator('#cine');
+  const frame = await cine.inputValue();
+  expect(Number(frame)).toBeGreaterThan(0);
+  await zone(page, 'D2').press('ArrowLeft');
+  await expect(zone(page, 'D1')).toBeFocused();
+  await expect(cine).toHaveValue(frame);
+  await page.locator('#freeze').click();
+
   // El foco recorre las dos filas sin simular exploraciones ni cambiar la posición.
   await zone(page, 'D1').focus();
   for (const [key, code] of [
@@ -932,6 +942,18 @@ test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; 
   await page.keyboard.press('Escape');
   await expect(history).toBeHidden();
   await expect(page.locator('#history-toggle')).toBeFocused();
+
+  // El selector y la ficha clínica ya no se superponen en vertical.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#history-toggle').click();
+  await expect(history).toBeVisible();
+  await page.locator('#patient-button').click();
+  await expect(history).toBeHidden();
+  const last = page.getByRole('option', { name: /Paciente 7/ });
+  await last.click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#patient-button')).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // arrastrar la cabecera hacia abajo también lo cierra
   await page.locator('#help-toggle').click();

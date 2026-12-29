@@ -7467,3 +7467,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** La fila superior ocupa 4 px más en los paneles bajos. Con 144 px o menos de altura disponible sigue habilitado el acceso mediante «Mandos».
 
 **Verificación.** `e2e/humanNavigator.spec.ts` comprueba sin cambios en el umbral que el centro y los puntos situados 21 px por encima y por debajo pertenecen al mismo botón en un contexto táctil con escala 2.
+
+## 126. Evitar afirmaciones y acciones simultáneas en la guía y el examen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El árbol del BLUE marcaba «Sí» tras preguntar por el deslizamiento incluso con líneas B sin medida de movimiento o con perfil C. Una consolidación permite alcanzar esa rama sin medir deslizamiento. Además, con el cine congelado la flecha izquierda en la cuadrícula podía retroceder un cuadro y, en vertical, la ficha podía ocultar las últimas opciones del selector de pacientes.
+
+**Opciones.** Cambiar el perfil modificaría el algoritmo. Ocultar el selector exigiría cerrar la ficha para cambiar de caso.
+
+**Decisión.** En la rama anterior, omitir la afirmación de deslizamiento si los signos no lo demuestran. Reservar las flechas a la cuadrícula cuando tiene el foco. Cerrar la ficha al desplegar la lista.
+
+**Consecuencias.** Se conservan el perfil, las mediciones y el cuadro del cine. Cancelar la selección mantiene al paciente actual y devuelve el foco al selector.
+
+**Verificación.** Comprobar la ruta C y su desenlace en BLUE, la navegación con el cine detenido y el acceso a la última opción a 320 × 568. Refutan el cambio un «Sí» sin medición, un desplazamiento del cine o una opción oculta.

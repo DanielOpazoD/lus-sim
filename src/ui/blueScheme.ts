@@ -165,11 +165,14 @@ export class BlueTree {
   constructor() {
     this.route.setAttribute('aria-label', 'Secuencia de decisiones');
   }
-  render({ path, question }: BlueState): void {
+  render({ path, question, signs, slidingUnseen }: BlueState): void {
+    // C puede proceder de una consolidación sin medida de movimiento. B tampoco lo garantiza.
+    const sliding = !slidingUnseen && [...signs.values()].every((s) => s !== 'C' && s !== 'B′' && s !== 'A′');
     const labels = new Map<BlueNode, string>();
     for (const node of this.nodes) {
       const key = node.dataset.node as BlueNode;
       const i = path.indexOf(key);
+      if (key === 'front') node.querySelector('b')!.textContent = sliding && i >= 0 ? 'Sí ·' : '';
       const reached = i >= 0 && (!node.dataset.from || path[i - 1] === node.dataset.from);
       node.dataset.state = key === question ? 'now' : reached ? 'on' : '';
       labels.set(key, node.textContent);

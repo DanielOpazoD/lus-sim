@@ -86,6 +86,7 @@ for (const [n, cause, profile, points] of [
     // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
     const end = panel(page).locator('.blue-route li').last();
     const result = await end.innerText();
+    if (n === 4) await expect(panel(page).locator('.blue-route')).not.toContainText('Sí ·');
     await panel(page).getByRole('button', { name: 'Esquema' }).click();
     await expect(panel(page).locator('.blue-pair b[data-state=on]').last()).toHaveText(result);
     if (cause === 'Neumonía') {
