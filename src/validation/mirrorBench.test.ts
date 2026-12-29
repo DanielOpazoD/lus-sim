@@ -112,8 +112,10 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     const layout = { width: 1, height: depth, apexX: 0.5, apexY: -CONVEX_C35.curvatureRadius, scale: 1 };
     const gray = Uint8Array.from({ length: depth }, (_, y) => Math.round(255 * greyOfLevel(1 + (y < 80 ? -72 : -76) / 70)));
     const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, mirror, depth);
-    expect(pixels.real).toEqual({ pixels: 20, black: 20, mean: 0 });
+    expect(pixels.real).toEqual({ pixels: 20, black: 20, white: 0, mean: 0 });
     expect(pixels.virtual).toEqual(pixels.real);
+    expect(pixels.overlap).toBe(1);
+    expect(pixels.positiveOverlap).toBeNull();
   });
 
   it('en el cuadro de 8 bits cuenta cada píxel una vez, con θ positivo a la izquierda y sin incluir el propio espejo', () => {
@@ -124,10 +126,16 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     gray[2 * 80] = 255;
     gray[2 * 90] = 255;
     const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth);
-    expect(pixels.real).toEqual({ pixels: 20, black: 19, mean: 5 });
-    expect(pixels.virtual).toEqual({ pixels: 20, black: 19, mean: 12.75 });
+    expect(pixels.real).toEqual({ pixels: 20, black: 19, white: 0, mean: 5 });
+    expect(pixels.virtual).toEqual({ pixels: 20, black: 19, white: 1, mean: 12.75 });
+    expect(pixels.overlap).toBeCloseTo(19 / 20, 12);
+    expect(pixels.positiveOverlap).toBe(0);
+    gray[2 * 90] = 100;
+    gray[2 * 91] = 100;
+    expect(mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth).positiveOverlap).toBe(1);
     const empty = mirrorPixels(rendered(layout, gray), CONVEX_C35, [20, 150], depth);
-    expect(empty.virtual).toEqual({ pixels: 0, black: 0, mean: null });
+    expect(empty.overlap).toBeNull();
+    expect(empty.virtual).toEqual({ pixels: 0, black: 0, white: 0, mean: null });
     expect(() => mirrorPixels(rendered(layout, new Uint8Array()), CONVEX_C35, [-1, 80], depth)).toThrow(RangeError);
   });
 

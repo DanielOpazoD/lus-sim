@@ -447,7 +447,12 @@ async function measureMirror(page: Page) {
     expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb, v.fixedContrastDb, v.depthEffectDb].every(Number.isFinite), tag).toBe(
       true,
     );
-    for (const band of [v.display.real, v.display.virtual]) {
+    expect(v.display.overlap, tag).toBeGreaterThanOrEqual(0);
+    expect(v.display.overlap, tag).toBeLessThanOrEqual(1);
+    const bands = [v.display.real, v.display.virtual];
+    expect(v.display.positiveOverlap === null, tag).toBe(bands.some((b) => b.black === b.pixels));
+    for (const band of bands) {
+      expect(band.black + band.white, tag).toBeLessThanOrEqual(band.pixels);
       expect(band.pixels, tag).toBeGreaterThan(0);
       expect(Number.isFinite(band.mean), tag).toBe(true);
     }

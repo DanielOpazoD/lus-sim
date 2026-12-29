@@ -8481,3 +8481,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El intervalo describe influencia dentro del cuadro. Los haces vecinos comparten señal. No es un intervalo de confianza ni una meta alternativa.
 
 **Verificación.** Cuadro uniforme, una línea dominante, cruce único y soporte vacío. Verificar el censo frente al instrumento original en GPU.
+
+## 168. Contrastar el solapamiento de grises con y sin negro en el espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el control de 70 dB dos bandas negras pueden diferir 4 dB antes de la presentación.
+
+**Opciones.** Comparar solo medias o medir también la coincidencia de las distribuciones de gris.
+
+**Decisión.** Sumar la masa común mínima por nivel de gris de las dos ventanas normalizadas, con todos los píxeles y condicionada a los no negros. Contar también los blancos.
+
+**Consecuencias.** Sin soporte se devuelve nulo. Es una descripción de esa resolución, ajena a la distribución espacial y a la capacidad de reconocer una estructura.
+
+**Verificación.** Comprobar negro completo, bandas sin soporte, ecos con y sin coincidencia y masas de distinto tamaño. En GPU se valida el soporte antes de evaluar F-T34.

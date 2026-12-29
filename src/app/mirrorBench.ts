@@ -131,8 +131,9 @@ export function mirrorPixels(
   const layout = renderer.display;
   if (!width || !height || width !== layout.width || height !== layout.height || gray.length !== width * height)
     throw new RangeError('mirrorPixels: el cuadro no corresponde al sector');
-  const real = { pixels: 0, black: 0, sum: 0 };
-  const virtual = { ...real };
+  const bandCounts = () => ({ pixels: 0, black: 0, sum: 0, hist: new Uint32Array(256) });
+  const real = bandCounts();
+  const virtual = bandCounts();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const beam = renderer.pixelToBeam(x + 0.5, y + 0.5, tr, depthMm);
@@ -144,11 +145,22 @@ export function mirrorPixels(
       const grey = gray[y * width + x];
       band.pixels++;
       band.sum += grey;
+      band.hist[grey]++;
       if (grey === 0) band.black++;
     }
   }
-  const stats = ({ pixels, black, sum }: typeof real) => ({ pixels, black, mean: pixels ? sum / pixels : null });
-  return { real: stats(real), virtual: stats(virtual) };
+  const stats = ({ pixels, black, sum, hist }: typeof real) => ({ pixels, black, white: hist[255], mean: pixels ? sum / pixels : null });
+  // Masa común de ambos histogramas normalizados por separado. Conservar el cero del
+  // cuadro original y calcular también el solapamiento condicionado a grises positivos.
+  function overlap(skipBlack: boolean) {
+    const a = real.pixels - (skipBlack ? real.black : 0),
+      b = virtual.pixels - (skipBlack ? virtual.black : 0);
+    if (!a || !b) return null;
+    let common = 0;
+    for (let i = skipBlack ? 1 : 0; i < 256; i++) common += Math.min(real.hist[i] / a, virtual.hist[i] / b);
+    return Math.min(1, common);
+  }
+  return { real: stats(real), virtual: stats(virtual), overlap: overlap(false), positiveOverlap: overlap(true) };
 }
 
 /**
