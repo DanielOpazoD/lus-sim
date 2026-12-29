@@ -228,10 +228,9 @@ describe('El examen BLUE', () => {
     const { blue, go } = setup(() => seen);
     const upper = point('right-upper');
     go(blue.pose(upper));
-    expect(blue.measure()).toMatchObject({
-      finding: 'Líneas B coalescentes',
-      detail: expect.stringMatching(/2 líneas B.*deslizamiento no valorable/),
-    });
+    const first = blue.measure();
+    expect(first.finding).toBe('Líneas B coalescentes');
+    expect(first.detail).toMatch(/2 líneas B.*deslizamiento no valorable/);
     seen = B;
     for (let i = 0; i < 3; i++) {
       go(blue.pose(blue.state().next!));

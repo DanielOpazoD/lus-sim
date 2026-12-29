@@ -84,7 +84,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [78](DECISIONS.md#L6486) | La recepción en cuatro subbandas, para que el grano no sea una red negra | vigente |
 | [79](DECISIONS.md#L6516) | El neumotórax es aire que sube, y el punto pulmonar es donde se acaba | sustituida en parte por 82 y 83 |
 | [80](DECISIONS.md#L6549) | El derrame complejo lleva fibrina de verdad, no rayas | vigente |
-| [81](DECISIONS.md#L6576) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83 y 84 |
+| [81](DECISIONS.md#L6576) | El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado | sustituida en parte por 83, 84 y 134 |
 | [82](DECISIONS.md#L6609) | «Medir» lee una respiración entera | vigente |
 | [83](DECISIONS.md#L6637) | Las pleuras pegadas, el perfil B′ y el paciente 7 | vigente |
 | [84](DECISIONS.md#L6661) | El punto pulmonar se busca en los dos lados | vigente |

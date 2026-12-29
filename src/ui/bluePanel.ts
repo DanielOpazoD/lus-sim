@@ -309,6 +309,7 @@ export class BluePanel {
     const own = BLUE.zones.filter((p) => p.side === side).map((p) => signs.get(p.id));
     if (own.includes('B?') || own.includes('B′'))
       return 'En otro punto de ese lado hay líneas B, que indican contacto pleural local. Repite el punto sin deslizamiento.';
+    if (own.includes('C')) return 'El perfil C en otro punto exige correlación con la imagen. Repite el punto sin deslizamiento.';
     return own.includes('A') || own.includes('B')
       ? 'Otro punto de ese hemitórax conserva el deslizamiento, lo que excluye un neumotórax completo. Repite el punto sin deslizamiento.'
       : 'Puede tratarse de un neumotórax completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.';
@@ -334,7 +335,7 @@ export class BluePanel {
         return {
           title,
           detail:
-            'Perfil A′ bilateral sin punto pulmonar: puede tratarse de un neumotórax bilateral completo o de otra causa de abolición del deslizamiento. Se requiere otra prueba de imagen.',
+            'Perfil A′ bilateral sin punto pulmonar. El deslizamiento abolido puede deberse a neumotórax u otras causas. Se requiere otra prueba de imagen para valorar la extensión.',
         };
       return { title, detail: `Perfil A′ en el hemitórax ${SIDE[still[0]]}, sin punto pulmonar. ${this.quiet(state, still[0])}` };
     }

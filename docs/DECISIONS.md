@@ -6573,7 +6573,7 @@ base los mide. La ecografía sospecha un empiema; no lo confirma. El caso lo dic
 **Verificación.** `src/validation/pneumothorax.test.ts`: un derrame simple no lleva nada a la GPU, los tabiques ocupan el líquido según el mando y la medida separa simple de complejo.
 `e2e/neumotorax.spec.ts`: lo mismo con la imagen de la GPU. `lungSolid.test.ts`: una cuña gris de menos de 10 mm sigue sin ser líquido.
 
-## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado [Estado: sustituida en parte por 83 y 84]
+## 81. El protocolo BLUE: seis puntos, un árbol que se ilumina y la imagen al lado [Estado: sustituida en parte por 83, 84 y 134]
 
 **Sustituida en parte (2026-12-26).** Por la 83, el perfil B′, que ahora sale de la medida. Por la 84, la búsqueda del punto pulmonar en un solo lado.
 
@@ -7682,5 +7682,5 @@ mezclar líneas vecinas. Detectar señal sobre el ruido o un gris mayor que cero
 
 **Verificación.** `mirrorBench.test.ts` reproduce los dos campos uniformes de 0/255 con 4 dB de contraste compensado.
 Comprueba también la lateralidad, la exclusión del propio reflector y la distinción entre una ventana negra y una sin
-muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza errores WebGL, medidas no finitas y ventanas vacías antes
+muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza imágenes congeladas, errores WebGL, medidas no finitas y ventanas vacías antes
 de aplicar el fallo esperado. Quedan pendientes la causa del déficit de contraste y la lectura clínica independiente.

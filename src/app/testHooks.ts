@@ -417,6 +417,7 @@ export function createTestHooks(
     pleuraEquivalence: (error) => withCompound(getSim(), dispatch, false, () => pleuraEquivalence(getSim(), error)),
     mirror: (opts) => {
       const sim = getSim();
+      if (sim.frozen) throw new Error('Espejo: se requiere una adquisición en tiempo real');
       const pattern = sim.patient.respiratoryPattern;
       const depth = sim.bmode.depthMm;
       try {
