@@ -49,6 +49,10 @@ la salida actual no protege nada.
   `pleuraEquivalence`) comparan entonces con lo que da TypeScript dentro de ese giro, con los límites de la GPU. En 1800 cuadros de lesiones medidos en el
   CI, solo dos se salen, y por poco: 2,02e-3 de brillo (el límite es 2e-3; sin contar el giro, 1,7e-2) y 0,033 mm de profundidad (0,03). Subir el
   límite habría tapado también un gemelo equivocado.
+- **Cortes repetibles en las lesiones** (decisión 130). La prueba de volumen, transmisión y superficie en
+  `e2e/lesiones.spec.ts` registra la semilla, el paso del reloj, la fase respiratoria, la posición del diafragma y el desplazamiento
+  de la mano. Para contrastar dos intentos, usar `npm run e2e -- --workers=1 --retries=0 --repeat-each=2 e2e/lesiones.spec.ts -g 'los gemelos con cada lesión'`
+  y comparar las filas `LESIONES` por caso antes de atribuir una diferencia a la GPU. Son cortes de control, sin cobertura de todas las fases.
 - **Un dedo se manda paso a paso** (`Input.dispatchTouchEvent`). `Input.synthesizeScrollGesture`, sin pantalla en Linux, apoya y levanta el dedo
   sin moverlo: en una Mac desplaza y en el CI, nunca.
 - **Los plazos se miden con un trabajador.** Un plazo nuevo se justifica con lo medido en el CI, no en local. Los corredores
