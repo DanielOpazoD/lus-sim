@@ -110,14 +110,17 @@ async function mark(page: Page, touch: boolean, oblique = false): Promise<number
     return {
       a: { x: Math.round(a.x), y: Math.round(a.y) },
       b: { x: Math.round(b.x) + (oblique ? 20 : 0), y: Math.round(b.y) },
-      ppm: (b.y - a.y) / 30,
+      // La caja CSS admite fracciones. El lienzo redondea ancho y alto por separado.
+      // La pareja axial de 30 mm calibra Y. Para X hay que corregir la relación de aspecto.
+      ppmY: (b.y - a.y) / 30,
+      aspect: box.width / r.canvas.width / (box.height / r.canvas.height),
     };
   }, oblique);
   for (const point of [points.a, points.b]) {
     if (touch) await page.touchscreen.tap(point.x, point.y);
     else await page.mouse.click(point.x, point.y);
   }
-  const expected = Math.hypot(points.b.x - points.a.x, points.b.y - points.a.y) / points.ppm;
+  const expected = Math.hypot((points.b.x - points.a.x) / points.aspect, points.b.y - points.a.y) / points.ppmY;
   await expect.poll(async () => Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeCloseTo(expected, 5);
   return expected;
 }
