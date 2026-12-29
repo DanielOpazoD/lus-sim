@@ -10,6 +10,8 @@ import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
 import { CONVEX_C35, type Transducer } from '../probe/probe';
 import { pixelToBeam, type SectorLayout } from '../ultrasound/sectorGeometry';
+import { CONVEX_BEAM } from '../ultrasound/beamModel';
+import { SUB_BANDS } from '../ultrasound/frequencyCompound';
 import { greyOfLevel } from '../ultrasound/greyMap';
 import {
   COLUMN_HALF_MM,
@@ -19,6 +21,7 @@ import {
   mirrorContrast,
   mirrorDepths,
   mirrorPixels,
+  mirrorReceiver,
   mirrorSupport,
   mirrorTransmission,
 } from '../app/mirrorBench';
@@ -259,5 +262,82 @@ describe('Transmisión del espejo en la rejilla de A', () => {
     expect(() => mirrorTransmission(tr, { ...grid, stepMm: 2 }, m, 160, flat)).toThrow(RangeError);
     grid.contact[1] = NaN;
     expect(() => mirrorTransmission(tr, grid, m, 160, flat)).toThrow(RangeError);
+  });
+});
+
+describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
+  const lines = 3;
+  const samples = 160;
+  const flat = (db: number) => db;
+  const m = [-1, 80, -1];
+  function source() {
+    const bands = SUB_BANDS.map((_, b) => {
+      const re = new Float32Array(lines * samples);
+      const im = new Float32Array(lines * samples);
+      // La fase alterna entre subbandas. Hay que promediar magnitudes después de sumar campos.
+      for (let k = 0; k < samples; k++) im[k * lines + 1] = (b % 2 ? -1 : 1) * (k < 80 ? 2 : 1);
+      return { re, im };
+    });
+    return {
+      lines,
+      samples,
+      depthMm: 160,
+      coarseRows: 8,
+      focusMm: 40,
+      curvatureRadius: 60,
+      halfSector: 0.003,
+      beam: CONVEX_BEAM,
+      clutter: { sidelobeIslr: 0, sidelobeWidth: 3 },
+      bands,
+      coupling: new Float32Array(lines).fill(1),
+      drawn: new Float32Array(lines * 8).fill(1),
+      envelope: new Float32Array(lines * samples),
+    };
+  }
+
+  it('la señal confinada se conserva y una vecina sin espejo puede invertir el contraste', () => {
+    const input = source();
+    const original = mirrorReceiver(input, m, flat);
+    expect(original.axial?.contrastDb).toBeCloseTo(20 * Math.log10(2), 5);
+    expect(original.twin).toEqual(original.confined);
+    expect(original.twin!.contrastDb).toBeGreaterThan(0);
+    for (const { re } of input.bands) for (let k = 80; k < samples; k++) re[k * lines] = 20;
+    const before = structuredClone(input.bands);
+    const mixed = mirrorReceiver(input, m, flat);
+    expect(mixed.axial).toEqual(original.axial);
+    expect(mixed.confined).toEqual(original.confined);
+    expect(mixed.twin?.realDb).toEqual(original.twin?.realDb);
+    expect(mixed.twin!.contrastDb).toBeLessThan(0);
+    expect(input.bands).toEqual(before);
+  });
+
+  it('separa la ventana real de una línea de la virtual de otra a la misma profundidad', () => {
+    const input = source();
+    for (const { re } of input.bands) for (let k = 85; k < 105; k++) re[k * lines] = 20;
+    // Las dos ventanas coinciden en profundidad, con 30 mm de separación entre los cruces.
+    const r = mirrorReceiver(input, [110, 80, -1], flat);
+    expect(r.twin!.realDb).toBeGreaterThan(r.confined!.realDb);
+    expect(r.twin!.virtualDb).toBeGreaterThan(r.confined!.virtualDb);
+  });
+
+  it('distingue una banda virtual silenciosa del campo recibido de otra línea', () => {
+    const input = source();
+    for (const { im } of input.bands)
+      for (let k = 80; k < samples; k++) {
+        im[k * lines + 1] = 0;
+        im[k * lines] = 1;
+      }
+    const r = mirrorReceiver(input, m, flat);
+    expect(r.twin).not.toBeNull();
+    expect(r.axial).toBeNull();
+    expect(r.confined).toBeNull();
+  });
+
+  it('rechaza una lectura incompleta o no finita del receptor', () => {
+    const input = source();
+    expect(() => mirrorReceiver({ ...input, bands: input.bands.slice(1) }, m, flat)).toThrow(RangeError);
+    expect(() => mirrorReceiver({ ...input, coarseRows: 7 }, m, flat)).toThrow(RangeError);
+    input.bands[0].re[lines * 100] = NaN;
+    expect(() => mirrorReceiver(input, m, flat)).toThrow(RangeError);
   });
 });

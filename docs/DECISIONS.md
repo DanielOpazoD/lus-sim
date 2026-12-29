@@ -8118,3 +8118,33 @@ mantiene los datos previos. La síntesis sigue dependiendo de la distribución o
 elegir el punto superior contralateral en el mapa y medir con el teclado. Comprobar que solo se
 sustituye ese punto y que el perfil B′ aparece al reunirse el criterio bilateral. Las adquisiciones
 de los siete casos simulados se comprueban por separado en `e2e/blue.spec.ts`.
+
+## 153. Aislar el efecto de la recepción lateral en el espejo diafragmático
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la vista posterior izquierda de F-T34, la transmisión con contacto daba un contraste
+compensado de unos 2,5 dB y la envolvente de unos −2,1 dB en la misma adquisición. Entre ambos se
+forman el campo de dispersores, la respuesta axial y la mezcla lateral. La discrepancia por sí sola
+no localiza la inversión del contraste ni identifica el órgano reflejado.
+
+**Opciones.** Alterar el haz al adquirir otro cuadro, comparar niveles sobre el gris final o reutilizar
+el campo complejo y el gemelo de recepción de la decisión 20 sobre la misma mirada central.
+
+**Decisión.** Medir las bandas de la decisión 145 tras detectar las cuatro subbandas de la salida
+axial de C sin mezcla lateral. Reproducir también la recepción lateral D completa y repetirla, por
+separado para cada banda, con el campo de C anulado fuera de esa banda. Cada fuente se clasifica
+respecto del espejo de su propia línea. Se mantienen los destinos, los pesos, el contacto y la
+compensación. Las líneas sin dos ventanas completas no aportan fuentes en el control restringido.
+
+**Consecuencias.** Se puede comprobar si el contraste ya se invierte antes de la mezcla lateral y si
+es sensible a fuentes vecinas ajenas a la ventana. La interferencia puede reforzar o cancelar el eco.
+La diferencia entre niveles no representa una fracción de energía ni demuestra la visibilidad de un
+órgano. C ya contiene los efectos de la formación del campo y del filtro axial. Las copias del campo
+solo se crean en el banco de pruebas. La imagen y el requisito de 3 dB permanecen intactos.
+
+**Verificación.** En `mirrorBench.test.ts`, cuatro subbandas con fases alternas y relación de amplitudes
+2 a 1 dan 6,0206 dB sin mezcla. Una fuente intensa de una vecina sin espejo puede invertir el contraste.
+Se prueban también ventanas superpuestas, una banda silenciosa y lecturas inválidas. En las cuatro
+vistas de `imagen.spec.ts`, antes de declarar el fallo esperado, se exige al gemelo completo un error
+menor de 0,01 dB frente a la GPU en cada banda por separado, con la tolerancia de la decisión 20.

@@ -429,6 +429,12 @@ async function measureMirror(page: Page) {
       expect(Number.isFinite(stage?.rawDb), tag).toBe(true);
       expect(Number.isFinite(stage?.compensatedDb), tag).toBe(true);
     }
+    // Antes del fallo esperado, comprobar la paridad de las dos bandas por separado. Un error
+    // común de ganancia quedaría oculto en el contraste. Misma tolerancia que en lateralParity.
+    const { axial, twin, confined } = v.receiver;
+    for (const stage of [axial, twin, confined]) expect(Number.isFinite(stage?.contrastDb), tag).toBe(true);
+    expect(Math.abs(twin!.realDb - v.realDb), tag).toBeLessThan(0.01);
+    expect(Math.abs(twin!.virtualDb - v.virtualDb), tag).toBeLessThan(0.01);
     expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
     expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
     expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb, v.fixedContrastDb, v.depthEffectDb].every(Number.isFinite), tag).toBe(

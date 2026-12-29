@@ -612,3 +612,13 @@ Como control aritmético, aplicar una pérdida de 0,3005 dB por mm y sustituir e
 por una pérdida de 0,5 dB. Con dos bandas idénticas separadas 30 mm, el contraste es
 29 × 0,3005 + 0,5 = 9,2145 dB. Compensar 0,25 dB por mm deja 1,7145 dB. Son entradas sintéticas del ensayo.
 El criterio de aceptación de la envolvente sigue en 3 dB en cada una de las cuatro vistas.
+
+### Recepción lateral en F-T34 (decisión 153)
+
+En el mismo cuadro, `receiver.axial` detecta la envolvente de las subbandas tras la convolución axial,
+sin mezcla lateral. `receiver.twin` reproduce la recepción completa. En `receiver.confined` se anulan las
+fuentes externas a cada banda por separado en una copia del campo complejo, manteniendo los pesos. Las
+fuentes se seleccionan respecto al espejo de su propia línea. Una diferencia de contraste puede proceder
+de interferencia constructiva o destructiva. No estima la proporción de señal de un órgano. Antes de
+comprobar el mínimo de las cuatro ventanas se exige la paridad en dB entre cada banda de la recepción
+completa y la adquirida en GPU, además del control positivo hacia la columna.

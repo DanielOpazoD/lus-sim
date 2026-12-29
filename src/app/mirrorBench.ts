@@ -2,6 +2,8 @@ import { Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
 import { lineHits, type SegmentGrid } from '../ultrasound/transmission';
 import type { TransmissionRead, UltrasoundRenderer } from '../ultrasound/renderer';
+import { compoundedEnvelope, SUB_BANDS } from '../ultrasound/frequencyCompound';
+import { lateralTwin, type LateralParityInputs } from './lateralParity';
 import type { EnvelopeFrame } from './speckle';
 
 /**
@@ -271,6 +273,71 @@ export function mirrorTransmission(
     aperture: contrast(aperture),
     coupled: contrast(aperture.map((a, i) => a * contact[i % lines])),
   };
+}
+
+/**
+ * Control de recepción en F-T34 (decisión 153). Tras la convolución axial de C, detectar directamente
+ * las subbandas o pasarlas por el gemelo de D. En una tercera lectura solo se conservan las fuentes
+ * de C que pertenecen a la misma ventana que el destino. Cada fuente se clasifica por SU espejo.
+ * Se anula el campo complejo antes de mezclar, sin renormalizar pesos. La diferencia de niveles puede
+ * tener cualquier signo por interferencia. No mide una fracción de potencia atribuible al órgano.
+ */
+export function mirrorReceiver(input: LateralParityInputs, mirror: readonly number[], level: (db: number, r: number) => number) {
+  const { lines, samples, depthMm, bands, coarseRows, drawn, envelope, coupling } = input;
+  const count = lines * samples;
+  if (
+    lines < 2 ||
+    samples < 1 ||
+    coarseRows < 1 ||
+    !(depthMm > 0) ||
+    mirror.length !== lines ||
+    drawn.length !== lines * coarseRows ||
+    coupling.length !== lines ||
+    envelope.length !== count ||
+    bands.length !== SUB_BANDS.length ||
+    bands.some(({ re, im }) => re.length !== count || im.length !== count)
+  )
+    throw new RangeError('mirrorReceiver: adquisición incompleta o incompatible');
+
+  const axial = new Float32Array(count);
+  const twin = new Float32Array(count);
+  const confined = new Float32Array(count);
+  const masked = { ...input, bands: bands.map(() => ({ re: new Float32Array(count), im: new Float32Array(count) })) };
+  const step = depthMm / samples;
+  for (const virtual of [false, true]) {
+    const cells: number[] = [];
+    for (const [u, m] of mirror.entries()) {
+      if (!eligible(m, depthMm)) continue;
+      for (let k = 0; k < samples; k++) {
+        const r = (k + 0.5) * step;
+        if (!inWindow(virtual ? r - m : m - r)) continue;
+        const i = k * lines + u;
+        cells.push(i);
+        for (const b of bands.keys()) {
+          masked.bands[b].re[i] = bands[b].re[i];
+          masked.bands[b].im[i] = bands[b].im[i];
+        }
+      }
+    }
+    // Hay que terminar la máscara de todas las líneas antes de calcular las contribuciones vecinas.
+    for (const i of cells) {
+      const u = i % lines;
+      const v = Math.floor(i / lines);
+      axial[i] = compoundedEnvelope(bands.map(({ re, im }) => [re[i], im[i]]));
+      twin[i] = lateralTwin(input, u, v);
+      confined[i] = lateralTwin(masked, u, v);
+      if (![axial[i], twin[i], confined[i]].every(Number.isFinite)) throw new RangeError('mirrorReceiver: señal no finita');
+    }
+    for (const { re, im } of masked.bands) {
+      re.fill(0);
+      im.fill(0);
+    }
+  }
+  function levels(data: Float32Array) {
+    const { realDb, virtualDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
+    return Number.isFinite(contrastDb) ? { realDb, virtualDb, contrastDb } : null;
+  }
+  return { axial: levels(axial), twin: levels(twin), confined: levels(confined) };
 }
 
 export interface ColumnStats {
