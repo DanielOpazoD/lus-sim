@@ -56,7 +56,31 @@ for (const [n, cause, profile, points] of [
     const errors = await open(page, n);
     await page.locator('#blue-toggle').click();
     await expect(panel(page)).toBeVisible();
-    const asked = await follow(page);
+    const asked: string[] = [];
+    if (n === 2) {
+      // En el trayecto al siguiente punto se leen tanto la dirección como la profundidad.
+      asked.push(...(await follow(page, (steps) => steps.some((label) => label.startsWith('Medir')))));
+      await withoutImage(page, async () => {
+        for (const [width, height] of [
+          [1280, 720],
+          [1024, 768],
+        ]) {
+          await page.setViewportSize({ width, height });
+          const info = page.locator('.tx-where');
+          await expect(info.locator('.tx-place')).toContainText('Hacia');
+          await expect(info.locator('.tx-detail')).toBeVisible();
+          expect(
+            await info
+              .locator('> *')
+              .evaluateAll((lines) =>
+                lines.every((line) => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1),
+              ),
+          ).toBe(true);
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+      });
+    }
+    asked.push(...(await follow(page)));
     await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
     await expect(panel(page).locator('.blue-now')).toContainText(profile);
     // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.

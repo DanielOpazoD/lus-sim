@@ -280,9 +280,8 @@
   gap: 1px;
 }
 .tx-where > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* La dirección y la profundidad pueden ocupar dos líneas, especialmente entre puntos del BLUE. */
+  overflow-wrap: anywhere;
 }
 .tx-where strong {
   color: #fff;
@@ -477,7 +476,6 @@
     font-size: 13px;
   }
   .tx-place {
-    white-space: normal;
     font-size: 11.5px;
   }
   .tx-menu label {

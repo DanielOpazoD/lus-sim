@@ -7439,3 +7439,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** Se conserva un toque para elegir una zona y cambiar entre 2D y M. Siguen disponibles la tabulación, Intro y Espacio. Los iconos secundarios se ocultan donde competirían con el rótulo. La elección de una zona no cuenta como medición.
 
 **Verificación.** La prueba de teclado de `e2e/paciente.spec.ts` recorre ambas filas y comprueba que la pose permanece intacta hasta la activación. Las pruebas de lectura y disposición comprueban el destino propuesto, el progreso, la posición de los mandos y las dimensiones táctiles, incluidas 300 × 650 y 260 × 560.
+
+## 124. Mostrar la indicación de desplazamiento completa en el pie del tórax
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la primera medición del BLUE, el pie del tórax truncaba la dirección hacia el punto inferior a 1280 × 720 y la profundidad de la pleura a 1024 × 768.
+
+**Opciones.** Abreviar las referencias espaciales podía confundir la dirección del movimiento. Una ayuda emergente exigiría otro gesto y dificultaría leer a la vez el destino y la distancia.
+
+**Decisión.** La posición, la orientación hacia el destino y la información de contacto pueden ocupar más de una línea dentro de su columna. El contenido lo siguen proporcionando las funciones originales del navegador.
+
+**Consecuencias.** El pie puede ganar altura cuando se indican dos desplazamientos o se especifica la fase respiratoria. Se conservan la unidad de medida y la precisión de la profundidad.
+
+**Verificación.** La prueba de BLUE del segundo paciente comprueba tras la primera medición que los textos visibles caben en sus cajas a 1280 × 720 y 1024 × 768. A continuación completa el mismo recorrido diagnóstico.

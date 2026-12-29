@@ -127,3 +127,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [121](DECISIONS.md#L7401) | Consultar la rama activa del BLUE junto a la imagen | vigente |
 | [122](DECISIONS.md#L7415) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
 | [123](DECISIONS.md#L7429) | Distinguir la posición de la sonda, la medición y el foco del teclado | vigente |
+| [124](DECISIONS.md#L7443) | Mostrar la indicación de desplazamiento completa en el pie del tórax | vigente |
