@@ -294,7 +294,14 @@ test('lo medido se borra al restablecer, al cambiar el agua y con otro paciente'
   const settings = page.getByRole('dialog', { name: 'Ajustes' });
   await expect(settings).not.toContainText(/insuficiencia|edema|congesti/i);
   await settings.getByRole('button', { name: 'Supino' }).click();
-  await settings.getByRole('button', { name: 'Restablecer paciente' }).click();
+  // Ambas acciones en la misma tarea: la solicitud queda pendiente mientras se reemplaza el simulador.
+  await settings.getByRole('button', { name: 'Restablecer paciente' }).evaluate((reset) => {
+    const read = document.querySelector<HTMLButtonElement>('#measure')!;
+    read.click();
+    if (!read.hasAttribute('aria-busy')) throw new Error('No se inició la medición');
+    (reset as HTMLButtonElement).click();
+  });
+  await expect(measure(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
   await expect(reading(page)).toContainText('se borraron las medidas');
   await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'supine', wet: true });

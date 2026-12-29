@@ -8190,7 +8190,7 @@ adquisiciones del simulador.
 comprobación explícita del único preajuste primario fijado con anterioridad.
 
 **Decisión.** Con `LUS_C3BA_CHECK=1`, tras verificar la adquisición, consultar exclusivamente DR70 en cada
-una de las tres ventanas a los 60 s de apnea. Usar los sujetos de comprobación de la partición publicada.
+una de las tres ventanas en apnea espiratoria a los 60 s del reloj. Usar los sujetos de comprobación de la partición publicada.
 Mantener las filas de ambas líneas A, la dispersión relativa de pared y su ancho lateral. Señalar por separado
 la ausencia de referencia, la falta de medida y el soporte inferior a la mitad de las réplicas. Conservar la
 censura y los criterios de tamaño mínimo del comparador, con la misma ponderación por sujeto.
@@ -8203,3 +8203,239 @@ de cada clip se desconocen. Un ajuste basado en estos resultados abre otra explo
 doble, sin consultar los resultados reservados. Se prueban la separación de sujetos y de clips, cambio de
 rango e instante, el límite de soporte, la censura y la falta de una distribución. El barrido ordinario
 sigue consultando solo la exploración.
+
+## 156. Conservar el valor clínico de un signo sin grado de aireación
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 6 un derrame complejo puede impedir valorar el parénquima. Si es el
+único hallazgo, el examen guardaba los signos pero impedía concluir. La síntesis indicaba cero zonas.
+
+**Opciones.** Exigir otra medición, asignar cero al parénquima o distinguir el registro de un signo
+de la disponibilidad de un grado.
+
+**Decisión.** Habilitar la conclusión si en las doce zonas hay un valor o un signo registrado.
+Identificar la zona y el signo sin inventar un grado. Distinguir este registro al valorar la pérdida
+de datos por cambio del paciente o del agua. Una limitación técnica sin signos no habilita la conclusión.
+
+**Consecuencias.** El alumno puede interpretar el derrame y continuar buscando parénquima valorable.
+El hallazgo por sí solo deja pendiente la puntuación. Un nuevo clip válido puede aportarla.
+
+**Verificación.** En `exam.test.ts` se contrastan la medición directa y la adquisición desde BLUE
+con otro protocolo docente. Se comprueban la limitación aislada, el derrame de la base lateral derecha,
+la conservación de los signos tras otra lectura y el borrado.
+
+## 157. Unificar la localización en el mapa y la conclusión de doce zonas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una adquisición de estrés en la axilar anterior que correspondía a D1 en LUS
+se mostraba en D3 al volver al mapa de doce zonas. El resultado clínico la situaba en D1.
+
+**Opciones.** Descartar las observaciones previas al cambiar el protocolo, reutilizar el nombre del
+sitio original o emplear la posición cutánea que ya determina la conclusión.
+
+**Decisión.** Al elegir las doce zonas, usar su registro proyectado para la guía, la siguiente
+zona y el resultado del alumno. Mantener el criterio de selección del peor clip en cada sitio.
+
+**Consecuencias.** Las dos vistas concuerdan sin trasladar la sonda ni exigir una segunda
+adquisición. La decisión 162 trata la transferencia entre protocolos de recuento.
+
+**Verificación.** En `exam.test.ts`, la prueba bilateral reproduce el desplazamiento en los dos
+hemitórax con la implementación anterior. Se verifica la correspondencia de la guía con la
+conclusión, el retorno al protocolo inicial y la repetición en la misma posición.
+
+## 158. Descartar las mediciones pendientes al cambiar de examen
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al pulsar «Medir», la interfaz espera a que la sonda se detenga. Si se restablece el paciente
+en ese intervalo, la solicitud podía registrar una medida en el examen nuevo. En BLUE podía consumir un intento
+tras cerrar el cajón. La medición de referencia del docente también se aplaza para mostrar el estado de espera.
+
+**Opciones.** Bloquear la navegación, comparar solo el paciente al terminar la espera o comprobar también
+que el examen y el protocolo siguen vigentes.
+
+**Decisión.** Capturar la identidad del simulador y la revisión del examen al solicitar la medición.
+Invalidarla al borrar los registros, reiniciar el examen o cambiar de protocolo, incluso si se vuelve al
+anterior. Comprobar su vigencia antes de adquirir en el carril, BLUE y el panel docente. En BLUE se invalida
+también al cerrar o reiniciar el recorrido. En el panel docente se vuelve a comprobar la disponibilidad de
+la imagen.
+
+**Consecuencias.** El movimiento dentro de la exploración mantiene la espera hasta que la sonda se detenga.
+Al cancelar se libera el botón sin registrar un clip ni modificar la conclusión del examen posterior. No se
+interrumpe una adquisición síncrona ya comenzada.
+
+**Verificación.** En un ensayo en memoria de las tres rutas, con los botones y las lecturas sustituidos, la
+versión anterior inició las nueve lecturas tras sustituir el simulador, borrar el examen o cambiar de protocolo
+y volver. La nueva descartó las nueve y mantuvo las tres mediciones con movimiento ordinario.
+`exam.test.ts` comprueba la vigencia al volver al mismo protocolo, al reiniciar y al sustituir el simulador.
+En `e2e/paciente.spec.ts` se pide una nueva medición justo antes de restablecer y se exige que el examen siga
+vacío. En `e2e/blue.spec.ts` se cierra el cajón con una medición pendiente y se comprueba que al abrirlo
+queden los dos intentos antes de poder omitir el punto.
+
+## 159. Separar la cobertura del protocolo de la validez del total en Docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En los cuatro sitios de estrés, tres recuentos de cero y un sitio excluido por derrame
+daban «sin congestión». Los 28 sitios no evaluables daban «ausente». En el protocolo LUS de 12 zonas,
+doce lecturas sin grado podían mostrarse como un puntaje cero. El problema afectaba tanto a las lecturas
+del alumno como a las del modelo.
+
+**Opciones.** Dejar sin completar el recorrido aunque se haya valorado cada zona, ocultar todos los
+resultados parciales o distinguir la cobertura, la suma de los datos evaluables y la banda de congestión.
+
+**Decisión.** Conservar la cobertura y exigir un valor numérico sin parcialidad en cada zona para
+asignar una banda. El mapa y el cálculo comparten el criterio de exclusión del derrame en los
+protocolos de conteo y de zonas positivas. En Docente se distingue entre «Sin medir», «No evaluable»,
+el subtotal con zonas excluidas y el cero medido. El recuento bilateral indica qué lado carece de
+datos evaluables. Se mantienen las cotas inferiores y las reglas ya satisfechas por los datos disponibles.
+
+**Consecuencias.** Se puede completar la exploración sin clasificar la congestión. Los umbrales de
+cada protocolo y su ámbito clínico se conservan. En LUS de 12 zonas, el parénquima valorable junto
+al derrame sigue puntuando según las reglas del simulador (`docs/HEART_FAILURE.md` §§3 y 7).
+
+**Verificación.** `heartFailure.test.ts` comprueba cada exclusión individual en 4 y 28 sitios, la
+recuperación del valor, la ausencia de datos en los siete protocolos y la frontera de más de 15 líneas.
+En 7.168 combinaciones sintéticas se retiraron 175 bandas de estrés y 37 de 28 sitios respecto a
+041980b. No cambiaron los valores por zona, la cobertura, la suma ni las banderas. Son controles de
+lógica del simulador y no estiman la frecuencia del problema en pacientes.
+
+## 160. Registrar por separado la ejecución y la interpretación en un piloto docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Las pruebas del simulador verifican el recorrido de las mediciones y los controles en
+pantalla. Falta observar en equipo físico si el alumno distingue una limitación técnica, un signo sin
+grado y la orientación de BLUE. La suma de aciertos del programa no mide ese aprendizaje.
+
+**Opciones.** Añadir telemetría al simulador, distribuir una lista de preguntas o usar un protocolo
+de observación y un formulario local e independiente en un segundo equipo.
+
+**Decisión.** Definir cinco tareas con consignas neutras para el alumno y criterios reservados al
+observador. Registrar por separado ejecución, interpretación, ayuda, error, limitación y tiempo.
+La lectura en las bases derechas del paciente 6 distingue si se presentó la oportunidad de observar
+un signo sin grado. La ficha pide la revisión de LUS y la confirmación del consentimiento local
+en sesiones con personas. El ensayo técnico tiene su propia categoría.
+
+**Consecuencias.** La herramienta no añade código a la aplicación. Solo conserva en memoria las
+respuestas y permite descargar un JSON sin nombres ni campos de historia clínica. Se pierde la sesión
+al recargar. El centro controla el consentimiento y la custodia de las descargas. Quedan pendientes
+la observación humana, la transferencia del aprendizaje y la validación clínica.
+
+**Verificación.** `e2e/piloto.spec.ts` carga el HTML en Chromium sin conexión, comprueba la barrera de
+consentimiento y recorre un ensayo técnico con teclado, omisiones, un signo sin grado, descarga y
+descarte. La comprobación complementaria en cinco tamaños usa interacción táctil emulada y contrasta
+la duración nula ante una interrupción. No se recogieron datos de participantes.
+
+## 161. Preservar el recorrido BLUE al cambiar de protocolo docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Cambiar el formato de puntuación en Docente reiniciaba los puntos BLUE aunque el
+paciente y las condiciones de la adquisición fueran los mismos.
+
+**Opciones.** Aceptar la pérdida de los puntos, impedir el cambio de protocolo o distinguir el
+cambio de protocolo del cambio de paciente y de agua pulmonar.
+
+**Decisión.** Comunicar a la interfaz la causa de la actualización. El cambio de protocolo conserva
+el recorrido BLUE. El reinicio del examen, la sustitución del paciente y el cambio de agua lo borran.
+Se conserva la invalidación de mediciones pendientes de la decisión 158.
+
+**Consecuencias.** Se puede comparar otro esquema de puntuación y continuar la interpretación
+del BLUE. El cambio de protocolo sigue actualizando la guía y la presentación del resultado.
+
+**Verificación.** En `e2e/blue.spec.ts` se comparan las seis marcas del primer paciente antes y
+después de pasar por estrés y volver a doce zonas. Se comprueba que se puede concluir y que
+la repetición inicia otro recorrido.
+
+## 162. Registrar cada clip en la zona que corresponde a la sonda en cada protocolo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Tras la decisión 157, cuatro líneas en una ventana de D1 medida en estrés y repetida en ocho
+zonas sumaban ocho entre D1 y D3. Se activaba además el umbral de seis líneas. Cuatro lecturas del segundo
+espacio lateral bastaban para completar estrés, que explora el tercero. Un derrame sin grado visto en LUS o BLUE
+podía quedar fuera del registro de conteo.
+
+**Opciones.** Separar los exámenes y perder lecturas compartidas, conservar cada clip con su pose o ubicarlo
+en los protocolos que admiten esa posición al adquirirlo.
+
+**Decisión.** Aplicar las reglas de ubicación de la decisión 56 al mismo clip en cada protocolo. Conservar
+el peor resultado por sitio y la exclusión por derrame en los conteos. En LUS se conserva el signo y se
+puntúa el pulmón valorable. La medición del alumno mantiene el corte que adquirió. Los barridos de referencia
+del modelo solo se comparten en sitios con la misma orientación ideal, porque girar la sonda puede cambiar
+el recuento (`docs/knowledge/clinical.md` §§3.3–3.7 y 5.9, [@mongodi-lusmod-2017]).
+
+**Consecuencias.** Cambiar de protocolo no mueve la sonda ni repite la adquisición. El registro ocupa como
+máximo una observación por sitio y protocolo y conserva el último barrido ideal de cada orientación hasta
+reiniciar. Compartir una lectura no valida una conversión clínica entre protocolos.
+
+**Verificación.** En `src/validation/exam.test.ts` se repite el clip en el límite anterior de ambos lados,
+se contrasta el segundo espacio con el tercero, se prueba la exclusión por derrame desde LUS y BLUE
+y se comprueba que un barrido longitudinal no proporcione una referencia intercostal. Los controles
+usan observaciones sintéticas y la geometría del simulador.
+
+**Precisión tras la revisión.** En una medición manual fuera de las zonas se conserva el margen de
+15 mm de la decisión 56. Para acreditar automáticamente el clip en otro protocolo se exige que su posición
+pertenezca a una de sus zonas. Una prueba contrastó cuatro lecturas intercostales en el segundo y cuarto
+espacios que completaban indebidamente el recorrido de estrés del tercero. El doble del detector de BLUE
+ahora identifica el sitio real de cada adquisición. Antes devolvía siempre el primero de D1.
+La pleura inmóvil conserva su registro ante otro clip sin líneas ni deslizamiento valorable. Una o dos
+líneas B aisladas aportan recuento aun con grado cero. Se prueban los seis órdenes de adquisición de tres
+clips y ambas cantidades.
+Un cero con deslizamiento visible sigue siendo interpretable al repetir el clip inmóvil. La ausencia
+y el punto pulmonar permanecen en el registro de signos de la zona.
+
+## 163. Localizar los signos sin grado en la guía y el mapa docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un derrame complejo en D4 podía sustentar la interpretación del alumno mientras el
+mapa de Docente aparecía vacío y la columna de lo medido indicaba cero o «Sin medir». El gráfico
+ofrecía a las tecnologías de apoyo una descripción general sin los valores por sitio. En un neumotórax,
+una zona sin grado podía figurar entre las zonas con el grado esperado.
+
+**Opciones.** Limitar el cambio al total, guardar una lectura ficticia para cada zona afectada o
+conservar el sitio donde se observó el signo.
+
+**Decisión.** Agrupar por zona los signos de los sitios LUS al interpretar el caso. Marcar el sitio sin
+grado con SG y explicar la abreviatura en Docente. La guía puede señalar la zona sin asignarle un número.
+Cuando una zona carece de grado, la conclusión diferencia la concordancia del resultado de la concordancia de
+un grado. La descripción accesible del mapa incluye lado, línea, espacio intercostal y los valores disponibles
+del alumno y del modelo.
+
+**Consecuencias.** Un hallazgo sobre una ventana con derrame puede coexistir con un grado en otra ventana.
+La suma requiere doce grados. La descripción del mapa evita depender del color o de la posición de la celda.
+
+**Verificación.** `exam.test.ts` verifica por lectura directa y desde BLUE el sitio del derrame en D4, la
+marca de la guía, su sustitución al obtener un grado, la persistencia del signo y su borrado. En
+`heartFailure.test.ts` se distinguen uno y doce registros sin grado de la ausencia de mediciones.
+`e2e/protocolosIC.spec.ts` contrasta la descripción accesible del barrido ideal en los cuatro sitios de estrés.
+Queda pendiente la evaluación con lectores de pantalla y participantes.
+
+## 164. Exigir una ventana interpretable para registrar la irregularidad pleural
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 4 a 60 mm, la ventana I5 generó el aviso de profundidad insuficiente.
+La interfaz le atribuía un hallazgo sin grado y habilitaba la conclusión. El detector puede devolver
+una marca de irregularidad incluso si no hay campo suficiente para interpretar la región subpleural.
+
+**Opciones.** Admitir el signo aislado en una lectura técnicamente fallida, ocultar su indicación en
+la zona o comprobar la validez al registrar el signo en el examen.
+
+**Decisión.** Si el motivo de falta de lectura es profundidad insuficiente, exigir otra adquisición
+para registrar la irregularidad pleural. La incertidumbre aislada sobre el deslizamiento apical no
+impide valorar la morfología. Conservar los signos válidos ya registrados, el punto pulmonar y el
+derrame que impide graduar la zona.
+
+**Consecuencias.** Para el caso 4, aumentar la profundidad y repetir sigue siendo necesario ante ese aviso.
+Se mantiene la salida del detector. La decisión afecta a la evidencia admitida en el ejercicio.
+
+**Verificación.** El primer recorrido de GPU del PR 136 falló en I5 también tras el reintento.
+En memoria se reprodujo el registro indebido al medir la zona y desde BLUE. Se contrasta con una
+lectura válida y un nuevo clip inválido. En `e2e/examen.spec.ts` se mantienen las comprobaciones
+de profundidad y ausencia de grado y se exige además que I5 siga sin medir, el progreso se mantenga
+en cero y la conclusión esté deshabilitada.

@@ -130,7 +130,7 @@ export class ExamRail {
     button(this.history.foot, 'Explorar', () => this.history.close(), 'pri');
     options.onReplaced(() => {
       if (this.loading) return;
-      const some = this.exam.student.size > 0;
+      const some = this.exam.hasRecords;
       this.exam.start();
       this.changed(some ? 'Paciente restablecido: se borraron las medidas.' : '');
     });
@@ -180,12 +180,13 @@ export class ExamRail {
   }
 
   /** Algo borró lo medido o cambió el protocolo: se vuelve a pintar todo y, si hay algo que decir, lo dice la tarjeta. */
-  changed(message: string): void {
+  changed(message: string, source: 'patient' | 'protocol' | 'water' = 'patient'): void {
     this.pending = null;
     if (message) this.say(() => true, message);
     else this.clear();
     this.conclusion.reset();
-    this.blue?.reset();
+    // El formato de puntuación del docente no altera los puntos ni la búsqueda del BLUE.
+    if (source !== 'protocol') this.blue?.reset();
     this.render();
   }
 
@@ -225,7 +226,7 @@ export class ExamRail {
       exam: this.exam,
       frozen: this.options.frozen,
       lost: this.options.lost,
-      changed: (message) => this.changed(message),
+      changed: (message, source) => this.changed(message, source),
       back,
       exportData,
     });
@@ -304,12 +305,14 @@ export class ExamRail {
 
   private async measure(): Promise<void> {
     if (this.measuring) return;
+    const current = this.exam.measurementGuard();
     this.measuring = true;
     this.measureButton.setAttribute('aria-busy', 'true');
     this.measureButton.textContent = 'Midiendo…';
     try {
       // el tórax la lleva a la zona deslizándola
       await atRest(() => this.options.getSim().pose);
+      if (!current()) return;
       this.sync();
       this.read();
     } catch (e) {
@@ -318,7 +321,7 @@ export class ExamRail {
     } finally {
       this.measuring = false;
       this.measureButton.removeAttribute('aria-busy');
-      this.conclusion.reset();
+      if (current()) this.conclusion.reset();
       this.render();
     }
   }
@@ -449,10 +452,14 @@ export class ExamRail {
 
   private render(): void {
     this.drawPills();
-    for (const { zone, value } of this.exam.result().zones) {
+    for (const result of this.exam.result().zones) {
+      const { zone, value } = result;
       const pill = this.pills.get(zone.id)!;
       pill.dataset.value = value === null ? '' : String(value);
-      pill.replaceChildren(el('span', '', zoneCode(zone.label)), gradeChip(value, this.scored));
+      pill.replaceChildren(
+        el('span', '', zoneCode(zone.label)),
+        gradeChip(this.scored && this.exam.recorded(result) ? (value ?? 'NE') : value, this.scored),
+      );
     }
     this.renderMarks();
     this.renderActions();
@@ -468,7 +475,16 @@ export class ExamRail {
       const pill = this.pills.get(zone.id)!;
       const here = zone === this.here;
       const next = zone.id === target && !here;
-      const state = value === null ? 'sin medir' : value === 'NE' ? 'medida, sin grado' : this.scored ? `grado ${value}` : `${value}`;
+      const state =
+        value === null
+          ? this.scored && this.exam.signs(zone.id).size
+            ? 'hallazgo sin grado'
+            : 'sin medir'
+          : value === 'NE'
+            ? 'medida, sin grado'
+            : this.scored
+              ? `grado ${value}`
+              : `${value}`;
       pill.setAttribute('aria-label', [zone.label, ...(next ? ['siguiente'] : []), state].join(', '));
       if (here) pill.setAttribute('aria-current', 'location');
       else pill.removeAttribute('aria-current');
@@ -480,8 +496,10 @@ export class ExamRail {
     const r = this.exam.result();
     // se concluye con las 12 zonas, sea cual sea el protocolo del docente
     const all = this.conclusion.result();
-    this.progress.style.setProperty('--measured', measured(r) / r.zones.length + 'turn');
-    setText(this.progress, `${measured(r)} de ${r.zones.length} zonas`);
+    const recorded = all.zones.filter((z) => this.exam.recorded(z)).length;
+    const progress = this.scored ? recorded : measured(r);
+    this.progress.style.setProperty('--measured', progress / r.zones.length + 'turn');
+    setText(this.progress, `${progress} de ${r.zones.length} zonas`);
     if (!this.measuring) {
       this.measureButton.replaceChildren(icon('scan'), 'Medir zona');
       if (this.here) this.measureButton.append(' ', el('span', '', zoneCode(this.here.label)));
@@ -491,7 +509,7 @@ export class ExamRail {
     const complete = measured(all) === all.zones.length;
     this.measureButton.className = complete ? 'sec' : 'pri';
     this.concludeButton.className = complete ? 'pri' : 'sec';
-    this.concludeButton.disabled = !this.exam.student.size;
-    this.concludeButton.replaceChildren(icon('check'), 'Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
+    this.concludeButton.disabled = !recorded;
+    this.concludeButton.replaceChildren(icon('check'), 'Concluir', el('small', '', `${recorded} de ${all.zones.length}`));
   }
 }

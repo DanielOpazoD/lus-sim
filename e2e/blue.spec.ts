@@ -165,6 +165,18 @@ for (const [n, cause, profile, points] of [
         await blue.click();
         await expect(marks).toHaveCount(6);
         const before = await marks.allTextContents();
+        // Dos cambios del esquema de puntuación no borran las observaciones de BLUE.
+        await page.keyboard.press('Escape');
+        await page.locator('#settings-toggle').click();
+        await page.getByRole('button', { name: /^Docente/ }).click();
+        const protocol = page.getByRole('combobox', { name: 'Zonas que se miden' });
+        await protocol.selectOption('stress4', { timeout: 60_000 });
+        await expect(page.locator('#exam-progress')).toContainText('de 4 zonas');
+        await protocol.selectOption('lus12');
+        await page.keyboard.press('Escape');
+        await blue.click();
+        await expect(marks).toHaveText(before);
+        await expect(primary(page)).toHaveText('Concluir');
         await primary(page).click();
         await conclusion.getByRole('radio', { name: 'Pulmón normal' }).check();
         await conclusion.getByRole('button', { name: 'Comprobar' }).click();
@@ -329,6 +341,19 @@ test('un punto que no se deja leer se puede dejar tras dos intentos, y el panel 
   const leave = panel(page).getByRole('button', { name: 'Continuar sin valorar este punto' });
   // la sonda ya está en el primer punto
   await expect(primary(page)).toHaveText('Medir superior derecho');
+  // Cerrar antes de adquirir no consume uno de los dos intentos. Se inician las dos acciones en el mismo cuadro.
+  await panel(page)
+    .getByRole('button', { name: /Cerrar protocolo BLUE/i })
+    .evaluate((close) => {
+      const read = document.querySelector<HTMLButtonElement>('#blue .sheet-foot .pri')!;
+      read.click();
+      if (!read.hasAttribute('aria-busy')) throw new Error('No se inició la medición');
+      (close as HTMLButtonElement).click();
+    });
+  await expect(panel(page)).toBeHidden();
+  await page.locator('#blue-toggle').click();
+  await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
+  await expect(panel(page).locator('.blue-now')).not.toContainText('Ganancia insuficiente');
   for (let k = 0; k < 2; k++) {
     await expect(leave).toBeHidden();
     await panel(page)

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { BlueExam } from '../app/blueExam';
 import { Exam } from '../app/exam';
+import { nearestSite } from '../app/heartFailure';
 import { zoneAt } from '../app/probeLocation';
 import type { Simulator } from '../app/simulator';
 import { START_POINTS } from '../app/startPoints';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
 import { BLUE, blueAccuracy, blueSign, blueState, type BlueFindings, type BluePointId } from '../lus/blue';
-import { protocolById, type SiteObservation } from '../lus/protocols';
+import type { SiteObservation } from '../lus/protocols';
 import { defaultPatient } from '../physiology/patientState';
 import { clampPose, defaultPose, type ProbePose } from '../probe/probe';
 
@@ -261,12 +262,14 @@ describe('El examen BLUE', () => {
     const scene = new AnatomyScene(defaultPatient());
     const sim = { patient, scene, pose: defaultPose(), sample: { t: 0 } };
     const guide = new ZoneGuide();
-    const site = protocolById('lus12').zones[0].sites[0];
     const exam = new Exam(
       () => sim as unknown as Simulator,
       guide,
       caseById('patient-1'),
-      () => ({ site, observation: see(sim.pose), counts: [] }),
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation: see(sim.pose), counts: [] };
+      },
     );
     const blue = new BlueExam(() => sim as unknown as Simulator, exam);
     const go = (at: Partial<ProbePose>) => (sim.pose = clampPose({ ...defaultPose(), ...at }, 'supine'));

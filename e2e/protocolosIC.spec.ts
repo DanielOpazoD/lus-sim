@@ -72,6 +72,10 @@ test('el cajón «Docente» aplica el mando, mide la verdad del modelo y dibuja 
   await expect(teacher).toContainText('La misma física y el mismo detector', { timeout: TRUTH_MS });
   await expect(teacher.locator('.totals')).toContainText(/Modelo.*Total/);
   await expect(teacher.locator('svg.hf-map rect')).toHaveCount(2 * 4);
+  const map = teacher.getByRole('img', { name: /Mapa del protocolo/ });
+  for (const side of ['Derecho', 'Izquierdo'])
+    for (const line of ['anterior', 'media'])
+      await expect(map).toHaveAccessibleDescription(new RegExp(`${side}, línea axilar ${line}, espacio intercostal 3, modelo [0-9]`));
   // el trazo de 1,8 px de los iconos no llega a las letras del mapa: las emborronaba
   await expect(teacher.locator('svg.hf-map text').first()).toHaveCSS('stroke', 'none');
   await expect(teacher).toContainText('No hay una conversión validada');

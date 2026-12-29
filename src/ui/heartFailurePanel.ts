@@ -1,10 +1,11 @@
 import { errorLog, errorMessage } from '../app/errorLog';
+import { lineLabel } from '../app/probeLocation';
 import type { Exam } from '../app/exam';
 import {
   PROTOCOLS,
   protocolSites,
   siteKey,
-  siteReadable,
+  protocolSiteCount,
   type Protocol,
   type ProtocolResult,
   type Site,
@@ -44,15 +45,31 @@ const LINE_SHORT: Record<(typeof LINE_ORDER)[number], string> = {
   paravertebral: 'PV',
 };
 
-/**
- * El total del protocolo como lo lee el alumno: la banda clínica solo con el protocolo completo; con zonas sin medir, «(incompleto)»;
- * con un sitio ilegible que pudo cambiar una zona, una cota inferior («≥») marcada como parcial.
- */
-export function formatTotal(p: Protocol, r: ProtocolResult | null): string {
+/* Una zona no evaluable queda fuera del subtotal. Los sitios ilegibles que pueden cambiar una zona
+ * ya se indican como parciales y se conserva la cota inferior. */
+export function formatTotal(p: Protocol, r: ProtocolResult | null, ungraded = 0): string {
   if (r === null) return '—';
+  if (!r.evaluable.right && !r.evaluable.left) {
+    const pending = r.zones.filter((z) => z.value === null).length;
+    if (ungraded) {
+      const missing = pending - ungraded;
+      return `${r.zones.length - missing} sin grado${missing ? ` · ${missing} sin medir` : ''}`;
+    }
+    if (pending === r.zones.length) return 'Sin medir';
+    return pending ? `${r.zones.length - pending} NE · ${pending} sin medir` : 'No evaluable';
+  }
+  const excluded = r.zones.filter((z) => z.value === 'NE' && !z.partial).length;
   const n = r.partialZones;
   const state = n ? ` (parcial: ${n} zona${n > 1 ? 's' : ''} con un sitio ilegible)` : r.complete ? '' : ' (incompleto)';
-  return `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}${r.band ? ` · ${r.band}` : ''}`;
+  const value = `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}`;
+  if (excluded) return `Subtotal ${value} · ${excluded} NE`;
+  return r.band ? `${value} · ${r.band}` : value;
+}
+
+/** Los lados sin zonas evaluables no acreditan un recuento de cero zonas positivas. */
+export function formatSideCounts(r: ProtocolResult | null): string {
+  if (!r) return '—';
+  return (['right', 'left'] as const).map((side) => (r.evaluable[side] ? r.positive[side] : '—')).join(' / ');
 }
 
 /** Las banderas que salen de series de pacientes con insuficiencia cardiaca: en otro enfermo no dicen nada. */
@@ -76,6 +93,8 @@ export function protocolNotes(
       .filter((f) => r?.flags.includes(f.label) && (failing || !only(f.source)))
       .map((f) => `${who}${only(f.source) ? ', en la insuficiencia cardiaca' : ''}: ${f.label} [${f.source}]`),
   );
+  if (results.some(([, r]) => r?.zones.some((z) => z.value === 'NE')))
+    met.push('NE indica una zona no evaluable. La suma incluye solo las zonas con valor numérico.');
   const none = !failing && (p.bands.length > 0 || p.flags.some((f) => only(f.source)));
   return none
     ? [...met, 'Los cortes de congestión, presión y reingreso son de pacientes con insuficiencia cardiaca: aquí no se aplican.']
@@ -100,7 +119,7 @@ export interface TeacherOptions {
   /** La GPU no está: sin imagen no hay nada que medir. */
   lost: () => boolean;
   /** Tras cambiar el agua o el protocolo se vuelven a pintar el examen y este cajón; con texto, lo que dice la tarjeta. */
-  changed: (message: string) => void;
+  changed: (message: string, source: 'water' | 'protocol') => void;
   back: () => void;
   exportData: () => void;
 }
@@ -204,12 +223,12 @@ export class HeartFailureControls {
       ),
     );
     const changing = (act: () => void) => () => {
-      const measured = this.exam.student.size > 0;
+      const measured = this.exam.hasRecords;
       act();
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();
       setText(this.hint, '');
-      this.options.changed(measured ? 'El agua pulmonar cambió: se borraron las medidas.' : '');
+      this.options.changed(measured ? 'El agua pulmonar cambió: se borraron las medidas.' : '', 'water');
     };
     const apply = (equilibrate: boolean) =>
       changing(() => this.exam.water.setInput({ control: this.control(), phenotype: this.phenotype, rapMmHg: this.rap }, equilibrate));
@@ -256,7 +275,7 @@ export class HeartFailureControls {
     select.addEventListener('change', () => {
       this.exam.setProtocol(PROTOCOLS.find((p) => p.id === select.value)!.id);
       setText(this.hint, '');
-      this.options.changed('');
+      this.options.changed('', 'protocol');
     });
     field.append(label, select);
     g.append(field);
@@ -268,12 +287,17 @@ export class HeartFailureControls {
   }
 
   private measureTruth(): void {
+    if (this.truth.hasAttribute('aria-busy')) return;
     if (this.options.lost()) return setText(this.hint, NO_IMAGE);
     if (this.options.frozen()) return setText(this.hint, 'La imagen está congelada: reanúdala para medir.');
+    const current = this.exam.measurementGuard();
     this.truth.setAttribute('aria-busy', 'true');
     setText(this.hint, 'Midiendo cada sitio en su pose ideal…');
     window.setTimeout(() => {
       try {
+        if (!current() || !this.sheet.isOpen) return setText(this.hint, '');
+        if (this.options.lost()) return setText(this.hint, NO_IMAGE);
+        if (this.options.frozen()) return setText(this.hint, 'La imagen está congelada: reanúdala para medir.');
         this.exam.measureTruth();
         setText(this.hint, 'La misma física y el mismo detector, en la pose ideal de cada sitio.');
       } catch (e) {
@@ -327,19 +351,12 @@ export class HeartFailureControls {
     this.totals.replaceChildren();
     const failing = isHeartFailure(this.exam.water.input);
     // las bandas gradúan la congestión: sin ella, solo la suma
-    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r);
+    const ungraded = p.id === 'lus12' ? student.zones.filter((z) => z.value === null && this.exam.recorded(z)).length : 0;
+    const total = (r: ProtocolResult | null) => formatTotal(p, r && !failing ? { ...r, band: null } : r, r === student ? ungraded : 0);
     const rows = [
       ['', 'Medido', 'Modelo'],
       ['Total', total(student), total(truth)],
-      ...(showsSideCounts(p)
-        ? [
-            [
-              'Zonas + (der./izq.)',
-              `${student.positive.right} / ${student.positive.left}`,
-              truth ? `${truth.positive.right} / ${truth.positive.left}` : '—',
-            ],
-          ]
-        : []),
+      ...(showsSideCounts(p) ? [['Zonas + (der./izq.)', formatSideCounts(student), formatSideCounts(truth)]] : []),
     ];
     for (const [i, cells] of rows.entries()) {
       const row = el('tr');
@@ -348,6 +365,9 @@ export class HeartFailureControls {
     }
     const results = [['Medido', student] as const, ['Modelo', truth] as const];
     this.flags.replaceChildren(
+      ...(p.id === 'lus12' && protocolSites(p).some((s) => !this.exam.student.has(siteKey(s)) && this.exam.hasSignAt(s))
+        ? [el('li', '', 'SG indica un hallazgo sin grado de aireación.')]
+        : []),
       ...protocolNotes(p, results, failing).map((t) => el('li', '', t)),
       el('li', '', `${p.description} Fuentes: ${p.sources.join(', ')}.`),
       el('li', '', 'No hay una conversión validada entre los protocolos de 4, 8 y 28 zonas.'),
@@ -371,6 +391,7 @@ export class HeartFailureControls {
     svg.setAttribute('class', 'hf-map');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', `Mapa del protocolo ${p.label}: líneas B por sitio, a la izquierda lo medido y a la derecha el modelo`);
+    const description: string[] = [];
     const text = (x: number, y: number, t: string, cls?: string) => {
       const e = document.createElementNS(NS, 'text');
       e.setAttribute('x', String(x));
@@ -399,14 +420,29 @@ export class HeartFailureControls {
         r.setAttribute('width', String(cw / 2 - 3));
         r.setAttribute('height', String(ch - 4));
         r.setAttribute('rx', '3');
-        const v = o && siteReadable(o) ? Math.min(10, o.count) : null;
-        r.setAttribute('fill', cellColor(v));
+        const v = o ? protocolSiteCount(p, o) : null;
+        r.setAttribute('fill', cellColor(v === 'NE' ? null : v));
         svg.appendChild(r);
-        text(x + 2 + dx + (cw / 2 - 3) / 2, y + ch / 2, !o ? '·' : v === null ? '?' : `${v}${o.confluent ? '*' : ''}`);
+        const signOnly = dx === 0 && !o && p.id === 'lus12' && this.exam.hasSignAt(s);
+        const label = signOnly ? 'SG' : !o ? '·' : typeof v === 'number' ? `${v}${o.confluent ? '*' : ''}` : (v ?? '?');
+        text(x + 2 + dx + (cw / 2 - 3) / 2, y + ch / 2, label);
+        if (!o && !signOnly) return '';
+        const reading = signOnly
+          ? 'hallazgo sin grado'
+          : v === 'NE'
+            ? 'no evaluable'
+            : v === null
+              ? 'recuento no disponible'
+              : `${v}${o?.confluent ? ', coalescentes' : ''}`;
+        return `${dx ? 'modelo' : 'medido'} ${reading}`;
       };
-      half(0, st);
-      half(cw / 2 - 1, tr);
+      const pair = [half(0, st), half(cw / 2 - 1, tr)].filter(Boolean);
+      if (pair.length)
+        description.push(
+          `${s.side === 'right' ? 'Derecho' : 'Izquierdo'}, línea ${lineLabel(s.line)}, espacio intercostal ${s.ics}, ${pair.join(', ')}.`,
+        );
     }
+    svg.setAttribute('aria-description', description.join(' ') || 'Sin registros.');
     return svg;
   }
 }

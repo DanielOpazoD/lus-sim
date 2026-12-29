@@ -553,6 +553,12 @@ Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegado
   líquido con ecos.
 - **El protocolo BLUE** (`src/validation/blue.test.ts`, `e2e/blue.spec.ts`, decisiones 81, 83, 84 y 147). Se comprueban cada rama del árbol, la distinción entre contacto por líneas B aisladas y patrón B, la calidad del clip en la búsqueda del punto pulmonar en ambos lados y
   adónde llega cada uno de los siete pacientes con la imagen de la GPU; el cajón, en siete tamaños de pantalla.
+- **Continuidad del examen** (decisiones 156–163). En `e2e/paciente.spec.ts` y `e2e/blue.spec.ts` se inicia una medición
+  en la misma tarea que el reinicio o el cierre para forzar la espera pendiente. El reinicio conserva el examen vacío y el
+  cierre permite los dos intentos de BLUE. Se contrasta la persistencia de los seis puntos al cambiar de protocolo docente.
+  En `e2e/protocolosIC.spec.ts` se revisa también la descripción accesible de los cuatro sitios del mapa.
+- **Piloto de observación** (`docs/PILOTO.md`). En `e2e/piloto.spec.ts` se carga la ficha local sin red y se verifica con teclado
+  el consentimiento, la omisión, la coherencia del registro, su descarga y su descarte. Es una prueba técnica sin participantes.
 - **Lo esperado en cada zona** (`e2e/peorEspacio.spec.ts`, decisión 66) es un banco, no una guarda: recorre las 12 zonas de los siete pacientes
   y compara su peor espacio y su centro con `expected`. Lee una respiración entera en 36 sitios de cada zona y tarda unos 2 min y medio por paciente con la GPU real y no corre en el CI (se salta sin
   `LUS_BANCO=1`): `npx vite build && LUS_BANCO=1 LUS_E2E_GPU=1 npx playwright test e2e/peorEspacio.spec.ts`. **Hay que repetirlo cada vez que

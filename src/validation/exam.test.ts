@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AnatomyScene } from '../anatomy/scene';
 import { SUBPLEURAL_TRAPS } from '../anatomy/organs/subpleural';
 import { describeSite, describeUnread, Exam, worse } from '../app/exam';
@@ -8,7 +8,16 @@ import { locateProbe, spanPhi, zoneAt, zoneCenter, zoneHeights, zoneSpan } from 
 import type { Simulator } from '../app/simulator';
 import { ZoneGuide } from '../app/zoneGuide';
 import { caseById } from '../cases';
-import { protocolById, siteScore, type SiteObservation, type Zone } from '../lus/protocols';
+import {
+  evaluateProtocol,
+  PROTOCOLS,
+  protocolById,
+  protocolSites,
+  siteKey,
+  siteScore,
+  type SiteObservation,
+  type Zone,
+} from '../lus/protocols';
 import { defaultPose } from '../probe/probe';
 
 /** El simulador sin GPU: el paciente de un caso y su escena. */
@@ -199,6 +208,26 @@ describe('El examen de un paciente (decisión 58)', () => {
     expect(live.sim.patient.lung!.gas).toHaveLength(gas.length);
     expect(Math.max(...gas.map((g, i) => Math.abs(g - live.sim.patient.lung!.gas[i])))).toBeLessThan(1e-6);
   });
+  it('el movimiento conserva una petición de medida, pero ni reiniciar ni volver al protocolo anterior la recuperan', () => {
+    const { exam, goTo, live } = setup('patient-1');
+    const first = exam.measurementGuard();
+    goTo('right-lat-bas');
+    exam.setTarget('right-lat-bas');
+    expect(first()).toBe(true);
+    exam.setProtocol('stress4');
+    exam.setProtocol('lus12');
+    expect(first()).toBe(false);
+    const beforeReset = exam.measurementGuard();
+    exam.start();
+    expect(beforeReset()).toBe(false);
+    const beforeClear = exam.measurementGuard();
+    exam.clear();
+    expect(beforeClear()).toBe(false);
+    const beforeChange = exam.measurementGuard();
+    live.sim = simOf('patient-2');
+    expect(beforeChange()).toBe(false);
+    expect(exam.measurementGuard()()).toBe(true);
+  });
   it('otro paciente empieza con las 12 zonas; restablecer el mismo conserva el protocolo del docente', () => {
     const { exam, guide, live } = setup('patient-1');
     exam.start();
@@ -313,13 +342,14 @@ describe('El examen de un paciente (decisión 58)', () => {
       else expect(ab.count).toBeNaN();
     }
   });
-  it('lo medido con otro protocolo se concluye en la zona donde estaba la sonda, no en la de al lado', () => {
-    const { exam, live } = setup('patient-2');
+  it.each(['right', 'left'] as const)('el retorno desde estrés conserva la zona de la sonda y el total en el lado %s', (side) => {
+    const { exam, live, guide, goTo } = setup('patient-2');
+    const anterior = side + '-ant-sup';
     exam.start();
     exam.setProtocol('stress4');
     // la piel de D1 que el protocolo de estrés da a su sitio de la axilar anterior
     const { scene, pose } = live.sim;
-    const span = zoneSpan(scene, lus12('right-ant-sup'));
+    const span = zoneSpan(scene, lus12(anterior));
     const shared = [0.7, 0.8, 0.9, 0.95].flatMap((a) =>
       [0.3, 0.5, 0.7, 0.9].map((b) => {
         const theta = span.thetaMin + a * (span.thetaMax - span.thetaMin);
@@ -329,14 +359,112 @@ describe('El examen de un paciente (decisión 58)', () => {
     );
     const at = shared.find((p) => {
       Object.assign(pose, p);
-      return zoneAt(scene, protocolById('lus12'), pose)?.id === 'right-ant-sup' && nearestSite(live.sim, exam.protocol);
+      return zoneAt(scene, protocolById('lus12'), pose)?.id === anterior && nearestSite(live.sim, exam.protocol);
     });
     expect(at, 'no hay piel de D1 en los 4 sitios de estrés').toBeDefined();
     expect(exam.measure(false).status).toBe('measured');
     const measured = (): string[] => exam.lusResult().zones.flatMap((r) => (r.value === null ? [] : [r.zone.id]));
-    expect(measured()).toEqual(['right-ant-sup']);
+    expect(measured()).toEqual([anterior]);
+    const stress = exam.result();
+    // Repetir exactamente ahí con el esquema de ocho zonas conserva una sola contribución al total.
+    exam.setProtocol('zones8count');
+    expect([...guide.values.keys()]).toEqual([anterior]);
+    expect(exam.measure(false).zone?.id).toBe(anterior);
+    expect(exam.result().total).toBe(4);
+    expect(exam.result().flags).toEqual([exam.protocol.flags[0].label]);
+    exam.setProtocol('zones8score');
+    expect(exam.result().total).toBe(1);
+    expect([...guide.values.keys()]).toEqual([anterior]);
+    exam.setProtocol('lus12');
+    expect(exam.result()).toEqual(exam.lusResult());
+    expect([...guide.values.keys()]).toEqual([anterior]);
+    expect(exam.result().total).toBe(1);
+    exam.setProtocol('stress4');
+    expect(exam.result()).toEqual(stress);
+    exam.setProtocol('lus12');
+    goTo(anterior);
+    expect(exam.measure(false).next?.id).toBe(side + '-ant-inf');
+    expect(exam.result()).toEqual(exam.lusResult());
+    expect(exam.result().total).toBe(1);
     exam.clear();
     expect(measured()).toEqual([]);
+    for (const protocol of PROTOCOLS) {
+      exam.setProtocol(protocol.id);
+      expect(exam.student.size).toBe(0);
+    }
+  });
+  it('los cuatro sitios de estrés requieren llegar a su ventana del tercer espacio', () => {
+    const { exam, live, goTo } = setup('patient-2', 0);
+    const { scene, pose } = live.sim;
+    const stress = protocolById('stress4');
+    // El esquema LUS representa el segundo espacio lateral por un sitio del tercero.
+    for (const side of ['right', 'left']) {
+      const span = zoneSpan(scene, lus12(side + '-lat-sup'));
+      for (const a of [0.03, 0.15]) {
+        const theta = span.thetaMin + a * (span.thetaMax - span.thetaMin);
+        const [top, bottom] = zoneHeights(scene, span, theta);
+        Object.assign(pose, { phi: spanPhi(span, theta), z: top + 0.05 * (bottom - top) });
+        expect(locateProbe(scene, pose).ics).toBe(2);
+        expect(nearestSite(live.sim, stress)).toBeNull();
+        expect(exam.measure(false).value).toBe(0);
+      }
+    }
+    expect(exam.student.size).toBe(4);
+    exam.setProtocol('stress4');
+    expect(exam.result()).toMatchObject({ complete: false, band: null, evaluable: { right: 0, left: 0 } });
+    // En los sitios correctos, otro protocolo sí puede compartir sus clips.
+    for (const zone of stress.zones) {
+      goTo(zone.id);
+      exam.setProtocol('blue28');
+      expect(exam.measure(false).value).toBe(0);
+      exam.setProtocol('stress4');
+    }
+    expect(exam.result()).toMatchObject({ complete: true, band: stress.bands[0].label });
+  });
+  it('la tolerancia manual de 15 mm no transfiere observaciones fuera de las zonas de estrés', () => {
+    const { exam, live } = setup('patient-2', 0);
+    const stress = protocolById('stress4');
+    exam.setProtocol('blue28');
+    Object.assign(live.sim.pose, { yaw: Math.PI / 2 });
+    // Cuatro posiciones sobre el límite costal de ambos lados, vecinas al tercer espacio.
+    for (const [phi, z] of [
+      [2.788893572, 70.254892],
+      [3.089592654, 116.754222],
+      [0.352699082, 70.254892],
+      [0.052, 116.754222],
+    ]) {
+      Object.assign(live.sim.pose, { phi, z });
+      expect(zoneAt(live.sim.scene, stress, live.sim.pose)).toBeNull();
+      expect(nearestSite(live.sim, stress)).not.toBeNull();
+      expect(exam.measure(false).status).toBe('measured');
+    }
+    exam.setProtocol('stress4');
+    expect(exam.student.size).toBe(0);
+    expect(exam.result().band).toBeNull();
+    expect(exam.measure(false).status).toBe('measured');
+    expect(exam.student.size).toBe(1);
+  });
+  it('un barrido ideal longitudinal no sustituye al intercostal, aunque compartan sitios', async () => {
+    const { exam } = setup('patient-2');
+    const sweep = vi.spyOn(await import('../app/heartFailure'), 'measureProtocol').mockImplementation((_, p) => {
+      const sites = protocolSites(p).map((site) => ({ site, observation: { count: 0, confluent: false }, counts: [0] }));
+      return { sites, result: evaluateProtocol(p, new Map(sites.map((s) => [siteKey(s.site), s.observation]))) };
+    });
+    try {
+      exam.measureTruth();
+      expect(exam.truthResult()?.complete).toBe(true);
+      exam.setProtocol('zones8count');
+      expect(exam.truthResult()?.complete).toBe(true);
+      exam.setProtocol('stress4');
+      expect(exam.truthResult()).toBeNull();
+      exam.setProtocol('lus12');
+      expect(exam.truthResult()?.complete).toBe(true);
+      expect(sweep).toHaveBeenCalledOnce();
+      exam.clear();
+      expect(exam.truthResult()).toBeNull();
+    } finally {
+      sweep.mockRestore();
+    }
   });
   it('con las 12 zonas, lo que se concluye es lo mismo que enseña el riel', () => {
     const { exam, goTo } = setup('patient-2');
@@ -438,5 +566,127 @@ describe('Calidad de la evidencia de movilidad del caso de SDRA', () => {
     sample(0);
     expect(evidence()).toBe('supported');
     expect(exam.lusResult().total).toBe(before);
+  });
+});
+
+describe('Registro clínico sin grado', () => {
+  it.each([1, 2])('conserva el recuento de líneas B aisladas (%i) en cualquier orden de adquisición', (count) => {
+    const a: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+    const b: SiteObservation = { count, confluent: false, sliding: 'absent' };
+    const c: SiteObservation = { count: 0, confluent: false, sliding: 'present' };
+    const p = protocolById('stress4');
+    for (const clips of [
+      [a, b, c],
+      [b, a, c],
+      [a, c, b],
+      [c, a, b],
+      [b, c, a],
+      [c, b, a],
+    ]) {
+      const site = clips.reduce(worse);
+      expect(site).toMatchObject({ count, sliding: 'absent' });
+      expect(siteScore(site)).toBe(0);
+      const result = evaluateProtocol(p, new Map(protocolSites(p).map((s, i) => [siteKey(s), i ? c : site])));
+      expect(result.total).toBe(count);
+      expect(result.band).toBe(p.bands[count - 1].label);
+    }
+  });
+  it.each(['zona', 'BLUE'])('una ventana con profundidad insuficiente no acredita irregularidad pleural desde %s', (via) => {
+    const sim = simOf('patient-4');
+    const c = caseById('patient-4');
+    let observation: SiteObservation = { count: NaN, confluent: false, unread: 'depth', irregularPleura: true };
+    const exam = new Exam(
+      () => sim,
+      new ZoneGuide(),
+      c,
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation, counts: [observation.count] };
+      },
+    );
+    const zone = exam.protocol.zones.find((z) => z.id === 'left-post-sup')!;
+    Object.assign(sim.pose, zoneCenter(sim.scene, zoneSpan(sim.scene, zone)));
+    const read = () => (via === 'BLUE' ? exam.look() : exam.measure(false));
+    const shallow = observation;
+    read();
+    expect(exam.signs(zone.id).size).toBe(0);
+    expect(exam.hasRecords).toBe(false);
+    observation = { count: 0, confluent: false, irregularPleura: true, sliding: 'present' };
+    read();
+    expect(exam.signs(zone.id)).toContain('irregularPleura');
+    observation = shallow;
+    read();
+    expect(exam.signs(zone.id)).toContain('irregularPleura');
+    expect(exam.lusResult().zones.find((z) => z.zone === zone)?.value).toBe(0);
+  });
+  it('una pleura inmóvil y otro clip de grado cero sin movilidad valorable conservan la exclusión por derrame', () => {
+    const air: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
+    const wet = { count: 0, confluent: false, effusion: true };
+    for (const both of [worse(air, wet), worse(wet, air)]) {
+      expect(both).toMatchObject({ unread: 'air', effusion: true });
+      const repeated = worse(both, { count: 4, confluent: false });
+      const p = protocolById('zones8count');
+      expect(evaluateProtocol(p, new Map([[siteKey(p.zones[3].sites[0]), repeated]])).zones[3].value).toBe('NE');
+    }
+  });
+  it.each(['zona', 'BLUE'])('conserva el derrame complejo en D4 sin confundirlo con un grado o una lectura fallida desde %s', (via) => {
+    const sim = simOf('patient-6');
+    const c = caseById('patient-6');
+    let observation: SiteObservation = { count: NaN, confluent: false, unread: 'depth' };
+    const guide = new ZoneGuide();
+    const exam = new Exam(
+      () => sim,
+      guide,
+      c,
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation, counts: [observation.count] };
+      },
+    );
+    if (via === 'BLUE') exam.setProtocol('stress4');
+    Object.assign(
+      sim.pose,
+      zoneCenter(
+        sim.scene,
+        zoneSpan(
+          sim.scene,
+          protocolById('lus12').zones.find((z) => z.id === 'right-lat-bas')!,
+        ),
+      ),
+    );
+    const read = () => (via === 'BLUE' ? exam.look() : exam.measure(false));
+    const zones = () => exam.lusResult().zones;
+    const registered = () => zones().filter((z) => exam.recorded(z));
+    read();
+    expect(registered()).toHaveLength(0);
+    expect(exam.hasRecords).toBe(false);
+    observation = { count: NaN, confluent: false, effusion: true, complexEffusion: true, septated: true, unread: 'effusion' };
+    read();
+    expect(exam.hasRecords).toBe(true);
+    const lus = protocolById('lus12');
+    const site = nearestSite(sim, lus)!;
+    expect(protocolSites(lus).filter((s) => exam.hasSignAt(s))).toEqual([site]);
+    exam.setProtocol('lus12');
+    expect(guide.values.get('right-lat-bas')).toBe('NE');
+    expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: null }]);
+    expect(caseEvidence(c.proof, zones(), (id) => exam.signs(id)).status).toBe('supported');
+    expect(exam.lusResult().complete).toBe(false);
+    observation = { count: 0, confluent: false, sliding: 'present' };
+    read();
+    expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
+    expect(exam.signs('right-lat-bas')).toContain('complexEffusion');
+    exam.setTarget(null);
+    expect(guide.values.get('right-lat-bas')).toBe(0);
+    for (const id of ['zones8count', 'zones8score', 'zones4platz'] as const) {
+      exam.setProtocol(id);
+      const basal = () => exam.result().zones.find((z) => z.zone.id === 'right-lat-bas')!;
+      expect(basal().value).toBe('NE');
+      expect(exam.measure(false).value).toBe('NE');
+      expect(registered()).toMatchObject([{ zone: { id: 'right-lat-bas' }, value: 0 }]);
+    }
+    exam.clear();
+    expect(exam.hasSignAt(site)).toBe(false);
+    expect(registered()).toHaveLength(0);
+    expect(exam.hasRecords).toBe(false);
   });
 });

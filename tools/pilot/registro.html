@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>LUS LAB · Registro de observación</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        padding: clamp(8px, 3vw, 32px);
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        color: #142e38;
+        background: #edf3f4;
+      }
+      main {
+        max-width: 670px;
+        margin: auto;
+        background: white;
+        padding: clamp(8px, 3vw, 32px);
+        border-radius: 14px;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      header {
+        color: #046073;
+        font-size: 14px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 16px 0 8px;
+      }
+      h1:focus {
+        outline: none;
+      }
+      p {
+        margin: 0 0 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr));
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        min-width: 0;
+      }
+      select,
+      input,
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #617783;
+        border-radius: 8px;
+        background: white;
+        padding: 6px 10px;
+        min-height: 44px;
+      }
+      select,
+      input {
+        display: block;
+        width: 100%;
+        font-weight: 400;
+      }
+      :focus-visible {
+        outline: 3px solid #ae4600;
+        outline-offset: 2px;
+      }
+      .verify {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 8px;
+      }
+      .verify input {
+        width: 40px;
+        height: 40px;
+        margin: 0;
+        flex-shrink: 0;
+      }
+      button,
+      a {
+        font-weight: 650;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+      }
+      .primary {
+        background: #03657a;
+        color: white;
+        border-color: #03657a;
+      }
+      footer {
+        margin-top: 20px;
+      }
+      #prompt {
+        padding: 16px;
+        background: #e8f5f7;
+        border-left: 4px solid #026983;
+        font-size: 1.15rem;
+      }
+      #time {
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+      @media (max-width: 480px) {
+        body {
+          font-size: 14px;
+        }
+        h1 {
+          font-size: 19px;
+          margin: 6px 0;
+        }
+        header {
+          font-size: 13px;
+        }
+        .grid {
+          gap: 5px;
+        }
+        p,
+        footer {
+          margin: 8px 0;
+        }
+        select,
+        input,
+        button,
+        a {
+          min-height: 40px;
+          padding: 4px 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><strong id="phase">LUS LAB · Piloto 1</strong><button id="clear" hidden>Descartar</button></header>
+      <h1 tabindex="-1">Observación docente</h1>
+      <form id="setup" autocomplete="off">
+        <p>Solo para el observador. Sin nombres ni datos de pacientes. La sesión se pierde al recargar.</p>
+        <div class="grid">
+          <label
+            >Revisión de LUS (Git)<input
+              name="revision"
+              required
+              minlength="7"
+              maxlength="7"
+              pattern="[0-9a-fA-F]{7}"
+              placeholder="7 dígitos hexadecimales"
+              spellcheck="false"
+          /></label>
+          <label
+            >Sesión<select name="sesion">
+              <option>Ensayo técnico</option>
+              <option>Estudiante de medicina</option>
+              <option>Profesional de medicina</option>
+            </select></label
+          >
+          <label
+            >Equipo del participante<select name="equipo" required>
+              <option value="">Seleccionar</option>
+              <option>Portátil</option>
+              <option>Tableta horizontal</option>
+            </select></label
+          >
+          <label
+            >Interacción principal<select name="entrada" required>
+              <option value="">Seleccionar</option>
+              <option>Táctil</option>
+              <option>Teclado</option>
+              <option>Ratón o panel táctil</option>
+              <option>Mixta</option>
+            </select></label
+          >
+        </div>
+        <label class="verify" hidden
+          ><input id="consent" type="checkbox" />He verificado el consentimiento local para esta observación.</label
+        >
+        <footer><button class="primary">Preparar sesión</button></footer>
+      </form>
+      <section id="task" hidden>
+        <p id="prompt"></p>
+        <p id="time"></p>
+        <footer>
+          <button id="omit">Omitir</button>
+          <button class="primary" id="start">Iniciar tarea</button>
+          <button class="primary" id="stop" hidden>Detener</button>
+        </footer>
+      </section>
+      <form id="record" hidden autocomplete="off">
+        <div class="grid">
+          <label
+            >Signo sin grado<select name="signo" required>
+              <option value="">Seleccionar</option>
+              <option>En D4</option>
+              <option>En D6</option>
+              <option>No observado</option>
+            </select></label
+          >
+          <label
+            >Ejecución técnica<select name="ejecucion" required>
+              <option value="">Seleccionar</option>
+              <option>Completada</option>
+              <option>Incompleta</option>
+              <option>No evaluable</option>
+            </select></label
+          >
+          <label
+            >Interpretación verbal<select name="interpretacion" required>
+              <option value="">Seleccionar</option>
+              <option>Concordante</option>
+              <option>Discordante</option>
+              <option>No evaluable</option>
+            </select></label
+          >
+          <label
+            >Ayuda externa<select name="ayuda" required>
+              <option value="">Seleccionar</option>
+              <option>Ninguna</option>
+              <option>Indicación verbal</option>
+              <option>Demostración</option>
+            </select></label
+          >
+          <label
+            >Error principal<select name="error" required>
+              <option value="">Seleccionar</option>
+              <option>Ninguno</option>
+              <option>Orientación</option>
+              <option>Adquisición</option>
+              <option>Interpretación</option>
+              <option>Navegación</option>
+              <option>Otro</option>
+            </select></label
+          >
+          <label
+            >Limitación principal<select name="limite" required>
+              <option value="">Seleccionar</option>
+              <option>Ninguna</option>
+              <option>Escenario ausente</option>
+              <option>Equipo o navegador</option>
+              <option>Interrupción</option>
+              <option>Otra</option>
+            </select></label
+          >
+        </div>
+        <footer><button class="primary">Registrar tarea</button></footer>
+      </form>
+      <section id="finish" hidden>
+        <p>Compruebe la descarga antes de descartar la sesión. Conserve el archivo según el acuerdo local.</p>
+        <a class="primary" download="lus-piloto.json" id="save">Descargar JSON</a>
+      </section>
+      <noscript>Este formulario requiere JavaScript.</noscript>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const setup = byId('setup'),
+        record = byId('record'),
+        task = byId('task'),
+        finish = byId('finish');
+      const prompts = [
+        'Paciente 1. Mide D1 y después I1. Indica en qué hemitórax estás y qué quedó registrado.',
+        'Paciente 1. Mide D4. Explica la primera lectura y realiza los ajustes necesarios para volver a medir en esa zona.',
+        'Paciente 6. Mide D4. Si no obtienes un hallazgo, explora D6. Explica qué puedes documentar y qué queda por valorar.',
+        'Paciente 6. Abre la conclusión y vuelve sin comprobar la respuesta. Indica qué datos conservas y continúa en D6.',
+        'Paciente 1. Explora los puntos anteriores del protocolo BLUE. Consulta el esquema y explica el siguiente paso.',
+      ];
+      const results = [];
+      let start, elapsed, timer;
+      function show(view, title) {
+        for (const s of [setup, task, record, finish]) s.hidden = s !== view;
+        const heading = document.querySelector('h1');
+        heading.textContent = title;
+        heading.focus();
+      }
+      const number = () => results.length + 1;
+      function next() {
+        byId('time').textContent = '';
+        byId('prompt').textContent = prompts[results.length];
+        byId('start').hidden = byId('omit').hidden = false;
+        byId('stop').hidden = true;
+        show(task, 'Tarea ' + number() + ' de ' + prompts.length);
+      }
+      const consent = byId('consent');
+      setup.elements.sesion.onchange = () => {
+        consent.checked = false;
+        consent.required = setup.elements.sesion.selectedIndex !== 0;
+        consent.parentElement.hidden = !consent.required;
+      };
+      setup.onsubmit = (e) => {
+        e.preventDefault();
+        byId('phase').textContent = consent.required ? 'Observación' : 'Ensayo técnico';
+        byId('clear').hidden = false;
+        next();
+      };
+      byId('start').onclick = () => {
+        start = performance.now();
+        byId('start').hidden = byId('omit').hidden = true;
+        byId('stop').hidden = false;
+        byId('time').textContent = 'En curso';
+        timer = setInterval(() => {
+          byId('time').textContent = 'En curso · ' + Math.floor((performance.now() - start) / 1000) + ' s';
+        }, 1000);
+        byId('stop').focus();
+      };
+      const { signo, interpretacion, limite } = record.elements;
+      function validateObservation() {
+        const absent = !signo.disabled && signo.value === 'No observado';
+        interpretacion.setCustomValidity(
+          absent && interpretacion.value !== 'No evaluable' ? 'Si no se observó el signo, elija «No evaluable».' : '',
+        );
+        limite.setCustomValidity(
+          absent && limite.value === 'Ninguna'
+            ? 'Indique «Escenario ausente» o la incidencia que impidió observar el signo.'
+            : !signo.disabled && signo.value && !absent && limite.value === 'Escenario ausente'
+              ? 'Se ha registrado un signo sin grado. Revise la limitación.'
+              : '',
+        );
+      }
+      record.onchange = validateObservation;
+      function assess(skipped) {
+        clearInterval(timer);
+        elapsed = skipped ? null : Math.round(performance.now() - start);
+        record.reset();
+        for (const field of record.querySelectorAll('select')) {
+          field.disabled = field.name !== 'limite' && (skipped || (field.name === 'signo' && number() !== 3));
+          field.parentElement.hidden = field.disabled;
+        }
+        limite.options[1].disabled = skipped;
+        validateObservation();
+        show(record, 'Tarea ' + number() + ' · ' + (skipped ? 'omitida' : (elapsed / 1000).toLocaleString('es-ES') + ' s'));
+      }
+      byId('omit').onclick = () => assess(true);
+      byId('stop').onclick = () => assess(false);
+      record.onsubmit = (e) => {
+        e.preventDefault();
+        const fields = Object.fromEntries(new FormData(record));
+        const ms = fields.limite === 'Interrupción' ? null : elapsed;
+        results.push({ tarea: number(), omitida: elapsed === null, ms, ...fields });
+        if (results.length < prompts.length) return next();
+        const data = { protocolo: 1, ...Object.fromEntries(new FormData(setup)), tareas: results };
+        byId('save').href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        show(finish, 'Cinco tareas registradas');
+        byId('save').focus();
+      };
+      byId('clear').onclick = () => {
+        if (!confirm('¿Descartar toda la sesión local? Los archivos descargados se conservan.')) return;
+        clearInterval(timer);
+        results.length = 0;
+        if (byId('save').hasAttribute('href')) URL.revokeObjectURL(byId('save').href);
+        byId('save').removeAttribute('href');
+        setup.reset();
+        record.reset();
+        setup.elements.sesion.onchange();
+        byId('phase').textContent = 'LUS LAB · Piloto 1';
+        byId('clear').hidden = true;
+        byId('prompt').textContent = byId('time').textContent = '';
+        show(setup, 'Observación docente');
+      };
+    </script>
+  </body>
+</html>

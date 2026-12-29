@@ -1,6 +1,7 @@
 import type { ClinicalCase } from '../cases';
 import {
   evaluateProtocol,
+  PROTOCOLS,
   protocolById,
   SITE_CAP,
   siteKey,
@@ -11,12 +12,13 @@ import {
   type Protocol,
   type ProtocolId,
   type ProtocolResult,
+  type Site,
   type SiteObservation,
   type SiteSign,
   type Zone,
   type ZoneResult,
 } from '../lus/protocols';
-import { HeartFailureModel, measureClip, measureHere, measureProtocol, nearestSite } from './heartFailure';
+import { HeartFailureModel, measureClip, measureHere, measureProtocol, nearestSite, type SiteMeasurement } from './heartFailure';
 import { nearestZone, offsetText } from './probeLocation';
 import type { Simulator } from './simulator';
 import type { ZoneGuide } from './zoneGuide';
@@ -46,21 +48,27 @@ export function worse(a: SiteObservation | undefined, b: SiteObservation): SiteO
   if (!a) return b;
   // una pleura quieta no la borra otro clip en que no se supo si se movía: ese 0 no dice que el pulmón toque la pared
   const [air, other] = a.unread === 'air' ? [a, b] : [b, a];
-  if (air.unread === 'air' && siteReadable(other) && siteScore(other) === 0 && other.sliding !== 'present')
-    return { ...air, irregularPleura: !!a.irregularPleura || !!b.irregularPleura, ...worseSliding(a.sliding, b.sliding) };
-  const read = Number.isFinite(a.count) || Number.isFinite(b.count);
-  const [ga, gb] = [siteScore(a), siteScore(b)];
-  return {
-    count: read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN,
-    ...(read ? {} : { unread: b.unread }),
-    confluent: a.confluent || b.confluent,
-    coverage: ga === gb ? Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)) : NaNsafe((ga > gb ? a : b).coverage),
-    consolidation: !!a.consolidation || !!b.consolidation,
+  const signs = {
     irregularPleura: !!a.irregularPleura || !!b.irregularPleura,
     effusion: !!a.effusion || !!b.effusion,
     complexEffusion: !!a.complexEffusion || !!b.complexEffusion,
     ...(a.septated || b.septated ? { septated: true } : {}),
     ...worseSliding(a.sliding, b.sliding),
+  };
+  if (air.unread === 'air' && other.count === 0 && siteScore(other) === 0 && other.sliding !== 'present') return { ...air, ...signs };
+  const read = Number.isFinite(a.count) || Number.isFinite(b.count);
+  const [ga, gb] = [siteScore(a), siteScore(b)];
+  const count = read ? Math.max(NaNsafe(a.count), NaNsafe(b.count)) : NaN;
+  // Si un cero tuvo deslizamiento visible, repetir el clip inmóvil no elimina ese soporte.
+  // La ausencia y el punto pulmonar se conservan como signos independientes en el examen.
+  if (count === 0 && [a, b].some((o) => o.count === 0 && o.sliding === 'present')) signs.sliding = 'present';
+  return {
+    count,
+    ...(read ? {} : { unread: b.unread }),
+    confluent: a.confluent || b.confluent,
+    coverage: ga === gb ? Math.max(NaNsafe(a.coverage), NaNsafe(b.coverage)) : NaNsafe((ga > gb ? a : b).coverage),
+    consolidation: !!a.consolidation || !!b.consolidation,
+    ...signs,
   };
 }
 
@@ -178,17 +186,23 @@ export function describeUnread(o: SiteObservation, zone: Pick<Zone, 'id' | 'side
 export class Exam {
   readonly water: HeartFailureModel;
   protocol: Protocol = protocolById('lus12');
-  /** Lo que el alumno midió en cada sitio del protocolo: el peor de sus clips que se pudieron contar. */
-  readonly student = new Map<string, SiteObservation>();
-  /**
-   * Los mismos clips en el sitio de las 12 zonas donde estaba la sonda. Las zonas de los demás protocolos abarcan otra piel (la axilar anterior
-   * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
-   */
-  private readonly onTwelve = new Map<string, SiteObservation>();
-  /** Lo que se vio en cada una de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
+  /** Una misma clave de sitio abarca distinta piel en cada protocolo. Se guarda solo el peor clip por sitio. */
+  private readonly records = new Map(PROTOCOLS.map((p) => [p, new Map<string, SiteObservation>()]));
+  /** El barrido ideal solo es comparable en los sitios que comparten orientación. */
+  private readonly sweeps = new Map<Protocol['orientation'], Map<string, SiteObservation>>();
+
+  get student(): ReadonlyMap<string, SiteObservation> {
+    return this.records.get(this.protocol)!;
+  }
+
+  get truth(): ReadonlyMap<string, SiteObservation> | null {
+    return this.sweeps.get(this.protocol.orientation) ?? null;
+  }
+
+  /** Lo que se vio en cada sitio de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
   private readonly seen = new Map<string, Set<SiteSign>>();
-  truth: Map<string, SiteObservation> | null = null;
   private lastT: number | null = null;
+  private revision = 0;
 
   constructor(
     private readonly sim: () => Simulator,
@@ -221,15 +235,23 @@ export class Exam {
     this.clear();
   }
 
+  /** Una medida diferida solo vale para el examen y el simulador que la pidieron, aunque se vuelva al mismo protocolo. */
+  measurementGuard(): () => boolean {
+    const revision = this.revision;
+    const sim = this.sim();
+    return () => this.revision === revision && this.sim() === sim;
+  }
+
   clear(): void {
-    this.student.clear();
-    this.onTwelve.clear();
+    this.revision++;
+    for (const sites of this.records.values()) sites.clear();
     this.seen.clear();
-    this.truth = null;
+    this.sweeps.clear();
     this.publish(null);
   }
 
   setProtocol(id: ProtocolId): void {
+    if (id !== this.protocol.id) this.revision++;
     this.protocol = protocolById(id);
     this.publish(null);
   }
@@ -245,12 +267,29 @@ export class Exam {
 
   /** Lo medido en las 12 zonas, sea cual sea el protocolo que puso el docente: es lo que lee la conclusión. */
   lusResult(): ProtocolResult {
-    return evaluateProtocol(LUS12, this.onTwelve);
+    return evaluateProtocol(LUS12, this.records.get(LUS12)!);
+  }
+
+  /** Una zona LUS puede conservar un signo (derrame) sin aportar un grado. */
+  recorded(z: ZoneResult): boolean {
+    return z.value !== null || z.zone.sites.some((s) => this.hasSignAt(s));
+  }
+
+  /** Los sitios se identifican dentro de las doce zonas, sin extrapolarlos a otro protocolo. */
+  hasSignAt(site: Site): boolean {
+    return this.seen.has(siteKey(site));
+  }
+
+  get hasRecords(): boolean {
+    return this.seen.size > 0 || [...this.records.values()].some((sites) => sites.size > 0);
   }
 
   /** Los signos vistos en una de las 12 zonas. */
   signs(zoneId: string): ReadonlySet<SiteSign> {
-    return this.seen.get(zoneId) ?? new Set();
+    const zone = LUS12.zones.find((z) => z.id === zoneId);
+    const signs = new Set<SiteSign>();
+    for (const s of zone?.sites ?? []) for (const sign of this.seen.get(siteKey(s)) ?? []) signs.add(sign);
+    return signs;
   }
 
   truthResult(): ProtocolResult | null {
@@ -273,15 +312,13 @@ export class Exam {
     const reading = { zone, observation, value: null, next: null };
     const unread = !observation.consolidation && !siteReadable(observation);
     const counts = this.protocol.value !== 'score';
-    this.keep(observation);
+    this.keep(m, this.protocol);
     // en los protocolos que cuentan, un derrame deja la zona «no evaluable» aunque no deje contar las líneas B
     // y una pleura quieta es un hallazgo en todos: la zona queda medida, sin grado
     if (unread && observation.unread !== 'air' && !(counts && observation.effusion)) {
       this.publish(zone.id);
       return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
-    // la zona vale su peor cuadro: otro clip con menos no borra el anterior
-    this.student.set(key, worse(this.student.get(key), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
@@ -304,29 +341,33 @@ export class Exam {
   look(): SiteObservation {
     const m = this.clip(this.sim(), LUS12);
     if (!m) return measureClip(this.sim()).observation;
-    this.keep(m.observation);
-    const readable = m.observation.consolidation || siteReadable(m.observation) || m.observation.unread === 'air';
-    if (readable && this.protocol === LUS12) {
-      const key = siteKey(m.site);
-      this.student.set(key, worse(this.student.get(key), m.observation));
-    }
+    this.keep(m, LUS12);
     return m.observation;
   }
 
-  /** Lleva un clip a la zona de las 12 donde está la sonda: sus signos, siempre; su grado, si se pudo leer. */
-  private keep(o: SiteObservation): void {
-    const site = nearestSite(this.sim(), LUS12);
-    if (!site) return;
-    const key = siteKey(site);
-    const zone = LUS12.zones.find((z) => z.sites.some((s) => siteKey(s) === key))!;
-    this.seen.set(zone.id, new Set([...this.signs(zone.id), ...siteSigns(o)]));
-    if (o.consolidation || siteReadable(o) || o.unread === 'air') this.onTwelve.set(key, worse(this.onTwelve.get(key), o));
+  /** Proyecta la pose del alumno una vez por protocolo al adquirir, sin repetir la lectura ni mover la sonda. */
+  private keep(m: SiteMeasurement, source: Protocol): void {
+    const o = m.observation;
+    const readable = o.consolidation || siteReadable(o) || o.unread === 'air';
+    const signs = siteSigns(o);
+    if (!readable && !signs.length) return;
+    for (const [p, sites] of this.records) {
+      // La tolerancia manual fuera de zona no acredita otra ventana de forma automática.
+      const site = p === source ? m.site : nearestSite(this.sim(), p, 0);
+      if (!site) continue;
+      const key = siteKey(site);
+      if (p === LUS12 && signs.length) {
+        this.seen.set(key, new Set([...(this.seen.get(key) ?? []), ...signs]));
+      }
+      // El derrame excluye la zona en los conteos. En LUS un signo sin grado deja puntuar el pulmón visible en otro clip.
+      if (readable || (p !== LUS12 && o.effusion)) sites.set(key, worse(sites.get(key), o));
+    }
   }
 
   /** «Verdad del modelo»: cada sitio en su pose ideal, con la misma física y el mismo detector (modo docente). */
   measureTruth(): void {
     const m = measureProtocol(this.sim(), this.protocol);
-    this.truth = new Map(m.sites.map((s) => [siteKey(s.site), s.observation]));
+    this.sweeps.set(this.protocol.orientation, new Map(m.sites.map((s) => [siteKey(s.site), s.observation])));
   }
 
   /** El agua avanza con el reloj del simulador. */
@@ -350,7 +391,12 @@ export class Exam {
   private publish(target: string | null): void {
     this.guide.set({
       protocol: this.protocol.id,
-      values: new Map(this.result().zones.flatMap((z) => (z.value === null ? [] : [[z.zone.id, z.value] as const]))),
+      values: new Map(
+        this.result().zones.flatMap((z) => {
+          const value = z.value ?? (this.protocol === LUS12 && this.recorded(z) ? 'NE' : null);
+          return value === null ? [] : [[z.zone.id, value] as const];
+        }),
+      ),
       target,
     });
   }

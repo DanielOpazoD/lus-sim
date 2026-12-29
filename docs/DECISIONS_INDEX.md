@@ -159,3 +159,12 @@ Generado por `npm run docs:index` — no editar a mano.
 | [153](DECISIONS.md#L8122) | Aislar el efecto de la recepción lateral en el espejo diafragmático | vigente |
 | [154](DECISIONS.md#L8152) | Separar el cambio de ventana de tendencia del cambio de muestreo de la pared | vigente |
 | [155](DECISIONS.md#L8181) | Contrastar el preajuste primario con sujetos separados del ajuste | vigente |
+| [156](DECISIONS.md#L8207) | Conservar el valor clínico de un signo sin grado de aireación | vigente |
+| [157](DECISIONS.md#L8228) | Unificar la localización en el mapa y la conclusión de doce zonas | vigente |
+| [158](DECISIONS.md#L8248) | Descartar las mediciones pendientes al cambiar de examen | vigente |
+| [159](DECISIONS.md#L8277) | Separar la cobertura del protocolo de la validez del total en Docente | vigente |
+| [160](DECISIONS.md#L8305) | Registrar por separado la ejecución y la interpretación en un piloto docente | vigente |
+| [161](DECISIONS.md#L8332) | Preservar el recorrido BLUE al cambiar de protocolo docente | vigente |
+| [162](DECISIONS.md#L8353) | Registrar cada clip en la zona que corresponde a la sonda en cada protocolo | vigente |
+| [163](DECISIONS.md#L8391) | Localizar los signos sin grado en la guía y el mapa docente | vigente |
+| [164](DECISIONS.md#L8418) | Exigir una ventana interpretable para registrar la irregularidad pleural | vigente |
