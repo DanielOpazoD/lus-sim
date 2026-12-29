@@ -163,3 +163,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [157](DECISIONS.md#L8228) | Unificar la localización en el mapa y la conclusión de doce zonas | vigente |
 | [158](DECISIONS.md#L8248) | Descartar las mediciones pendientes al cambiar de examen | vigente |
 | [159](DECISIONS.md#L8277) | Separar la cobertura del protocolo de la validez del total en Docente | vigente |
+| [160](DECISIONS.md#L8305) | Registrar por separado la ejecución y la interpretación en un piloto docente | vigente |

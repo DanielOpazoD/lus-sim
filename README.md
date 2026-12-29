@@ -100,6 +100,7 @@ npm run fidelity:geometry -- --out <carpeta fuera del repo>  # propuestas de geo
 | `docs/REVIEW.md`         | Calibre manual, guardar la imagen y sus datos.                                                |
 | `docs/ROADMAP.md`        | Fases, entregables y criterios de cierre.                                                     |
 | `docs/TESTING.md`        | Estrategia de pruebas.                                                                        |
+| `docs/PILOTO.md`         | Protocolo de observación y registro local de las tareas en equipos físicos.                   |
 | `docs/LIMITATIONS.md`    | Limitaciones conocidas, con identificador.                                                    |
 | `docs/APPROXIMATIONS.md` | Parámetros estimados pendientes de calibración.                                               |
 | `docs/GLOSSARY.md`       | Términos clínicos, físicos y del código.                                                      |

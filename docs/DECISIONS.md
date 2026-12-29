@@ -8301,3 +8301,30 @@ recuperación del valor, la ausencia de datos en los siete protocolos y la front
 En 7.168 combinaciones sintéticas se retiraron 175 bandas de estrés y 37 de 28 sitios respecto a
 041980b. No cambiaron los valores por zona, la cobertura, la suma ni las banderas. Son controles de
 lógica del simulador y no estiman la frecuencia del problema en pacientes.
+
+## 160. Registrar por separado la ejecución y la interpretación en un piloto docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Las pruebas del simulador verifican el recorrido de las mediciones y los controles en
+pantalla. Falta observar en equipo físico si el alumno distingue una limitación técnica, un signo sin
+grado y la orientación de BLUE. La suma de aciertos del programa no mide ese aprendizaje.
+
+**Opciones.** Añadir telemetría al simulador, distribuir una lista de preguntas o usar un protocolo
+de observación y un formulario local e independiente en un segundo equipo.
+
+**Decisión.** Definir cinco tareas con consignas neutras para el alumno y criterios reservados al
+observador. Registrar por separado ejecución, interpretación, ayuda, error, limitación y tiempo.
+La lectura en las bases derechas del paciente 6 distingue si se presentó la oportunidad de observar
+un signo sin grado. La ficha pide la revisión de LUS y la confirmación del consentimiento local
+en sesiones con personas. El ensayo técnico tiene su propia categoría.
+
+**Consecuencias.** La herramienta no añade código a la aplicación. Solo conserva en memoria las
+respuestas y permite descargar un JSON sin nombres ni campos de historia clínica. Se pierde la sesión
+al recargar. El centro controla el consentimiento y la custodia de las descargas. Quedan pendientes
+la observación humana, la transferencia del aprendizaje y la validación clínica.
+
+**Verificación.** `e2e/piloto.spec.ts` carga el HTML en Chromium sin conexión, comprueba la barrera de
+consentimiento y recorre un ensayo técnico con teclado, omisiones, un signo sin grado, descarga y
+descarte. La comprobación complementaria en cinco tamaños usa interacción táctil emulada y contrasta
+la duración nula ante una interrupción. No se recogieron datos de participantes.
