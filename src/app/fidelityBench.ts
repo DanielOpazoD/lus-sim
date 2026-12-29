@@ -22,6 +22,7 @@ import type { MeasurementViewId } from './measurementViews';
 import type { RibShadowStats } from './testHooks';
 import { EQUIPMENT_LIMITS } from './equipment';
 import { wallBench } from './wallBench';
+import { aLineBench } from './aLineBench';
 
 /**
  * Banco de fidelidad, lado del simulador (decisión 21): captura la imagen MOSTRADA (el gris de 8 bits del lienzo, tras la
@@ -96,6 +97,8 @@ export interface FidelityBenchReport {
   metrics: ClipAnalysis['summary'];
   /** Control de muestreo de la pared en las réplicas simultáneas de C3b-A (decisión 139). */
   wallSampling?: ReturnType<typeof wallBench>;
+  /** Prominencia local por orden y caída de la segunda A frente a la primera con soporte común (decisión 140). */
+  aLinePairs?: ReturnType<typeof aLineBench>;
   stack: ClipAnalysis['stack'];
   /** Estructuras del cuadro medio (geometría verdadera). */
   structures: ClipAnalysis['meanStructures'];
@@ -486,7 +489,9 @@ function measureFidelity(
       trueDepthMm: dTrue * mmPerPx,
     },
     metrics: analysis.summary,
-    ...(opts.calibrationDetails ? { wallSampling: wallBench(frames, truth, mmPerPx, analysis.perFrame) } : {}),
+    ...(opts.calibrationDetails
+      ? { wallSampling: wallBench(frames, truth, mmPerPx, analysis.perFrame), aLinePairs: aLineBench(analysis.perFrame) }
+      : {}),
     stack: analysis.stack,
     structures: analysis.meanStructures,
     detectedMetrics: analysisDetected.summary,

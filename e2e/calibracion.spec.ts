@@ -143,6 +143,25 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       const nativeT1 = wall.replicas.map(({ native }) => native.t1).filter((value) => value !== null);
       if (nativeT1.length === FRAMES) expect(median(nativeT1)).toBeCloseTo(r.metrics['T1.sigmaOverProminence'].median, 10);
       if (r.display.dynamicRangeDb === 70) expect(nativeT1.length).toBeGreaterThan(0);
+      const lines = r.aLinePairs!;
+      console.log(`ALINE_PAIRS_JSON ${JSON.stringify({ startPoint, display: r.display, ...lines })}`);
+      expect(lines.replicas).toHaveLength(FRAMES);
+      const ratios = lines.replicas.map((x) => x.secondOverFirst).filter((x) => x !== null);
+      expect(lines.usable).toEqual({
+        first: lines.replicas.filter((x) => x.first?.ratio != null).length,
+        second: lines.replicas.filter((x) => x.second?.ratio != null).length,
+        pairs: ratios.length,
+      });
+      expect(lines.medianSecondOverFirst).toBe(ratios.length ? median(ratios) : null);
+      for (const [i, { first, second, pleura, columns, secondOverFirst }] of lines.replicas.entries()) {
+        expect(columns).toBe(wall.replicas[i].native.columns);
+        if (pleura) expect(pleura.peakGrey).toBe(wall.replicas[i].native.pleuraGrey);
+        for (const order of [first, second])
+          if (order && order.ratio !== null) expect(order.prominenceGrey / pleura!.prominenceGrey).toBeCloseTo(order.ratio, 10);
+        if (first?.ratio && second?.ratio) expect(secondOverFirst).toBeCloseTo(second.prominenceGrey / first.prominenceGrey, 10);
+        else expect(secondOverFirst).toBeNull();
+      }
+      if (r.display.dynamicRangeDb === 70) expect(lines.usable.first).toBeGreaterThan(0);
       expect(r.acquisition.timesS).toEqual(Array<number>(FRAMES).fill(SAMPLE_TIME_S));
       // DR70 es el preajuste primario; los otros rangos exploran también presentaciones que el detector rechaza.
       // Su soporte queda registrado, separado de la censura, y no se presenta como una adquisición aceptada.

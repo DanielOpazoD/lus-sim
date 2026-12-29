@@ -361,6 +361,16 @@ pareada resta nativo a reducido para las tres magnitudes cuando ambas son válid
 columnas, cuyo ancho físico cambia con la escala. El resultado mide la sensibilidad conjunta de la presentación y el
 análisis. No permite equiparar el remuestreo a la compresión ni a las características acústicas de un equipo real.
 
+En `aLinePairs` (decisión 140) se usan los perfiles nativos de cada réplica. Con Pₖ = pico − fondo local para la pleura
+(k = 1) y cada línea A (k = 2, 3), r2 = P₂/P₁ y r3 = P₃/P₁. La comparación r3/r2 = P₃/P₂ exige visibilidad y medidas
+finitas positivas sin marca de censura del banco en ambos órdenes en el mismo cuadro. Se informa la mediana de esos cocientes y el número de
+primeras, segundas y parejas utilizables por ajuste. Un orden sin ventana, invisible o censurado queda fuera del cociente.
+Un segundo orden visible aislado cuenta solo en su soporte marginal. La ventana de búsqueda depende del perfil y de la
+pleura detectada. La falta de pareja limita la comparación y no demuestra ausencia de señal física.
+El banco examina la ventana completa y puede omitir el recorte asimétrico de uno de los dos fondos locales.
+La exigencia de más de 50 columnas de la comprobación de coherencia de DR70 se aplica al primer cuadro por otra vía.
+El recuento de columnas del perfil se registra por réplica.
+
 ### Opciones de comparación
 
 `npm run fidelity:compare -- [opciones] informe.json ...` admite informes con una lista `reports`:
