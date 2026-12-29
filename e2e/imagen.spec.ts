@@ -414,9 +414,13 @@ async function measureMirror(page: Page) {
     ],
   );
   expect(views).toHaveLength(4);
+  // Control positivo de la geometría central derecha. No se presupone tejido esplénico por el lado de la sonda.
+  for (const { support } of views.slice(0, 2)) expect(support.liver.paired, JSON.stringify(support)).toBeGreaterThan(support.pairs / 2);
   for (const v of views) {
     const tag = JSON.stringify(v);
     expect(v.lines, tag).toBeGreaterThanOrEqual(20);
+    expect(v.support.matched + v.support.rejected, tag).toBe(v.lines);
+    expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
     expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
     expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb].every(Number.isFinite), tag).toBe(true);
     for (const band of [v.display.real, v.display.virtual]) {

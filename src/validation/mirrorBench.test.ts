@@ -1,8 +1,18 @@
+import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
 import { CONVEX_C35, type Transducer } from '../probe/probe';
 import { pixelToBeam, type SectorLayout } from '../ultrasound/sectorGeometry';
 import { greyOfLevel } from '../ultrasound/greyMap';
-import { COLUMN_HALF_MM, MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths, mirrorPixels } from '../app/mirrorBench';
+import {
+  COLUMN_HALF_MM,
+  MIRROR_WINDOW,
+  PRESENT_MIN_DB,
+  columnLevel,
+  mirrorContrast,
+  mirrorDepths,
+  mirrorPixels,
+  mirrorSupport,
+} from '../app/mirrorBench';
 
 /**
  * La medida del espejo del diafragma (lus-sim, decisión 37; meta F-T34, que la e2e mide sobre la envolvente de la GPU): con
@@ -112,5 +122,35 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(r.lines).toBe(0);
     expect(r.contrastDb).toBeNaN();
     expect(() => mirrorContrast(frame([1, 1, 1, 1], 1, 1), [1, 1], depth, flat)).toThrow(RangeError);
+  });
+});
+
+describe('Soporte anatómico del espejo', () => {
+  it('distingue pares del mismo órgano de los tejidos de una sola rama', () => {
+    const r = mirrorSupport([40, 80], 160, 1, (u) => ({
+      crossing: u ? 81 : 40,
+      tissues: (d) => (u ? [Tissue.Spleen, Tissue.Spleen] : [Tissue.Liver, d < 15 ? Tissue.Liver : Tissue.Spleen]),
+    }));
+    expect(r).toEqual({
+      matched: 2,
+      rejected: 0,
+      pairs: 40,
+      liver: { direct: 20, reflected: 10, paired: 10 },
+      spleen: { direct: 20, reflected: 30, paired: 20 },
+    });
+  });
+  it('excluye las ventanas truncadas y declara el desacuerdo de cruces incluso cuando falta el espejo de TS', () => {
+    const r = mirrorSupport([-1, 24, 136, 25, 135, 65], 160, 1, (u) => ({
+      crossing: u === 3 ? 0 : u === 4 ? 133 : NaN,
+      tissues: () => {
+        throw new Error('trayecto inválido');
+      },
+    }));
+    expect(r).toMatchObject({ matched: 0, rejected: 3, pairs: 0 });
+    expect(() =>
+      mirrorSupport([], 160, 0, () => {
+        throw new Error();
+      }),
+    ).toThrow(RangeError);
   });
 });
