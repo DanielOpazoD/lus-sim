@@ -7760,3 +7760,52 @@ atribuye el eco a un órgano. El cálculo es posterior a la adquisición y no se
 pendiente inversa y dos ventanas separadas 30 mm da un efecto de −9 dB. Dos reflectores con pesos 1 y 10
 distinguen el control por línea del contraste bruto. Playwright exige resultados finitos en las cuatro vistas
 antes del fallo esperado de la meta de 3 dB.
+
+## 139. Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En las tres vistas del sano a DR70, T1 queda por debajo de las medianas de los clips convexos disponibles.
+El cociente disminuye tanto si se reduce la dispersión del gris residual de la pared como si aumenta la diferencia entre
+la pleura y la pared. La resolución de los clips y la de la pantalla simulada difieren.
+
+**Opciones.** Variar la dispersión del tejido, interpretar solo el cociente agregado o separar sus componentes por
+réplica y volver a medir los mismos píxeles con menor resolución.
+
+**Decisión.** En C3b-A, reconstruir σ en unidades de gris como T1 por la diferencia entre el pico pleural y la
+mediana de pared del mismo cuadro. Registrar el soporte, la censura y los anchos de autocorrelación. Repetir la medida
+sobre una copia con media de bloques 2 × 2, redondeo a ocho bits, geometría ajustada al centro de los bloques y doble
+mm/px. Conservar la resolución nativa como primaria y comparar las dos escalas dentro de cada réplica utilizable.
+
+**Consecuencias.** Se distinguen los cambios de σ y del contraste pleural. La reconstrucción es algebraica.
+La reducción también modifica las columnas elegidas por el detector y el ancho físico de la ventana de tendencia.
+Los clips carecen de una escala y una compresión equivalentes conocidas. Permanecen sin calibrar las propiedades
+acústicas del moteado. El control se limita a la instrumentación del ensayo y conserva la imagen mostrada.
+
+**Verificación.** `wallBench.test.ts` comprueba la escala espacial sobre el sintético convexo, la atenuación del damero,
+la separación de los dos componentes, la censura y el emparejamiento. `e2e/calibracion.spec.ts` registra los controles
+junto con las adquisiciones fijas y exige soporte nativo a DR70. La dirección del cambio queda abierta a refutación.
+
+## 140. Medir la caída entre las dos primeras líneas A con soporte común en cada réplica
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La primera línea A de las tres vistas del sano destaca más que las medianas por sujeto del banco,
+con solapamiento entre clips. El ajuste de reflexión de la decisión 109 buscó conservar una segunda réplica.
+Faltan observaciones válidas de esa segunda línea para estimar su distribución de referencia.
+
+**Opciones.** Modificar la reflexión, dividir los resúmenes de los dos órdenes o conservar la prominencia de cada
+orden sobre su fondo local y compararlos solo cuando se miden en el mismo cuadro.
+
+**Decisión.** En las réplicas nativas de C3b-A, registrar el pico y el fondo local de la pleura y de cada línea A.
+Para la primera y la segunda A, separar orden sin ventana evaluada, invisibilidad y censura. Contar el soporte de cada
+orden y de la pareja. Calcular r3/r2 y su mediana solo con parejas válidas de la misma vista y ajuste.
+
+**Consecuencias.** La razón pareada elimina el denominador pleural compartido. Su distribución está condicionada a
+la visibilidad de ambos órdenes y puede sesgarse hacia las réplicas intensas. Un valor ausente se conserva como tal.
+Las réplicas comparten anatomía. Ni su cociente en gris ni el contraste entre ajustes de pantalla identifican un
+coeficiente de reflexión. Queda pendiente la comprobación independiente en clips reales con soporte suficiente.
+
+**Verificación.** `aLineBench.test.ts` altera por separado pleura, primera A, segunda A y fondos locales, y comprueba
+los casos de soporte disjunto, censura e invisibilidad. `e2e/calibracion.spec.ts` comprueba las razones frente a las
+prominencias de la misma réplica. La prueba admite la ausencia de segunda A y conserva las exigencias de adquisición.

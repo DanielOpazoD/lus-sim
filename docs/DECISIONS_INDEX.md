@@ -142,3 +142,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [136](DECISIONS.md#L7688) | Limitar la conclusión de F-T34 a la señal de las ventanas y al control de la columna | vigente |
 | [137](DECISIONS.md#L7714) | Comprobar el soporte anatómico de las ventanas de F-T34 | vigente |
 | [138](DECISIONS.md#L7741) | Separar el efecto de la compensación por profundidad en el contraste del espejo | vigente |
+| [139](DECISIONS.md#L7764) | Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo | vigente |
+| [140](DECISIONS.md#L7789) | Medir la caída entre las dos primeras líneas A con soporte común en cada réplica | vigente |
