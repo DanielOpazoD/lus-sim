@@ -8224,3 +8224,23 @@ El hallazgo por sí solo deja pendiente la puntuación. Un nuevo clip válido pu
 **Verificación.** En `exam.test.ts` se contrastan la medición directa y la adquisición desde BLUE
 con otro protocolo docente. Se comprueban la limitación aislada, el derrame de la base lateral derecha,
 la conservación de los signos tras otra lectura y el borrado.
+
+## 157. Unificar la localización en el mapa y la conclusión de doce zonas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una adquisición de estrés en la axilar anterior que correspondía a D1 en LUS
+se mostraba en D3 al volver al mapa de doce zonas. El resultado clínico la situaba en D1.
+
+**Opciones.** Descartar las observaciones previas al cambiar el protocolo, reutilizar el nombre del
+sitio original o emplear la posición cutánea que ya determina la conclusión.
+
+**Decisión.** Al elegir las doce zonas, usar su registro proyectado para la guía, la siguiente
+zona y el resultado del alumno. Mantener el criterio de selección del peor clip en cada sitio.
+
+**Consecuencias.** Las dos vistas concuerdan sin trasladar la sonda ni exigir una segunda
+adquisición. La decisión 162 trata la transferencia entre protocolos de recuento.
+
+**Verificación.** En `exam.test.ts`, la prueba bilateral reproduce el desplazamiento en los dos
+hemitórax con la implementación anterior. Se verifica la correspondencia de la guía con la
+conclusión, el retorno al protocolo inicial y la repetición en la misma posición.

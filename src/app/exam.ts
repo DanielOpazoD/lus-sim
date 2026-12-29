@@ -179,10 +179,16 @@ export class Exam {
   readonly water: HeartFailureModel;
   protocol: Protocol = protocolById('lus12');
   /** Lo que el alumno midió en cada sitio del protocolo: el peor de sus clips que se pudieron contar. */
-  readonly student = new Map<string, SiteObservation>();
+  private readonly sites = new Map<string, SiteObservation>();
+
+  /** Al volver a LUS, el mapa y la guía usan la misma proyección sobre la piel que la conclusión. */
+  get student(): ReadonlyMap<string, SiteObservation> {
+    return this.protocol === LUS12 ? this.onTwelve : this.sites;
+  }
+
   /**
    * Los mismos clips en el sitio de las 12 zonas donde estaba la sonda. Las zonas de los demás protocolos abarcan otra piel (la axilar anterior
-   * de los 4 sitios de estrés llega a D1): releer `student` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
+   * de los 4 sitios de estrés llega a D1): releer `sites` en las 12 llevaba lo medido en una zona a su vecina, o lo perdía.
    */
   private readonly onTwelve = new Map<string, SiteObservation>();
   /** Lo que se vio en cada una de las 12 zonas y no entra en el puntaje, también en los clips que no se pudieron contar. */
@@ -222,7 +228,7 @@ export class Exam {
   }
 
   clear(): void {
-    this.student.clear();
+    this.sites.clear();
     this.onTwelve.clear();
     this.seen.clear();
     this.truth = null;
@@ -254,7 +260,7 @@ export class Exam {
   }
 
   get hasRecords(): boolean {
-    return this.student.size > 0 || this.onTwelve.size > 0 || this.seen.size > 0;
+    return this.sites.size > 0 || this.onTwelve.size > 0 || this.seen.size > 0;
   }
 
   /** Los signos vistos en una de las 12 zonas. */
@@ -290,7 +296,7 @@ export class Exam {
       return { ...reading, status: 'unreadable', ...describeUnread(observation, zone) };
     }
     // la zona vale su peor cuadro: otro clip con menos no borra el anterior
-    this.student.set(key, worse(this.student.get(key), observation));
+    this.sites.set(key, worse(this.sites.get(key), observation));
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
@@ -317,7 +323,7 @@ export class Exam {
     const readable = m.observation.consolidation || siteReadable(m.observation) || m.observation.unread === 'air';
     if (readable && this.protocol === LUS12) {
       const key = siteKey(m.site);
-      this.student.set(key, worse(this.student.get(key), m.observation));
+      this.sites.set(key, worse(this.sites.get(key), m.observation));
     }
     return m.observation;
   }

@@ -313,13 +313,14 @@ describe('El examen de un paciente (decisión 58)', () => {
       else expect(ab.count).toBeNaN();
     }
   });
-  it('lo medido con otro protocolo se concluye en la zona donde estaba la sonda, no en la de al lado', () => {
-    const { exam, live } = setup('patient-2');
+  it.each(['right', 'left'] as const)('el retorno desde estrés conserva la zona de la sonda y el total en el lado %s', (side) => {
+    const { exam, live, guide, goTo } = setup('patient-2');
+    const anterior = side + '-ant-sup';
     exam.start();
     exam.setProtocol('stress4');
     // la piel de D1 que el protocolo de estrés da a su sitio de la axilar anterior
     const { scene, pose } = live.sim;
-    const span = zoneSpan(scene, lus12('right-ant-sup'));
+    const span = zoneSpan(scene, lus12(anterior));
     const shared = [0.7, 0.8, 0.9, 0.95].flatMap((a) =>
       [0.3, 0.5, 0.7, 0.9].map((b) => {
         const theta = span.thetaMin + a * (span.thetaMax - span.thetaMin);
@@ -329,12 +330,24 @@ describe('El examen de un paciente (decisión 58)', () => {
     );
     const at = shared.find((p) => {
       Object.assign(pose, p);
-      return zoneAt(scene, protocolById('lus12'), pose)?.id === 'right-ant-sup' && nearestSite(live.sim, exam.protocol);
+      return zoneAt(scene, protocolById('lus12'), pose)?.id === anterior && nearestSite(live.sim, exam.protocol);
     });
     expect(at, 'no hay piel de D1 en los 4 sitios de estrés').toBeDefined();
     expect(exam.measure(false).status).toBe('measured');
     const measured = (): string[] => exam.lusResult().zones.flatMap((r) => (r.value === null ? [] : [r.zone.id]));
-    expect(measured()).toEqual(['right-ant-sup']);
+    expect(measured()).toEqual([anterior]);
+    const stress = exam.result();
+    exam.setProtocol('lus12');
+    expect(exam.result()).toEqual(exam.lusResult());
+    expect([...guide.values.keys()]).toEqual([anterior]);
+    expect(exam.result().total).toBe(1);
+    exam.setProtocol('stress4');
+    expect(exam.result()).toEqual(stress);
+    exam.setProtocol('lus12');
+    goTo(anterior);
+    expect(exam.measure(false).next?.id).toBe(side + '-ant-inf');
+    expect(exam.result()).toEqual(exam.lusResult());
+    expect(exam.result().total).toBe(1);
     exam.clear();
     expect(measured()).toEqual([]);
   });
