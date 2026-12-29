@@ -180,12 +180,13 @@ export class ExamRail {
   }
 
   /** Algo borró lo medido o cambió el protocolo: se vuelve a pintar todo y, si hay algo que decir, lo dice la tarjeta. */
-  changed(message: string): void {
+  changed(message: string, source: 'patient' | 'protocol' | 'water' = 'patient'): void {
     this.pending = null;
     if (message) this.say(() => true, message);
     else this.clear();
     this.conclusion.reset();
-    this.blue?.reset();
+    // El formato de puntuación del docente no altera los puntos ni la búsqueda del BLUE.
+    if (source !== 'protocol') this.blue?.reset();
     this.render();
   }
 
@@ -225,7 +226,7 @@ export class ExamRail {
       exam: this.exam,
       frozen: this.options.frozen,
       lost: this.options.lost,
-      changed: (message) => this.changed(message),
+      changed: (message, source) => this.changed(message, source),
       back,
       exportData,
     });

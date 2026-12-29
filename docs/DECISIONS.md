@@ -8328,3 +8328,24 @@ la observación humana, la transferencia del aprendizaje y la validación clíni
 consentimiento y recorre un ensayo técnico con teclado, omisiones, un signo sin grado, descarga y
 descarte. La comprobación complementaria en cinco tamaños usa interacción táctil emulada y contrasta
 la duración nula ante una interrupción. No se recogieron datos de participantes.
+
+## 161. Preservar el recorrido BLUE al cambiar de protocolo docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Cambiar el formato de puntuación en Docente reiniciaba los puntos BLUE aunque el
+paciente y las condiciones de la adquisición fueran los mismos.
+
+**Opciones.** Aceptar la pérdida de los puntos, impedir el cambio de protocolo o distinguir el
+cambio de protocolo del cambio de paciente y de agua pulmonar.
+
+**Decisión.** Comunicar a la interfaz la causa de la actualización. El cambio de protocolo conserva
+el recorrido BLUE. El reinicio del examen, la sustitución del paciente y el cambio de agua lo borran.
+Se conserva la invalidación de mediciones pendientes de la decisión 158.
+
+**Consecuencias.** Se puede comparar otro esquema de puntuación y continuar la interpretación
+del BLUE. El cambio de protocolo sigue actualizando la guía y la presentación del resultado.
+
+**Verificación.** En `e2e/blue.spec.ts` se comparan las seis marcas del primer paciente antes y
+después de pasar por estrés y volver a doce zonas. Se comprueba que se puede concluir y que
+la repetición inicia otro recorrido.

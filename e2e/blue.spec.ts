@@ -165,6 +165,18 @@ for (const [n, cause, profile, points] of [
         await blue.click();
         await expect(marks).toHaveCount(6);
         const before = await marks.allTextContents();
+        // Dos cambios del esquema de puntuación no borran las observaciones de BLUE.
+        await page.keyboard.press('Escape');
+        await page.locator('#settings-toggle').click();
+        await page.getByRole('button', { name: /^Docente/ }).click();
+        const protocol = page.getByRole('combobox', { name: 'Zonas que se miden' });
+        await protocol.selectOption('stress4', { timeout: 60_000 });
+        await expect(page.locator('#exam-progress')).toContainText('de 4 zonas');
+        await protocol.selectOption('lus12');
+        await page.keyboard.press('Escape');
+        await blue.click();
+        await expect(marks).toHaveText(before);
+        await expect(primary(page)).toHaveText('Concluir');
         await primary(page).click();
         await conclusion.getByRole('radio', { name: 'Pulmón normal' }).check();
         await conclusion.getByRole('button', { name: 'Comprobar' }).click();

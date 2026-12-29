@@ -114,7 +114,7 @@ export interface TeacherOptions {
   /** La GPU no está: sin imagen no hay nada que medir. */
   lost: () => boolean;
   /** Tras cambiar el agua o el protocolo se vuelven a pintar el examen y este cajón; con texto, lo que dice la tarjeta. */
-  changed: (message: string) => void;
+  changed: (message: string, source: 'water' | 'protocol') => void;
   back: () => void;
   exportData: () => void;
 }
@@ -223,7 +223,7 @@ export class HeartFailureControls {
       // lo medido era de otra agua, y la zona guarda su peor clip
       this.exam.clear();
       setText(this.hint, '');
-      this.options.changed(measured ? 'El agua pulmonar cambió: se borraron las medidas.' : '');
+      this.options.changed(measured ? 'El agua pulmonar cambió: se borraron las medidas.' : '', 'water');
     };
     const apply = (equilibrate: boolean) =>
       changing(() => this.exam.water.setInput({ control: this.control(), phenotype: this.phenotype, rapMmHg: this.rap }, equilibrate));
@@ -270,7 +270,7 @@ export class HeartFailureControls {
     select.addEventListener('change', () => {
       this.exam.setProtocol(PROTOCOLS.find((p) => p.id === select.value)!.id);
       setText(this.hint, '');
-      this.options.changed('');
+      this.options.changed('', 'protocol');
     });
     field.append(label, select);
     g.append(field);
