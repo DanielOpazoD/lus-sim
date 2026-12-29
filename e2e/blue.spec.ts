@@ -146,6 +146,33 @@ for (const [n, cause, profile, points] of [
       await page.keyboard.press('Escape');
       await expect(panel(page)).toBeHidden();
       await expect(page.locator('#exam-progress')).not.toHaveText('0 de 12 zonas');
+      if (n === 1) {
+        // Reutiliza los seis puntos ya medidos. La cancelación los conserva y la confirmación reinicia ambos registros.
+        const blue = page.locator('#blue-toggle');
+        const marks = panel(page).locator('.blue-point b');
+        const conclusion = page.getByRole('dialog', { name: 'Conclusión' });
+        const repeat = conclusion.getByRole('button', { name: 'Repetir examen' });
+        await blue.click();
+        await expect(marks).toHaveCount(6);
+        const before = await marks.allTextContents();
+        await primary(page).click();
+        await conclusion.getByRole('radio', { name: 'Pulmón normal' }).check();
+        await conclusion.getByRole('button', { name: 'Comprobar' }).click();
+        await repeat.click();
+        await conclusion.getByRole('button', { name: 'Cancelar' }).click();
+        await page.keyboard.press('Escape');
+        await expect(conclusion).toBeHidden();
+        await blue.click();
+        await expect(marks).toHaveText(before);
+        await expect(primary(page)).toHaveText('Concluir');
+        await primary(page).click();
+        await repeat.click();
+        await conclusion.getByRole('button', { name: 'Borrar y repetir' }).click();
+        await expect(conclusion).toBeHidden();
+        await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
+        await blue.click();
+        await expect(panel(page).locator('.blue-point[aria-label*="sin medir"]')).toHaveCount(6);
+      }
       expect(errors).toEqual([]);
     },
   );

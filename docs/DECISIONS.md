@@ -7858,3 +7858,59 @@ de suficiencia de cada caso permanecen intactos.
 **Verificación.** Vitest contrasta los estados de la medición con y sin signo. Playwright comprueba que la
 zona indicada en el texto coincide con la acción de la ficha y que la neumonía con una sola zona normal
 continúa requiriendo exploración. Se mantiene el control de la navegación y la paginación.
+
+## 143. Confirmar el borrado del examen en el pie de la conclusión
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una sola activación de «Repetir examen» descartaba las mediciones por zona y el registro
+del protocolo BLUE. La sesión carece de una opción para recuperar esos datos. A 300 × 650, la evidencia
+pendiente de la zona sugerida quedaba después de la suma, en la segunda página.
+
+**Opciones.** Un aviso modal taparía parte de la imagen. Exigir dos pulsaciones sobre el mismo botón
+permitiría borrar con un doble clic o al mantener pulsado Intro.
+
+**Decisión.** En `src/ui/conclusion.ts`, el pie explica qué se perderá y pide confirmación. «Cancelar»
+recibe el foco y ocupa el lugar de «Repetir examen». Solo «Borrar y repetir» llama al reinicio de
+`ExamRail`. Cancelar o pulsar Escape desde el pie devuelve el foco a «Repetir examen». Cerrar la ficha,
+navegar por su contenido o actualizar el examen también descarta la confirmación. Para facilitar la
+revisión sin reiniciar, el dato pendiente precede al puntaje. Se conserva la justificación de una elección errónea junto al veredicto.
+
+**Consecuencias.** El alumno puede conservar los hallazgos y retomar la exploración. La ficha vuelve
+a paginarse cuando cambia la altura del pie y conserva la sección y el tema elegidos. Tras confirmar,
+el examen comienza en la primera zona del protocolo activo. El borrado sigue siendo irreversible.
+
+**Verificación.** `e2e/paciente.spec.ts` comprueba el doble clic, Intro repetido, Escape, la cancelación,
+el cambio de tema y sección, el cierre y la reapertura. Comprueba además el foco, la conservación de
+la página en 260 × 560 y 300 × 650 y el reinicio explícito con ratón y teclado. La activación directa
+anterior cerraría la ficha antes de que «Cancelar» pudiera recibir el foco.
+En `e2e/blue.spec.ts`, cancelar conserva los seis puntos y confirmar los deja sin medir.
+
+## 144. Reintentar la navegación torácica sin reiniciar la exploración
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El ecógrafo y el tórax 3D usan contextos WebGL2 independientes. Si Three.js no podía iniciar el segundo,
+la navegación por zonas seguía disponible, pero recargar la página para recuperar el tórax descartaba el examen.
+La pérdida del contexto de una vista ya iniciada permitía esperar una restauración automática sin alternativa si
+esta no llegaba o fallaba.
+
+**Opciones.** Recargar la sesión, volver a pedir recursos gráficos en cada cuadro o permitir que el usuario
+reconstruya únicamente el navegador torácico y conservar la restauración automática mientras espera.
+
+**Decisión.** Cargar el examen una sola vez y dar al tórax un reintento propio ante un error de creación,
+de dibujo o de restauración y mientras falte su contexto. Retirar los mandos de la vista inactiva. En la
+restauración automática, si el cuerpo sigue pendiente se indica la carga y si es el de reserva se mantiene el aviso.
+Los fallos siguen en el registro y en la consola. El reintento recibe el foco si estaba dentro del tórax.
+En el cuerpo simple el aviso deja espacio a los mandos abiertos y se restablece al plegarlos.
+
+**Consecuencias.** El reintento reconstruye la vista y sus mandos desde la adquisición actual. Restablece el encuadre
+y las capas del 3D. Conserva la sesión, la sonda y el estado del examen. Si el navegador sigue denegando WebGL2, se
+puede volver a intentar. La pérdida del contexto del ecógrafo sigue su propio proceso de recuperación.
+
+**Verificación.** En `e2e/navegacion3d.spec.ts` se deniega WebGL2 al primer lienzo torácico, se cambia de zona y se
+reintenta por teclado en pausa. Se exige un único lienzo con foco y contraste, el mismo renderizador ecográfico,
+la pose y el instante congelado, además del registro de los errores provocados. Los casos de pérdida persistente y
+fallo de dibujo exigen recuperar la vista en la nueva zona. La prueba de restauración automática conserva sus
+aserciones. La inyección aísla el contexto del tórax y no reproduce una pérdida simultánea de ambos contextos.
+Se comprueba también la conservación de una medida, la recuperación del foco y la carga tras un error de red.

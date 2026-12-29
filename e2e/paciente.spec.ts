@@ -162,6 +162,11 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await conclusion.getByRole('button', { name: 'Ampliar' }).click();
   await expect(teaching).toHaveValue('Zonas medidas');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
+  const foot = conclusion.locator('.sheet-foot');
+  const repeat = foot.getByRole('button', { name: 'Repetir examen' });
+  const cancel = foot.getByRole('button', { name: 'Cancelar' });
+  const erase = foot.getByRole('button', { name: 'Borrar y repetir' });
+  const warning = '¿Borrar las medidas y el registro BLUE? No se puede deshacer.';
   await withoutImage(page, async () => {
     for (const [width, height] of [
       [1280, 720],
@@ -177,6 +182,25 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
         await expect(next).toBeEnabled();
         await next.press('Enter');
         await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+        // Pedir confirmación y cancelar conserva la página de la tabla, también en la ficha más estrecha.
+        const left = await body.evaluate((e) => e.scrollLeft);
+        await repeat.click();
+        await expect(cancel).toBeFocused();
+        await expect(foot.getByText(warning)).toBeInViewport({ ratio: 1 });
+        await expect(cancel).toHaveAccessibleDescription(warning);
+        await expect(erase).toHaveAccessibleDescription(warning);
+        for (const action of [cancel, erase]) {
+          await expect(action).toBeInViewport({ ratio: 1 });
+          expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+        }
+        const sector = (await page.locator('#sector-wrap').boundingBox())!;
+        expect((await conclusion.boundingBox())!.y).toBeGreaterThanOrEqual(sector.y + sector.height - 1);
+        expect(await foot.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+        await cancel.click();
+        await expect(repeat).toBeFocused();
+        await expect(erase).toHaveCount(0);
+        await expect(teaching).toHaveValue('Zonas medidas');
+        await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBe(left);
         await conclusion.getByRole('button', { name: 'Anterior' }).press('Enter');
         await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBe(0);
       }
@@ -184,10 +208,31 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
     await page.setViewportSize({ width: 1280, height: 720 });
   });
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
-  await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
+  await repeat.dblclick();
+  await expect(repeat).toBeFocused();
+  await repeat.click();
+  await teaching.selectOption({ label: 'Diagnóstico diferencial' });
+  await expect(erase).toHaveCount(0);
+  await repeat.click();
+  await conclusion.getByRole('button', { name: 'Resultado' }).click();
+  await expect(erase).toHaveCount(0);
+  await expect(conclusion.getByRole('status')).toContainText('No es el diagnóstico más probable');
+  await repeat.click();
+  await conclusion.getByRole('button', { name: 'Cerrar conclusión' }).click();
+  await expect(conclusion).toBeHidden();
+  await expect(page.locator('#conclude')).toBeFocused();
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+  await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
+  await page.locator('#conclude').click();
+  await expect(repeat).toBeVisible();
+  await expect(erase).toHaveCount(0);
+  await repeat.click();
+  await expect(cancel).toBeFocused();
+  await erase.click();
   await expect(conclusion).toBeHidden();
   await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   await expect(measure(page)).toHaveText('Medir zona D1');
+  await expect(page.locator('#sector-wrap')).toBeFocused();
   await expect(page.locator('#conclude')).toBeDisabled();
   expect(errors).toEqual([]);
 });
@@ -530,7 +575,30 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   await expect(conclusion.locator('.verdict.pending')).toContainText('Evidencia insuficiente');
   await expect(conclusion.locator('.verdict.right')).toHaveCount(0);
   await expect(conclusion.locator('.sheet-foot .pri')).toHaveText(/^Explorar [DI]4$/);
-  await conclusion.getByRole('button', { name: 'Repetir examen' }).press('Enter');
+  const repeat = conclusion.getByRole('button', { name: 'Repetir examen' });
+  const cancel = conclusion.getByRole('button', { name: 'Cancelar' });
+  const erase = conclusion.getByRole('button', { name: 'Borrar y repetir' });
+  await repeat.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter'); // repetición automática
+  await page.keyboard.up('Enter');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Enter'); // una pulsación independiente cancela
+  await expect(repeat).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(erase).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(repeat).toBeFocused();
+  await expect(erase).toHaveCount(0);
+  await expect(conclusion.locator('.sheet-foot .pri')).toHaveText(/^Explorar [DI]4$/);
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(erase).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(conclusion).toBeHidden();
+  await expect(page.locator('#exam-progress')).toHaveText('0 de 12 zonas');
   await expect(measure(page)).toBeFocused();
 
   // con otro protocolo del docente, «Concluir» sigue contando las 12 zonas que concluye
@@ -578,6 +646,9 @@ test('lo que no llega se dice y se puede reintentar: el examen, el docente, el t
   await expect(page.locator('#history-toggle')).toBeEnabled();
   // sin el tórax, tocar una zona lleva la sonda igual
   await zone(page, 'D3').click();
+  await expect(measure(page)).toHaveText('Medir zona D3');
+  await page.getByRole('button', { name: 'Reintentar 3D' }).press('Enter');
+  await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   await expect(measure(page)).toHaveText('Medir zona D3');
 
   await page.locator('#settings-toggle').click();

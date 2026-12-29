@@ -17,7 +17,7 @@ export const navigator = (page: Page) => page.locator('#thorax-navigator');
 export const canvas = (page: Page) => page.locator('.thorax-canvas');
 export const notice = (page: Page) => page.locator('.tx-notice');
 
-export async function boot(page: Page, query = ''): Promise<string[]> {
+export async function start(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (message) => {
@@ -28,6 +28,11 @@ export async function boot(page: Page, query = ''): Promise<string[]> {
   await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
   // el tórax se pide tras la primera imagen, que con SwiftShader tarda lo suyo: ese plazo es del ecógrafo; los 60 s, del tórax
   await expect(page.locator('#status')).toContainText(/\d+ fps/, { timeout: 120_000 });
+  return errors;
+}
+
+export async function boot(page: Page, query = ''): Promise<string[]> {
+  const errors = await start(page, query);
   await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   await expect(canvas(page)).toBeVisible();
   // el examen llega aparte y recoloca el panel: los gestos se miden con todo en su sitio

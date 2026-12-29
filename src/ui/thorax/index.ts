@@ -28,6 +28,7 @@ export interface ThoraxNavigatorOptions {
   /** El protocolo y el avance del examen, para dibujar sus zonas (decisión 56). */
   guide: ZoneGuide;
   onError: (error: unknown) => void;
+  retry: () => void;
 }
 
 /**
@@ -354,13 +355,20 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   };
   const observer = new ResizeObserver(measure);
   for (const node of [controls.root, controls.footer]) observer.observe(node);
+  let restoreFocus = false;
+  function unavailable(kind: 'lost' | 'error', text: string): void {
+    const focused = host.contains(document.activeElement);
+    gestures.cancel();
+    setState(kind);
+    controls.setStatus(kind, text, options.retry);
+    if (focused) host.querySelector<HTMLButtonElement>('.tx-status button')?.focus({ preventScroll: true });
+  }
   canvas.addEventListener(
     'webglcontextlost',
     (event) => {
       event.preventDefault();
-      gestures.cancel();
-      setState('lost');
-      controls.setStatus('lost', 'El modelo 3D se ha detenido y se está recuperando. La imagen ecográfica sigue.');
+      const image = options.getSim().renderer.gl.isContextLost() ? '' : ' La imagen ecográfica sigue disponible.';
+      unavailable('lost', 'Tórax 3D en recuperación.' + image);
       options.onError(new Error('Se perdió el contexto WebGL del tórax 3D'));
     },
     { signal: abort.signal },
@@ -369,10 +377,14 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
     'webglcontextrestored',
     () => {
       if (disposed) return;
-      stage.restore();
-      controls.setStatus(null);
-      setState(body ? 'true' : 'loading');
-      dirty = true;
+      try {
+        stage.restore();
+        restoreFocus = host.contains(document.activeElement);
+        if (body) ready();
+        else loading();
+      } catch (error) {
+        fail(error);
+      }
     },
     { signal: abort.signal },
   );
@@ -386,40 +398,46 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   /** Lo que no se ve no se dibuja, ni desliza la sonda. */
   const shown = (): boolean => !document.hidden && width > 0 && height > 0 && canvas.getClientRects().length > 0;
 
-  /** Trae el cuerpo y prepara la GPU sin parar la imagen. Sin el detallado, el simple, y se dice. */
-  async function load(): Promise<void> {
+  function loading(): void {
     setState('loading');
     controls.setStatus('loading', 'Preparando el tórax…');
-    let detailed = true;
+  }
+  function ready(): void {
+    // El cuerpo simple sigue siendo simple después de recuperar el contexto.
+    const detailed = !!body?.surface;
+    host.dataset.body = detailed ? 'detallado' : 'simple';
+    if (detailed) controls.setStatus(null);
+    else controls.setStatus('simple', 'Sin el modelo detallado: cuerpo simple.', () => void load());
+    setState('true');
+    dirty = true;
+  }
+  /** Trae el cuerpo y prepara la GPU sin parar la imagen. Sin el detallado, el simple, y se dice. */
+  async function load(): Promise<void> {
+    body = null;
+    loading();
     let next: BodyAsset;
     try {
       next = await loadBody(abort.signal);
     } catch (error) {
       if (disposed) return;
       options.onError(new Error('No se pudo cargar el modelo detallado del tórax', { cause: error }));
-      detailed = false;
       next = simpleBody(options.getSim().scene.torso);
     }
     if (disposed) return;
     try {
       body = next;
+      // El cuerpo puede llegar después de perder WebGL. Al restaurar, sync() lo adopta antes de dibujar.
+      if (state === 'lost' || stage.renderer.getContext().isContextLost()) return;
       adopt(options.getSim());
       await stage.prepare(rig, Math.max(1, width), Math.max(1, height), insets);
-      if (disposed || (state as string) === 'lost') return;
-      host.dataset.body = detailed ? 'detallado' : 'simple';
-      if (detailed) controls.setStatus(null);
-      else controls.setStatus('simple', 'Sin el modelo detallado: cuerpo simple.', () => void load());
-      setState('true');
-      dirty = true;
+      if (!disposed && state === 'loading') ready();
     } catch (error) {
       if (!disposed) fail(error);
     }
   }
   function fail(error: unknown): void {
     options.onError(error);
-    gestures.cancel();
-    setState('error');
-    controls.setStatus('error', 'El tórax 3D no está disponible. Mueve la sonda desde la imagen, las zonas y Ajustes.');
+    unavailable('error', 'Fallo 3D. Mueve la sonda desde la imagen, las zonas y Ajustes.');
   }
   /** Viste el cuerpo y la sonda con el modelo del simulador. */
   function adopt(sim: Simulator): void {
@@ -516,7 +534,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
   return {
     sync(): void {
       if (disposed || state === 'error' || state === 'lost') return;
-      if (!shown()) return;
+      if (!shown() || stage.renderer.getContext().isContextLost()) return;
       try {
         const now = performance.now();
         const dt = Math.min(100, now - before);
@@ -551,6 +569,8 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
         renders++;
         if (observing) observe(sim);
         host.dataset.ready = 'true';
+        if (restoreFocus && document.activeElement === document.body) canvas.focus({ preventScroll: true });
+        restoreFocus = false;
       } catch (error) {
         fail(error);
       }
@@ -584,6 +604,7 @@ export function createThoraxNavigator(host: HTMLElement, options: ThoraxNavigato
       stage.dispose();
       controls.dispose();
       delete host.dataset.ready;
+      delete host.dataset.body;
     },
   };
 

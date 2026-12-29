@@ -11,6 +11,7 @@ import {
   notice,
   pose,
   settle,
+  start,
   stats,
   twoFrames,
   view,
@@ -269,6 +270,62 @@ test('navegador 3D: al medir, la vista se queda con la sonda; va a la zona sigui
   expect(errors).toEqual([]);
 });
 
+test('navegador 3D: reintentar tras fallar la creación de WebGL2 conserva la exploración', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    // Three.js vuelve a pedir el contexto sin atributos. Denegar ambos intentos, solo en el primer lienzo torácico.
+    let denied: HTMLCanvasElement | undefined;
+    HTMLCanvasElement.prototype.getContext = new Proxy(Reflect.get(HTMLCanvasElement.prototype, 'getContext'), {
+      apply(target, canvas: HTMLCanvasElement, args: unknown[]) {
+        if (args[0] === 'webgl2' && canvas.classList.contains('thorax-canvas') && (denied ??= canvas) === canvas) return null;
+        return Reflect.apply(target, canvas, args) as unknown;
+      },
+    });
+  });
+  const errors = await start(page);
+  const nav = navigator(page);
+  await expect(nav).toHaveAttribute('data-ready', 'error', { timeout: 60_000 });
+  await expect(nav.getByRole('status')).toContainText('El tórax 3D no está disponible');
+  const retry = nav.getByRole('button', { name: 'Reintentar 3D' });
+  await expect(retry).toBeVisible();
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
+  const renderer = await page.evaluateHandle(() => window.__lusTest!.sim().renderer);
+  try {
+    await page.locator('.zone', { hasText: 'I4' }).click();
+    await expect(page.locator('#measure')).toHaveText('Medir zona I4');
+    const there = await pose(page);
+    await page.locator('#measure').click();
+    await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas', { timeout: patience(90_000) });
+    await expect
+      .poll(() => page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.pose.phi), {
+        timeout: patience(30_000),
+      })
+      .toBe(there.phi);
+    await page.locator('#freeze').click();
+    await expect(page.locator('#live-chip')).toHaveText('Congelada');
+    const before = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.sample.t);
+    await expect(nav).toHaveAttribute('data-ready', 'error');
+    await retry.press('Enter');
+    await expect(nav).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+    await expect(canvas(page)).toHaveCount(1);
+    await expect(canvas(page)).toBeFocused();
+    await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+    await expect(page.locator('#live-chip')).toHaveText('Congelada');
+    expect(await renderer.evaluate((r) => window.__lusTest!.sim().renderer === r && !r.gl.isContextLost())).toBe(true);
+    expect(await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.sample.t)).toBe(before);
+    expect(await pose(page)).toEqual(there);
+    await expect.poll(() => contrast(page)).toBeGreaterThan(60);
+    expect(errors).toEqual([
+      expect.stringMatching(/^console: THREE\.WebGLRenderer: .*Error creating WebGL context/),
+      expect.stringMatching(/^console: \[ui\] THREE\.WebGLRenderer: Error creating WebGL context/),
+    ]);
+  } finally {
+    await renderer.dispose();
+  }
+});
+
 /**
  * El tórax que no puede llevar la sonda: su cuerpo aún no ha llegado, perdió el contexto o falló al dibujar. Tocar una zona la lleva igual, y
  * no espera a «Medir zona» para llegar.
@@ -317,7 +374,17 @@ for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
     await expect(measure).toHaveText('Medir zona I4');
     const there = await pose(page);
     expect(Math.abs(there.phi - before.phi)).toBeGreaterThan(1);
-    if (how !== 'cargando') return;
+    if (how !== 'cargando') {
+      // La GPU no restaura el contexto por sí sola en este caso. También se debe poder reemplazar un lienzo averiado.
+      const retry = navigator(page).getByRole('button', { name: 'Reintentar' });
+      await expect(retry).toBeVisible();
+      expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      await retry.click();
+      await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+      await expect(canvas(page)).toHaveCount(1);
+      expect(await pose(page)).toEqual(there);
+      return;
+    }
     // al llegar el cuerpo, la sonda sigue donde se la dejó
     arrive();
     await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
@@ -449,9 +516,11 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
   });
   try {
     // Solo se provoca la pérdida del canvas 3D; la imagen #gl conserva su contexto y su renderizador.
+    await canvas(page).focus();
     await test.step('Solicitar pérdida del contexto 3D en pausa', () => extension.evaluate((ext) => ext!.loseContext()));
     await expect(nav).toHaveAttribute('data-ready', 'lost', { timeout: 30_000 });
     await expect(nav.locator('.tx-status')).toContainText('La imagen ecográfica sigue');
+    await expect(nav.getByRole('button', { name: 'Reintentar' })).toBeFocused();
     await expect(page.locator('#live-chip')).toHaveText('Congelada');
     expect(await page.locator('#gl').evaluate((element) => (element as HTMLCanvasElement).getContext('webgl2')!.isContextLost())).toBe(
       false,
@@ -477,9 +546,11 @@ test('navegador 3D: adquisición con contexto perdido y recuperación, con inyec
     await page.locator('#freeze').click();
     await expect(page.locator('#live-chip')).toHaveText('Congelada');
     await twoFrames(page);
+    await nav.getByRole('button', { name: 'Reintentar' }).focus();
     await test.step('Solicitar restauración del contexto 3D en pausa', () => extension.evaluate((ext) => ext!.restoreContext()));
     await expect(nav).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
     await twoFrames(page);
+    await expect(canvas(page)).toBeFocused();
     await test.step('Captura 3D después de restaurar el contexto', async () => {
       expect(await contrast(page), 'el contexto restaurado debe volver a dibujar el tórax').toBeGreaterThan(60);
     });

@@ -438,8 +438,12 @@
   padding: 0;
   font-size: 12px;
 }
-.tx-status button {
-  min-height: 32px;
+/* El reintento cede el espacio al menú abierto o al ajuste fino. */
+.tx:has([aria-expanded='true']) .tx-status[data-kind='simple'] {
+  visibility: hidden;
+}
+.tx .tx-status button {
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 9px;
@@ -447,9 +451,21 @@
   pointer-events: auto;
 }
 [data-ready='loading'] > .tx :is(.tx-views, .tx-tools, .tx-foot),
-[data-ready='lost'] > .tx :is(.tx-tags, .tx-tools, .tx-foot),
-[data-ready='error'] > .tx :is(.tx-tags, .tx-tools, .tx-foot, .tx-views) {
+:is([data-ready='lost'], [data-ready='error']) > .tx > :not(.tx-status) {
   visibility: hidden;
+}
+/* Sin modelo, el reintento debe caber junto al aviso, incluso en el espacio de una sola fila. */
+@container viewer (max-height: 144px) {
+  :is([data-ready='lost'], [data-ready='error']) :is(.tx-status, .three-loading) {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    padding: 6px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  #thorax-tools[aria-expanded='false']:has(+ :is([data-ready='lost'], [data-ready='error'])) {
+    display: none;
+  }
 }
 @keyframes tx-spin {
   to {
@@ -582,6 +598,15 @@
   .tx-tools {
     padding: 1px;
   }
+  .tx-status[data-kind='simple'] {
+    /* Entre las vistas y el pie de 44 px. */
+    bottom: 52px;
+    align-items: center;
+    gap: 4px;
+    color: #fff;
+    background: var(--glass);
+    border-radius: 9px;
+  }
   .tx-camera button {
     height: 40px;
   }
@@ -657,6 +682,16 @@
   @container viewer (max-height:144px) {
     #thorax-tools {
       display: block;
+    }
+    /* Con los mandos plegados, el aviso y el reintento comparten la fila con «Mandos». */
+    #thorax-tools[aria-expanded='false'] + #thorax-navigator .tx-status[data-kind='simple'] {
+      inset: auto 88px 4px 4px;
+      visibility: visible;
+      font-size: 11px;
+      line-height: 1.15;
+    }
+    .tx-status[data-kind='simple'] button {
+      padding-inline: 6px;
     }
     #thorax-tools[aria-expanded='false'] + #thorax-navigator :is(.tx-top, .tx-tools, .tx-camera, .tx-menu, .tx-foot) {
       display: none;

@@ -98,35 +98,49 @@ const status = $<HTMLElement>('status'); // en la ayuda
 const guide = new ZoneGuide();
 let navigator3D: ThoraxNavigator | null = null;
 let navigatorRequested = false;
-function navigatorFailed(error: unknown): void {
+const thorax = $('thorax-navigator');
+function navigatorFailed(error: unknown, retry = false): void {
   errorLog.report('ui', error);
   navigator3D?.dispose();
   navigator3D = null;
-  const host = $('thorax-navigator');
-  host.dataset.ready = 'error';
-  const message = document.createElement('p');
+  thorax.dataset.ready = 'error';
+  const message = document.createElement('div');
   message.setAttribute('role', 'status');
   message.className = 'three-loading';
-  message.textContent = 'El tórax 3D no está disponible. Mueve la sonda desde la imagen, las zonas y Ajustes.';
-  host.replaceChildren(message);
+  message.textContent = 'El tórax 3D no está disponible. Usa la imagen o las zonas.';
+  const again = button(message, 'Reintentar 3D', retryNavigator, 'pri');
+  thorax.replaceChildren(message);
+  if (retry && document.activeElement === document.body) again.focus();
+}
+/** Reconstruye solo la vista. No vuelve a pedir el examen ni sustituye la sesión o el ecógrafo. */
+function retryNavigator(): void {
+  navigator3D?.dispose();
+  navigator3D = null;
+  thorax.replaceChildren();
+  delete thorax.dataset.ready;
+  loadNavigator(true);
+}
+function loadNavigator(retry = false): void {
+  void import('./ui/thorax/index')
+    .then(({ createThoraxNavigator }) => {
+      navigator3D = createThoraxNavigator(thorax, {
+        getSim: sim,
+        setPose: setPoseManual,
+        setPosition: setPatientPosition,
+        guide,
+        onError: (error) => errorLog.report('ui', error),
+        retry: retryNavigator,
+      });
+      navigator3D.sync();
+      if (retry && document.activeElement === document.body) thorax.querySelector('canvas')?.focus();
+    })
+    .catch((error: unknown) => navigatorFailed(error, retry));
 }
 function requestNavigator(): void {
   if (navigatorRequested) return;
   navigatorRequested = true;
   requestAnimationFrame(() => {
-    void import('./ui/thorax/index')
-      .then(({ createThoraxNavigator }) => {
-        const host = $('thorax-navigator');
-        navigator3D = createThoraxNavigator(host, {
-          getSim: sim,
-          setPose: setPoseManual,
-          setPosition: setPatientPosition,
-          guide,
-          onError: (error) => errorLog.report('ui', error),
-        });
-        navigator3D.sync();
-      })
-      .catch(navigatorFailed);
+    loadNavigator();
     loadExam();
   });
 }
