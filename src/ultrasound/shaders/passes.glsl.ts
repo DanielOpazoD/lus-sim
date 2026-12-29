@@ -867,11 +867,11 @@ vec2 fieldFor(vec3 m, float se, int tissue, vec3 dir, Warp w) {
  * línea dirigida que pasa por ella, `steeredField`). Comparten todo salvo sus entradas y su `main`.
  */
 function rawFieldShader(look: Look): string {
-  return /* glsl */ `${scattererPrelude(look === 'steered' ? STEERED_RAW_INPUTS_GLSL : LOOK0_RAW_INPUTS_GLSL)}uniform float uMirrorPhase; // 2kσ de la cara diafragmática
+  return /* glsl */ `${scattererPrelude(look === 'steered' ? STEERED_RAW_INPUTS_GLSL : LOOK0_RAW_INPUTS_GLSL)}
 // Solo el campo del tejido tras el cruce. Dos reflexiones de amplitud coherente, antes de sumar la cara.
 float mirrorReturn(vec3 incident, vec3 reflected) {
   vec3 delta = reflected - incident;
-  return exp(-0.25 * uMirrorPhase * uMirrorPhase * dot(delta, delta));
+  return exp(-0.25 * uEchoSplit.w * uEchoSplit.w * dot(delta, delta));
 }
 uniform sampler2D uMedium; // B1: el campo del medio de la muestra, sin transmisión (medium.ts)
 uniform float uNoise;

@@ -89,7 +89,7 @@ float unpackPhase(float code) { return (fract(code) - 0.5) * ${glslFloat((2 * Ma
 
 /** `faceDiffuse`: módulo y fase del factor de la cara `id`; m, el punto material, y d, su distancia a la cara por la normal n. */
 export const FACE_TEXTURE_GLSL = /* glsl */ `
-uniform vec3 uEchoSplit; // (η de las caras; √ de la parte quieta y de la móvil de la neblina, pleura.ts): una sola ranura
+uniform vec4 uEchoSplit; // η de las caras, √ de fracciones quieta y móvil de la neblina, fase 2kσ del retorno diafragmático
 vec2 faceDiffuse(int id, float chi, vec3 m, vec3 n, float d) {
   float rho = uEchoSplit.x * sqrt(max(0.0, 1.0 - chi * chi)) / chi;
   vec3 q = m * ${glslFloat(1 / P.grainMm.value)} + n * (d * ${glslFloat(1 / P.grainAxialMm.value)});

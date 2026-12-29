@@ -1516,7 +1516,7 @@ export class UltrasoundRenderer {
     p.v3('uAnchorE1', an.b.e);
     p.v3('uAnchorP1', an.b.p);
     p.v2('uAnchorSalt', an.a.parity * ANCHOR_SALT_STEP, an.b.parity * ANCHOR_SALT_STEP);
-    p.v3('uEchoSplit', [this.faceDiffuse, Math.sqrt(this.hazeStill), Math.sqrt(1 - this.hazeStill)]);
+    p.v4('uEchoSplit', this.faceDiffuse, Math.sqrt(this.hazeStill), Math.sqrt(1 - this.hazeStill), this.mirrorPhase);
     p.f('uAnchorW', an.w);
     p.v4v('uTissueClump4', this.clump);
     // eco de interfaz (decisión 57): tabla de caras y PSF lateral para la coherencia de curvatura
@@ -1539,7 +1539,6 @@ export class UltrasoundRenderer {
     p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
     // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
     p.f('uFrame', this.frameCount + this.substepSalt);
-    p.f('uMirrorPhase', this.mirrorPhase);
     p.f('uPleuraRt', this.pleuraRt);
     p.v4('uSeriesParts', ...this.seriesParts);
     drawFullscreen(this.gl);
