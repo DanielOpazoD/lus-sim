@@ -8495,3 +8495,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Sin soporte se devuelve nulo. Es una descripción de esa resolución, ajena a la distribución espacial y a la capacidad de reconocer una estructura.
 
 **Verificación.** Comprobar negro completo, bandas sin soporte, ecos con y sin coincidencia y masas de distinto tamaño. En GPU se valida el soporte antes de evaluar F-T34.
+
+## 169. Priorizar la profundidad final exacta en las reglas de B y M
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El equipo permite pasos de 5 mm. La regla terminaba en el último centímetro entero o suprimía la última cifra si estaba cerca de otra.
+
+**Opciones.** Redondear el fondo o mantener la marca real y ceder el espacio de la anterior.
+
+**Decisión.** Marcar la profundidad efectiva del cuadro con coma decimal cuando corresponda. Separar las cifras al menos 13 px CSS. Mantener el foco en su profundidad.
+
+**Consecuencias.** El extremo y el selector coinciden sin desplazar muestras ni cambiar el sector. En franjas bajas se muestran menos cifras intermedias.
+
+**Verificación.** Recorrer las 37 profundidades, cuatro alturas y dos densidades. Medir las posiciones de las marcas, las etiquetas y el foco. A 60 mm y 47 px el control anterior terminaba en 5 cm.

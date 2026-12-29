@@ -28,18 +28,19 @@ export function drawRuler(ctx: CanvasRenderingContext2D, { x, top, bottom, depth
   ctx.font = overlayFont(11, ratio);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  const last = Math.floor(depthMm / 10);
-  // cifras cada 5 cm; en una franja muy baja, cada 10
   const every = perCm * 5 < 13 ? 10 : 5;
-  for (let cm = 0; cm <= last; cm++) {
-    const big = cm % 5 === 0;
-    if (!big && perCm < 5) continue;
+  // Prioridad al fondo exacto. Si el último paso de 5 mm es muy corto, suprimir la raya contigua.
+  for (let cm = 0; cm <= Math.ceil(depthMm / 10); cm++) {
+    const mm = Math.min(cm * 10, depthMm);
+    const end = mm === depthMm;
+    const big = end || mm % 50 === 0;
+    if (!end && ((!big && perCm < 5) || (mm > 0 && bottom - y(mm) < 3 * ratio))) continue;
     ctx.beginPath();
-    ctx.moveTo(x, y(cm * 10));
-    ctx.lineTo(x - (big ? 8 : 4) * ratio, y(cm * 10));
+    ctx.moveTo(x, y(mm));
+    ctx.lineTo(x - (big ? 8 : 4) * ratio, y(mm));
     ctx.stroke();
-    // la última cifra, si no pisa la anterior
-    if (cm % every === 0 || (cm === last && (cm % every) * perCm > 16)) ctx.fillText(`${cm}`, x - 12 * ratio, y(cm * 10));
+    if (end || (mm % (every * 10) === 0 && bottom - y(mm) >= 13 * ratio))
+      ctx.fillText(String(mm / 10).replace('.', ','), x - 12 * ratio, y(mm));
   }
   if (focusMm !== undefined) {
     ctx.fillStyle = MARK;
