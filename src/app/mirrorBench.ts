@@ -256,7 +256,8 @@ export function mirrorTransmission(
     aperture.length !== lines * samples
   )
     throw new RangeError('mirrorTransmission: adquisición incompleta o incompatible');
-  const path = { lines: 0, uncoupled: 0, bone: 0, priorGas: 0, pleura: 0, clear: 0 };
+  const clearLines = new Set<number>();
+  const path = { lines: 0, uncoupled: 0, bone: 0, priorGas: 0, pleura: 0 };
   for (const [u, m] of mirror.entries()) {
     if (!eligible(m, depthMm)) continue;
     const { gasSeg, mirrorSeg } = lineHits(grid, u);
@@ -269,7 +270,7 @@ export function mirrorTransmission(
     if (bone) path.bone++;
     if (gas) path.priorGas++;
     if (pleura) path.pleura++;
-    if (contact[u] > 0 && !bone && !gas && !pleura) path.clear++;
+    if (contact[u] > 0 && !bone && !gas && !pleura) clearLines.add(u);
   }
   function contrast(data: Float32Array) {
     // Un coeficiente de transmisión nulo debe contribuir exactamente cero potencia.
@@ -280,7 +281,8 @@ export function mirrorTransmission(
   }
   return {
     stepMm: grid.stepMm,
-    path,
+    path: { ...path, clear: clearLines.size },
+    clearLines,
     single: contrast(single),
     aperture: contrast(aperture),
     coupled: contrast(aperture.map((a, i) => a * contact[i % lines])),

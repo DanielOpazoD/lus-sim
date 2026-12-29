@@ -8887,3 +8887,31 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La geometría procede del gemelo de pared, aproximación de la pleura parietal sana. La caída no equivale a la de un máximo que puede incluir interferencia o ecos del receptor. No se da por resuelta la desviación acumulada de F-T04.
 
 **Verificación.** Verificar la suma de soportes en los doce informes de calibración y la mayor pérdida mediana en el preajuste cuando el soporte coincide. Comparar en el gemelo plano la primaria, el fondo y ambas réplicas con la proyección omitida.
+
+## 197. Ventanas basales orientativas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El soporte hepático de F-T34 puede quedar detrás de una costilla. En la base izquierda se puede explorar la pulpa aun sin detectar un reflejo esplénico.
+
+**Opciones.** Modificar el retorno acústico, prescribir una imagen por caso o permitir dos posiciones reproducibles.
+
+**Decisión.** Ofrecer en Ajustes una orientación oblicua derecha y otra coronal izquierda a 16 cm. Las coordenadas son maniobras de exploración empíricas del avatar, comunes a todos los casos. Se conservan la posición corporal, el contacto calculado, el ciclo y la ganancia.
+
+**Consecuencias.** El contacto puede ser parcial. La posición inicial requiere ajuste y el tejido visible depende del paciente. La presencia de bazo en el campo directo no demuestra espejo.
+
+**Verificación.** Comprobar activación por teclado, bloqueo durante congelación y retorno del foco. Examinar el trayecto directo hasta el bazo y repetir la maniobra derecha en GPU con desplazamientos craneal y caudal.
+
+## 198. Soporte tisular del espejo en trayectos despejados
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El recuento de pares de tejido y el de líneas despejadas eran marginales. Podrían proceder de regiones disjuntas.
+
+**Opciones.** Extrapolar por proporción o intersectar ambas observaciones por índice de línea.
+
+**Decisión.** Conservar la referencia completa y repetir el recuento anatómico sobre las líneas con contacto positivo y sin los obstáculos del banco de transmisión. Mantener los rechazos del gemelo.
+
+**Consecuencias.** El control se limita al rayo central. La apertura, la magnitud del acoplamiento y la interferencia siguen afectando al eco.
+
+**Verificación.** Excluir una línea obstruida y otra desacoplada en el gemelo. En GPU contrastar con el corte lateral y exigir pares hepáticos en los cortes adyacentes.

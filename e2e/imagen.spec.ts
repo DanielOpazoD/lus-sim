@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BASAL_WINDOWS, BASAL_DEPTH_MM } from '../src/app/basalWindows';
 import { PRESENT_MIN_DB } from '../src/app/mirrorBench';
 import { GREY_CURVE, GREY_KNEE, greyOfLevel } from '../src/ultrasound/greyMap';
 import { lineWeights } from '../src/ultrasound/scanInterpolation';
@@ -869,6 +870,35 @@ test('sombra costal en la envolvente de la GPU (F-T08): oscura, con la penumbra 
     expect(d.samples, dtag).toBeGreaterThan(3000);
     expect(d.maxDiffDb, dtag).toBeLessThan(0.01);
     expect(d.shadowedSamples, dtag).toBeGreaterThan(20);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('F-T34: soporte hepático despejado en la ventana oblicua y dos cortes adyacentes', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await openBench(page);
+  const { pose } = BASAL_WINDOWS[0];
+  const [lateral, ...scan] = await page.evaluate(
+    ({ poses, depthMm }) =>
+      poses.map((pose) => {
+        const { transmission, clearSupport, contrastDb, virtualDb, display } = window.__lusTest!.mirror({ pose, depthMm });
+        return { path: transmission.path, clearSupport, contrastDb, virtualDb, grey: display.virtual.mean };
+      }),
+    {
+      depthMm: BASAL_DEPTH_MM,
+      poses: [{ phi: Math.PI, z: -49.6, tilt: 0, rock: 0.7, yaw: 0, lift: 0 }, ...[-5, 0, 5].map((dz) => ({ ...pose, z: pose.z + dz }))],
+    },
+  );
+  const tag = JSON.stringify([lateral, ...scan]);
+  console.log('BASAL_JSON', tag);
+  for (const view of scan) {
+    const { clearSupport: s, path } = view;
+    expect(s.matched + s.rejected, tag).toBe(path.clear);
+    expect(s.liver.paired, tag).toBeGreaterThan(lateral.clearSupport.liver.paired);
+    expect(s.liver.paired, tag).toBeGreaterThan(s.pairs / 2);
+    expect(view.virtualDb, tag).toBeGreaterThan(PRESENT_MIN_DB);
+    expect(view.contrastDb, tag).toBeGreaterThanOrEqual(3);
+    expect(view.grey, tag).toBeGreaterThan(0);
   }
   expect(errors).toEqual([]);
 });

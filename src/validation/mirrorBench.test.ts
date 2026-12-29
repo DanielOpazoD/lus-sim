@@ -261,11 +261,15 @@ describe('Transmisión del espejo en la rejilla de A', () => {
     grid.gas[samples + 100] = 2; // posterior al espejo
     grid.pleuraD[0] = 25;
     const r = mirrorTransmission(tr, grid, m, 160, flat);
+    expect([...r.clearLines]).toEqual([1]);
+    grid.contact[0] = 1;
+    expect([...mirrorTransmission(tr, grid, m, 160, flat).clearLines]).toEqual([1]);
     expect(r.path).toEqual({ lines: 2, uncoupled: 1, bone: 1, priorGas: 1, pleura: 1, clear: 1 });
     expect(r.single?.rawDb).toBe(0);
     expect(r.aperture?.rawDb).toBeCloseTo(10 * Math.log10(2 / 1.25), 7);
     expect(r.coupled?.compensatedDb).toBeCloseTo(20 * Math.log10(2), 7);
     grid.contact.fill(0);
+    expect(mirrorTransmission(tr, grid, m, 160, flat).clearLines.size).toBe(0);
     expect(mirrorTransmission(tr, grid, m, 160, flat).coupled).toBeNull();
   });
 

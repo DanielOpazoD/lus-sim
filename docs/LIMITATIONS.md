@@ -709,3 +709,7 @@ conservan su identificador (decisiones 10 y 11).
 - **La suma LUS se compara con el mismo detector** (`lus-sum-same-detector`, decisión 59): lo «esperado» en la conclusión se fijó midiendo con
   el detector que mide al alumno, recorriendo cada zona hasta su peor espacio (decisión 66). Acertar no valida el puntaje frente a un observador
   humano.
+
+### Maniobras basales de Ajustes (197–198)
+
+Las orientaciones se seleccionaron en el adulto de referencia. Ajustar el contacto y la angulación al explorar otros hábitos o fases respiratorias. El espejo se estudia en los trayectos con soporte hepático. En la izquierda el control anatómico alcanza la pulpa directamente, sin exigir reflejo esplénico. Incluso un trayecto central despejado puede recibir poca energía por pérdidas en la apertura.

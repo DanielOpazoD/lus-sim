@@ -200,3 +200,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [194](DECISIONS.md#L8849) | Desplazamiento del máximo tras una intervención | vigente |
 | [195](DECISIONS.md#L8863) | Contraste absoluto en la repetición del espejo con control liso | vigente |
 | [196](DECISIONS.md#L8877) | Caída prevista de la serie parietal dirigida | vigente |
+| [197](DECISIONS.md#L8891) | Ventanas basales orientativas | vigente |
+| [198](DECISIONS.md#L8905) | Soporte tisular del espejo en trayectos despejados | vigente |
