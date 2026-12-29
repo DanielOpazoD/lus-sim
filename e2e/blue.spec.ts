@@ -40,11 +40,11 @@ async function follow(page: Page, enough: (asked: readonly string[]) => boolean 
 }
 
 for (const [n, cause, profile, points] of [
-  [1, 'EPOC o asma', 'sin ella, corresponde a un pulmón normal', [8]],
+  [1, 'EPOC o asma', 'Perfil A sin PLAPS', [8]],
   [2, 'Edema pulmonar hemodinámico', 'Perfil B', [4]],
   [3, 'Neumonía', 'Perfil A con PLAPS', [5]],
   // el BLUE no distingue la fibrosis: su pleura irregular lo lleva a neumonía, y lo avisa
-  [4, 'Neumonía', 'La fibrosis pulmonar también', [4]],
+  [4, 'Neumonía', 'Perfil C', [4]],
   // el punto pulmonar se mueve al respirar: si al medir el punto inferior no está en la imagen, se busca hacia la axila
   [5, 'Neumotórax derecho', 'Perfil A′ con punto pulmonar', [4, 5]],
   // en el primer PLAPS el líquido solo asoma al final de la espiración: el clip es de una respiración entera, y lo coge
@@ -53,7 +53,9 @@ for (const [n, cause, profile, points] of [
   [7, 'Neumonía', 'Perfil B′', [4]],
 ] as const)
   test(
-    n === 2 ? 'paciente 2: el BLUE exige deslizamiento para atribuir edema' : `paciente ${n}: el BLUE acaba en «${cause}»`,
+    n === 2
+      ? 'paciente 2: el BLUE exige deslizamiento para atribuir edema'
+      : `paciente ${n}: el BLUE distingue «${profile}» de la orientación clínica`,
     async ({ page }) => {
       test.setTimeout(patience(480_000));
       const errors = await open(page, n);
@@ -117,8 +119,15 @@ for (const [n, cause, profile, points] of [
         await expect(panel(page).locator('[data-node=sliding][data-state=now]')).toHaveCount(1);
         await expect(panel(page).locator('[data-node][data-state=on]')).toHaveCount(0);
       } else {
-        await expect(panel(page).locator('.blue-now strong')).toHaveText(cause);
-        await expect(panel(page).locator('.blue-now')).toContainText(profile);
+        const now = panel(page).locator('.blue-now');
+        await expect(now.locator('strong')).toHaveText(profile);
+        await expect(now).toContainText(new RegExp('En insuficiencia respiratoria aguda, el BLUE orienta a ' + cause, 'i'));
+        await expect(now).toContainText('Estudio original en UCI');
+        if (n === 1 || n === 3 || n === 6) await expect(now).toContainText('No se ha explorado el sistema venoso');
+        if (n === 1) await expect(now).toContainText('compatible con un pulmón normal');
+        if (n === 4) await expect(now).toContainText('La fibrosis pulmonar también');
+        if (n === 7) await expect(now).toContainText('SDRA');
+        if (cause === 'Neumonía') await expect(now).toContainText('perfiles de neumonía en conjunto');
         // El esquema completo y la secuencia breve proceden de la misma rama, incluso cuando varias llevan a neumonía.
         const end = panel(page).locator('.blue-route li').last();
         const result = await end.innerText();
@@ -150,7 +159,8 @@ test('con aire en los dos lados se busca el punto pulmonar en cada uno: hacia la
   // a la derecha el punto pulmonar está en el punto inferior o al lado; a la izquierda, más atrás
   expect(asked).toContain('Buscar en el lado izquierdo');
   expect(asked).toContain('Hacia la axila');
-  await expect(panel(page).locator('.blue-now strong')).toHaveText('Neumotórax bilateral');
+  await expect(panel(page).locator('.blue-now strong')).toHaveText('Perfil A′ con punto pulmonar');
+  await expect(panel(page).locator('.blue-now')).toContainText('orienta a neumotórax bilateral');
   expect(await page.evaluate(() => window.__lusTest!.sim().patient.position ?? 'supine')).toBe('supine');
   expect(errors).toEqual([]);
 });

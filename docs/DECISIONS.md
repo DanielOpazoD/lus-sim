@@ -7809,3 +7809,28 @@ coeficiente de reflexión. Queda pendiente la comprobación independiente en cli
 **Verificación.** `aLineBench.test.ts` altera por separado pleura, primera A, segunda A y fondos locales, y comprueba
 los casos de soporte disjunto, censura e invisibilidad. `e2e/calibracion.spec.ts` comprueba las razones frente a las
 prominencias de la misma réplica. La prueba admite la ausencia de segunda A y conserva las exigencias de adquisición.
+
+## 141. Distinguir el perfil observado de la orientación clínica del BLUE
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En un paciente sin insuficiencia respiratoria aguda, el resultado destacaba «EPOC o asma».
+En la fibrosis o el SDRA podía destacar «Neumonía». El árbol orienta el diagnóstico diferencial en una
+población concreta y no identifica por sí solo la enfermedad individual.
+
+**Opciones.** Mostrar la causa como encabezado, adaptar la conclusión a la identidad del paciente o separar
+el perfil observado, la orientación condicional y los límites del estudio original.
+
+**Decisión.** Encabezar el resultado con el perfil de la misma rama del árbol. Conservar la lateralidad del
+neumotórax en la interpretación y el punto pulmonar en la búsqueda bilateral. Indicar la insuficiencia
+respiratoria aguda como condición de aplicación, así como la ausencia supuesta de trombosis venosa profunda
+cuando la rama pasa por las venas. Referir sensibilidad y especificidad al estudio de UCI y precisar que las
+de neumonía agrupan perfiles (tabla 4, [@lichtenstein-blue-2008]).
+
+**Consecuencias.** El alumno puede contrastar el mismo patrón con distintos contextos. La orientación conserva
+el diagnóstico diferencial y no declara una ecografía venosa realizada. No se altera la clasificación de puntos,
+la secuencia de exploración, el esquema ni las cifras documentadas.
+
+**Verificación.** Playwright comprueba en los siete pacientes el perfil y la orientación cuando se alcanza una
+rama concluyente, la incertidumbre ante movilidad indeterminada y la lateralidad en la búsqueda bilateral.
+Se actualizan los títulos del reparto de pruebas para describir las nuevas comprobaciones.
