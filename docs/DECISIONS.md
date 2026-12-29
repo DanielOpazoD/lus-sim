@@ -7552,3 +7552,58 @@ comparar el brillo. El cambio permite reproducir los cortes seleccionados. Queda
 también en macOS. Los intentos anteriores carecen de datos para atribuirla a una operación concreta. La imagen del alumno se mantiene intacta.
 
 **Verificación.** El primer recorrido en Chromium con SwiftShader completó 14 cortes sin reintentos. La fibrosis dio 0,001536 de error de brillo máximo en 121 líneas sin aire y la neumonía con gas acinar 0,000027 en 138. La repetición debe conservar el instante y la geometría de cada caso. Se refuta la equivalencia si se supera cualquiera de los umbrales originales. La comparación entre plataformas requiere contrastar también los registros de macOS.
+
+## 131. Distinguir acceso al centro y acceso parcial en la axila del tórax 3D
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La decisión 60 identifica ocho espacios fuera del alcance a lo largo de las líneas axilares del cuerpo visible.
+La cobertura del motor se evalúa en el centro de cada espacio. Con el cuerpo publicado, la línea axilar media permite llegar hasta
+z 128 mm y el centro del segundo espacio está a z 131,95 mm en ambos lados. Contar solo los espacios sin acceso omite dos centros.
+
+**Opciones.** Usar solo la cobertura del motor, contar los centros inaccesibles como espacios perdidos o comprobar además si
+la sonda puede apoyarse en un punto del mismo espacio y de la misma línea con pulmón bajo el haz.
+
+**Decisión.** Conservar el criterio de cobertura del motor y añadir una prueba de la superficie publicada. Comparar los 128 centros
+intercostales en decúbito supino y sedestación. Si el brazo impide llegar al centro y el límite supera el borde superior de la
+costilla caudal, verificar en ese límite el apoyo, la línea anatómica, el espacio, la ausencia de costilla en el centro y el pulmón
+bajo la sonda. Los cambios en la lista de espacios requieren revisar la evidencia y la documentación.
+
+**Consecuencias.** En las líneas examinadas hay ocho espacios sin acceso y dos con acceso parcial. La medida del motor conserva su
+propio denominador de 136 celdas, incluidas las ocho del vértice y la fosa supraclavicular. La prueba geométrica deja pendientes la
+interacción con el dedo y el ratón en esas ventanas y la revisión clínica del límite del brazo. Se conservan la malla y la imagen.
+
+**Verificación.** En `src/validation/thoraxBody.test.ts` el brazo excluye en ambos lados el centro de los dos primeros espacios
+de la axilar media y los tres primeros de la posterior. Solo en el segundo espacio axilar medio se conserva una ventana parcial.
+A z 128 mm, `BodySurface.land` admite el apoyo en ambas posturas, `locateProbe` identifica el segundo espacio sin costilla en el
+centro y `probeCenterContent` encuentra pulmón. La prueba falla si se pierde ese apoyo o cambia el conjunto de centros limitados.
+
+## 132. Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la [prueba del cambio postural](https://github.com/DanielOpazoD/lus-sim/actions/runs/52442866223/job/162230288626)
+la suma de las medias pasó de 73,67 a 72,33 al adoptar el decúbito y, en el reintento, de 69,67 a 76.
+La prueba de 15 minutos solicitaba las mismas 16 coordenadas en sedestación y en decúbito. En el tórax de referencia,
+`clampPose` limita en decúbito los arcos de 300 y 371 mm de cada lado a unos 291,20 mm. Cambian ocho ubicaciones
+y coinciden las dos de altura 40 mm por lado. Frente a 16 posiciones distintas en sedestación hay 14 en decúbito.
+Esta diferencia impide atribuir todo el cambio a la postura. Se desconoce la contribución de la fase y la mano en aquellos intentos.
+
+**Opciones.** Conservar el panel completo mezcla el efecto de la postura con el cambio de ventana. Ignorar el tope
+permitiría medir posiciones que el alumno no puede reproducir. El panel anterolateral de la prueba de seis horas ya
+define ocho posiciones comunes a las dos posturas.
+
+**Decisión.** Usar los ocho sitios anterolaterales existentes para comparar la sedestación con el decúbito a los 15 minutos
+y a las seis horas. Comprobar en cada adquisición la altura y el ángulo nominal después de aplicar el límite de la sonda.
+Registrar el paso inicial de cada sitio y la media de tres clips de dos cuadros. Conservar los 16 sitios en sedestación para
+evaluar el gradiente basal y posterior y la simetría de los vértices. El movimiento de la mano y la respiración siguen activos.
+
+**Consecuencias.** Sustituye el alcance de la comparación de las decisiones 65 y 72. Se siguen exigiendo un aumento estricto a los
+15 minutos y la ausencia de descenso a las seis horas. Las sumas anteriores de 16 sitios mezclaban ubicaciones y ya no sirven
+de referencia para comparar magnitudes. La comprobación se limita al sentido del cambio agregado del simulador.
+El estudio de Frasure y cols. [@frasure-postura-2015] emplea un puntaje zonal y no permite validar esta suma de recuentos.
+
+**Verificación.** En siete registros de seis ejecuciones previas en macOS, incluido el primer fallo, el cambio calculado a posteriori
+solo en los ocho sitios comunes fue de +1,33 a +5,00. Es una comprobación exploratoria de las coordenadas elegidas por el ensayo de
+seis horas. En `e2e/protocolosIC.spec.ts`, una solicitud fuera del arco admitido debe fallar aunque el recuento sea favorable.
+La prueba también exige ocho destinos distintos. Se actualiza el nombre de la prueba en el reparto de la integración continua.

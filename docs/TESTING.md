@@ -403,8 +403,10 @@ la e2e del navegador 3D recorre la interfaz real: en supino la espalda no se alc
 cruza la columna. `evidenceNotes.test.ts` comprueba que el build vacía las notas de evidencia de todos los módulos
 sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `core/evidence.ts`.
 
-- **Mide el motor, no el ratón.** La prueba pone la sonda en cada celda; no comprueba si se llega tocando el cuerpo que se ve. Con el de la
-  decisión 60 quedan fuera de ese camino ocho celdas (`arms-raised-anatomy`), y ninguna prueba lo vigila.
+- **Alcance del cuerpo publicado** (decisión 131). Aparte de la cobertura del motor, `thoraxBody.test.ts` contrasta el centro de los
+  128 espacios intercostales con el límite de la superficie 3D en supino y sentado. Diez centros quedan fuera por el brazo. En dos
+  de ellos se puede apoyar la sonda más abajo en el mismo espacio, en la misma línea y con pulmón en el eje del haz.
+  Se comprueban la geometría y la localización. Queda por evaluar si un usuario consigue ese apoyo con el ratón o el dedo en pantalla.
 
 ## La imagen, la pared y las costillas (decisiones 67 a 73)
 
@@ -476,8 +478,11 @@ Si un cambio pasa el techo, parte el programa o mídelo en el CI con el navegado
   junto al esternón o sobre la grasa del corazón; la composición y el rango dinámico no cambian lo que se mide, y sin profundidad para ver bajo la pleura no hay un 0.
 - **La insuficiencia cardiaca** (`src/validation/heartFailure.test.ts`, las leyes y las reglas de los protocolos;
   `src/validation/heartFailureModel.test.ts`, el mando sobre la escena, los tres términos de la postura y el derrame que lo sigue).
-  `e2e/protocolosIC.spec.ts` comprueba relaciones entre medidas (más líneas al acostarlo, más abajo que arriba, el derrame por detrás del
-  agua), no cifras: el conteo depende del renderizador.
+  `e2e/protocolosIC.spec.ts` comprueba el gradiente en sedestación, el cambio postural y el retraso del derrame respecto al agua.
+  La comparación a los 15 minutos y a las seis horas usa los mismos ocho sitios anterolaterales en ambas posturas (decisión 132).
+  En cada sitio se contrasta el ángulo nominal de la sonda tras aplicar el límite de la postura con el del arco solicitado y se comprueba la altura.
+  El registro incluye el paso al inicio de cada serie de tres clips. La suma de las medias debe aumentar a los 15 minutos y al menos mantenerse
+  a las seis horas respecto a la sedestación. El gradiente en sedestación conserva las 16 posiciones, incluidas las posteriores.
 - **Los casos y el examen** (`src/validation/cases.test.ts`, `src/validation/exam.test.ts`, `e2e/casos.spec.ts`): el paciente 3 es pulmón sin
   aire en la base derecha y normal en lo demás; el 4 da líneas B en las dos bases y pleura irregular en los dos lados, sin
   consolidación; e inclinar la sonda no inventa una. Acertar sin haber visto la lesión no se da por visto.

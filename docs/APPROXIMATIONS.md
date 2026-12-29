@@ -541,8 +541,9 @@ Es solo presentación: ni la superficie funcional, ni la pared, ni los órganos,
   piel sobresale. El plano de corte se dibuja, por eso, unos milímetros más afuera de donde está el del modelo.
 - **Hasta dónde llega la sonda**: con los brazos levantados, el hombro y el brazo que se ven cierran la axila a z 176 mm en la línea
   axilar anterior, 128 en la media y 97 en la posterior; por delante y por detrás de ellos se llega a 225, el tope del modelo. Es una medida
-  de la piel esculpida. Tocando el cuerpo quedan fuera, a cada lado, el 1.er espacio de la axilar media y los tres primeros de la
-  posterior; se llega arrastrando sobre la imagen o con el teclado (decisión 60).
+  de la piel esculpida. En cada lado quedan fuera el primer espacio de la línea axilar media y los tres primeros de la posterior.
+  En el segundo espacio de la axilar media el apoyo es parcial. Su centro queda a unos 4 mm del límite. La vía de entrada por la imagen
+  o el teclado conserva el recorrido del motor (decisiones 60 y 131).
 - **La sonda** (`src/ui/thorax/convexProbe.ts`): la lente es la del perfil acústico (R 60 mm, ±34°, 13 mm); la carcasa, el mango y el cable
   son autoría y no reproducen un modelo comercial.
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phiAtWallArc } from '../src/anatomy/organs/wall';
 import { MEASURED_MS, patience } from './support/software';
 
 /**
@@ -109,31 +110,32 @@ const SITIOS = [
   ['base posterior derecha', -371, -6],
   ['vértice izquierdo', 98, 54],
 ] as const;
-/**
- * Los dos lados, de delante atrás y de arriba abajo (los cuatro primeros de cada lado, por delante de la axilar media): el cambio al
- * acostarse es un 16 % del total, menos que lo que oscila un clip de un sitio, así que se promedian tres.
- */
-const PANEL = [-1, 1].flatMap((side) =>
-  [
-    [98, 54],
-    [98, 26],
-    [180, 50],
-    [216, 20],
-    [300, 40],
-    [300, 10],
-    [371, 40],
-    [371, -6],
-  ].map(([u, z]) => [side * u, z] as const),
-);
-
 type Sites = readonly (readonly [u: number, z: number])[];
+// Los ocho sitios del ensayo de seis horas son accesibles en ambas posturas. Los arcos 300 y 371 mm
+// quedan fuera en decúbito. Se conservan en sedestación para comprobar la distribución (decisión 132).
+const anterior: Sites = [
+  [98, 54],
+  [98, 26],
+  [180, 50],
+  [216, 20],
+];
+const posterior: Sites = [
+  [300, 40],
+  [300, 10],
+  [371, 40],
+  [371, -6],
+];
+const bilateral = (sites: Sites) => [-1, 1].flatMap((side) => sites.map(([u, z]) => [side * u, z] as const));
+const FRONT = bilateral(anterior);
+const PANEL = bilateral([...anterior, ...posterior]);
+
 type Mando = { pcwpMmHg: number; waitMin?: number; position: 'sitting' | 'supine' };
 /**
  * Pone la postura y el mando (en equilibrio, o los minutos que se esperan) y mide cada sitio: la media de tres clips en fases distintas de la
  * respiración.
  */
-const measurePanel = (page: Page, sites: Sites, { pcwpMmHg, waitMin, position }: Mando): Promise<number[]> =>
-  page.evaluate(
+const measurePanel = async (page: Page, sites: Sites, { pcwpMmHg, waitMin, position }: Mando): Promise<number[]> => {
+  const { torso, readings } = await page.evaluate(
     ([sites, mmHg, waitMin, position]) => {
       const t = window.__lusTest!;
       t.sim().patient.position = position;
@@ -141,29 +143,46 @@ const measurePanel = (page: Page, sites: Sites, { pcwpMmHg, waitMin, position }:
         { control: { kind: 'pcwp', mmHg }, phenotype: 'hfref', rapMmHg: 10 },
         waitMin === null ? { equilibrate: true } : { equilibrate: false, waitMin },
       );
-      return sites.map(([u, z]) => {
+      const sim = t.sim();
+      const readings = sites.map(([u, z]) => {
         t.goToPleura(u, z);
+        const pose = sim.pose;
+        const step = sim.physiology.clock.step;
         let sum = 0;
         for (let i = 0; i < 3; i++) {
           t.advance(1.1);
           sum += t.bLineClip({ frames: 2 }).clip.count / 3;
         }
-        return sum;
+        return { phi: pose.phi, z: pose.z, step, sum };
       });
+      return { torso: sim.scene.torso, readings };
     },
     [sites, pcwpMmHg, waitMin ?? null, position] as const,
   );
+  // La pose nominal ya lleva el límite del arco de la postura. El movimiento de la mano se conserva.
+  if (sites.length) console.log(`SITIOS IC ${position}: ${JSON.stringify(readings)}`);
+  return readings.map(({ phi, z, sum }, i) => {
+    const [arc, height] = sites[i];
+    const label = `${position} · u ${arc} mm · z ${height} mm`;
+    expect(phi, label).toBeCloseTo(phiAtWallArc(arc, torso), 8);
+    expect(z, label).toBe(height);
+    return sum;
+  });
+};
 const total = (panel: number[]): number => panel.reduce((a, b) => a + b, 0);
 
-test('IC: sentado, más líneas B abajo y atrás; al acostarlo hay más en un cuarto de hora', async ({ page }) => {
-  // dieciséis sitios en dos estados: 192 cuadros. Era una sola prueba con las dos de abajo, de 12 min en un corredor rápido (decisión 75)
+test('IC: gradiente en sedestación y aumento de líneas B en ocho sitios anterolaterales a los 15 minutos en decúbito', async ({ page }) => {
+  // Dieciséis sitios en sedestación y ocho en decúbito. Tres clips de dos cuadros por sitio.
   test.setTimeout(patience(900_000));
   const errors = await boot(page);
   const seated = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'sitting' });
-  const supine = await measurePanel(page, PANEL, { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
-  const tag = JSON.stringify({ seated, supine });
-  console.log(`POSTURA IC: ${tag}`);
+  const supine = await measurePanel(page, FRONT, { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
   const sitting = (u: number, z: number): number => seated[PANEL.findIndex((q) => q[0] === u && q[1] === z)];
+  expect(FRONT).toHaveLength(8);
+  expect(new Set(FRONT.map(([u, z]) => `${u},${z}`)).size).toBe(8);
+  const paired = FRONT.map(([u, z]) => sitting(u, z));
+  const tag = JSON.stringify({ seated: paired, supine });
+  console.log(`POSTURA IC: ${tag}`);
   // sentado: de arriba abajo hay más líneas, y atrás más que delante (Mazzola 2021)
   for (const side of [-1, 1]) {
     expect(sitting(98 * side, 26), tag).toBeGreaterThan(sitting(98 * side, 54));
@@ -171,21 +190,18 @@ test('IC: sentado, más líneas B abajo y atrás; al acostarlo hay más en un cu
   }
   // simetría razonable entre los dos vértices: el modelo no tiene lado preferido
   expect(Math.abs(sitting(-98, 54) - sitting(98, 54)), tag).toBeLessThanOrEqual(3);
-  // 66,7 → 73,1 de media de ocho corridas con GPU real, y la menor diferencia, 4,3
-  expect(total(supine), tag).toBeGreaterThan(total(seated));
+  expect(total(supine), tag).toBeGreaterThan(total(paired));
   expect(errors).toEqual([]);
 });
 
 test('IC: a las seis horas de acostarlo, las zonas de delante no se han secado', async ({ page }) => {
   test.setTimeout(patience(600_000));
   const errors = await boot(page);
-  const front = PANEL.filter((_, i) => i % 8 < 4);
-  const seated = await measurePanel(page, front, { pcwpMmHg: 26, position: 'sitting' });
+  const seated = await measurePanel(page, FRONT, { pcwpMmHg: 26, position: 'sitting' });
   await measurePanel(page, [], { pcwpMmHg: 26, position: 'supine', waitMin: 15 });
-  const sixHours = await measurePanel(page, front, { pcwpMmHg: 26, position: 'supine', waitMin: 345 });
+  const sixHours = await measurePanel(page, FRONT, { pcwpMmHg: 26, position: 'supine', waitMin: 345 });
   const tag = JSON.stringify({ seated, sixHours });
   console.log(`POSTURA IC, 6 h: ${tag}`);
-  // 23,3 → 26,6 con GPU real
   expect(total(sixHours), tag).toBeGreaterThanOrEqual(total(seated));
   expect(errors).toEqual([]);
 });
