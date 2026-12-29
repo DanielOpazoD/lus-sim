@@ -20,12 +20,12 @@ import {
 } from './equivalenceSweep';
 import { contactCoupling } from '../probe/contact';
 import { defaultOperator, type OperatorState } from '../probe/operator';
-import { pointOnLine, type ProbePose } from '../probe/probe';
+import { lineDirection, pointOnLine, type ProbePose } from '../probe/probe';
 import { Interface, isRibInterface, isWallLayerInterface } from '../anatomy/interfaces';
 import { TISSUES, Tissue } from '../anatomy/tissues';
 import { acinarAt } from '../anatomy/organs/acinarAir';
 import { lungMapZ } from '../anatomy/organs/lungFill';
-import type { Vec3 } from '../core/vec3';
+import { add, scale, type Vec3 } from '../core/vec3';
 import type { AnatomyScene } from '../anatomy/scene';
 import { FRAME_PASSES, type PassId } from '../ultrasound/passGraph';
 import {
@@ -49,7 +49,7 @@ import { compoundActive } from '../ultrasound/compound';
 import { COARSE_DEPTH, displayLevelDb, type CalibrationOverride, type CompoundState } from '../ultrasound/renderer';
 import type { RespiratoryPattern } from '../physiology/patientState';
 import { speckleStats, type SpeckleOptions, type SpeckleStats } from './speckle';
-import { columnLevel, mirrorContrast, mirrorDepths, mirrorPixels, type ColumnStats, type MirrorStats } from './mirrorBench';
+import { columnLevel, mirrorContrast, mirrorDepths, mirrorPixels, mirrorSupport, type ColumnStats, type MirrorStats } from './mirrorBench';
 import { gasWindows, type GasStats } from './gasBench';
 import { fidelityBench, type FidelityBenchOptions, type FidelityBenchReport } from './fidelityBench';
 import {
@@ -225,7 +225,10 @@ export interface TestHooks {
    * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea espiratoria y con la profundidad `depthMm`,
    * el contraste en la envolvente de la mirada 0 y el gris de ambas ventanas en el mismo cuadro de 8 bits (`mirrorBench.ts`).
    */
-  mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & { column: ColumnStats; display: ReturnType<typeof mirrorPixels> };
+  mirror: (opts: {
+    pose: ProbePose;
+    depthMm: number;
+  }) => MirrorStats & { column: ColumnStats; support: ReturnType<typeof mirrorSupport>; display: ReturnType<typeof mirrorPixels> };
   /**
    * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea espiratoria y con la profundidad `depthMm`, el nivel
    * mostrado delante del gas, en su sombra, en su primera reverberación y en el valle (`gasBench.ts`), con el gas de cada línea
@@ -442,12 +445,26 @@ export function createTestHooks(
               if (sim.anatomy.classifyWorld(pointOnLine(sim.frame, t, theta, r), sim.sample).tissue === Tissue.Vertebra) return r;
             return -1;
           });
+          const q = hitsQuery(sim);
+          const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, (u) => {
+            const theta = -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
+            const point = (r: number) => pointOnLine(sim.frame, t, theta, r);
+            const hit = transmissionHitsLine(q, point(0), lineDirection(sim.frame, theta), depthMm, tr.samples);
+            const crossing = hit.mirrorR;
+            const origin = point(crossing);
+            return { crossing, tissues: (d) => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue] };
+          });
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
           const { gl } = sim.renderer;
           const error = gl.getError();
           if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error(`Espejo: error de adquisición WebGL 0x${error.toString(16)}`);
-          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level), display };
+          return {
+            ...mirrorContrast(env, mirror, depthMm, level),
+            column: columnLevel(env, mirror, vertebra, depthMm, level),
+            support,
+            display,
+          };
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;

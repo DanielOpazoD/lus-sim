@@ -7710,3 +7710,53 @@ vistas de F-T34 a 160 mm en apnea espiratoria. Se contrastó la etiqueta de teji
 de TypeScript en una submuestra sistemática de cada banda. Coincidieron 5871 de 5872 centros. La discrepancia fue
 derecha. Las 3392 muestras de control izquierdas coincidieron sin tejido esplénico en las bandas. Procedimiento y
 límites en `docs/TESTING.md`. Se actualiza el nombre en el reparto de Playwright sin modificar sus aserciones.
+
+## 137. Comprobar el soporte anatómico de las ventanas de F-T34
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La señal de las bandas de la decisión 136 no permite atribuir el eco a un órgano por la
+lateralidad de la sonda. Falta un control anatómico reproducible en cada adquisición.
+
+**Opciones.** Inferir el órgano por el lado, leer una textura privada de la GPU o reconstruir las dos
+ramas con el gemelo de transmisión y la anatomía del mismo instante.
+
+**Decisión.** Para cada línea elegible de la GPU, registrar si el cruce de TypeScript admite las dos ventanas
+y concuerda dentro de un segmento axial. En el lado pulmonar se usa la normal de la cúpula como en A0.
+En las líneas concordantes, muestrear a distancias iguales del
+cruce de TypeScript, con separación de hasta un segmento. Contar los centros hepáticos y esplénicos de cada
+rama y los pares de la misma clase. Exigir mayoría de líneas concordantes en cada vista y mayoría de pares
+hepáticos en las dos derechas como control positivo geométrico. El criterio de mayoría es operativo.
+
+**Consecuencias.** El recuento describe la geometría central del modelo compartido. No identifica la etiqueta
+exacta de cada muestra de GPU ni implica que se observe el mismo punto material o que la réplica sea visible.
+Se conservan las cuatro poses, el gris, el contraste y la meta de 3 dB. El código solo se carga en pruebas.
+
+**Verificación.** Pruebas sintéticas de ramas distintas, pares, ventanas truncadas, cruces ausentes y discrepantes
+en `mirrorBench.test.ts`. En la axilar media derecha, usar la normal de la interfaz local en vez de la de la cúpula
+dejó cero pares hepáticos con 641 centros directos en Chromium. Se comprueba la reflexión también con la escena de TS.
+Las dos pruebas F-T34 de Playwright verifican la correspondencia y el control hepático
+antes de aislar el fallo conocido de contraste. La ausencia de pares esplénicos no se fija como requisito.
+
+## 138. Separar el efecto de la compensación por profundidad en el contraste del espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un contraste bruto positivo puede cambiar de signo tras la compensación. La comparación de las
+dos medias también depende del peso de cada línea, porque la profundidad del reflector varía en el sector.
+
+**Opciones.** Comparar solo las potencias brutas y compensadas, asignar una profundidad común a todo el sector
+o usar la profundidad de cada reflector como control interno de esa línea.
+
+**Decisión.** Recalcular sobre las mismas muestras de la envolvente el nivel a la profundidad del espejo de su
+línea en ambas ventanas. Registrar ese contraste y la diferencia en dB entre el contraste de F-T34 y el control.
+Se conserva el nivel real de presentación para las comprobaciones de presencia, columna y contraste.
+
+**Consecuencias.** El control conserva la ponderación entre líneas a la profundidad de su reflector. Un efecto
+negativo indica reducción del contraste por la compensación diferencial. No identifica una pérdida acústica ni
+atribuye el eco a un órgano. El cálculo es posterior a la adquisición y no se aplica a la imagen.
+
+**Verificación.** Con compensación constante, el efecto es cero. Una caída de 0,3 dB/mm compensada con la
+pendiente inversa y dos ventanas separadas 30 mm da un efecto de −9 dB. Dos reflectores con pesos 1 y 10
+distinguen el control por línea del contraste bruto. Playwright exige resultados finitos en las cuatro vistas
+antes del fallo esperado de la meta de 3 dB.

@@ -1,8 +1,26 @@
+import { AnatomyScene } from '../anatomy/scene';
+import { hitsQuery } from '../app/lesionBench';
+import type { Simulator } from '../app/simulator';
+import { add, scale } from '../core/vec3';
+import { defaultPatient } from '../physiology/patientState';
+import { lineAngle, lineDirection, pointOnLine } from '../probe/probe';
+import { transmissionHitsLine } from '../ultrasound/transmission';
+import { chestView } from './support/chestView';
+import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
 import { CONVEX_C35, type Transducer } from '../probe/probe';
 import { pixelToBeam, type SectorLayout } from '../ultrasound/sectorGeometry';
 import { greyOfLevel } from '../ultrasound/greyMap';
-import { COLUMN_HALF_MM, MIRROR_WINDOW, PRESENT_MIN_DB, columnLevel, mirrorContrast, mirrorDepths, mirrorPixels } from '../app/mirrorBench';
+import {
+  COLUMN_HALF_MM,
+  MIRROR_WINDOW,
+  PRESENT_MIN_DB,
+  columnLevel,
+  mirrorContrast,
+  mirrorDepths,
+  mirrorPixels,
+  mirrorSupport,
+} from '../app/mirrorBench';
 
 /**
  * La medida del espejo del diafragma (lus-sim, decisión 37; meta F-T34, que la e2e mide sobre la envolvente de la GPU): con
@@ -43,6 +61,7 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(r.mirrorMm).toBe(100);
     expect(r.contrastDb).toBeCloseTo(20 * Math.log10(2), 9);
     expect(r.rawContrastDb).toBeCloseTo(20 * Math.log10(2), 9);
+    expect(r.depthEffectDb).toBeCloseTo(0, 9);
     expect(r.realDb).toBeCloseTo(0, 9);
   });
 
@@ -55,6 +74,19 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     const r = mirrorContrast({ lines, samples, data }, mirror, depth, tgc);
     expect(r.contrastDb).toBeCloseTo(0, 6);
     expect(r.rawContrastDb).toBeGreaterThan(8);
+    expect(r.fixedContrastDb).toBeCloseTo(r.rawContrastDb, 6);
+    expect(r.depthEffectDb).toBeCloseTo(-9, 6);
+  });
+
+  it('mantiene la ponderación entre líneas cuando sus reflectores están a distinta profundidad', () => {
+    const m = [40, 80, -1, -1];
+    const env = frame(m, 1, 1);
+    for (let k = 0; k < 40; k++) env.data[k * lines] = 2;
+    const r = mirrorContrast(env, m, depth, (db, r) => db + (r < 50 ? 0 : 10));
+    // La línea con el reflector a 80 mm pesa diez veces más en ambas ramas del control.
+    expect(r.fixedContrastDb).toBeCloseTo(10 * Math.log10(14 / 11), 9);
+    expect(r.rawContrastDb).toBeCloseTo(10 * Math.log10(5 / 2), 9);
+    expect(r.depthEffectDb).toBeLessThan(0);
   });
 
   it('mutación «sin espejo, el rayo sigue recto»: detrás del espejo solo el ruido: el virtual no está presente', () => {
@@ -112,5 +144,51 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(r.lines).toBe(0);
     expect(r.contrastDb).toBeNaN();
     expect(() => mirrorContrast(frame([1, 1, 1, 1], 1, 1), [1, 1], depth, flat)).toThrow(RangeError);
+  });
+});
+
+describe('Soporte anatómico del espejo', () => {
+  it('en la axilar media derecha el rayo reflejado por la cúpula vuelve a atravesar parénquima hepático', () => {
+    const scene = new AnatomyScene(defaultPatient());
+    const v = chestView(scene, { phi: Math.PI, z: -49.6, rock: 0.7, lift: 0, tilt: 0, yaw: 0 });
+    const q = hitsQuery({ scene, anatomy: v.query, sample: { resp: v.resp, heartPhase: 0 } } as Simulator);
+    const { frame } = v.contact;
+    let paired = 0;
+    for (let u = 0; u < v.tr.lines; u += 4) {
+      const theta = lineAngle(u, v.tr);
+      const point = (r: number) => pointOnLine(frame, v.tr, theta, r);
+      const { mirrorR: m, dir } = transmissionHitsLine(q, point(0), lineDirection(frame, theta), 160, 160);
+      if (m < 25 || m > 135) continue;
+      if (q.at(point(m - 15)).tissue === Tissue.Liver && q.at(add(point(m), scale(dir, 15))).tissue === Tissue.Liver) paired++;
+    }
+    expect(paired).toBeGreaterThan(0);
+  });
+
+  it('distingue pares del mismo órgano de los tejidos de una sola rama', () => {
+    const r = mirrorSupport([40, 80], 160, 1, (u) => ({
+      crossing: u ? 81 : 40,
+      tissues: (d) => (u ? [Tissue.Spleen, Tissue.Spleen] : [Tissue.Liver, d < 15 ? Tissue.Liver : Tissue.Spleen]),
+    }));
+    expect(r).toEqual({
+      matched: 2,
+      rejected: 0,
+      pairs: 40,
+      liver: { direct: 20, reflected: 10, paired: 10 },
+      spleen: { direct: 20, reflected: 30, paired: 20 },
+    });
+  });
+  it('excluye las ventanas truncadas y declara el desacuerdo de cruces incluso cuando falta el espejo de TS', () => {
+    const r = mirrorSupport([-1, 24, 136, 25, 135, 65], 160, 1, (u) => ({
+      crossing: u === 3 ? 0 : u === 4 ? 133 : NaN,
+      tissues: () => {
+        throw new Error('trayecto inválido');
+      },
+    }));
+    expect(r).toMatchObject({ matched: 0, rejected: 3, pairs: 0 });
+    expect(() =>
+      mirrorSupport([], 160, 0, () => {
+        throw new Error();
+      }),
+    ).toThrow(RangeError);
   });
 });

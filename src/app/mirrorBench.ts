@@ -1,3 +1,4 @@
+import { Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
 import type { UltrasoundRenderer } from '../ultrasound/renderer';
 import type { EnvelopeFrame } from './speckle';
@@ -40,6 +41,10 @@ export interface MirrorStats {
   contrastDb: number;
   /** Lo mismo con la envolvente sin compensar (dB): sobre todo la atenuación del camino de más; solo como referencia. */
   rawContrastDb: number;
+  /** Mismas muestras con la compensación evaluada en el espejo de cada línea para ambas ramas (dB). */
+  fixedContrastDb: number;
+  /** Contraste compensado menos el control a profundidad fija por línea (dB). */
+  depthEffectDb: number;
 }
 
 /**
@@ -65,6 +70,48 @@ function powerMeanDb(sumLinear: number, n: number): number {
 const eligible = (m: number, depth: number): boolean =>
   m >= MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm && m + MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm <= depth;
 const inWindow = (distance: number): boolean => distance > MIRROR_WINDOW.gapMm && distance <= MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm;
+
+/**
+ * Control geométrico independiente de la amplitud (decisión 137). El cruce de la GPU selecciona la línea.
+ * El gemelo de A0 en TS reconstruye ambos trayectos respecto de su propio cruce, con tolerancia de un
+ * segmento en profundidad. Un par indica tejido central de la misma clase, sin exigir identidad material.
+ */
+export function mirrorSupport(
+  mirror: readonly number[],
+  depthMm: number,
+  stepMm: number,
+  trace: (line: number) => { crossing: number; tissues: (offsetMm: number) => [Tissue, Tissue] },
+) {
+  if (!(stepMm > 0 && Number.isFinite(stepMm))) throw new RangeError('mirrorSupport: paso axial inválido');
+  const count = () => ({ direct: 0, reflected: 0, paired: 0 });
+  const liver = count();
+  const spleen = count();
+  let pairs = 0;
+  let matched = 0;
+  let rejected = 0;
+  const samples = Math.ceil(MIRROR_WINDOW.lengthMm / stepMm);
+  for (const [line, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    const { crossing, tissues } = trace(line);
+    if (!eligible(crossing, depthMm) || Math.abs(crossing - m) > stepMm) {
+      rejected++;
+      continue;
+    }
+    matched++;
+    for (let i = 0; i < samples; i++) {
+      const distance = MIRROR_WINDOW.gapMm + ((i + 0.5) * MIRROR_WINDOW.lengthMm) / samples;
+      const [direct, reflected] = tissues(distance);
+      pairs++;
+      for (const organ of [Tissue.Liver, Tissue.Spleen]) {
+        const stats = organ === Tissue.Liver ? liver : spleen;
+        if (direct === organ) stats.direct++;
+        if (reflected === organ) stats.reflected++;
+        if (direct === organ && reflected === organ) stats.paired++;
+      }
+    }
+  }
+  return { matched, rejected, pairs, liver, spleen };
+}
 
 /**
  * Gris de 8 bits en las dos ventanas. Cada centro de píxel del cuadro ya renderizado cuenta una vez
@@ -113,7 +160,7 @@ export function mirrorContrast(
 ): MirrorStats {
   if (mirror.length !== env.lines) throw new RangeError(`mirrorContrast: ${mirror.length} espejos para ${env.lines} líneas`);
   const dz = depthMm / env.samples;
-  const acc = { real: 0, virt: 0, rawReal: 0, rawVirt: 0, nReal: 0, nVirt: 0 };
+  const acc = { real: 0, virt: 0, rawReal: 0, rawVirt: 0, fixedReal: 0, fixedVirt: 0, nReal: 0, nVirt: 0 };
   const used: number[] = [];
   for (let u = 0; u < env.lines; u++) {
     const m = mirror[u];
@@ -122,12 +169,17 @@ export function mirrorContrast(
     for (let k = 0; k < env.samples; k++) {
       const r = (k + 0.5) * dz;
       const a = env.data[k * env.lines + u];
-      const shown = 10 ** (level(20 * Math.log10(Math.max(a, 1e-12)), r) / 10);
-      if (inWindow(m - r)) {
+      if (!inWindow(Math.abs(r - m))) continue;
+      const db = 20 * Math.log10(Math.max(a, 1e-12));
+      const shown = 10 ** (level(db, r) / 10);
+      const fixed = 10 ** (level(db, m) / 10);
+      if (r < m) {
+        acc.fixedReal += fixed;
         acc.real += shown;
         acc.rawReal += a * a;
         acc.nReal++;
-      } else if (inWindow(r - m)) {
+      } else {
+        acc.fixedVirt += fixed;
         acc.virt += shown;
         acc.rawVirt += a * a;
         acc.nVirt++;
@@ -135,8 +187,18 @@ export function mirrorContrast(
     }
   }
   if (used.length === 0 || acc.nReal === 0 || acc.nVirt === 0)
-    return { lines: 0, mirrorMm: NaN, realDb: NaN, virtualDb: NaN, contrastDb: NaN, rawContrastDb: NaN };
+    return {
+      lines: 0,
+      mirrorMm: NaN,
+      realDb: NaN,
+      virtualDb: NaN,
+      contrastDb: NaN,
+      rawContrastDb: NaN,
+      fixedContrastDb: NaN,
+      depthEffectDb: NaN,
+    };
   used.sort((a, b) => a - b);
+  const fixedContrastDb = powerMeanDb(acc.fixedReal, acc.nReal) - powerMeanDb(acc.fixedVirt, acc.nVirt);
   const realDb = powerMeanDb(acc.real, acc.nReal);
   const virtualDb = powerMeanDb(acc.virt, acc.nVirt);
   return {
@@ -145,6 +207,8 @@ export function mirrorContrast(
     realDb,
     virtualDb,
     contrastDb: realDb - virtualDb,
+    fixedContrastDb,
+    depthEffectDb: realDb - virtualDb - fixedContrastDb,
     rawContrastDb: powerMeanDb(acc.rawReal, acc.nReal) - powerMeanDb(acc.rawVirt, acc.nVirt),
   };
 }
