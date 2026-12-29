@@ -383,7 +383,8 @@ describe('Límites del shader con margen para crecer', () => {
   // Después (292966bd8dd0f5da → la de abajo, decisión 83), el latido se lee con `lungBeat`, que lo quita donde las pleuras están pegadas;
   // sin adherencias es `lungPulseInverse`. Decisión 105 (9b4f954b132a4eae → la de abajo), los lóbulos del eco directo
   // amplían el alcance de las trampas y el tipo de superficie delimita la banda de la inflamación.
-  it('el main de los programas de la mirada 0 es, letra a letra, el de antes de la composición', () => {
+  // Decisiones 185–186 y 189. B aplica el retorno del espejo al tejido antes de sumar el eco primario.
+  it('los programas centrales conservan la última huella revisada de cada main', () => {
     const mainOf = (src: string): string => src.slice(src.lastIndexOf('\nvoid main() {'));
     const print = (src: string): string => createHash('sha256').update(mainOf(src)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(LOOK_PAIRS.map((p) => [p.name, print(p.look0)]))).toEqual({
@@ -391,7 +392,7 @@ describe('Límites del shader con margen para crecer', () => {
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
       FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
       FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',
-      FRAG_RAWFIELD: '6d90e0bdf08d80ac',
+      FRAG_RAWFIELD: 'f9552a89dbb29e74',
     });
     // y el resto de B es el mismo texto en los dos programas: solo cambian sus entradas y su main
     const inputs0 = 'uniform sampler2D uTrans0;\nuniform sampler2D uTrans1;\n';

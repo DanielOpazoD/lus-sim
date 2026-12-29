@@ -332,8 +332,8 @@ conservan su identificador (decisiones 10 y 11).
   (decisión 22),
   cuyo peso es 0 en la pared: junto a ella bajan menos que la cúpula, sin deslizar sobre el peritoneo
   (`respiratory-field-vertical`). Sin hepatomegalia ni esplenomegalia (el tamaño variable de VExUS, `sizeFactor`, no se porta). El
-  espejo del diafragma (F-T34) aún no alcanza el contraste compensado de 3 dB en todas las vistas. Los 1,7–2,0 dB de la decisión 37
-  corresponden a la envolvente compensada. En la vista axilar posterior izquierda el contraste puede invertirse. La decisión 135 mide
+  espejo del diafragma (F-T34) usa dos reflexiones coherentes con rugosidad fina extrapolada de la serie pleural
+  (185–189). Los 3 dB se exigen en cuatro vistas. No se garantizan en cortes adyacentes ni se ha calibrado el brillo virtual en pacientes. La decisión 135 mide
   también el gris del cuadro de 8 bits. La presencia de señal sobre el ruido no demuestra que el órgano virtual sea reconocible.
   En las dos vistas izquierdas del control de la decisión 136 había bazo en el sector, fuera de las dos bandas de medida.
   La reproducción del bazo en el trayecto reflejado queda sin verificar.

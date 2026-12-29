@@ -54,6 +54,7 @@ import {
   mirrorContrast,
   mirrorField,
   mirrorComponents,
+  mirrorChanges,
   mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
@@ -245,7 +246,14 @@ export interface TestHooks {
     transmission: ReturnType<typeof mirrorTransmission>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
     field: ReturnType<typeof mirrorField>;
-    components: (ReturnType<typeof mirrorComponents> & { received: MirrorStats }) | null;
+    components:
+      | (ReturnType<typeof mirrorComponents> & {
+          received: MirrorStats;
+          changes: ReturnType<typeof mirrorChanges>;
+          smooth: MirrorStats;
+          smoothField: ReturnType<typeof mirrorField>;
+        })
+      | null;
     receiver: ReturnType<typeof mirrorReceiver>;
     support: ReturnType<typeof mirrorSupport>;
     display: ReturnType<typeof mirrorPixels>;
@@ -510,7 +518,13 @@ export function createTestHooks(
           );
           const replay = opts.components ? replayInterfaces(sim) : null;
           const components = replay
-            ? { ...mirrorComponents(replay, mirror, depthMm, level), received: mirrorContrast(replay.envelope, mirror, depthMm, level) }
+            ? {
+                ...mirrorComponents(replay, mirror, depthMm, level),
+                changes: mirrorChanges(replay.reference, replay.smooth.field, mirror, depthMm),
+                smooth: mirrorContrast(replay.smooth.envelope, mirror, depthMm, level),
+                smoothField: mirrorField(replay.smooth.field, raw.height, mirror, depthMm, level),
+                received: mirrorContrast(replay.envelope, mirror, depthMm, level),
+              }
             : null;
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
