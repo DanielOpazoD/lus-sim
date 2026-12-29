@@ -19,6 +19,8 @@ import {
   PRESENT_MIN_DB,
   columnLevel,
   mirrorContrast,
+  mirrorField,
+  mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
   mirrorReceiver,
@@ -110,8 +112,10 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     const layout = { width: 1, height: depth, apexX: 0.5, apexY: -CONVEX_C35.curvatureRadius, scale: 1 };
     const gray = Uint8Array.from({ length: depth }, (_, y) => Math.round(255 * greyOfLevel(1 + (y < 80 ? -72 : -76) / 70)));
     const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, mirror, depth);
-    expect(pixels.real).toEqual({ pixels: 20, black: 20, mean: 0 });
+    expect(pixels.real).toEqual({ pixels: 20, black: 20, white: 0, mean: 0 });
     expect(pixels.virtual).toEqual(pixels.real);
+    expect(pixels.overlap).toBe(1);
+    expect(pixels.positiveOverlap).toBeNull();
   });
 
   it('en el cuadro de 8 bits cuenta cada píxel una vez, con θ positivo a la izquierda y sin incluir el propio espejo', () => {
@@ -122,10 +126,16 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     gray[2 * 80] = 255;
     gray[2 * 90] = 255;
     const pixels = mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth);
-    expect(pixels.real).toEqual({ pixels: 20, black: 19, mean: 5 });
-    expect(pixels.virtual).toEqual({ pixels: 20, black: 19, mean: 12.75 });
+    expect(pixels.real).toEqual({ pixels: 20, black: 19, white: 0, mean: 5 });
+    expect(pixels.virtual).toEqual({ pixels: 20, black: 19, white: 1, mean: 12.75 });
+    expect(pixels.overlap).toBeCloseTo(19 / 20, 12);
+    expect(pixels.positiveOverlap).toBe(0);
+    gray[2 * 90] = 100;
+    gray[2 * 91] = 100;
+    expect(mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth).positiveOverlap).toBe(1);
     const empty = mirrorPixels(rendered(layout, gray), CONVEX_C35, [20, 150], depth);
-    expect(empty.virtual).toEqual({ pixels: 0, black: 0, mean: null });
+    expect(empty.overlap).toBeNull();
+    expect(empty.virtual).toEqual({ pixels: 0, black: 0, white: 0, mean: null });
     expect(() => mirrorPixels(rendered(layout, new Uint8Array()), CONVEX_C35, [-1, 80], depth)).toThrow(RangeError);
   });
 
@@ -304,6 +314,7 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     for (const { re } of input.bands) for (let k = 80; k < samples; k++) re[k * lines] = 20;
     const before = structuredClone(input.bands);
     const mixed = mirrorReceiver(input, m, flat);
+    expect(mixed.eligibleOnly).toEqual(original.confined);
     expect(mixed.axial).toEqual(original.axial);
     expect(mixed.confined).toEqual(original.confined);
     expect(mixed.twin?.realDb).toEqual(original.twin?.realDb);
@@ -316,6 +327,7 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     for (const { re } of input.bands) for (let k = 85; k < 105; k++) re[k * lines] = 20;
     // Las dos ventanas coinciden en profundidad, con 30 mm de separación entre los cruces.
     const r = mirrorReceiver(input, [110, 80, -1], flat);
+    expect(r.eligibleOnly).toEqual(r.twin);
     expect(r.twin!.realDb).toBeGreaterThan(r.confined!.realDb);
     expect(r.twin!.virtualDb).toBeGreaterThan(r.confined!.virtualDb);
   });
@@ -333,6 +345,14 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     expect(r.confined).toBeNull();
   });
 
+  it('la interferencia de una línea sin cruce puede ser destructiva', () => {
+    const input = source();
+    for (const { im } of input.bands) for (let k = 80; k < 160; k++) im[k * lines] = -im[k * lines + 1];
+    const mixed = mirrorReceiver(input, m, flat);
+    expect(mixed.twin!.virtualDb).toBeLessThan(mixed.eligibleOnly!.virtualDb);
+    expect(mixed.eligibleOnly).toEqual(mixed.confined);
+  });
+
   it('rechaza una lectura incompleta o no finita del receptor', () => {
     const input = source();
     expect(() => mirrorReceiver({ ...input, bands: input.bands.slice(1) }, m, flat)).toThrow(RangeError);
@@ -340,4 +360,35 @@ describe('mirrorReceiver: la mezcla lateral entre ventanas del espejo', () => {
     input.bands[0].re[lines * 100] = NaN;
     expect(() => mirrorReceiver(input, m, flat)).toThrow(RangeError);
   });
+});
+
+it('lee el módulo de B en cuadratura y distingue campo ausente de cero dB', () => {
+  const x = new Float32Array(160 * 4),
+    flat = (x: number) => x;
+  for (let k = 0; k < 160; k++) x[4 * k + (k < 80 ? 1 : 0)] = k < 80 ? -2 : 1;
+  expect(mirrorField(x, 160, [80], 160, flat)?.contrastDb).toBeCloseTo(20 * Math.log10(2), 9);
+  expect(mirrorField(x, 160, [80], 160, (db, r) => db + (r < 80 ? 0 : 8))?.contrastDb).toBeLessThan(0);
+  expect(mirrorField(x.fill(0), 160, [80], 160, flat)).toBeNull();
+  expect(() => mirrorField(x, 159, [80], 160, flat)).toThrow(RangeError);
+  x[1] = NaN;
+  expect(() => mirrorField(x, 160, [80], 160, flat)).toThrow(RangeError);
+});
+
+it('una sola línea puede invertir el contraste de potencia frente al de la mayoría', () => {
+  const data = Float32Array.from({ length: 160 * 3 }, (_, i) => (i >= 240 ? 2 : 1));
+  const env = { lines: 3, samples: 160, data },
+    mirror = [80, 80, 80],
+    flat = (db: number) => db;
+  const original = mirrorSensitivity(env, mirror, 160, flat)!;
+  expect(original.withoutOne?.minDb).toBeCloseTo(original.medianDb, 9);
+  expect(original.withoutOne?.maxDb).toBeCloseTo(original.medianDb, 9);
+  for (let i = 0; i < 240; i += 3) data[i] = 10;
+  const r = mirrorSensitivity(env, mirror, 160, flat)!;
+  expect(mirrorContrast(env, mirror, 160, flat).contrastDb).toBeGreaterThan(0);
+  expect(r.inverted).toBe(2);
+  expect(r.medianDb).toBeLessThan(0);
+  expect(r.withoutOne!.minDb).toBeCloseTo(r.medianDb, 9);
+  expect(r.withoutOne!.maxDb).toBeGreaterThan(0);
+  expect(mirrorSensitivity(env, [-1, 80, -1], 160, flat)?.withoutOne).toBeNull();
+  expect(mirrorSensitivity(env, [-1, -1, -1], 160, flat)).toBeNull();
 });

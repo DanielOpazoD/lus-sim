@@ -8439,3 +8439,59 @@ En memoria se reprodujo el registro indebido al medir la zona y desde BLUE. Se c
 lectura válida y un nuevo clip inválido. En `e2e/examen.spec.ts` se mantienen las comprobaciones
 de profundidad y ausencia de grado y se exige además que I5 siga sin medir, el progreso se mantenga
 en cero y la conclusión esté deshabilitada.
+
+## 165. Localizar el contraste del espejo antes de la convolución axial
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la vista posterior izquierda la transmisión con contacto dio +2,48 dB y la salida axial −1,67 dB en la decisión 153.
+
+**Opciones.** Atribuir la inversión al pulso o medir también su entrada.
+
+**Decisión.** En pruebas y sin composición, leer el destino RG de B en el mismo cuadro. Comparar el módulo complejo por potencia en las ventanas de F-T34, con y sin compensación.
+
+**Consecuencias.** El contraste permite localizar la inversión entre etapas. La lectura depende del destino interno del renderizador. No equipara el nivel absoluto de B con el de la envolvente.
+
+**Verificación.** Control en cuadratura de razón dos, campo vacío, dimensiones y finitud. En las cuatro vistas se exige medida válida antes del fallo esperado.
+
+## 166. Separar la contribución de las líneas sin dos ventanas de espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En la posterior derecha la mezcla lateral pasó de +3,34 dB con fuentes confinadas a +2,25 dB completas. El confinamiento excluía dos grupos a la vez.
+
+**Opciones.** Cambiar el haz o reintroducir las fuentes en el gemelo de recepción.
+
+**Decisión.** Restituir el campo completo de las líneas con ambas ventanas. Comparar con la recepción confinada y la completa en los mismos destinos, sin renormalizar.
+
+**Consecuencias.** El cambio final aísla el efecto de añadir las demás líneas, incluidas las de ventana truncada. Por interferencia el efecto depende del orden y puede ser negativo.
+
+**Verificación.** Ensayar una vecina sin cruce, dos bandas opuestas a la misma profundidad e interferencia destructiva. Exigir contraste finito en las cuatro vistas.
+
+## 167. Estimar la influencia de cada línea en F-T34
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una línea de amplitud diez frente a dos de amplitud uno puede dar contraste global positivo con dos de tres líneas invertidas.
+
+**Opciones.** Sustituir el contraste global por una mediana o conservarlo con un análisis de sensibilidad.
+
+**Decisión.** Registrar mediana y recuento de inversiones individuales. Recalcular el rango del contraste al retirar cada línea por turno, ponderando por muestras.
+
+**Consecuencias.** El intervalo describe influencia dentro del cuadro. Los haces vecinos comparten señal. No es un intervalo de confianza ni una meta alternativa.
+
+**Verificación.** Cuadro uniforme, una línea dominante, cruce único y soporte vacío. Verificar el censo frente al instrumento original en GPU.
+
+## 168. Contrastar el solapamiento de grises con y sin negro en el espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el control de 70 dB dos bandas negras pueden diferir 4 dB antes de la presentación.
+
+**Opciones.** Comparar solo medias o medir también la coincidencia de las distribuciones de gris.
+
+**Decisión.** Sumar la masa común mínima por nivel de gris de las dos ventanas normalizadas, con todos los píxeles y condicionada a los no negros. Contar también los blancos.
+
+**Consecuencias.** Sin soporte se devuelve nulo. Es una descripción de esa resolución, ajena a la distribución espacial y a la capacidad de reconocer una estructura.
+
+**Verificación.** Comprobar negro completo, bandas sin soporte, ecos con y sin coincidencia y masas de distinto tamaño. En GPU se valida el soporte antes de evaluar F-T34.

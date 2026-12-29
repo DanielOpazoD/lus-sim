@@ -52,6 +52,8 @@ import { speckleStats, type SpeckleOptions, type SpeckleStats } from './speckle'
 import {
   columnLevel,
   mirrorContrast,
+  mirrorField,
+  mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
   mirrorReceiver,
@@ -238,6 +240,8 @@ export interface TestHooks {
   mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & {
     column: ColumnStats;
     transmission: ReturnType<typeof mirrorTransmission>;
+    sensitivity: ReturnType<typeof mirrorSensitivity>;
+    field: ReturnType<typeof mirrorField>;
     receiver: ReturnType<typeof mirrorReceiver>;
     support: ReturnType<typeof mirrorSupport>;
     display: ReturnType<typeof mirrorPixels>;
@@ -471,6 +475,10 @@ export function createTestHooks(
           const lateral = sim.renderer.readLateralInputs();
           if (!tr.drawn || lateral.lines !== env.lines || lateral.samples !== env.samples)
             throw new RangeError('Espejo: recepción incompatible con la envolvente');
+          // Solo el banco, con composición desactivada. Leer el destino de B sin cambiar el renderizador.
+          const raw = sim.renderer['tRaw'];
+          if (raw.width !== env.lines || raw.height !== env.samples) throw new RangeError('Espejo: campo incompatible');
+          const field = mirrorField(sim.renderer['readRgba'](raw, 0), raw.height, mirror, depthMm, level);
           const receiver = mirrorReceiver(
             {
               ...lateral,
@@ -496,6 +504,8 @@ export function createTestHooks(
             column: columnLevel(env, mirror, vertebra, depthMm, level),
             support,
             transmission,
+            field,
+            sensitivity: mirrorSensitivity(env, mirror, depthMm, level),
             receiver,
             display,
           };

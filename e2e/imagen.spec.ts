@@ -431,8 +431,15 @@ async function measureMirror(page: Page) {
     }
     // Antes del fallo esperado, comprobar la paridad de las dos bandas por separado. Un error
     // común de ganancia quedaría oculto en el contraste. Misma tolerancia que en lateralParity.
+    expect(v.sensitivity?.lines, tag).toBe(v.lines);
+    expect(v.sensitivity?.inverted, tag).toBeLessThanOrEqual(v.lines);
+    expect([v.sensitivity?.medianDb, v.sensitivity?.withoutOne?.minDb, v.sensitivity?.withoutOne?.maxDb].every(Number.isFinite), tag).toBe(
+      true,
+    );
+    expect(Number.isFinite(v.field?.rawContrastDb), tag).toBe(true);
+    expect(Number.isFinite(v.field?.contrastDb), tag).toBe(true);
     const { axial, twin, confined } = v.receiver;
-    for (const stage of [axial, twin, confined]) expect(Number.isFinite(stage?.contrastDb), tag).toBe(true);
+    for (const stage of [axial, twin, confined, v.receiver.eligibleOnly]) expect(Number.isFinite(stage?.contrastDb), tag).toBe(true);
     expect(Math.abs(twin!.realDb - v.realDb), tag).toBeLessThan(0.01);
     expect(Math.abs(twin!.virtualDb - v.virtualDb), tag).toBeLessThan(0.01);
     expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
@@ -440,7 +447,12 @@ async function measureMirror(page: Page) {
     expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb, v.fixedContrastDb, v.depthEffectDb].every(Number.isFinite), tag).toBe(
       true,
     );
-    for (const band of [v.display.real, v.display.virtual]) {
+    expect(v.display.overlap, tag).toBeGreaterThanOrEqual(0);
+    expect(v.display.overlap, tag).toBeLessThanOrEqual(1);
+    const bands = [v.display.real, v.display.virtual];
+    expect(v.display.positiveOverlap === null, tag).toBe(bands.some((b) => b.black === b.pixels));
+    for (const band of bands) {
+      expect(band.black + band.white, tag).toBeLessThanOrEqual(band.pixels);
       expect(band.pixels, tag).toBeGreaterThan(0);
       expect(Number.isFinite(band.mean), tag).toBe(true);
     }

@@ -131,8 +131,9 @@ export function mirrorPixels(
   const layout = renderer.display;
   if (!width || !height || width !== layout.width || height !== layout.height || gray.length !== width * height)
     throw new RangeError('mirrorPixels: el cuadro no corresponde al sector');
-  const real = { pixels: 0, black: 0, sum: 0 };
-  const virtual = { ...real };
+  const bandCounts = () => ({ pixels: 0, black: 0, sum: 0, hist: new Uint32Array(256) });
+  const real = bandCounts();
+  const virtual = bandCounts();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const beam = renderer.pixelToBeam(x + 0.5, y + 0.5, tr, depthMm);
@@ -144,11 +145,22 @@ export function mirrorPixels(
       const grey = gray[y * width + x];
       band.pixels++;
       band.sum += grey;
+      band.hist[grey]++;
       if (grey === 0) band.black++;
     }
   }
-  const stats = ({ pixels, black, sum }: typeof real) => ({ pixels, black, mean: pixels ? sum / pixels : null });
-  return { real: stats(real), virtual: stats(virtual) };
+  const stats = ({ pixels, black, sum, hist }: typeof real) => ({ pixels, black, white: hist[255], mean: pixels ? sum / pixels : null });
+  // Masa común de ambos histogramas normalizados por separado. Conservar el cero del
+  // cuadro original y calcular también el solapamiento condicionado a grises positivos.
+  function overlap(skipBlack: boolean) {
+    const a = real.pixels - (skipBlack ? real.black : 0),
+      b = virtual.pixels - (skipBlack ? virtual.black : 0);
+    if (!a || !b) return null;
+    let common = 0;
+    for (let i = skipBlack ? 1 : 0; i < 256; i++) common += Math.min(real.hist[i] / a, virtual.hist[i] / b);
+    return Math.min(1, common);
+  }
+  return { real: stats(real), virtual: stats(virtual), overlap: overlap(false), positiveOverlap: overlap(true) };
 }
 
 /**
@@ -302,6 +314,7 @@ export function mirrorReceiver(input: LateralParityInputs, mirror: readonly numb
   const axial = new Float32Array(count);
   const twin = new Float32Array(count);
   const confined = new Float32Array(count);
+  const eligibleOnly = new Float32Array(count);
   const masked = { ...input, bands: bands.map(() => ({ re: new Float32Array(count), im: new Float32Array(count) })) };
   const step = depthMm / samples;
   for (const virtual of [false, true]) {
@@ -333,11 +346,30 @@ export function mirrorReceiver(input: LateralParityInputs, mirror: readonly numb
       im.fill(0);
     }
   }
+  // Restituir todo el campo de las líneas con las dos ventanas, incluidas las fuentes fuera
+  // de banda. Conservar la fase, el acoplamiento, los pesos y la sombra del cuadro original.
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    for (let i = u; i < count; i += lines)
+      for (const b of bands.keys()) {
+        masked.bands[b].re[i] = bands[b].re[i];
+        masked.bands[b].im[i] = bands[b].im[i];
+      }
+  }
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    for (let k = 0; k < samples; k++) {
+      if (!inWindow(Math.abs((k + 0.5) * step - m))) continue;
+      const i = k * lines + u;
+      eligibleOnly[i] = lateralTwin(masked, u, k);
+      if (!Number.isFinite(eligibleOnly[i])) throw new RangeError('mirrorReceiver: mezcla no finita');
+    }
+  }
   function levels(data: Float32Array) {
     const { realDb, virtualDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
     return Number.isFinite(contrastDb) ? { realDb, virtualDb, contrastDb } : null;
   }
-  return { axial: levels(axial), twin: levels(twin), confined: levels(confined) };
+  return { eligibleOnly: levels(eligibleOnly), axial: levels(axial), twin: levels(twin), confined: levels(confined) };
 }
 
 export interface ColumnStats {
@@ -382,4 +414,86 @@ export function columnLevel(
     }
   }
   return { lines, columnDb: n ? powerMeanDb(sum, n) : NaN };
+}
+
+/** Módulo de la salida compleja de B antes del pulso. Solo el contraste es comparable con C. */
+export function mirrorField(
+  rgba: Float32Array,
+  samples: number,
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const lines = mirror.length;
+  if (!lines || !Number.isInteger(samples) || samples < 1 || rgba.length !== 4 * lines * samples)
+    throw new RangeError('mirrorField: campo incompleto');
+  const data = new Float32Array(lines * samples);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.hypot(rgba[4 * i], rgba[4 * i + 1]);
+    if (!Number.isFinite(data[i])) throw new RangeError('mirrorField: campo no finito');
+  }
+  const { rawContrastDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
+  return Number.isFinite(rawContrastDb) && Number.isFinite(contrastDb) ? { rawContrastDb, contrastDb } : null;
+}
+
+/** Sensibilidad descriptiva de F-T34. Mantener la ponderación por muestra de cada banda al retirar una línea. */
+export function mirrorSensitivity(
+  env: EnvelopeFrame,
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const { data, lines, samples } = env;
+  if (mirror.length !== lines || data.length !== lines * samples) throw new RangeError('mirrorSensitivity: cuadro incompatible');
+  const rows: { real: number; virtual: number; n: number; v: number }[] = [];
+  const step = depthMm / samples;
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    let real = 0,
+      virtual = 0,
+      n = 0,
+      v = 0;
+    for (let k = 0; k < samples; k++) {
+      const r = (k + 0.5) * step;
+      if (!inWindow(Math.abs(r - m))) continue;
+      const power = 10 ** (level(20 * Math.log10(Math.max(data[k * lines + u], 1e-12)), r) / 10);
+      if (!Number.isFinite(power) || power <= 0) throw new RangeError('mirrorSensitivity: potencia inválida');
+      if (r < m) {
+        real += power;
+        n++;
+      } else {
+        virtual += power;
+        v++;
+      }
+    }
+    if (!n || !v) throw new RangeError('mirrorSensitivity: ventana sin muestras');
+    rows.push({ real, virtual, n, v });
+  }
+  if (!rows.length) return null;
+  const contrast = ({ real, virtual, n, v }: (typeof rows)[number]) => powerMeanDb(real, n) - powerMeanDb(virtual, v);
+  const d = rows.map(contrast).sort((a, b) => a - b);
+  // Sumar de nuevo evita perder señales pequeñas al restar una contribución dominante.
+  const rest =
+    rows.length > 1
+      ? rows.map((drop) => {
+          let real = 0,
+            virtual = 0,
+            n = 0,
+            v = 0;
+          for (const row of rows)
+            if (row !== drop) {
+              real += row.real;
+              virtual += row.virtual;
+              n += row.n;
+              v += row.v;
+            }
+          return contrast({ real, virtual, n, v });
+        })
+      : [];
+  return {
+    lines: d.length,
+    inverted: d.filter((x) => x < 0).length,
+    medianDb: (d[Math.floor(d.length / 2)] + d[Math.floor((d.length - 1) / 2)]) / 2,
+    withoutOne: rest.length ? { minDb: Math.min(...rest), maxDb: Math.max(...rest) } : null,
+  };
 }
