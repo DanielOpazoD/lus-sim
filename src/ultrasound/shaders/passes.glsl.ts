@@ -871,9 +871,9 @@ function rawFieldShader(look: Look): string {
 // Solo el campo del tejido tras el cruce. Dos reflexiones de amplitud coherente, antes de sumar la cara.
 float mirrorReturn(vec3 incident, vec3 reflected, float separation) {
   vec3 delta = reflected - incident;
-  float coherent = exp(-0.25 * uEchoSplit.w * uEchoSplit.w * dot(delta, delta));
+  float pairGain = exp(-0.25 * uEchoSplit.w * uEchoSplit.w * dot(delta, delta));
   // La cara y su imagen reflejada solo se separan al superar la suma de ambos semisoportes.
-  return mix(1.0, coherent, smoothstep(0.0, 2.0 * IFACE_REACH, separation));
+  return mix(1.0, pairGain, smoothstep(0.0, 2.0 * IFACE_REACH, separation));
 }
 uniform sampler2D uMedium; // B1: el campo del medio de la muestra, sin transmisión (medium.ts)
 uniform float uNoise;
