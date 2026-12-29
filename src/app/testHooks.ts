@@ -53,6 +53,7 @@ import {
   columnLevel,
   mirrorContrast,
   mirrorField,
+  mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
   mirrorReceiver,
@@ -239,6 +240,7 @@ export interface TestHooks {
   mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & {
     column: ColumnStats;
     transmission: ReturnType<typeof mirrorTransmission>;
+    sensitivity: ReturnType<typeof mirrorSensitivity>;
     field: ReturnType<typeof mirrorField>;
     receiver: ReturnType<typeof mirrorReceiver>;
     support: ReturnType<typeof mirrorSupport>;
@@ -503,6 +505,7 @@ export function createTestHooks(
             support,
             transmission,
             field,
+            sensitivity: mirrorSensitivity(env, mirror, depthMm, level),
             receiver,
             display,
           };

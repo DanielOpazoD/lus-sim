@@ -423,3 +423,65 @@ export function mirrorField(
   const { rawContrastDb, contrastDb } = mirrorContrast({ lines, samples, data }, mirror, depthMm, level, 0);
   return Number.isFinite(rawContrastDb) && Number.isFinite(contrastDb) ? { rawContrastDb, contrastDb } : null;
 }
+
+/** Sensibilidad descriptiva de F-T34. Mantener la ponderación por muestra de cada banda al retirar una línea. */
+export function mirrorSensitivity(
+  env: EnvelopeFrame,
+  mirror: readonly number[],
+  depthMm: number,
+  level: (db: number, r: number) => number,
+) {
+  const { data, lines, samples } = env;
+  if (mirror.length !== lines || data.length !== lines * samples) throw new RangeError('mirrorSensitivity: cuadro incompatible');
+  const rows = [];
+  const step = depthMm / samples;
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depthMm)) continue;
+    let real = 0,
+      virtual = 0,
+      n = 0,
+      v = 0;
+    for (let k = 0; k < samples; k++) {
+      const r = (k + 0.5) * step;
+      if (!inWindow(Math.abs(r - m))) continue;
+      const power = 10 ** (level(20 * Math.log10(Math.max(data[k * lines + u], 1e-12)), r) / 10);
+      if (!Number.isFinite(power) || power <= 0) throw new RangeError('mirrorSensitivity: potencia inválida');
+      if (r < m) {
+        real += power;
+        n++;
+      } else {
+        virtual += power;
+        v++;
+      }
+    }
+    if (!n || !v) throw new RangeError('mirrorSensitivity: ventana sin muestras');
+    rows.push({ real, virtual, n, v });
+  }
+  if (!rows.length) return null;
+  const contrast = ({ real, virtual, n, v }: (typeof rows)[number]) => powerMeanDb(real, n) - powerMeanDb(virtual, v);
+  const d = rows.map(contrast).sort((a, b) => a - b);
+  // Sumar de nuevo evita perder señales pequeñas al restar una contribución dominante.
+  const rest =
+    rows.length > 1
+      ? rows.map((drop) => {
+          let real = 0,
+            virtual = 0,
+            n = 0,
+            v = 0;
+          for (const row of rows)
+            if (row !== drop) {
+              real += row.real;
+              virtual += row.virtual;
+              n += row.n;
+              v += row.v;
+            }
+          return contrast({ real, virtual, n, v });
+        })
+      : [];
+  return {
+    lines: d.length,
+    inverted: d.filter((x) => x < 0).length,
+    medianDb: (d[Math.floor(d.length / 2)] + d[Math.floor((d.length - 1) / 2)]) / 2,
+    withoutOne: rest.length ? { minDb: Math.min(...rest), maxDb: Math.max(...rest) } : null,
+  };
+}

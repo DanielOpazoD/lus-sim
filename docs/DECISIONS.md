@@ -8467,3 +8467,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El cambio final aísla el efecto de añadir las demás líneas, incluidas las de ventana truncada. Por interferencia el efecto depende del orden y puede ser negativo.
 
 **Verificación.** Ensayar una vecina sin cruce, dos bandas opuestas a la misma profundidad e interferencia destructiva. Exigir contraste finito en las cuatro vistas.
+
+## 167. Estimar la influencia de cada línea en F-T34
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una línea de amplitud diez frente a dos de amplitud uno puede dar contraste global positivo con dos de tres líneas invertidas.
+
+**Opciones.** Sustituir el contraste global por una mediana o conservarlo con un análisis de sensibilidad.
+
+**Decisión.** Registrar mediana y recuento de inversiones individuales. Recalcular el rango del contraste al retirar cada línea por turno, ponderando por muestras.
+
+**Consecuencias.** El intervalo describe influencia dentro del cuadro. Los haces vecinos comparten señal. No es un intervalo de confianza ni una meta alternativa.
+
+**Verificación.** Cuadro uniforme, una línea dominante, cruce único y soporte vacío. Verificar el censo frente al instrumento original en GPU.

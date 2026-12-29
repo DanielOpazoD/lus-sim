@@ -20,6 +20,7 @@ import {
   columnLevel,
   mirrorContrast,
   mirrorField,
+  mirrorSensitivity,
   mirrorDepths,
   mirrorPixels,
   mirrorReceiver,
@@ -363,4 +364,23 @@ it('lee el módulo de B en cuadratura y distingue campo ausente de cero dB', () 
   expect(() => mirrorField(x, 159, [80], 160, flat)).toThrow(RangeError);
   x[1] = NaN;
   expect(() => mirrorField(x, 160, [80], 160, flat)).toThrow(RangeError);
+});
+
+it('una sola línea puede invertir el contraste de potencia frente al de la mayoría', () => {
+  const data = Float32Array.from({ length: 160 * 3 }, (_, i) => (i >= 240 ? 2 : 1));
+  const env = { lines: 3, samples: 160, data },
+    mirror = [80, 80, 80],
+    flat = (db: number) => db;
+  const original = mirrorSensitivity(env, mirror, 160, flat)!;
+  expect(original.withoutOne?.minDb).toBeCloseTo(original.medianDb, 9);
+  expect(original.withoutOne?.maxDb).toBeCloseTo(original.medianDb, 9);
+  for (let i = 0; i < 240; i += 3) data[i] = 10;
+  const r = mirrorSensitivity(env, mirror, 160, flat)!;
+  expect(mirrorContrast(env, mirror, 160, flat).contrastDb).toBeGreaterThan(0);
+  expect(r.inverted).toBe(2);
+  expect(r.medianDb).toBeLessThan(0);
+  expect(r.withoutOne!.minDb).toBeCloseTo(r.medianDb, 9);
+  expect(r.withoutOne!.maxDb).toBeGreaterThan(0);
+  expect(mirrorSensitivity(env, [-1, 80, -1], 160, flat)?.withoutOne).toBeNull();
+  expect(mirrorSensitivity(env, [-1, -1, -1], 160, flat)).toBeNull();
 });
