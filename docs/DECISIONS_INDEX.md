@@ -138,3 +138,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [132](DECISIONS.md#L7581) | Comparar las mismas posiciones de la sonda al evaluar el cambio postural en la insuficiencia cardiaca | vigente |
 | [133](DECISIONS.md#L7611) | Distinguir el grado LUS de la movilidad pleural y la complejidad del derrame de su etiología | vigente |
 | [134](DECISIONS.md#L7634) | Conservar las líneas B sin asignar un perfil que exige deslizamiento no comprobado | vigente |
+| [135](DECISIONS.md#L7659) | Separar el nivel compensado del gris del cuadro en la prueba del espejo diafragmático | vigente |

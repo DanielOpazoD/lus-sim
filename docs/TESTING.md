@@ -425,6 +425,15 @@ sin cambiar su número de líneas y que la aplicación no lee `.note` fuera de `
   y el modo M.
 - **Lo que ninguna prueba dice** es si la imagen parece real: tras un cambio se comparan las mismas vistas, antes y después, a tamaño normal.
 
+### Espejo diafragmático (F-T34, decisión 135)
+
+En `e2e/imagen.spec.ts` se registran las cuatro vistas del espejo. Para cada una se informa de `rawContrastDb`
+(antes de la compensación), `contrastDb` (después de la compensación y la ganancia) y `display` (modo B de 8 bits).
+Un contraste negativo indica que la señal media virtual supera a la real. En cada ventana, `black / pixels` da la fracción
+de píxeles de valor cero y `mean` el gris medio. Las medias de señal se calculan en potencia y las del cuadro en gris.
+Solo la meta de contraste compensado de 3 dB sigue marcada como fallo esperado. Si se alcanza en las cuatro vistas,
+el éxito inesperado exige revisar la limitación. Un error de adquisición debe detener la prueba antes de esa marca.
+
 ## La imagen sin tarjeta gráfica (decisión 74)
 
 SwiftShader, el dibujo por software del CI, pone en línea cada llamada de un programa. Si crece demasiado, el proceso gráfico muere al dibujarlo por

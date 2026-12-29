@@ -1,3 +1,5 @@
+import type { Transducer } from '../probe/probe';
+import type { UltrasoundRenderer } from '../ultrasound/renderer';
 import type { EnvelopeFrame } from './speckle';
 
 /**
@@ -7,10 +9,10 @@ import type { EnvelopeFrame } from './speckle';
  * imagen no lo pinta: la pasada A sigue el rayo reflejado en el primer pulmón del tórax y la B forma lo que encuentra por ese
  * camino.
  *
- * Se mide lo que ve el alumno: el nivel mostrado (`level`: la envolvente con la TGC del usuario, la compensación nominal y la
+ * Se mide el nivel compensado anterior al mapa de grises (`level`: la envolvente con la TGC del usuario, la compensación nominal y la
  * ganancia, `displayLevelDb`), línea por línea, en una ventana de tejido real antes del espejo y en otra de virtual detrás, a la
  * misma distancia de él (`MIRROR_WINDOW`). Con la envolvente sin compensar la diferencia sería sobre todo la atenuación del
- * camino de más (≈ 9 dB en 30 mm de hígado), no el espejo.
+ * camino de más (≈ 9 dB en 30 mm de hígado), no el espejo. El gris de 8 bits se lee aparte en el mismo cuadro.
  */
 export const MIRROR_WINDOW = {
   /** Separación de cada ventana del espejo (mm): fuera del eco de la cara del diafragma. */
@@ -20,7 +22,7 @@ export const MIRROR_WINDOW = {
 } as const;
 
 /**
- * Nivel mostrado (dB) desde el que el virtual cuenta como presente, con el preajuste pulmonar a 16 cm: 6 dB sobre el ruido del
+ * Nivel compensado (dB) desde el que el virtual cuenta como presente, con el preajuste pulmonar a 16 cm: 6 dB sobre el ruido del
  * receptor medido donde no hay tejido que ver (la mutación «sin espejo, el rayo sigue recto» deja detrás del espejo solo gas: el
  * virtual medido en las mismas vistas, −87,9 a −89,5 dB con GPU real, 03-10-2026) [SUPUESTO: el margen de 6 dB].
  */
@@ -31,10 +33,10 @@ export interface MirrorStats {
   lines: number;
   /** Profundidad mediana del espejo en ellas (mm). */
   mirrorMm: number;
-  /** Nivel mostrado medio (dB, en potencia) del tejido real antes del espejo y del virtual detrás. */
+  /** Nivel compensado medio (dB, en potencia) del tejido real antes del espejo y del virtual detrás. */
   realDb: number;
   virtualDb: number;
-  /** Real menos virtual en el nivel mostrado (dB): F-T34 pide ≥ 3. */
+  /** Real menos virtual en el nivel compensado (dB): F-T34 pide ≥ 3. */
   contrastDb: number;
   /** Lo mismo con la envolvente sin compensar (dB): sobre todo la atenuación del camino de más; solo como referencia. */
   rawContrastDb: number;
@@ -59,9 +61,49 @@ function powerMeanDb(sumLinear: number, n: number): number {
   return 10 * Math.log10(sumLinear / n);
 }
 
+// Una línea solo aporta muestras si caben ambas ventanas. El eco del propio diafragma se excluye en las dos medidas.
+const eligible = (m: number, depth: number): boolean =>
+  m >= MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm && m + MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm <= depth;
+const inWindow = (distance: number): boolean => distance > MIRROR_WINDOW.gapMm && distance <= MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm;
+
+/**
+ * Gris de 8 bits en las dos ventanas. Cada centro de píxel del cuadro ya renderizado cuenta una vez
+ * y se asigna a la línea más próxima. El barrido ya interpoló las líneas vecinas. No se interpola el
+ * gris por segunda vez ni se transforma una potencia media en gris.
+ */
+export function mirrorPixels(
+  renderer: Pick<UltrasoundRenderer, 'display' | 'readDisplay' | 'pixelToBeam'>,
+  tr: Transducer,
+  mirror: readonly number[],
+  depthMm: number,
+) {
+  const { width, height, gray } = renderer.readDisplay();
+  const layout = renderer.display;
+  if (!width || !height || width !== layout.width || height !== layout.height || gray.length !== width * height)
+    throw new RangeError('mirrorPixels: el cuadro no corresponde al sector');
+  const real = { pixels: 0, black: 0, sum: 0 };
+  const virtual = { ...real };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const beam = renderer.pixelToBeam(x + 0.5, y + 0.5, tr, depthMm);
+      if (!beam) continue;
+      const u = Math.min(mirror.length - 1, Math.floor(((beam.theta + tr.halfSector) / (2 * tr.halfSector)) * mirror.length));
+      const m = mirror[u];
+      if (!eligible(m, depthMm) || !inWindow(Math.abs(beam.r - m))) continue;
+      const band = beam.r < m ? real : virtual;
+      const grey = gray[y * width + x];
+      band.pixels++;
+      band.sum += grey;
+      if (grey === 0) band.black++;
+    }
+  }
+  const stats = ({ pixels, black, sum }: typeof real) => ({ pixels, black, mean: pixels ? sum / pixels : null });
+  return { real: stats(real), virtual: stats(virtual) };
+}
+
 /**
  * Contraste real − virtual del espejo en la envolvente `env` (profundidad `depthMm`), con el espejo de cada línea y el nivel
- * mostrado `level(envDb, r)` de una muestra de envolvente `envDb` (dB re 1) a la distancia r (mm).
+ * compensado `level(envDb, r)` de una muestra de envolvente `envDb` (dB re 1) a la distancia r (mm).
  */
 export function mirrorContrast(
   env: EnvelopeFrame,
@@ -70,23 +112,22 @@ export function mirrorContrast(
   level: (envDb: number, r: number) => number,
 ): MirrorStats {
   if (mirror.length !== env.lines) throw new RangeError(`mirrorContrast: ${mirror.length} espejos para ${env.lines} líneas`);
-  const W = MIRROR_WINDOW;
   const dz = depthMm / env.samples;
   const acc = { real: 0, virt: 0, rawReal: 0, rawVirt: 0, nReal: 0, nVirt: 0 };
   const used: number[] = [];
   for (let u = 0; u < env.lines; u++) {
     const m = mirror[u];
-    if (m < W.gapMm + W.lengthMm || m + W.gapMm + W.lengthMm > depthMm) continue;
+    if (!eligible(m, depthMm)) continue;
     used.push(m);
     for (let k = 0; k < env.samples; k++) {
       const r = (k + 0.5) * dz;
       const a = env.data[k * env.lines + u];
       const shown = 10 ** (level(20 * Math.log10(Math.max(a, 1e-12)), r) / 10);
-      if (r >= m - W.gapMm - W.lengthMm && r < m - W.gapMm) {
+      if (inWindow(m - r)) {
         acc.real += shown;
         acc.rawReal += a * a;
         acc.nReal++;
-      } else if (r > m + W.gapMm && r <= m + W.gapMm + W.lengthMm) {
+      } else if (inWindow(r - m)) {
         acc.virt += shown;
         acc.rawVirt += a * a;
         acc.nVirt++;
@@ -111,7 +152,7 @@ export function mirrorContrast(
 export interface ColumnStats {
   /** Líneas con espejo cuya prolongación recta encuentra la columna dentro de la imagen. */
   lines: number;
-  /** Nivel mostrado medio (dB, en potencia) a ±`COLUMN_HALF_MM` de donde la línea recta la encontraría. */
+  /** Nivel compensado medio (dB, en potencia) a ±`COLUMN_HALF_MM` de donde la línea recta la encontraría. */
   columnDb: number;
 }
 
@@ -120,8 +161,8 @@ export const COLUMN_HALF_MM = 3;
 
 /**
  * La columna sobre el diafragma (F-T34): con el pulmón aireado no se ve. `vertebra[u]`: la distancia (mm) a la que la línea u,
- * siguiendo recta tras su espejo, encontraría la columna (−1 si no la encuentra). Devuelve el nivel mostrado ahí, que la prueba
- * compara con el del virtual: una columna visible sería un eco de hueso muy por encima del tejido. `mirror`: el espejo de cada línea; las
+ * siguiendo recta tras su espejo, encontraría la columna (−1 si no la encuentra). Devuelve el nivel compensado ahí, que la prueba
+ * compara con el del tejido real: una columna visible sería un eco de hueso muy por encima del tejido. `mirror`: el espejo de cada línea; las
  * que encontrarían la columna a menos de `MIRROR_WINDOW.gapMm` de él no cuentan, como en las ventanas del espejo: ahí el eco es el del propio
  * diafragma, que se apoya en la columna (decisión 73: con la lámina ecogénica, esas líneas medían el diafragma).
  */

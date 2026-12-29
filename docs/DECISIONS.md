@@ -7655,3 +7655,32 @@ sin demostrar movimiento. El registro de las doce zonas sigue su regla de conser
 **Verificación.** `blue.test.ts` cubre las 16 combinaciones de movilidad presente o indeterminada con líneas B,
 el patrón unilateral, las prioridades y la repetición de un solo punto. Incluye dos líneas coalescentes. En
 Playwright se contrasta el trayecto del esquema con el resultado del panel y las marcas del mapa.
+
+## 135. Separar el nivel compensado del gris del cuadro en la prueba del espejo diafragmático
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** F-T34 (decisión 37) compara la potencia del tejido real y del virtual en la envolvente tras compensación y
+ganancia. El umbral de presencia de −82 dB procede del ruido del receptor. Con un rango dinámico de 70 dB, dos campos
+uniformes de −72 y −76 dB cumplen los criterios de señal y contraste de 3 dB y, sin embargo, ambos se representan en negro.
+Además, marcar la prueba completa como fallo esperado podía admitir un error de adquisición en lugar de la discrepancia conocida.
+
+**Opciones.** Mantener solo la envolvente, deducir el gris de la potencia media o medir el gris del cuadro en las mismas
+ventanas. El mapa de grises es no lineal y recorta los valores bajos. Transformar la media oculta ese recorte.
+
+**Decisión.** Conservar el contraste bruto y el compensado, sus ventanas y los umbrales históricos. En las cuatro vistas
+se lee también el cuadro de 8 bits de la misma adquisición mediante `readDisplay`, después de la conversión de barrido, la curva de grises y
+la persistencia (cero con este preajuste). Se excluyen las superposiciones de la interfaz y la respuesta del monitor.
+Se proyecta cada centro de píxel del
+sector mediante `pixelToBeam` y se usa el espejo de la línea más próxima. A ambos lados, a más de 5 mm y hasta 25 mm del
+espejo, se registran el número de píxeles, cuántos son negros y el gris medio. El fallo esperado se declara tras verificar
+la adquisición y las medidas, justo antes de exigir que el mínimo de los cuatro contrastes compensados alcance 3 dB.
+
+**Consecuencias.** La potencia se promedia por muestras de envolvente y el gris por píxeles de pantalla. El barrido puede
+mezclar líneas vecinas. Detectar señal sobre el ruido o un gris mayor que cero no acredita que un observador reconozca el
+órgano virtual. Se mantienen el ajuste del equipo y la imagen. La lectura adicional de la GPU se limita al ensayo.
+
+**Verificación.** `mirrorBench.test.ts` reproduce los dos campos uniformes de 0/255 con 4 dB de contraste compensado.
+Comprueba también la lateralidad, la exclusión del propio reflector y la distinción entre una ventana negra y una sin
+muestras. `e2e/imagen.spec.ts` registra los datos de las cuatro vistas y rechaza medidas no finitas y ventanas vacías antes
+de aplicar el fallo esperado. Quedan pendientes la causa del déficit de contraste y la lectura clínica independiente.

@@ -49,7 +49,7 @@ import { compoundActive } from '../ultrasound/compound';
 import { COARSE_DEPTH, displayLevelDb, type CalibrationOverride, type CompoundState } from '../ultrasound/renderer';
 import type { RespiratoryPattern } from '../physiology/patientState';
 import { speckleStats, type SpeckleOptions, type SpeckleStats } from './speckle';
-import { columnLevel, mirrorContrast, mirrorDepths, type ColumnStats, type MirrorStats } from './mirrorBench';
+import { columnLevel, mirrorContrast, mirrorDepths, mirrorPixels, type ColumnStats, type MirrorStats } from './mirrorBench';
 import { gasWindows, type GasStats } from './gasBench';
 import { fidelityBench, type FidelityBenchOptions, type FidelityBenchReport } from './fidelityBench';
 import {
@@ -223,9 +223,9 @@ export interface TestHooks {
   frameCostMs: (n: number, opts?: FrameCostOptions) => number;
   /**
    * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea espiratoria y con la profundidad `depthMm`,
-   * el contraste entre el tejido real antes del espejo y el virtual detrás, en la envolvente de la mirada 0 (`mirrorBench.ts`).
+   * el contraste en la envolvente de la mirada 0 y el gris de ambas ventanas en el mismo cuadro de 8 bits (`mirrorBench.ts`).
    */
-  mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & { column: ColumnStats };
+  mirror: (opts: { pose: ProbePose; depthMm: number }) => MirrorStats & { column: ColumnStats; display: ReturnType<typeof mirrorPixels> };
   /**
    * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea espiratoria y con la profundidad `depthMm`, el nivel
    * mostrado delante del gas, en su sombra, en su primera reverberación y en el valle (`gasBench.ts`), con el gas de cada línea
@@ -441,7 +441,8 @@ export function createTestHooks(
               if (sim.anatomy.classifyWorld(pointOnLine(sim.frame, t, theta, r), sim.sample).tissue === Tissue.Vertebra) return r;
             return -1;
           });
-          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level) };
+          const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
+          return { ...mirrorContrast(env, mirror, depthMm, level), column: columnLevel(env, mirror, vertebra, depthMm, level), display };
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;
