@@ -62,6 +62,7 @@ export class Conclusion {
   readonly sheet: ClinicalSheet;
   private choice: string | null = null;
   private checked = false;
+  private savedActions?: HTMLButtonElement[];
 
   constructor(
     private readonly exam: Exam,
@@ -72,7 +73,19 @@ export class Conclusion {
       explore: (e: MouseEvent, zone?: string) => void;
     },
   ) {
-    this.sheet = new ClinicalSheet('conclusion', 'Conclusión', actions.trigger);
+    this.sheet = new ClinicalSheet('conclusion', 'Conclusión', actions.trigger, { place: 'rail', closed: () => this.cancelRepeat() });
+    // Volver al contenido, cambiar de tema o cerrar la ficha descarta la petición de borrado.
+    this.sheet.el.addEventListener('click', (e) => {
+      if (!e.composedPath().includes(this.sheet.foot)) this.cancelRepeat();
+    });
+    this.sheet.el.addEventListener('change', () => this.cancelRepeat());
+    this.sheet.foot.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.repeat) e.preventDefault();
+      if (e.key === 'Escape' && this.savedActions) {
+        e.preventDefault();
+        this.cancelRepeat(true);
+      }
+    });
     this.render();
   }
 
@@ -89,6 +102,7 @@ export class Conclusion {
   }
 
   private render(): void {
+    this.savedActions = undefined;
     if (this.checked) this.renderAnswer();
     else this.renderQuestion();
   }
@@ -131,6 +145,40 @@ export class Conclusion {
     this.render();
     this.sheet.body.scrollTop = 0;
     this.sheet.body.querySelector<HTMLElement>('.verdict')!.focus({ preventScroll: true });
+  }
+
+  /** Cancelar ocupa el lugar de «Repetir examen». Un segundo clic o Intro conserva el examen. */
+  private askRepeat(): void {
+    if (!this.sheet.isOpen || this.savedActions) return;
+    const { foot } = this.sheet;
+    const previous = [...foot.querySelectorAll('button')];
+    this.savedActions = previous;
+    const warning = el('p', 'repeat-warning', '¿Borrar las medidas y el registro BLUE? No se puede deshacer.');
+    warning.id = 'repeat-warning';
+    foot.replaceChildren(warning);
+    const cancel = button(foot, 'Cancelar', () => this.cancelRepeat(true), 'pri');
+    const erase = button(
+      foot,
+      'Borrar y repetir',
+      (e) => {
+        if (!this.sheet.isOpen || this.savedActions !== previous) return;
+        this.sheet.close();
+        this.actions.repeat(e);
+      },
+      'sec',
+    );
+    for (const action of [cancel, erase]) action.setAttribute('aria-describedby', warning.id);
+    this.sheet.paginate();
+    cancel.focus({ preventScroll: true });
+  }
+
+  private cancelRepeat(refocus = false): void {
+    const previous = this.savedActions;
+    if (!previous) return;
+    this.savedActions = undefined;
+    this.sheet.foot.replaceChildren(...previous);
+    this.sheet.paginate();
+    if (refocus) previous[0].focus({ preventScroll: true });
   }
 
   private renderAnswer(): void {
@@ -225,13 +273,13 @@ export class Conclusion {
             el(
               'p',
               '',
-              `El hallazgo difiere del previsto en este caso. Consulta «Ampliar». Se conserva el peor grado. «Repetir examen» borra las medidas.`,
+              `El hallazgo difiere del previsto en este caso. Consulta «Ampliar». Se conserva el peor grado. «Repetir examen» pide confirmación antes de borrar las medidas.`,
             ),
           ]
         : [el('h3', '', 'Hallazgos pendientes'), el('p', '', review), el('p', '', proof.missing)];
     const [key, ...detail] = answer.findings.split(/(?<=\.) /);
     this.sheet.sections(
-      ['Resultado', verdict, ...why, ...(summed ? [total] : []), summary, ...pending],
+      ['Resultado', verdict, ...why, ...pending, ...(summed ? [total] : []), summary],
       ['Justificación', el('h3', '', 'Hallazgos esperados del caso'), el('p', 'lead', key), ...detail.map((t) => el('p', '', t))],
       ['Ampliar'],
     );
@@ -254,15 +302,7 @@ export class Conclusion {
       ['Límites del modelo', el('p', '', answer.limits[0].toUpperCase() + answer.limits.slice(1))],
     );
     foot.replaceChildren();
-    button(
-      foot,
-      'Repetir examen',
-      (e) => {
-        this.sheet.close();
-        this.actions.repeat(e);
-      },
-      'sec',
-    );
+    button(foot, 'Repetir examen', () => this.askRepeat(), 'sec');
     if (!enough) {
       const target = this.exam.protocol.id === 'lus12' ? evidence.zone : undefined;
       button(

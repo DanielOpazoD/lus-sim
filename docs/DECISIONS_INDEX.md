@@ -146,3 +146,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [140](DECISIONS.md#L7789) | Medir la caída entre las dos primeras líneas A con soporte común en cada réplica | vigente |
 | [141](DECISIONS.md#L7813) | Distinguir el perfil observado de la orientación clínica del BLUE | vigente |
 | [142](DECISIONS.md#L7838) | Mostrar la evidencia que debe revisarse en la zona sugerida | vigente |
+| [143](DECISIONS.md#L7862) | Confirmar el borrado del examen en el pie de la conclusión | vigente |

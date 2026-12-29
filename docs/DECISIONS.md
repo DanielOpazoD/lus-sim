@@ -7858,3 +7858,30 @@ de suficiencia de cada caso permanecen intactos.
 **Verificación.** Vitest contrasta los estados de la medición con y sin signo. Playwright comprueba que la
 zona indicada en el texto coincide con la acción de la ficha y que la neumonía con una sola zona normal
 continúa requiriendo exploración. Se mantiene el control de la navegación y la paginación.
+
+## 143. Confirmar el borrado del examen en el pie de la conclusión
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una sola activación de «Repetir examen» descartaba las mediciones por zona y el registro
+del protocolo BLUE. La sesión carece de una opción para recuperar esos datos. A 300 × 650, la evidencia
+pendiente de la zona sugerida quedaba después de la suma, en la segunda página.
+
+**Opciones.** Un aviso modal taparía parte de la imagen. Exigir dos pulsaciones sobre el mismo botón
+permitiría borrar con un doble clic o al mantener pulsado Intro.
+
+**Decisión.** En `src/ui/conclusion.ts`, el pie explica qué se perderá y pide confirmación. «Cancelar»
+recibe el foco y ocupa el lugar de «Repetir examen». Solo «Borrar y repetir» llama al reinicio de
+`ExamRail`. Cancelar o pulsar Escape desde el pie devuelve el foco a «Repetir examen». Cerrar la ficha,
+navegar por su contenido o actualizar el examen también descarta la confirmación. Para facilitar la
+revisión sin reiniciar, el dato pendiente precede al puntaje. Se conserva la justificación de una elección errónea junto al veredicto.
+
+**Consecuencias.** El alumno puede conservar los hallazgos y retomar la exploración. La ficha vuelve
+a paginarse cuando cambia la altura del pie y conserva la sección y el tema elegidos. Tras confirmar,
+el examen comienza en la primera zona del protocolo activo. El borrado sigue siendo irreversible.
+
+**Verificación.** `e2e/paciente.spec.ts` comprueba el doble clic, Intro repetido, Escape, la cancelación,
+el cambio de tema y sección, el cierre y la reapertura. Comprueba además el foco, la conservación de
+la página en 260 × 560 y 300 × 650 y el reinicio explícito con ratón y teclado. La activación directa
+anterior cerraría la ficha antes de que «Cancelar» pudiera recibir el foco.
+En `e2e/blue.spec.ts`, cancelar conserva los seis puntos y confirmar los deja sin medir.

@@ -748,6 +748,21 @@ tr:first-child th {
 }
 
 /* Conclusión */
+.clinical .sheet-foot:has(.repeat-warning) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 4px;
+}
+.repeat-warning {
+  grid-column: 1/-1;
+  font-size: 13px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.repeat-warning ~ .sec {
+  color: #8f3a06;
+  background: #fdf0e6;
+}
 .answers {
   min-width: 0;
   padding: 0;
