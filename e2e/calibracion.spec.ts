@@ -5,6 +5,7 @@ import { median } from '../src/measure/fidelity/stats';
 import { calibrationReference, type CalibrationGroup } from '../tools/fidelity/calibration';
 import type { ReferenceStats } from '../tools/fidelity/reference';
 import { calibrationSupport } from './support/calibrationSupport';
+import { confirmPreset } from './support/confirmPreset';
 import { patience } from './support/software';
 
 /**
@@ -38,11 +39,10 @@ const CLIPPING = [
 const split = JSON.parse(readFileSync('docs/reference-bank/calibration-split.json', 'utf8')) as {
   id: string;
   exploration: CalibrationGroup;
+  checking: CalibrationGroup;
 };
-const reference = calibrationReference(
-  JSON.parse(readFileSync('docs/reference-bank/reference-stats.json', 'utf8')) as ReferenceStats,
-  split.exploration,
-);
+const stats = JSON.parse(readFileSync('docs/reference-bank/reference-stats.json', 'utf8')) as ReferenceStats;
+const reference = calibrationReference(stats, split.exploration);
 const convex = reference.strata.find((s) => s.pattern === 'normal' && s.probe === 'convex');
 if (!convex) throw new Error('calibración: falta el estrato normal/convex del banco de referencia');
 
@@ -184,4 +184,12 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       expect(Number.isFinite(r.metrics['M.wall'].median)).toBe(true);
     }
     expect(errors).toEqual([]);
+    // Fuera del barrido ordinario. Se evalúa una sola configuración, tras las comprobaciones de adquisición.
+    if (process.env.LUS_C3BA_CHECK === '1') {
+      const primary = result.reports.find((r) => r.display.dynamicRangeDb === 70)!;
+      const check = confirmPreset(stats, split, primary);
+      const body = JSON.stringify({ startPoint, acquisition: primary.acquisition, display: primary.display, ...check });
+      await testInfo.attach(`comprobacion-${startPoint}.json`, { body, contentType: 'application/json' });
+      console.log(`PRESET_CHECK_JSON ${body}`);
+    }
   });

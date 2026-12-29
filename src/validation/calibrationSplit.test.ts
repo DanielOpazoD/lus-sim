@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import split from '../../docs/reference-bank/calibration-split.json';
 import type { Manifest, ReferenceStats } from '../../tools/fidelity/reference';
+import { confirmPreset } from '../../e2e/support/confirmPreset';
 import { calibrationSupport } from '../../e2e/support/calibrationSupport';
 import { calibrationReference } from '../../tools/fidelity/calibration';
 
@@ -112,5 +113,59 @@ describe('C3b-A · soporte de las líneas A en la referencia de exploración', (
     expect(run()['A2.r3']).toMatchObject({ missing: 1, sparse: 0, censored: 0 });
     second.n = c.analyzed_frames + 1;
     expect(run).toThrow(/recuentos imposibles/);
+  });
+});
+
+describe('C3b-A · comprobación aislada del preajuste, con la exploración como doble de prueba', () => {
+  // No abrir los resultados reservados en la prueba ordinaria.
+  const groups = { ...split, exploration: split.checking, checking: split.exploration };
+  const data = () => {
+    const valid = { median: 0.005, n: 3, p25: 0.004, p75: 0.006, censored: null, censoredFraction: 0 };
+    return {
+      display: { dynamicRangeDb: 70 },
+      acquisition: { timesS: [60, 60, 60] },
+      coherence: { pleura: { columns: 51 } },
+      metrics: {
+        'A2.r2': valid,
+        'A2.r3': valid,
+        'T1.sigmaOverProminence': { ...valid, n: 1 },
+        'T1.lateral.dPl': { ...valid, censored: 'resolution' as const },
+      },
+    };
+  };
+  it('separa la falta de referencia, el soporte del simulador, las cotas y la posición entre sujetos', () => {
+    const result = confirmPreset(stats, groups, data());
+    expect(result.rows.map((r) => r.position)).toEqual(['below', 'no-reference', 'sparse', 'bound']);
+    expect(result.rows[1]).toMatchObject({ n: 3, reference: null });
+    expect(result.subjects).toEqual([...groups.checking.subjects].sort());
+    const changed = structuredClone(stats);
+    for (const c of changed.clips) if (groups.exploration.clips.includes(c.id)) c.metrics = {};
+    expect(confirmPreset(changed, groups, data())).toEqual(result);
+    const sample = data();
+    sample.metrics['T1.sigmaOverProminence'].n = 2;
+    sample.metrics['A2.r2'].n = 0;
+    expect(confirmPreset(stats, groups, sample).rows[0].value).toBeNull();
+    expect(confirmPreset(stats, groups, sample).rows.map((r) => r.position)).toEqual(['n/a', 'no-reference', 'below', 'bound']);
+  });
+  it('rechaza contaminación, otros preajustes, instantes distintos y soporte inválido', () => {
+    const p = data();
+    for (const key of ['subjects', 'clips'] as const)
+      expect(() => confirmPreset(stats, { ...groups, exploration: { ...groups.exploration, [key]: groups.checking[key] } }, p)).toThrow(
+        /comparte/,
+      );
+    for (const patch of [
+      { display: { dynamicRangeDb: 60 } },
+      { acquisition: { timesS: [60, 60, 61] } },
+      { coherence: { pleura: { columns: 50 } } },
+    ])
+      expect(() => confirmPreset(stats, groups, { ...p, ...patch })).toThrow(/preajuste/);
+    const changed = structuredClone(stats);
+    const clip = changed.clips.find((c) => groups.checking.clips.includes(c.id))!;
+    for (const n of [0, 0.5, clip.analyzed_frames + 1]) {
+      clip.metrics['T1.sigmaOverProminence'].n = n;
+      expect(() => confirmPreset(changed, groups, p)).toThrow(/imposible/);
+    }
+    p.metrics['A2.r2'].n = 4;
+    expect(() => confirmPreset(stats, groups, p)).toThrow(/imposible/);
   });
 });

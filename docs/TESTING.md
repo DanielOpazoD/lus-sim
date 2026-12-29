@@ -631,3 +631,15 @@ En cada réplica, `filterGrey` es el cambio de σ debido al filtro sobre los mis
 cambio restante hasta la σ reducida. Este último incluye remuestreo, redondeo, rejilla y detección. El subconjunto
 `interior` exige todos los vecinos dentro de la banda y devuelve `null` si no hay dos
 centros comparables. La reconstrucción con el radio original se contrasta con el T1 oficial en cada réplica.
+
+### Comprobación del preajuste C3b-A con la partición reservada (decisión 155)
+
+Después de fijar el preajuste y la versión, ejecutar `LUS_C3BA_CHECK=1 npm run e2e -- calibracion.spec.ts`
+sobre su compilación. Guardar los tres adjuntos `comprobacion-<punto>.json`. Solo el candidato DR70 pasa a
+`confirmPreset`, con el soporte pleural primario y las tres réplicas simultáneas. El barrido ordinario y la
+elección de ajustes siguen separados de esta comprobación. La orden no requiere reabrir los clips originales.
+
+Cada fila incluye el número de réplicas finitas y la censura. `no-reference` indica ausencia de distribución,
+`n/a` un valor no disponible y `sparse` menos de la mitad de las réplicas. Las demás posiciones proceden
+de `compareToReference`, sobre sujetos. Un valor entre los percentiles de dos sujetos no acredita equivalencia.
+No usar estos resultados para elegir otros ajustes sin declarar una nueva exploración.

@@ -8177,3 +8177,29 @@ constantes, discontinuidades, la censura y un valor nativo alterado. `calibracio
 ajuste angular a media columna nativa y la suma de diferencias por réplica válida. Se reprodujo el
 experimento archivado con error absoluto menor de 10⁻¹² y se conservaron los resultados de la decisión
 139 al comparar ambas versiones con el mismo motor de JavaScript.
+
+## 155. Contrastar el preajuste primario con sujetos separados del ajuste
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** C3b-A sitúa las métricas de la imagen frente a la partición de exploración. Una fila ausente
+puede deberse a la falta de datos de referencia. Una única réplica medida tampoco caracteriza las tres
+adquisiciones del simulador.
+
+**Opciones.** Mezclar todos los clips, evaluar el barrido completo contra la reserva o separar una
+comprobación explícita del único preajuste primario fijado con anterioridad.
+
+**Decisión.** Con `LUS_C3BA_CHECK=1`, tras verificar la adquisición, consultar exclusivamente DR70 en cada
+una de las tres ventanas a los 60 s de apnea. Usar los sujetos de comprobación de la partición publicada.
+Mantener las filas de ambas líneas A, la dispersión relativa de pared y su ancho lateral. Señalar por separado
+la ausencia de referencia, la falta de medida y el soporte inferior a la mitad de las réplicas. Conservar la
+censura y los criterios de tamaño mínimo del comparador, con la misma ponderación por sujeto.
+
+**Consecuencias.** La comprobación es descriptiva. No selecciona preajustes ni establece una precisión clínica.
+Hay dos sujetos de comprobación y sus agregados históricos ya eran conocidos. La escala física y el equipo
+de cada clip se desconocen. Un ajuste basado en estos resultados abre otra exploración y requiere datos nuevos.
+
+**Verificación.** En `calibrationSplit.test.ts` se ensaya la función usando el grupo de exploración como
+doble, sin consultar los resultados reservados. Se prueban la separación de sujetos y de clips, cambio de
+rango e instante, el límite de soporte, la censura y la falta de una distribución. El barrido ordinario
+sigue consultando solo la exploración.
