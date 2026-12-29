@@ -468,6 +468,7 @@ describe('El examen BLUE', () => {
         seen = { ...POINT, unread };
         const r = blue.measure();
         expect(r.status, unread).toBe('unreadable');
+        expect(r.retryHere, unread).toBe(['bright', 'dark', 'depth'].includes(unread));
         expect(r.lungPoint).toBeUndefined();
         expect(blue.state()).toMatchObject({
           search: side,

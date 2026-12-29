@@ -8073,3 +8073,26 @@ aproximación a la distribución. No cuantifica la simetría ni permite distingu
 **Verificación.** Tres pruebas de regresión de `blue.test.ts` fallaron con la regla anterior. Se contrasta
 el hallazgo unilateral a derecha e izquierda, la discordancia de movilidad y el control bilateral.
 En `e2e/blue.spec.ts` se exige una marca B′ en cada lado antes de aceptar el resultado del paciente 7.
+
+## 151. Ofrecer la repetición en la misma ventana ante una limitación técnica de la búsqueda
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una lectura con ganancia insuficiente durante la búsqueda del punto pulmonar dejaba el
+avance como acción principal. Era posible terminar el recorrido sin haber recuperado una ventana válida.
+
+**Opciones.** Avanzar tras cada intento, repetir siempre ante una lectura no valorable o distinguir
+los ajustes técnicos de las situaciones en las que conviene desplazar la sonda.
+
+**Decisión.** Priorizar «Medir otra vez» si se debe corregir la ganancia o la profundidad, si la
+adquisición está bloqueada o si falla la medición. Conservar el desplazamiento manual como acción
+secundaria. Cuando se requiere otra ventana, mantener la indicación de movimiento. Para las líneas B
+aisladas, precisar que el desplazamiento se realiza dentro del mismo espacio intercostal.
+
+**Consecuencias.** Se conserva el control del equipo y de la sonda. No hay reintento automático.
+La exploración puede finalizar sin un punto pulmonar demostrado.
+
+**Verificación.** `blue.test.ts` distingue limitaciones técnicas y ventanas no adecuadas.
+`e2e/blue.spec.ts` exige que, al restaurar la ganancia en la misma posición, se lea el deslizamiento
+abolido y vuelva la opción de avanzar. Antes solo comprobaba el final del trayecto, compatible con una
+secuencia de mediciones fallidas.

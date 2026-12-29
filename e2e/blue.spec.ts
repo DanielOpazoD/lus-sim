@@ -224,9 +224,12 @@ test('el neumotórax completo no tiene punto pulmonar: el árbol no concluye', a
       const s = window.__lusTest!.sim();
       s.equipment = { ...s.equipment, bmode: { ...s.equipment.bmode, gainDb } };
     }, gain);
-    await panel(page).getByRole('button', { name: 'Medir otra vez' }).click();
-    await expect(primary(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: MEASURED_MS });
-    await expect(panel(page).locator('.blue-now')).not.toContainText('Persiste el aire pleural');
+    await expect(primary(page)).toHaveText('Medir otra vez');
+    const pose = await page.evaluate(() => window.__lusTest!.sim().pose);
+    await primary(page).press('Enter');
+    await expect(panel(page).locator('.blue-now strong')).toHaveText('Deslizamiento abolido', { timeout: MEASURED_MS });
+    await expect(primary(page)).toHaveText('Hacia la axila');
+    expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(pose);
   }
   // La búsqueda entera son trece medidas. Sin GPU se siguen dos sitios y el final lo da `blue.test.ts`.
   const asked = await follow(page, (a) => !GPU && a.filter((x) => x === 'Medir aquí').length === 2);

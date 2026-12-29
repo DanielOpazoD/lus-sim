@@ -15,6 +15,8 @@ export interface BlueReading {
   readonly detail: string;
   /** El lado donde se vio el punto pulmonar. */
   readonly lungPoint?: Side;
+  /** Un ajuste del equipo permite repetir sin abandonar la ventana durante la búsqueda. */
+  readonly retryHere?: boolean;
 }
 
 /** Adónde llevar la sonda al buscar el punto pulmonar: al punto inferior, hacia la axila, un poco atrás, o ya no queda dónde. */
@@ -197,7 +199,8 @@ export class BlueExam {
       };
     if (!o.unread)
       return { status: 'unreadable', point, finding: UNSEEN.finding, detail: 'Desplaza la sonda unos milímetros y mide de nuevo.' };
-    return { status: 'unreadable', point, ...describeUnread(o, point ?? BLUE.zones[0]) };
+    const retryHere = o.unread === 'dark' || o.unread === 'bright' || o.unread === 'depth';
+    return { status: 'unreadable', point, retryHere, ...describeUnread(o, point ?? BLUE.zones[0]) };
   }
 
   /**

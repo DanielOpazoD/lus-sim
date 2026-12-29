@@ -35,6 +35,7 @@ interface Now {
   detail: string;
   /** Lo que conviene saber antes de creerlo, en letra pequeña. */
   aside?: string;
+  retryHere?: boolean;
 }
 
 /** Hallazgo y orientación del BLUE. La rama de orientación no identifica la enfermedad del paciente. */
@@ -200,11 +201,11 @@ export class BluePanel {
     try {
       await atRest(() => this.options.getSim().pose);
       const obstacle = this.options.obstacle();
-      now = obstacle ?? this.read();
+      now = obstacle ? { ...obstacle, retryHere: true } : this.read();
       failed = !!obstacle || this.unread;
     } catch (error) {
       errorLog.report('ui', error);
-      now = { title: 'No se pudo medir', detail: errorMessage(error) };
+      now = { title: 'No se pudo medir', detail: errorMessage(error), retryHere: true };
     } finally {
       this.busy = false;
       this.next.removeAttribute('aria-busy');
@@ -226,6 +227,7 @@ export class BluePanel {
           ? `${capital(r.point.name)}: ${r.finding[0].toLowerCase()}${r.finding.slice(1)}`
           : r.finding,
       detail: r.detail,
+      retryHere: r.retryHere,
     };
   }
 
@@ -326,7 +328,7 @@ export class BluePanel {
       if (state.next && state.signs.get(state.next.id) === 'isolated')
         return {
           title: 'Deslizamiento abolido',
-          detail: `En el punto ${state.next.name} las líneas B aisladas indican contacto pleural local. Repite en una ventana adyacente antes de asignar un perfil.`,
+          detail: `En el punto ${state.next.name} las líneas B aisladas indican contacto pleural local. Desplaza la sonda unos milímetros en el mismo espacio y repite la medición.`,
         };
       if (state.next)
         return {
@@ -415,9 +417,11 @@ export class BluePanel {
         return;
       }
       other.hidden = step.kind === 'start';
-      other.textContent = fresh ? 'Medir otra vez' : label;
-      next.textContent = step.kind === 'start' || fresh ? label : 'Medir aquí';
-      this.act = step.kind === 'start' || fresh ? { next: move, other: measure } : { next: measure, other: move };
+      const advanceFirst = step.kind === 'start' || (fresh && !this.said?.now.retryHere);
+      const readLabel = fresh ? 'Medir otra vez' : 'Medir aquí';
+      other.textContent = advanceFirst ? readLabel : label;
+      next.textContent = advanceFirst ? label : readLabel;
+      this.act = advanceFirst ? { next: move, other: measure } : { next: measure, other: move };
       return;
     }
     const due = here && pending(state, here) && !(state.step === 'front' && isBack(here));
