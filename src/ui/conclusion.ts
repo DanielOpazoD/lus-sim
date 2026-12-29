@@ -4,7 +4,7 @@ import type { ProtocolResult, Side, SiteSign, ZoneResult } from '../lus/protocol
 import { button, el } from './controls';
 import { icon } from './icons';
 import { gradeChip, zoneCode } from './readingCard';
-import { Sheet } from './sheet';
+import { ClinicalSheet } from './clinicalSheet';
 
 /** «Neumonía bacteriana», a mitad de frase. */
 const inline = (label: string): string => label[0].toLowerCase() + label.slice(1);
@@ -53,12 +53,12 @@ export function compare(value: number | 'NE', e: Pick<ExpectedFinding, 'grade' |
 
 /**
  * «Concluir» (decisión 59): el alumno responde la pregunta del caso y solo entonces ve el diagnóstico, qué lo sostiene y sus 12 zonas
- * junto a lo esperado. Si falla, lo primero es por qué no es lo que eligió; si acierta, por qué no eran las otras queda plegado. Se puede
+ * junto a lo esperado. Si falla se explica la opción elegida. El diferencial completo queda en Ampliar. Se puede
  * responder con una sola zona, pero si lo medido no basta para afirmar el diagnóstico se dice, y qué falta. La suma LUS se da con las 12
  * medidas: con menos no es comparable.
  */
 export class Conclusion {
-  readonly sheet: Sheet;
+  readonly sheet: ClinicalSheet;
   private choice: string | null = null;
   private checked = false;
 
@@ -66,8 +66,7 @@ export class Conclusion {
     private readonly exam: Exam,
     private readonly actions: { trigger: HTMLElement; repeat: (e: MouseEvent) => void; another: () => void },
   ) {
-    this.sheet = new Sheet({ id: 'conclusion', title: 'Conclusión', place: 'rail', trigger: actions.trigger });
-    this.sheet.foot.hidden = false;
+    this.sheet = new ClinicalSheet('conclusion', 'Conclusión', actions.trigger);
     this.render();
   }
 
@@ -89,7 +88,7 @@ export class Conclusion {
   }
 
   private renderQuestion(): void {
-    const { body, foot } = this.sheet;
+    const { foot } = this.sheet;
     const { question } = this.exam.case;
     const r = this.result();
     const done = r.zones.filter((z) => z.value !== null).length;
@@ -112,15 +111,12 @@ export class Conclusion {
       label.append(input, el('span', '', o.label));
       form.append(label);
     }
-    body.replaceChildren(form, el('h3', '', 'Zonas medidas'), this.table(r.zones, false));
-    if (done < r.zones.length)
-      body.append(
-        el(
-          'p',
-          'fine',
-          `Llevas ${done} de ${r.zones.length} zonas. Puedes responder ya, o seguir explorando: la suma LUS necesita las 12.`,
-        ),
-      );
+    const progress = el(
+      'p',
+      'fine',
+      `Llevas ${done} de ${r.zones.length} zonas.${done < r.zones.length ? ' Puedes responder ya, o seguir explorando. La suma LUS necesita las 12.' : ''}`,
+    );
+    this.sheet.sections(['Diagnóstico', form, progress], ['Zonas medidas', this.table(r.zones, false)]);
   }
 
   private check(): void {
@@ -132,7 +128,7 @@ export class Conclusion {
   }
 
   private renderAnswer(): void {
-    const { body, foot } = this.sheet;
+    const { foot } = this.sheet;
     const { question, answer, expected, proof, explain = {} } = this.exam.case;
     const r = this.result();
     const right = this.choice === question.correct;
@@ -152,17 +148,13 @@ export class Conclusion {
     text.append(el('span', '', answer.diagnosis));
     verdict.append(icon(right ? 'check' : 'cross'), text);
 
+    const reasons = el('dl', 'why');
     const why: HTMLElement[] = [];
-    if (right) {
-      const others = question.options.filter((o) => explain[o.id]);
-      const reasons = el('dl');
-      for (const o of others) reasons.append(el('dt', '', o.label), el('dd', '', explain[o.id]));
-      const fold = el('details', 'limits why');
-      fold.append(el('summary', '', 'Diagnóstico diferencial'), reasons);
-      if (others.length) why.push(fold);
-    } else {
-      const chosen = question.options.find((o) => o.id === this.choice)!;
-      if (explain[chosen.id]) why.push(el('h3', '', `Por qué se descarta: ${inline(chosen.label)}`), el('p', '', explain[chosen.id]));
+    for (const o of question.options) {
+      const reason = explain[o.id];
+      if (!reason) continue;
+      reasons.append(el('dt', '', o.label), el('dd', '', reason));
+      if (o.id === this.choice) why.push(el('h3', '', `Por qué se descarta: ${inline(o.label)}`), el('p', '', reason));
     }
 
     const measured = r.zones.filter((z) => typeof z.value === 'number' || (z.value === 'NE' && !z.partial));
@@ -198,39 +190,37 @@ export class Conclusion {
       );
       looks.append(item);
     }
-    const limits = el('details', 'limits');
-    const about = answer.limits[0].toUpperCase() + answer.limits.slice(1);
-    limits.append(el('summary', '', 'Límites del modelo'), el('p', '', about));
-    body.replaceChildren(
-      verdict,
-      ...(right ? [] : why),
-      ...(enough ? [] : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)]),
-      el('h3', '', 'Hallazgos que sustentan el diagnóstico'),
-      el('p', '', answer.findings),
-      ...(right ? why : []),
-      ...(summed ? [total] : []),
-      el('h3', '', 'Tus zonas'),
-      el(
-        'p',
-        '',
-        // sin base para el diagnóstico, «1 de 1 con el grado esperado» se leería como un apoyo
-        enough
-          ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `; faltan ${left}` : ''}.`
-          : `Mediste ${measured.length} de ${r.zones.length}.`,
-      ),
-      this.table(r.zones, true),
-      ...(less.length
-        ? [
-            el(
-              'p',
-              '',
-              `En ${list(codesOf(less))} el grado medido es inferior al real. La zona se puntúa por su espacio más afectado, que no está en el centro: recórrela completa.`,
-            ),
-          ]
-        : []),
-      el('h3', '', 'Hallazgos esperados'),
-      looks,
-      limits,
+    const summary = el(
+      'p',
+      'fine',
+      enough
+        ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
+        : `Mediste ${measured.length} de ${r.zones.length}.`,
+    );
+    const pending = enough ? [] : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)];
+    const [key, ...detail] = answer.findings.split(/(?<=\.) /);
+    this.sheet.sections(
+      ['Resultado', verdict, ...why, ...(summed ? [total] : []), summary, ...pending],
+      ['Justificación', el('h3', '', 'Hallazgos que sustentan el diagnóstico'), el('p', 'lead', key), ...detail.map((t) => el('p', '', t))],
+      ['Ampliar'],
+    );
+    this.sheet.topics(
+      [
+        'Zonas medidas',
+        this.table(r.zones, true),
+        ...(less.length
+          ? [
+              el(
+                'p',
+                '',
+                `En ${list(codesOf(less))} el grado medido es inferior al real. La zona se puntúa por su espacio más afectado, que no está en el centro: recórrela completa.`,
+              ),
+            ]
+          : []),
+      ],
+      ['Hallazgos esperados', looks],
+      ['Diagnóstico diferencial', reasons],
+      ['Límites del modelo', el('p', '', answer.limits[0].toUpperCase() + answer.limits.slice(1))],
     );
     foot.replaceChildren();
     button(

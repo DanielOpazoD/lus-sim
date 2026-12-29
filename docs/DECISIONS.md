@@ -7369,3 +7369,31 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** El acceso con el puntero requiere un toque adicional. Las teclas directas, los valores iniciales y las escalas del equipo se conservan. La presentación aprovecha el controlador existente y los iconos locales.
 
 **Verificación.** `e2e/adquisicion.spec.ts` comprueba que se pueden desplegar los mandos en la barra del portátil, modificar la profundidad, cerrar con Escape, abrir Ajustes con un solo clic y recuperar el foco al congelar. También comprueba el cine y el ancho de 320 px. Los recorridos que ajustan un deslizador en `e2e/paciente.spec.ts`, `e2e/examen.spec.ts` y `e2e/review.spec.ts` lo abren explícitamente.
+
+## 119. Presentar el motivo de consulta y desplegar la historia por secciones
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 2, a 1280 × 720 px, parte de las constantes quedaba fuera de la primera vista. En vertical el historial se superponía al sector ecográfico. Los siete casos deben conservar la anamnesis, la exploración y las condiciones en que se obtuvo la saturación.
+
+**Opciones.** Reducir el cuerpo de letra perjudicaba la legibilidad. Mantener todos los apartados desplegados exigía desplazamiento vertical. Un resumen y dos secciones independientes permiten conservar los textos completos.
+
+**Decisión.** «Caso» muestra el motivo, la SpO₂ y la frecuencia respiratoria, una pregunta de orientación y el objetivo. Si se especifica la FiO₂ se incluye con la saturación. «Anamnesis» conserva la historia completa y «Exploración» reúne los hallazgos físicos y los signos vitales. Las fichas ocupan el carril o el espacio inferior al sector en vertical. Cuando el contenido excede el espacio disponible, se lee por páginas mediante Anterior y Siguiente.
+
+**Consecuencias.** Se necesita un toque para consultar las constantes completas. El sector permanece visible. Las etiquetas y unidades se construyen en una sola función para las siete fichas. La atribución de las mallas se conserva en una plantilla HTML en el mismo menú para reducir el JavaScript distribuido.
+
+**Verificación.** Comparar los siete casos serializados con la versión anterior. En `e2e/paciente.spec.ts` se comprueban el resumen sin diagnóstico, el acceso por teclado a la anamnesis, la presión arterial en Exploración, la posición bajo el sector, las regiones inertes y la recuperación del foco. El presupuesto se comprueba en `npm run check`.
+
+## 120. Separar la respuesta, su justificación y la consulta por zonas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al concluir, la lista de nueve diagnósticos y las tablas competían por el mismo espacio. Tras responder había que recorrer una explicación extensa para contrastar los grados. El alumno puede acertar sin haber explorado las zonas que sustentan el diagnóstico.
+
+**Opciones.** Dejar solo el diagnóstico eliminaba información docente. Una sucesión de diálogos interrumpía la comparación con la imagen. La ficha de la decisión 119 permite consultar cada parte sin cerrar la conclusión.
+
+**Decisión.** Antes de comprobar se alternan «Diagnóstico» y «Zonas medidas». Al responder, «Resultado» presenta el diagnóstico, el motivo de descarte si procede y los hallazgos pendientes. «Justificación» destaca la primera frase y separa las restantes. «Ampliar» permite consultar las zonas, los hallazgos esperados, el diagnóstico diferencial y los límites del modelo.
+
+**Consecuencias.** La consulta detallada requiere uno o dos controles y, en pantallas pequeñas, pasar de página. Tras un error se puede revisar también el diferencial completo. Se conservan la advertencia de evidencia insuficiente, los criterios de comparación y la suma LUS solo con las doce zonas puntuables.
+
+**Verificación.** `e2e/paciente.spec.ts` comprueba el descarte, el acceso al diferencial, las páginas por teclado, la legibilidad de las líneas y la suma. `e2e/casos.spec.ts` abre la comparación de zonas y comprueba los grados, los hallazgos pendientes y la distinción entre el centro y el espacio más afectado.

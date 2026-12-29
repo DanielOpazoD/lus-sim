@@ -99,10 +99,11 @@ piden tras la primera imagen el tórax y el examen (`src/ui/examRail.ts`, con la
 la lectura, `src/ui/readingCard.ts`), y al abrirlos los ajustes (`src/ui/settings.ts`) y los mandos del docente
 (`src/ui/heartFailurePanel.ts`).
 
-- Hay un cajón abierto cada vez; el foco vuelve a quien lo abrió. Solo es modal cuando tapa la imagen (en vertical, la historia, la
-  conclusión y la ayuda): entonces lo de detrás queda inerte y las teclas no llegan a la sonda ni al cine. En los demás casos queda
-  inerte solo lo que el cajón tapa. De quién es cada tecla lo decide `keyTaken` (`src/ui/keyboardShortcuts.ts`), para la sonda, los
-  atajos y el cine.
+- Al cerrar el cajón, el foco vuelve al control de apertura. En vertical únicamente la ayuda es modal. Los demás cajones dejan
+  inertes las regiones que cubren. La sonda, los atajos y el cine consultan `keyTaken` (`src/ui/keyboardShortcuts.ts`).
+- La historia y la conclusión comparten `src/ui/clinicalSheet.ts`. Se sitúan en el carril o, en vertical, bajo el sector.
+  Cada sección se compone en columnas del ancho disponible. El paginador vuelve a medir el contenido al cambiar de sección,
+  tema o tamaño. Antes de comprobar la respuesta solo se ofrecen las opciones y las medidas del alumno.
 - La lectura comparte el carril con las zonas y, en el teléfono, ocupa su lugar hasta que se cierra. El calibre tiene su propio
   espacio en el sector. Profundidad y ganancia se despliegan juntas desde la barra.
 - Cada tarjeta del examen lleva la condición con la que es cierta y se retira cuando deja de cumplirse. Sin imagen que medir (GPU

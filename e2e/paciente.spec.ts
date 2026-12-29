@@ -81,8 +81,13 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   // la historia se abre sola: por qué consulta, sin el diagnóstico
   const history = page.getByRole('dialog', { name: 'Historia' });
   await expect(history).toBeVisible({ timeout: 60_000 });
-  await expect(history).toContainText('105/65 mmHg');
-  await expect(history).toContainText('Objetivo');
+  await expect(history.locator('.brief')).toHaveText(/66 años · disnea progresiva.*90 %.*24\/min.*¿Qué diagnóstico es más probable\?/);
+  await expect(history.getByText('Objetivo')).toBeVisible();
+  await expect(history.getByText('105/65 mmHg')).toBeHidden();
+  await history.getByRole('button', { name: 'Anamnesis' }).press('Enter');
+  await expect(history.getByText(/ortopnea/)).toBeVisible();
+  await history.getByRole('button', { name: 'Exploración', exact: true }).click();
+  await expect(history.getByText('105/65 mmHg')).toBeVisible();
   await expect(history).not.toContainText(/insuficiencia|edema pulmonar|congesti/i);
   await expect(page.locator('#hud-tl')).toContainText('Paciente 2');
   expect(await patient(page)).toMatchObject({ id: 'patient-2', position: 'sitting', wet: true });
@@ -146,9 +151,34 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   const why = conclusion.locator('.verdict + h3');
   await expect(why).toHaveText('Por qué se descarta: neumonía bacteriana');
   await expect(conclusion.locator('.verdict + h3 + p')).toHaveText(/^Suele ser focal y unilateral.*no hay consolidación\.$/);
-  await expect(conclusion).toContainText('Hallazgos que sustentan el diagnóstico');
-  await expect(conclusion).not.toContainText('Diagnóstico diferencial');
+  const teaching = conclusion.getByRole('combobox', { name: 'Contenido docente' });
+  await expect(teaching).toBeHidden();
+  await conclusion.getByRole('button', { name: 'Justificación' }).click();
+  await expect(conclusion.getByText('Hallazgos que sustentan el diagnóstico')).toBeVisible();
+  await conclusion.getByRole('button', { name: 'Ampliar' }).click();
+  await expect(teaching).toHaveValue('Zonas medidas');
   await expect(conclusion.getByRole('row')).toHaveCount(2 * 7);
+  await withoutImage(page, async () => {
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 768],
+      [300, 650],
+      [260, 560],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const body = conclusion.locator('.sheet-body');
+      const next = conclusion.getByRole('button', { name: 'Siguiente' });
+      await expect.poll(() => body.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      if (width < 400) {
+        await expect(next).toBeEnabled();
+        await next.press('Enter');
+        await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+        await conclusion.getByRole('button', { name: 'Anterior' }).press('Enter');
+        await expect.poll(() => body.evaluate((e) => e.scrollLeft)).toBe(0);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
   await expect(conclusion).not.toContainText('Puntaje LUS'); // sin las 12 zonas no hay suma
   await conclusion.getByRole('button', { name: 'Repetir examen' }).click();
   await expect(conclusion).toBeHidden();
@@ -179,7 +209,8 @@ test('las 12 zonas: la suma LUS y el acierto', async ({ page }) => {
   // al acertar, el porqué de las otras ocho espera plegado
   const others = conclusion.locator('.why');
   await expect(others.locator('dt').first()).toBeHidden();
-  await others.getByText('Diagnóstico diferencial').click();
+  await conclusion.getByRole('button', { name: 'Ampliar' }).click();
+  await conclusion.getByRole('combobox', { name: 'Contenido docente' }).selectOption({ label: 'Diagnóstico diferencial' });
   await expect(others.locator('dt:visible')).toHaveText([
     'Pulmón normal',
     'Neumonía bacteriana',
@@ -796,10 +827,21 @@ test('en el escritorio y en el teléfono, el motivo de cada paciente y el porqu�
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         const text = conclusion.locator('.verdict + h3 + p');
-        await text.scrollIntoViewIfNeeded();
-        expect(await missing('.verdict + h3, .verdict + h3 + p'), `${title}, ${width} × ${height}`).toBeLessThanOrEqual(0.5);
-        // ni recortado a lo alto
-        expect(await text.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+        // Una respuesta puede abarcar dos páginas. Cada línea debe caber entera en su columna.
+        const fits = () =>
+          text.evaluate((e) => {
+            const body = e.closest('.sheet-body')!;
+            const box = body.getBoundingClientRect();
+            const range = document.createRange();
+            range.setStartBefore(e.previousElementSibling!);
+            range.setEndAfter(e);
+            const step = body.clientWidth + parseFloat(getComputedStyle(body).columnGap);
+            return [...range.getClientRects()].every((r) => {
+              const x = (r.left - box.left + body.scrollLeft) % step;
+              return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && x + r.width <= box.width + 1;
+            });
+          });
+        await expect.poll(fits, { message: `${title}, ${width} × ${height}` }).toBe(true);
       }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -865,11 +907,16 @@ test('el teléfono: los cajones suben, dejan lo de detrás inerte y se cierran; 
   const errors = await boot(page);
   await page.locator('#history-toggle').click();
   const history = page.getByRole('dialog', { name: 'Historia' });
-  await expect(history).toHaveAttribute('aria-modal', 'true');
+  await expect(history).toHaveAttribute('aria-modal', 'false');
+  await expect(page.locator('#scrim')).toBeHidden();
+  await expect(page.locator('.three')).toHaveJSProperty('inert', true);
+  await history.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  const sector = (await page.locator('#sector-wrap').boundingBox())!;
+  expect((await history.boundingBox())!.y).toBeGreaterThanOrEqual(sector.y + sector.height - 1);
   // Espacio no congela detrás del cajón
   await page.keyboard.press(' ');
   await expect(page.locator('#live-chip')).toHaveText('En vivo');
-  await page.locator('#scrim').click({ position: { x: 100, y: 20 } });
+  await page.keyboard.press('Escape');
   await expect(history).toBeHidden();
   await expect(page.locator('#history-toggle')).toBeFocused();
 

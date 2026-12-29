@@ -14,7 +14,7 @@ import { Conclusion } from './conclusion';
 import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
-import { Sheet } from './sheet';
+import { ClinicalSheet } from './clinicalSheet';
 import './sheets.css';
 
 export interface ExamRailOptions {
@@ -65,7 +65,7 @@ export class ExamRail {
   private readonly concludeButton = $<HTMLButtonElement>('conclude');
   private readonly historyButton = $<HTMLButtonElement>('history-toggle');
   private readonly blueButton = $<HTMLButtonElement>('blue-toggle');
-  private readonly history = new Sheet({ id: 'history', title: 'Historia clínica', place: 'rail', trigger: this.historyButton });
+  private readonly history = new ClinicalSheet('history', 'Historia clínica', this.historyButton);
   private readonly conclusion: Conclusion;
   /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
   private pills = new Map<string, HTMLButtonElement>();
@@ -109,7 +109,6 @@ export class ExamRail {
     this.historyButton.addEventListener('click', () => this.history.toggle(this.historyButton));
     this.historyButton.disabled = this.blueButton.disabled = false;
     this.blueButton.addEventListener('click', () => void this.openBlue());
-    this.history.foot.hidden = false;
     button(this.history.foot, 'Explorar', () => this.history.close(), 'pri');
     options.onReplaced(() => {
       if (this.loading) return;
@@ -380,11 +379,6 @@ export class ExamRail {
         return item;
       }),
     );
-    const { body } = this.history;
-    body.replaceChildren(el('p', 'lead', `${c.name}. ${c.reason[0].toUpperCase()}${c.reason.slice(1)}.`));
-    body.append(el('h3', '', 'Anamnesis'));
-    for (const line of c.history) body.append(el('p', '', line));
-    if (c.examination) body.append(el('h3', '', 'Exploración física'), el('p', '', c.examination));
     const list = el('dl', 'facts');
     for (const { name, value } of c.vitals) {
       const item = el('div');
@@ -393,7 +387,23 @@ export class ExamRail {
     }
     const task = el('div', 'callout');
     task.append(el('strong', '', 'Objetivo'), el('p', '', c.task));
-    body.append(el('h3', '', 'Signos vitales'), list, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.'));
+    const [sat, fr] = c.vitals;
+    const brief = el('div', 'brief');
+    brief.append(
+      el('strong', '', c.reason.replace(', ', ' · ')),
+      chemical('p', `SpO₂ ${sat.value}${sat.name.match(/ \(FiO₂ .*\)/)?.[0] ?? ''} · FR ${fr.value}`),
+      el('p', '', '¿Qué diagnóstico es más probable?'),
+    );
+    this.history.sections(
+      ['Caso', el('h3', '', c.name), brief, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.')],
+      ['Anamnesis', ...c.history.map((line) => el('p', '', line))],
+      [
+        'Exploración',
+        ...(c.examination ? [el('h3', '', 'Exploración física'), el('p', '', c.examination)] : []),
+        el('h3', '', 'Signos vitales'),
+        list,
+      ],
+    );
   }
 
   private drawPills(): void {

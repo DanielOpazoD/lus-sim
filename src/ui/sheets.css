@@ -110,8 +110,8 @@
 
 /* Historia */
 .lead {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 550;
 }
 .fine,
 .hint {
@@ -121,11 +121,6 @@
 }
 .sheet-body > .fine {
   margin-top: 16px;
-}
-.facts {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: 1fr 1fr;
 }
 .facts dt {
   color: var(--ink-2);
@@ -388,10 +383,293 @@ tr:first-child th {
   font-size: 12.5px;
 }
 
+/* Ficha clínica y corrección. El sector permanece libre incluso en vertical. */
+.clinical {
+  --gutter: 16px;
+  container: ficha / size;
+}
+@media (orientation: portrait) {
+  .app .clinical.sheet[data-place='rail'] {
+    grid-column: 1/-1;
+    grid-row: 4/-1;
+    inset: 0;
+    width: auto;
+    height: auto;
+    translate: none;
+    border-radius: 0;
+    animation-name: from-below;
+  }
+  .clinical.sheet[data-place='rail']::before {
+    display: none;
+  }
+}
+.clinical.sheet[data-place='rail'] {
+  width: var(--rail);
+}
+.clinical .sheet-head {
+  padding: 0 8px 0 var(--gutter);
+  min-height: 54px;
+}
+.clinical .sheet-head h2 {
+  font-size: 17px;
+}
+.clinical .sections,
+.clinical .pages {
+  display: flex;
+  align-items: center;
+  margin: 0 var(--gutter);
+}
+.clinical .sections {
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 3px;
+}
+.clinical .sections button {
+  flex: 1 0 auto;
+  padding-inline: 5px;
+  color: var(--ink-2);
+  background: transparent;
+  min-width: 40px;
+}
+.clinical .sections [aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: white;
+  box-shadow: 0 1px 3px #17324330;
+  border-radius: 8px;
+}
+.clinical .pages {
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  padding-bottom: 6px;
+}
+.clinical .pages button {
+  min-width: 40px;
+  padding-inline: 10px;
+  color: var(--accent-ink);
+}
+.clinical .pages button:disabled {
+  color: var(--ink-3);
+  background: white;
+}
+.clinical .sheet-foot {
+  padding: 12px var(--gutter);
+  font-size: 14px;
+}
+.clinical .sheet-body {
+  margin: 18px var(--gutter) 12px;
+  padding: 0;
+  overflow: hidden;
+  columns: 1;
+  column-gap: 16px;
+  column-fill: auto;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+.clinical .sheet-body h3,
+.clinical dt,
+.clinical .lead,
+.clinical .verdict,
+.clinical .total,
+.clinical .answer,
+.clinical legend,
+.clinical .facts dd,
+.clinical .expected strong {
+  color: var(--ink);
+}
+.clinical .sheet-body h3 {
+  margin: 16px 0 6px;
+}
+.clinical .sheet-body h3:first-child,
+.clinical .sheet-body .fine:first-child {
+  margin-top: 0;
+}
+.clinical :is(h3, dt, legend, .expected strong) {
+  break-after: avoid;
+}
+.clinical :is(.facts div, .answer, tr, .total) {
+  break-inside: avoid;
+}
+.clinical :is(.fine, p + p, .expected li + li) {
+  margin-top: 10px;
+}
+.clinical .sheet-body section:first-child > h3:first-child {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 650;
+}
+.brief strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brief p:first-of-type {
+  color: var(--accent-ink);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 6px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.brief p + p {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.clinical .callout {
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  color: var(--accent-ink);
+}
+.clinical .callout p {
+  margin-top: 4px;
+}
+.clinical .facts div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.clinical .facts dd {
+  white-space: nowrap;
+}
+.clinical select {
+  margin: 10px var(--gutter) 0;
+  width: auto;
+  min-height: 40px;
+  flex: none;
+  font-size: 14px;
+}
+.clinical:has(.sections button:last-child[aria-pressed='false']) select {
+  display: none;
+}
+.clinical .results table + table {
+  margin-top: 10px;
+}
+.clinical .verdict:focus-visible {
+  outline-offset: -2px;
+}
+@container ficha (max-width:315px) {
+  .clinical .sections button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .clinical .sheet-foot button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .clinical .pages button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 639px), (max-height: 520px) {
+  .clinical {
+    --gutter: 10px;
+  }
+}
+@container ficha (max-height:610px) {
+  .clinical .sheet-head {
+    min-height: 42px;
+  }
+  .clinical .sheet-head h2 {
+    font-size: 15px;
+  }
+  .clinical .sheet-body {
+    margin-block: 8px;
+    font-size: 13px;
+    line-height: 1.36;
+  }
+  .clinical .sheet-foot {
+    padding-block: 5px;
+  }
+  .clinical .sheet-body h3 {
+    margin: 8px 0 4px;
+    font-size: 13px;
+  }
+  .clinical .sheet-body .fine {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .clinical .sheet-body .brief strong,
+  .clinical .brief p:first-of-type {
+    font-size: 14px;
+    margin: 2px 0;
+  }
+  .clinical .sheet-body .brief p + p,
+  .clinical .lead {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .clinical .callout {
+    padding: 5px 8px;
+    margin-top: 6px;
+  }
+  .clinical .callout p {
+    margin-top: 0;
+  }
+  .clinical .callout strong {
+    font-size: 12px;
+  }
+  .clinical .verdict {
+    padding: 7px;
+  }
+  .clinical .verdict strong,
+  .clinical legend {
+    font-size: 14px;
+  }
+  .clinical .verdict small {
+    font-size: 12px;
+  }
+  .clinical .answer {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .clinical .sheet-body .facts div {
+    padding: 4px 0;
+  }
+  .clinical select {
+    margin-top: 4px;
+  }
+}
+
+@container ficha (max-height:450px) {
+  .clinical:has(.pages:not([hidden])) .sheet-head h2 {
+    clip-path: inset(50%);
+  }
+  .clinical:has(.pages:not([hidden])) .sheet-head:has(h2:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .clinical .pages {
+    position: absolute;
+    inset: 1px 48px auto 0;
+    padding: 0;
+  }
+  .clinical .pages button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .clinical .sheet-head {
+    padding-left: var(--gutter);
+  }
+  .clinical .answers legend {
+    padding-bottom: 5px;
+  }
+}
+@container ficha (max-width:280px) {
+  .clinical .sections button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .clinical .pages {
+    gap: 3px;
+  }
+}
+
 /* Conclusión */
 .answers {
-  display: grid;
-  gap: 8px;
+  min-width: 0;
   padding: 0;
   border: 0;
 }
@@ -404,9 +682,12 @@ tr:first-child th {
 .answer {
   display: flex;
   align-items: center;
-  min-height: 52px;
-  gap: 12px;
-  padding: 10px 14px;
+  min-height: 40px;
+  margin: 0 2px 4px;
+  padding: 3px 8px;
+  gap: 8px;
+  line-height: 1.32;
+  font-size: 14px;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--edge);
   cursor: pointer;
@@ -421,9 +702,10 @@ tr:first-child th {
 }
 .answer:has(:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .answer input {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
@@ -432,15 +714,14 @@ tr:first-child th {
   outline: none;
 }
 .verdict {
-  display: flex;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 14px;
+  padding: 12px;
+  border-radius: 10px;
 }
 .verdict svg {
-  flex: none;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
+  float: left;
+  margin: 0 8px 3px 0;
   padding: 5px;
   border-radius: 50%;
   color: #fff;
@@ -451,6 +732,7 @@ tr:first-child th {
   font-size: 16px;
 }
 .verdict span {
+  margin-top: 6px;
   display: block;
   font-weight: 600;
 }
@@ -489,11 +771,7 @@ tr:first-child th {
   background: linear-gradient(to right, var(--accent) var(--p), var(--line) var(--p));
 }
 .results {
-  display: grid;
-  gap: 16px;
   margin-top: 8px;
-  align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 .results :is(th, td) {
   padding-right: 4px;
@@ -535,8 +813,6 @@ tr:first-child th {
   background: var(--soft);
 }
 .expected {
-  display: grid;
-  gap: 10px;
   padding: 0;
   list-style: none;
 }
@@ -547,19 +823,11 @@ tr:first-child th {
 .expected strong {
   font-weight: 600;
 }
-.expected span,
-.limits :is(p, dd) {
-  color: var(--ink-2);
-}
-.limits {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
-}
 .why dt {
   font-weight: 600;
 }
 .why dd {
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 /* Ayuda */

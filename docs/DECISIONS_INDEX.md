@@ -122,3 +122,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [116](DECISIONS.md#L7323) | Medir el tejido continuo detrás del derrame tabicado | vigente |
 | [117](DECISIONS.md#L7343) | Leer el espacio explorado junto a las zonas y fuera del sector ecográfico | vigente |
 | [118](DECISIONS.md#L7359) | Mostrar los valores de profundidad y ganancia con los deslizadores plegados | vigente |
+| [119](DECISIONS.md#L7373) | Presentar el motivo de consulta y desplegar la historia por secciones | vigente |
+| [120](DECISIONS.md#L7387) | Separar la respuesta, su justificación y la consulta por zonas | vigente |
