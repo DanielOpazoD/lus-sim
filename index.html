@@ -59,10 +59,21 @@
         <section class="exam" aria-labelledby="exam-title">
           <div class="exam-head">
             <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
-            <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled><span>Protocolo </span>BLUE</button>
+            <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9z M12 8v4 M5 16v-4h14v4 M2 16h6v5H2z M16 16h6v5h-6z" /></svg
+              ><span class="sr">Protocolo </span>BLUE
+            </button>
           </div>
-          <div class="zones-head" aria-hidden="true"><span>Anterior</span><span>Lateral</span><span>Posterior</span></div>
-          <div id="zones" class="zones" role="group" aria-label="Zonas del examen"></div>
+          <div class="zones-head" aria-hidden="true">
+            <span>Anterior</span><span>Lateral</span><span>Posterior</span><span class="zone-keys">← ↑ ↓ → Elegir · Intro Explorar</span>
+          </div>
+          <div
+            id="zones"
+            class="zones"
+            role="group"
+            aria-label="Zonas del examen"
+            aria-description="Flechas para seleccionar una zona. Intro para llevar la sonda."
+          ></div>
           <div class="cta">
             <p id="zone-status" class="sr" role="status"></p>
             <div id="reading" role="status"></div>
@@ -168,6 +179,8 @@
     <template id="help-content">
       <h3>Mover la sonda</h3>
       <dl class="keys">
+        <dt>En las zonas</dt>
+        <dd>Selecciona con las flechas y pulsa <kbd>Intro</kbd> para llevar la sonda. El borde discontinuo indica la zona siguiente.</dd>
         <dt>Sobre el tórax</dt>
         <dd>Arrastra la sonda, o toca una zona para llevarla allí.</dd>
         <dt>Sobre la imagen</dt>

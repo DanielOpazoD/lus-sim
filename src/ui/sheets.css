@@ -12,6 +12,69 @@
   visibility: hidden;
 }
 
+#blue-toggle {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+#blue-toggle svg,
+.cta > button svg {
+  height: 18px;
+  width: 18px;
+}
+.cta > button svg {
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+#exam-progress::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--measured, 0turn), var(--line) 0);
+  mask: radial-gradient(transparent 36%, black 40%);
+}
+.zone-keys,
+.exam:has(.zone:focus-visible) .zones-head > :not(.zone-keys) {
+  display: none;
+}
+.exam:has(.zone:focus-visible) .zone-keys {
+  display: block;
+  grid-column: 1/-1;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+@container exam (max-width:285px) {
+  #blue-toggle svg,
+  .cta > button svg,
+  #exam-progress::before {
+    display: none;
+  }
+}
+.cta:has(.card-btn) > button svg {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
+  .cta > button svg {
+    display: none;
+  }
+}
+@container bar (665px <= width <= 745px) or (810px <= width <= 900px) {
+  .app:not(.frozen) .sliders:not(.open) + .shortcuts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 5px;
+    font-size: 12px;
+  }
+  .shortcuts kbd {
+    padding: 1px 4px;
+    text-align: center;
+  }
+}
 .zone {
   display: flex;
   align-items: center;
@@ -30,15 +93,32 @@
     box-shadow var(--ease);
 }
 .zone[aria-current] {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  color: white;
+  background: var(--accent-ink);
+}
+.zone[aria-current] .grade:not(.none) {
+  box-shadow: 0 0 0 1px white;
+}
+.zone .g0 {
+  background: #3bb985;
+}
+.zone .g3 {
+  background: #b62929;
+}
+.zone[data-value]:not([data-value=''], [aria-current], [data-next]) {
+  background: #e7eff2;
+}
+.zone:focus-visible {
+  outline: 3px solid #994100;
+  outline-offset: 1px;
+  z-index: 1;
 }
 /* la que sigue: propuesta, no elegida */
-.zone[data-next] {
+.zone[data-next]:not(:focus-visible) {
   color: var(--accent-ink);
   background: #fff;
-  border: 1.5px dashed var(--accent);
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
 }
 .zones:not([data-protocol='lus12']) .zone {
   font-size: 12px;

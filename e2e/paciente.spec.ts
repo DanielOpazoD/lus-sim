@@ -487,7 +487,20 @@ test('solo con el teclado: el foco no se pierde, las teclas de un cajón son suy
   expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
   await page.keyboard.press('Escape');
 
-  await zone(page, 'D1').press('Enter');
+  // El foco recorre las dos filas sin simular exploraciones ni cambiar la posición.
+  await zone(page, 'D1').focus();
+  for (const [key, code] of [
+    ['ArrowRight', 'D2'],
+    ['ArrowDown', 'I2'],
+    ['ArrowLeft', 'I1'],
+    ['ArrowUp', 'D1'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(zone(page, code)).toBeFocused();
+    await expect(page.locator('.zone-keys')).toBeVisible();
+  }
+  expect(await page.evaluate(() => window.__lusTest!.sim().pose)).toEqual(before);
+  await page.keyboard.press('Enter');
   await expect(zone(page, 'D1')).toBeFocused();
   await expect(page.locator('#zone-status')).toHaveText('La sonda va a D1 anterior superior');
   await measure(page).press('Enter');

@@ -14,6 +14,7 @@ import { Conclusion } from './conclusion';
 import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
+import { icon } from './icons';
 import { ClinicalSheet } from './clinicalSheet';
 import './sheets.css';
 
@@ -90,6 +91,18 @@ export class ExamRail {
     tools.addEventListener('click', () => tools.setAttribute('aria-expanded', String(tools.getAttribute('aria-expanded') !== 'true')));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented) this.clear();
+    });
+    // Las flechas recorren la cuadrícula. Solo la activación del botón mueve la sonda.
+    this.zones.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const pills = [...this.pills.values()];
+      const i = pills.indexOf(e.target as HTMLButtonElement);
+      const cols = Number(this.zones.style.getPropertyValue('--columns'));
+      const by = { ArrowUp: -cols, ArrowDown: cols, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (i < 0 || !by) return;
+      e.preventDefault();
+      if ((by === 1 && i % cols === cols - 1) || (by === -1 && i % cols === 0)) return;
+      pills[i + by]?.focus();
     });
     this.conclusion = new Conclusion(this.exam, {
       trigger: this.concludeButton,
@@ -462,9 +475,10 @@ export class ExamRail {
     const r = this.exam.result();
     // se concluye con las 12 zonas, sea cual sea el protocolo del docente
     const all = this.conclusion.result();
+    this.progress.style.setProperty('--measured', measured(r) / r.zones.length + 'turn');
     setText(this.progress, `${measured(r)} de ${r.zones.length} zonas`);
     if (!this.measuring) {
-      this.measureButton.replaceChildren('Medir zona');
+      this.measureButton.replaceChildren(icon('scan'), 'Medir zona');
       if (this.here) this.measureButton.append(' ', el('span', '', zoneCode(this.here.label)));
       this.measureButton.disabled = false;
     }
@@ -473,6 +487,6 @@ export class ExamRail {
     this.measureButton.className = complete ? 'sec' : 'pri';
     this.concludeButton.className = complete ? 'pri' : 'sec';
     this.concludeButton.disabled = !this.exam.student.size;
-    this.concludeButton.replaceChildren('Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
+    this.concludeButton.replaceChildren(icon('check'), 'Concluir', el('small', '', `${measured(all)} de ${all.zones.length}`));
   }
 }

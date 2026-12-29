@@ -7425,3 +7425,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** Cambiar de vista y centrar requieren dos pulsaciones. La postura se cambia en una. En paneles bajos las capas se distribuyen en dos filas y el ajuste fino aprovecha el espacio del pie. La cámara, el contacto y la adquisición mantienen sus funciones.
 
 **Verificación.** `e2e/thoraxNavigator.ts`, `e2e/navegacion3d.spec.ts` y `e2e/humanNavigator.spec.ts` pasan por el selector para cambiar de vista o centrar. Comprueban el foco de los grupos, las cuatro orientaciones, la invariabilidad de la adquisición congelada, los gestos y la separación de los mandos táctiles.
+
+## 123. Distinguir la posición de la sonda, la medición y el foco del teclado
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La posición real, la zona que se propone tras una lectura y la seleccionada con el teclado pueden ser tres zonas distintas. Los doce botones exigían numerosas tabulaciones y las teclas de desplazamiento dejaban de verse en la tableta apaisada.
+
+**Opciones.** Medir automáticamente al cambiar de zona impediría revisar varios espacios. Avanzar la sonda con el foco alteraría la exploración mientras se elige una zona. Los botones de la cuadrícula admiten navegación independiente de la adquisición.
+
+**Decisión.** La zona bajo la sonda tiene fondo sólido. El grado numérico o la marca de medición sin grado acompañan a las zonas medidas. El contorno discontinuo corresponde al siguiente destino propuesto por el examen. Las flechas desplazan el foco, con una indicación contextual, y la activación del botón lleva la sonda. El indicador de avance usa el mismo recuento que el texto. Se añaden iconos a las acciones y los atajos para deslizar y rotar se distribuyen en dos filas cuando hay espacio.
+
+**Consecuencias.** Se conserva un toque para elegir una zona y cambiar entre 2D y M. Siguen disponibles la tabulación, Intro y Espacio. Los iconos secundarios se ocultan donde competirían con el rótulo. La elección de una zona no cuenta como medición.
+
+**Verificación.** La prueba de teclado de `e2e/paciente.spec.ts` recorre ambas filas y comprueba que la pose permanece intacta hasta la activación. Las pruebas de lectura y disposición comprueban el destino propuesto, el progreso, la posición de los mandos y las dimensiones táctiles, incluidas 300 × 650 y 260 × 560.
