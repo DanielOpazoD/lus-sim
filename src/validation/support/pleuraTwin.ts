@@ -169,6 +169,8 @@ export interface PleuraTwinOpts {
   noWings?: boolean;
   /** Control de la decisión 190, sin proyección en los retornos de la pleura plana. */
   noProjection?: boolean;
+  /** Control 199: aplicar la pérdida local una sola vez. */
+  singleGrain?: boolean;
   /**
    * Calibración (decisión 51): en lugar de la población, una sola trampa con κ = 1 en (u, z) = (0, `zMm`) del mapa, o el campo
    * difuso con ηa fijo en todo el pulmón; sin pérdida en la serie, para medir solo la reirradiación frente a la línea pleural.
@@ -185,6 +187,8 @@ export interface PleuraTwinOpts {
 }
 
 export interface PleuraTwinOut {
+  /** Suma de cuadrados por incidencia antes de interferencia y recepción, en la rama de textura local. */
+  specularEnergy: number[];
   env: Float32Array;
   nv: number;
   dr: number;
@@ -325,6 +329,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     return f ? interfaceEchoField(f[0], cosI, 1, f[1] / cosI, K0) : 0;
   };
   const nv = FINE;
+  const specularEnergy: number[] = [];
   const raw = new Float32Array(nv * LINES * 2);
   const Ds = new Float64Array(LINES);
   const fAirs = new Float64Array(LINES);
@@ -411,7 +416,12 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
             }
             const split = pleuraEchoSplit(chi, pleuraRoughness(pD, caudal, salt));
             const s = slidingScatter(pU, [0, -1, 0], caudal, r - D, salt, 0, ELEVATION);
-            ar += echo * (split.specular * pleuraLineGrain(pD, caudal, salt, rough) + split.diffuse * s[0]);
+            const specular =
+              echo *
+              split.specular *
+              pleuraLineGrain(pD, caudal, salt, rough, kind === CURTAIN_GAS_KIND && !o.singleGrain ? term.order : 1);
+            specularEnergy[term.order] = (specularEnergy[term.order] ?? 0) + (fAir * specular) ** 2;
+            ar += specular + echo * split.diffuse * s[0];
             ai += echo * split.diffuse * s[1];
             continue;
           }
@@ -455,7 +465,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
     }
   }
   const env = filteredEnvelope(raw, nv, LINES, dr, focus);
-  return { env, nv, dr, depth, D: Ds, fAir: fAirs, eta: etas, rho: rhos, traps: trapsBy };
+  return { env, nv, dr, depth, specularEnergy, D: Ds, fAir: fAirs, eta: etas, rho: rhos, traps: trapsBy };
 }
 
 /** Mediana de la envolvente del hígado puro con transmisión 1 (la referencia del gris 100). */

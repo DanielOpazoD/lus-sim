@@ -202,3 +202,9 @@ Generado por `npm run docs:index` — no editar a mano.
 | [196](DECISIONS.md#L8877) | Caída prevista de la serie parietal dirigida | vigente |
 | [197](DECISIONS.md#L8891) | Ventanas basales orientativas | vigente |
 | [198](DECISIONS.md#L8905) | Soporte tisular del espejo en trayectos despejados | vigente |
+| [199](DECISIONS.md#L8919) | Pérdida especular local por retorno pleural | vigente |
+| [200](DECISIONS.md#L8933) | Alcance lateral tardío de las líneas B | vigente |
+| [201](DECISIONS.md#L8947) | Entrada progresiva del eco difuso subpleural | vigente |
+| [202](DECISIONS.md#L8961) | Compresión del espesor material de la fibrina | vigente |
+| [203](DECISIONS.md#L8975) | Dispersores independientes del líquido y del tabique | vigente |
+| [204](DECISIONS.md#L8989) | Sección aérea en el frente del broncograma | vigente |

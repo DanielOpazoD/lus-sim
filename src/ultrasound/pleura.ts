@@ -545,7 +545,7 @@ export function pleuraRoughness(pD: Vec3, caudalMm: number, seed: number): numbe
  * 10^(−(1 − `LINE_GRAIN_BIAS`)·`lineGrainDb`/20) y 1. Solo apaga: ningún tramo brilla más que la pleura de la decisión 69. Anclado al pulmón,
  * como la rugosidad: baja con él.
  */
-export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number, rough = 0): number {
+export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number, rough = 0, order = 1): number {
   const P = PLEURA_TEXTURE.params;
   const L = P.lineGrainMm.value;
   const n = valueNoise([pD[0] / L, pD[1] / L, (pD[2] + caudalMm) / L], seed + PLEURA_GRAIN_SALT);
@@ -555,7 +555,8 @@ export function pleuraLineGrain(pD: Vec3, caudalMm: number, seed: number, rough 
     const fragment = valueNoise([pD[0] / s, pD[1] / s, (pD[2] + caudalMm) / s], seed + PLEURA_GRAIN_SALT + 3);
     grain *= Math.exp(rough * P.scarGrainDb.value * DB_TO_NEPER * (2 * fragment - 1));
   }
-  return Math.min(grain, 1);
+  // 199. Solo la fracción coherente vuelve a incidir en la misma parcela.
+  return Math.min(grain, 1) ** order;
 }
 
 const BAND_GAIN = 10 ** (PLEURA_TEXTURE.params.scarBandDb.value / 20);
@@ -577,7 +578,7 @@ export function pleuraBandAmplitude(
 ): number {
   if (h <= 0 || h >= SCAR_BAND_REACH_MM) return 0;
   const P = PLEURA_TEXTURE.params;
-  const a = BAND_GAIN * slidingAmplitude(0);
+  const a = BAND_GAIN * slidingAmplitude(0) * smoothstep(0, IFACE_SIGMA_H_MM, h);
   if (acute > 0) {
     const end = P.acuteBandMm.value * Math.sqrt(acute);
     return a * pleuralLobe(cosI) * (1 - smoothstep(end - IFACE_SIGMA_H_MM, end, h));
@@ -702,7 +703,7 @@ float slidingAmplitude(float h) { return SLIDING_AMP * exp(-h / SLIDING_EFOLD_MM
 // la arena. El grano sale además del plano (uElev) una celda cada SLIDING_BOIL_MM de deslizamiento: hierve al deslizarse, quieto no
 // (pleuraRoughness, pleuraEchoSplit, slidingLattice)
 // touch: 1 con el pulmón pegado; 0 con el aire de un neumotórax delante, que deja la arena anclada a la pared (lungTouch)
-vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float salt, float touch, float kind) {
+vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float salt, float touch, float kind, float order) {
   float slide = lungGlideMm(m) * touch;
   vec3 l = m + vec3(0.0, 0.0, slide);
   float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);
@@ -733,15 +734,18 @@ vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float sal
       grain *= exp(rough * PLEURA_SCAR.x * (2.0 * valueNoise(l / PLEURA_SCAR.y, uSeed + PLEURA_GRAIN.z + 3.0) - 1.0));
     // Decisión 105: la inflamación engrosa el eco de la pleura en contacto, sin interponer una cicatriz
     // ni engrosar la frontera profunda de una consolidación. aS ya incluye transmisión y caída de la arena.
-    if (aS > 0.0 && h < PLEURA_SCAR_REACH_MM) {
+    if (aS > 0.0 && h > 0.0 && h < PLEURA_SCAR_REACH_MM) {
       float acute = kind > 2.5 ? lungInflammation(u, l.z) : 0.0;
       if (acute > 0.0) {
         float endMm = PLEURA_ACUTE_MM * sqrt(acute);
         band = PLEURA_SCAR.z * pleuralLobe(cosI) * aS * exp(h / SLIDING_EFOLD_MM) * (1.0 - smoothstep(endMm - IFACE_SIGMA_H, endMm, h));
       } else if (rough > 0.0)
         band = rough * PLEURA_SCAR.z * aS * exp(h / SLIDING_EFOLD_MM - h / (PLEURA_SCAR.w * (0.35 + 1.3 * valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_GRAIN.z + 7.0))));
+      band *= smoothstep(0.0, IFACE_SIGMA_H, h);
     }
   }
+  // 199. La pérdida especular se repite solo en la serie parietal.
+  if (order > 1.0 && kind > 2.5) grain = pow(min(grain, 1.0), order);
   // el grano solo apaga: ningún tramo brilla más que la pleura de la decisión 69
   return vec2(eP * chiL / chi * min(grain, 1.0), 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL) + band);
 }

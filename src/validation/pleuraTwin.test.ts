@@ -477,6 +477,26 @@ describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
     // Gris entre las dos réplicas, en la misma ventana del detector de estructuras.
     const between = central.map((u, j) => grey.data[Math.floor((2.5 * image.D[u]) / image.dr) * grey.cols + j]);
     expect(median(between)).toBeLessThan(32);
+    const single = preset({ singleGrain: true });
+    const previous = single.structure.aLines;
+    console.log(
+      'GRANO_JSON',
+      JSON.stringify({
+        single: previous,
+        current: structure.aLines,
+        energy: image.specularEnergy,
+        control: single.image.specularEnergy,
+        background: median(between),
+      }),
+    );
+    expect(structure.aLines[0].grey).toBe(previous[0].grey);
+    expect(first.grey).toBeLessThan(previous[1].grey);
+    // El máximo del gris incluye interferencia. Aislar el término que acumula la pérdida.
+    expect(image.specularEnergy[1]).toBe(single.image.specularEnergy[1]);
+    for (const k of [2, 3]) expect(image.specularEnergy[k]).toBeLessThan(single.image.specularEnergy[k]);
+    expect(median(between)).toBe(
+      median(central.map((u, j) => single.grey.data[Math.floor((2.5 * single.image.D[u]) / single.image.dr) * single.grey.cols + j])),
+    );
     const control = preset({ noProjection: true });
     const original = control.structure.aLines;
     expect(structure.aLines[0].grey).toBe(original[0].grey);

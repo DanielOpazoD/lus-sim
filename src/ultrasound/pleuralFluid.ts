@@ -30,7 +30,8 @@ export function pleuralFluidField(
   m = sub(m, sway);
   const s = fibrinAt(m, septation);
   if (s.amount <= 0) return f;
-  const grain = scattererField(m, lattice, seed + 57);
+  // 203. Detritos y láminas mantienen fases independientes incluso sin vaivén.
+  const grain = scattererField(m, lattice, seed + 59);
   const across = se * dot(s.normal, elev);
   const w2 = s.width ** 2 + across ** 2;
   const lobe = dot(s.normal, dir) ** 2;

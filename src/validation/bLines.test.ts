@@ -45,6 +45,7 @@ import {
   nodeWeights,
   ringDown,
   ringReach,
+  lateSkirt,
   ringWeights,
   trapDecay,
   trapGeometry,
@@ -215,7 +216,7 @@ describe('Trampas subpleurales (estado físico)', () => {
 });
 
 describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () => {
-  it('111: la cola acuosa conserva la señal de la decisión 108, también en los accesos finos y el campo difuso', () => {
+  it('111: sin la pérdida periférica se recupera la cola acuosa de la decisión 108, también en los accesos finos y el campo difuso', () => {
     // Testigos del gemelo anterior, en los tres regímenes de apertura.
     for (const [gas, tau, re, im] of [
       [0.56, 100, -0.14801849357279975, 0.1876057999676096],
@@ -224,8 +225,13 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     ]) {
       const q = quadOf(gas);
       const d = trapScan(geom(0, 3), q, gas, 921, tau, 5);
-      expect(d.re).toBeCloseTo(re, 12);
-      expect(d.im).toBeCloseTo(im, 12);
+      const control = trapScan(geom(0, 3), q, gas, 921, tau, 5, 1, () => 1);
+      expect(control.re).toBeCloseTo(re, 12);
+      expect(control.im).toBeCloseTo(im, 12);
+      expect(d.eta).toBe(control.eta);
+      expect(d.rho).toBe(control.rho);
+      if (control.eta > 0) expect(Math.hypot(d.re - re, d.im - im)).toBeGreaterThan(0);
+      else expect(d).toEqual(control);
       expect(trapScan(geom(0, 3), { ...q, connective: 0 }, gas, 921, tau, 5, 6 / 3.5)).toEqual(d);
     }
   });
@@ -552,7 +558,8 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float lateInTissue = material * (tau - early);',
       'float loss = lateInTissue * BL_CONNECTIVE.x;',
       'vec2 weights = ringWeights(loss);',
-      'if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);',
+      'float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));',
+      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);',
       'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
@@ -580,4 +587,13 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     for (const v of declared.filter((x) => !accumulators.includes(x))) expect(assigns(v).length, v).toBe(1);
     expect(assigns('eta')).toEqual(['eta =', 'eta +=', 'eta =']);
   });
+});
+
+it('200: solo la cola fuera del eje pierde contribución periférica con el retardo y el conectivo', () => {
+  const late = B_LINES.params.ringTailEfoldMm.value;
+  expect(lateSkirt(0, 2, late, 1)).toBe(1);
+  expect(lateSkirt(4, 2, 0, 0)).toBe(1);
+  expect(lateSkirt(2, 2, late, 0)).toBeCloseTo(Math.exp(-0.5), 12);
+  expect(lateSkirt(-2, 2, late, 0)).toBe(lateSkirt(2, 2, late, 0));
+  expect(lateSkirt(2, 2, late, 1)).toBeLessThan(lateSkirt(2, 2, late, 0));
 });

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BRONCHI_PER_CELL, BRONCHOGRAM, airSegment, branchAxis, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
+import {
+  BRONCHI_PER_CELL,
+  BRONCHOGRAM,
+  airRadius,
+  airSegment,
+  branchAxis,
+  bronchialAdvanceMm,
+  bronchogramAt,
+} from '../anatomy/organs/bronchogram';
 import {
   BRONCHI_BASE,
   BRONCHI_CELLS_BASE,
@@ -1226,4 +1234,12 @@ describe('Las pleuras pegadas (decisión 83)', () => {
     expect(() => validateLesions(air(300, 0))).toThrow(/mismo lado/);
     expect(() => validateLesions(air(0, 300))).not.toThrow();
   });
+});
+
+it('204: la sección aérea sigue la ocupación y conserva el calibre en un tramo lleno', () => {
+  for (const radius of [0.6, 1, 2]) {
+    expect(airRadius(radius, 0)).toBe(0);
+    expect(airRadius(radius, 1)).toBe(radius);
+    for (const f of [0.1, 0.5, 0.85]) expect((airRadius(radius, f) / radius) ** 2).toBeCloseTo(f, 12);
+  }
 });

@@ -577,3 +577,13 @@ Para cambiar superficie, contacto u órganos hay que seguir el registro de evide
 | `anatomy.supraclavicular.subclavianArteryRadiusMm`    | 3,5 mm (2,5–5,45) | La arteria subclavia mide 7 mm en la fosa; en su origen, 10,9 ± 2,5 (Hosseinzadeh y cols.).                                                                                                                            | Con ecografía de la fosa en adultos sanos: el diámetro de la tercera porción.                          |
 | `anatomy.supraclavicular.subclavianArteryArchMm`      | 6 mm (4,9–24,9)   | La cima del arco del eje de la arteria queda 11,1 mm sobre el borde superior de la clavícula, dentro de los 1–3 cm de Gray.                                                                                            | Con ecografía o TC: la altura del arco sobre la clavícula.                                             |
 | `anatomy.supraclavicular.subclavianArteryPleuraGapMm` | 1 mm (0,5–3)      | Lo que separa la pared de la arteria de la pleura de la cúpula.                                                                                                                                                        | Con ecografía de la fosa: la distancia de la arteria a la pleura en el «corner pocket».                |
+
+## Respuesta local y volumen parcial (199 a 204)
+
+Estas hipótesis emplean las escalas existentes. Se evalúan mediante controles internos y requieren contraste con adquisiciones clínicas independientes.
+
+- **Líneas A.** Cada vuelta coherente vuelve a la misma parcela del modelo parietal. El grano local acotado se aplica tantas veces como incidencias. En una superficie inclinada los puntos de incidencia reales pueden diferir.
+- **Líneas B.** El exponente de la gaussiana del faldón lateral se acumula una vez más por cada longitud de atenuación tardía. Su escala depende de la fracción de conectivo y la frecuencia. Es una hipótesis de persistencia periférica sin estimación experimental de esa dependencia.
+- **Banda subpleural.** El volumen ocupado por la banda crece suavemente desde el cruce durante una sigma axial de la interfaz (0,14 mm). Tanto esta escala como la de persistencia lateral se aplican antes de la recepción.
+- **Derrame.** Se acota el semigrosor por el valor material local y se proyecta con el gradiente de la deformación en compresión. La transformación omite la conservación de masa. Se suponen fases independientes para dispersores ligados a la fibrina y partículas en suspensión.
+- **Broncograma.** Una fracción aérea local de la sección implica un radio proporcional a su raíz cuadrada. Se conserva el mínimo de dispersión transversal de la pared. La hipótesis circular omite la distribución excéntrica del líquido.

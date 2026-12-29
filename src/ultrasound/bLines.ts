@@ -474,7 +474,10 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
           float kw = kappa0 * c.w * w;
           eta += kw;
           if (w >= BL_DRAW.w) traps += 1.0;
-          if (tau >= 0.0) f += kappa0 * c.w * (w + ws) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);
+          if (tau >= 0.0) {
+            float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));
+            f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);
+          }
         }
       }
     }

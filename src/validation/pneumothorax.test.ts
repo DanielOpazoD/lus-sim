@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pleuralFluidField } from '../ultrasound/pleuralFluid';
 import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
 import {
   FIBRIN_HEADER,
@@ -243,7 +244,8 @@ describe('Los tabiques de fibrina', () => {
         thick = Math.max(thick, h.width);
       }
     }
-    expect(thin).toBeLessThan(0.4);
+    // Hay caras comprimidas por debajo del mínimo de la variación de espesor sin deformar.
+    expect(thin).toBeLessThan(PLEURAL_FIBRIN.params.sheetMm.value * (1 - PLEURAL_FIBRIN.params.thicknessVariation.value));
     expect(thick).toBeGreaterThan(0.5);
     expect(thick).toBeLessThan(0.6);
     // Áreas del líquido comunicado por los cuatro lados. Excluir los lóculos cortados por el marco.
@@ -362,4 +364,21 @@ describe('Lo que lleva el derrame, medido en la imagen', () => {
     expect(r.echoDb).toBe(8);
     expect(isComplexFluid(r)).toBe(true);
   });
+});
+
+it('203: detritos y láminas tienen cuadraturas independientes incluso a desplazamiento nulo', () => {
+  let xy = 0,
+    xx = 0,
+    yy = 0;
+  for (let i = 0; i < 4096; i++) {
+    const p: Vec3 = [-145 + (i % 64), -40, -60 + Math.floor(i / 64)];
+    const value = (s: number, d: number) => pleuralFluidField([0, 0], p, [1, 0, 0], 1, [s, d], [0, 1, 0], 0, 0, 3.1, 0.4);
+    const x = value(1, 0)[1],
+      y = value(0, 1)[1];
+    if (i === 0) expect(value(0, 0)).toEqual([0, 0]);
+    xy += x * y;
+    xx += x * x;
+    yy += y * y;
+  }
+  expect(Math.abs(xy) / Math.sqrt(xx * yy)).toBeLessThan(0.1);
 });

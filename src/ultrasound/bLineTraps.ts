@@ -237,6 +237,11 @@ export interface BLineSample {
   traps: number;
 }
 
+/** Decisión 200. Supervivencia del faldón lateral durante la cola tardía. */
+export function lateSkirt(dl: number, sigma: number, late: number, loss: number): number {
+  return Math.exp(-0.5 * (dl / sigma) ** 2 * (late / BP.ringTailEfoldMm.value + loss));
+}
+
 const NONE: BLineSample = { re: 0, im: 0, rho: 1, eta: 0, alveolar: 0, traps: 0 };
 
 /**
@@ -253,6 +258,8 @@ export function trapScan(
   tau: number,
   slideMm = 0,
   frequencyRatio = 1,
+  // Solo el gemelo TS permite aislar la contribución anterior del faldón (control 111).
+  skirtSurvival = lateSkirt,
 ): BLineSample {
   if (!lungMayOpen(minGas)) return NONE;
   // los caminos de las trampas se alargan con el pulmón
@@ -311,7 +318,7 @@ export function trapScan(
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
             const s = ringDown(c.hash, stretched, slideMm, dl, weights);
-            const kr = kappa0 * c.size * (w + ws) * ringReach(c.hash, early, lateInTissue);
+            const kr = kappa0 * c.size * (w + ws * skirtSurvival(dl, sK, tau - early, loss)) * ringReach(c.hash, early, lateInTissue);
             re += kr * s[0];
             im += kr * s[1];
           }

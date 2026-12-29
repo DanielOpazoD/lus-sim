@@ -849,6 +849,7 @@ describe('deslizamiento pulmonar anclado al pulmón', () => {
       'float n = valueNoise(l / PLEURA_ROUGH_MM, uSeed + PLEURA_ROUGH_SALT);',
       'float chiL = pow(chi, max(PLEURA_ROUGH_CENTRE + PLEURA_ROUGH_SWING * (2.0 * n - 1.0), PLEURA_ROUGH_FLOOR));',
       'float grain = exp(PLEURA_GRAIN.y * (2.0 * valueNoise(l / PLEURA_GRAIN.x, uSeed + PLEURA_GRAIN.z) - 1.0 + LINE_GRAIN_BIAS));',
+      'if (order > 1.0 && kind > 2.5) grain = pow(min(grain, 1.0), order);',
       'if (LF_MAX_ROUGH > 0.0 && touch > 0.0) {',
       'vec2 moving = scattererField(HAZE_TURN * q, 1.0, uSeed + SLIDING_SALT + salt);',
       'return vec2(eP * chiL / chi * min(grain, 1.0), 0.0) + (still * uEchoSplit.y + moving * uEchoSplit.z) * aS + moving * (eP * PLEURA_DIFFUSE * sqrt(1.0 - chiL * chiL) + band);',
@@ -1229,7 +1230,7 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
       'float td = texture(uTrans0, vec2(vUv.x, min(d, rCap) / uDepth)).x;',
       'air += f * (j == 1 ? uSeriesParts.x * (ser.x + 1.0) * PLEURA_RP * PLEURA_RP * chi * chi * tD * tD / max(td, 1e-6) * gn : uSeriesParts.y * (ser.x + 2.0) * td * G * gn);',
       'float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;',
-      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind);',
+      'if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind, k);',
       // lus-sim (decisión 51): las trampas de la línea (su reirradiación y ρ) y el punto material de la pleura, una vez
       'vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);',
       'vec4 bl = traps ? bLineField(mD, dir0, D, r - D) : vec4(0.0, 0.0, 1.0, 0.0);',
@@ -1251,4 +1252,27 @@ describe('la rama de la cortina de la pasada B (mirada 0)', () => {
     expect(mirrorGain(0.3, 0.6, 0.5, 0.1, 2)).toBeCloseTo((3 * ((PLEURA_RP * 0.5) ** 2 * 0.09)) / 0.6 / 100, 12);
     expect(forwardGain(0.6, 0.1, 2)).toBeCloseTo(4 * 0.6 * 0.1 ** 3, 12);
   });
+});
+
+it('199: cada interacción especular conserva los tramos plenos y acumula la pérdida local en los demás', () => {
+  const points = Array.from({ length: 100 }, (_, i): Vec3 => [0.31 * i, 100, 0.017 * i]);
+  const first = points.map((p) => pleuraLineGrain(p, 0, 3.1));
+  expect(first.some((x) => x < 1)).toBe(true);
+  expect(first.some((x) => x === 1)).toBe(true);
+  for (const [i, p] of points.entries()) {
+    for (const k of [1, 2, 3]) expect(pleuraLineGrain(p, 0, 3.1, 0, k)).toBeCloseTo(first[i] ** k, 12);
+  }
+});
+
+it('201: la banda aguda y la crónica se incorporan de forma continua tras la superficie', () => {
+  for (const [rough, acute] of [
+    [1, 0],
+    [0, 1],
+  ]) {
+    const band = (h: number) => pleuraBandAmplitude([0, 0, 0], 0, 1, h, rough, acute, 1);
+    expect(band(0)).toBe(0);
+    expect(band(1e-6)).toBeLessThan(1e-8 * band(0.2));
+    expect(band(0.05)).toBeGreaterThan(0);
+    expect(band(0.05)).toBeLessThan(band(0.2));
+  }
 });

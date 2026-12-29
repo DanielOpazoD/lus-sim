@@ -203,6 +203,9 @@ export function airSegment(r: number, phase: number, seed: number): number {
 /** Desde esta distancia² (mm²) al trazo no se mira la rama. */
 const FAR2 = 12;
 
+/** Radio de la sección circular equivalente en el frente de aire (204). */
+export const airRadius = (radius: number, fraction: number): number => radius * Math.sqrt(fraction);
+
 /** Cuánto ha avanzado el aire hacia la periferia (mm) con el diafragma bajado `caudalMm`. */
 export const bronchialAdvanceMm = (caudalMm: number): number =>
   Math.min(P.maxAdvanceMm.value, (P.inspiratoryAdvanceMm.value * Math.max(caudalMm, 0)) / P.quietCaudalMm.value);
@@ -270,16 +273,15 @@ export function bronchogramAt(f: LungFill, q: Vec3, u: number, dir: Vec3, elev: 
     for (let a = 0; a < 3; a++) y += (w[a] * (dir[a] - cs * ax.dir[a])) / Math.max(sn, ALONG);
     const x2 = w[0] ** 2 + w[1] ** 2 + w[2] ** 2 - y * y;
     if (x2 > FAR2) continue;
-    y += T[o + 3] * Math.min(sn / ALONG, 1);
-    const sigma = strokeSigma(T[o + 3]);
+
     const phase = ((s + adv) * 2 * Math.PI) / P.meniscusMm.value + T[o + 2];
-    const lit =
-      Math.exp(-x2 / (2 * sigma * sigma)) *
-      smoothstep(-FRONT_MM, FRONT_MM, s + adv - T[o + 7]) *
-      (1 + MENISCUS * Math.sin(phase)) *
-      airSegment(T[o + 3], phase, T[o + 2]);
+    const air = smoothstep(-FRONT_MM, FRONT_MM, s + adv - T[o + 7]) * airSegment(T[o + 3], phase, T[o + 2]);
+    const radius = airRadius(T[o + 3], air);
+    y += radius * Math.min(sn / ALONG, 1);
+    const sigma = strokeSigma(radius);
+    const lit = Math.exp(-x2 / (2 * sigma * sigma)) * air * (1 + MENISCUS * Math.sin(phase));
     const face = Math.exp(-(y * y) / (2 * FACE_MM ** 2));
-    const body = Math.exp(-((y - 0.5 * T[o + 3]) ** 2) / (2 * sigma * sigma));
+    const body = Math.exp(-((y - 0.5 * radius) ** 2) / (2 * sigma * sigma));
     // el lóbulo de una pared rugosa (y de la apertura): a 60° del haz queda el 42 % y a 45°, un octavo
     const lobe = sn ** 6;
     out[0] = Math.max(out[0], lit * lobe * face);
@@ -364,18 +366,20 @@ vec3 bronchogramAt(vec3 q, vec4 c, vec3 d) {
     float y = dot(w, d - cs * e) / max(sn, ${f4(ALONG)});
     float x2 = dot(w, w) - y * y;
     if (x2 > ${f4(FAR2)}) continue;
-    y += a.w * min(sn * ${f4(1 / ALONG)}, 1.0);
-    float sg = ${f4(strokeSigma(0))} + ${f4(strokeSigma(1) - strokeSigma(0))} * a.w;
+
     float phs = (s + adv) * ${f4((2 * Math.PI) / P.meniscusMm.value)} + a.z;
     // decisión 106: el aire a tramos desiguales en parte de las ramas finas (airSegment)
     float opn = max(smoothstep(${f4(SEGMENT_RADIUS_MM)}, ${f4(CONTINUOUS_RADIUS_MM)}, a.w),
       smoothstep(${f4(SEGMENT_PICK - SEGMENT_PICK_EDGE)}, ${f4(SEGMENT_PICK)}, 0.5 + 0.5 * sin(${f4(SEGMENT_DRAW)} * a.z)));
     float pc = mix(${f4(SEGMENT_FINE)}, ${f4(SEGMENT_OPEN)}, opn);
     float seg = smoothstep(pc - ${f4(SEGMENT_EDGE)}, pc + ${f4(SEGMENT_EDGE)}, sin(phs + ${f4(SEGMENT_JITTER)} * sin(${f4(SEGMENT_JITTER_RATE)} * phs + 2.3 * a.z)));
-    float lit = exp(-x2 / (2.0 * sg * sg)) * smoothstep(${f4(-FRONT_MM)}, ${f4(FRONT_MM)}, s + adv - b.w)
-      * (1.0 + ${f4(MENISCUS)} * sin(phs)) * seg;
+    float air = smoothstep(${f4(-FRONT_MM)}, ${f4(FRONT_MM)}, s + adv - b.w) * seg;
+    float radius = a.w * sqrt(air);
+    y += radius * min(sn * ${f4(1 / ALONG)}, 1.0);
+    float sg = ${f4(strokeSigma(0))} + ${f4(strokeSigma(1) - strokeSigma(0))} * radius;
+    float lit = exp(-x2 / (2.0 * sg * sg)) * air * (1.0 + ${f4(MENISCUS)} * sin(phs));
     float face = exp(-y * y * ${f4(1 / (2 * FACE_MM ** 2))});
-    float yb = y - 0.5 * a.w;
+    float yb = y - 0.5 * radius;
     float lobe = sn * sn;
     lobe *= lobe * lobe;
     g = max(g, lit * vec3(lobe * face, exp(-yb * yb / (2.0 * sg * sg)), y > 0.0 ? lobe * exp(-y * ${f4(1 / P.tailMm.value)}) : 0.0));
