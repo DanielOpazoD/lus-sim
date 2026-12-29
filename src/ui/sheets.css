@@ -882,7 +882,7 @@ tr:first-child th {
 .results td small {
   color: var(--ink-2);
   font-size: 11px;
-  white-space: nowrap;
+  display: block;
 }
 .results td em {
   display: table;

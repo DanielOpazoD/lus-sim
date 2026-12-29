@@ -147,6 +147,10 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await check.click();
   await expect(conclusion.getByRole('status')).toContainText('No es el diagnóstico más probable');
   await expect(conclusion).toContainText('Insuficiencia cardiaca descompensada');
+  // La orientación debe nombrar la misma zona pendiente que permite explorar el pie.
+  const target = await conclusion.locator('.sheet-foot .pri').innerText();
+  expect(target).toMatch(/^Explorar [DI][1-6]$/);
+  await expect(conclusion).toContainText(target.split(' ')[1] + ' sin medir');
   // al fallar, lo primero bajo el veredicto es por qué no es lo que se eligió, entero
   const why = conclusion.locator('.verdict + h3');
   await expect(why).toHaveText('Por qué se descarta: neumonía bacteriana');

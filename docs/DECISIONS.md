@@ -7834,3 +7834,27 @@ la secuencia de exploración, el esquema ni las cifras documentadas.
 **Verificación.** Playwright comprueba en los siete pacientes el perfil y la orientación cuando se alcanza una
 rama concluyente, la incertidumbre ante movilidad indeterminada y la lateralidad en la búsqueda bilateral.
 Se actualizan los títulos del reparto de pruebas para describir las nuevas comprobaciones.
+
+## 142. Mostrar la evidencia que debe revisarse en la zona sugerida
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Con doce zonas de grado 0 y deslizamiento indeterminado en una, la suma es 0 pero falta
+evidencia de normalidad (decisión 133). El recuento de zonas y la consigna general no localizaban ese dato
+en el texto. La tabla de zonas no distinguía el grado 0 con deslizamiento comprobado.
+
+**Opciones.** Repetir la explicación general, cambiar el grado o localizar la lectura pendiente y conservar el
+puntaje obtenido.
+
+**Decisión.** Tras comprobar la respuesta, presentar el dato registrado para la misma zona que propone la
+acción de exploración. Distinguir la zona sin medir, la lectura parcial, la que no admite grado, el signo
+registrado y el grado 0 con deslizamiento pendiente de confirmar. En la tabla, anotar la movilidad de los
+grados 0 sin signo adicional y permitir el ajuste de los rótulos al ancho de la celda.
+
+**Consecuencias.** El dato pendiente no equivale a deslizamiento abolido. El signo prioritario prevalece si hay varios,
+incluso si el clip no permite asignar grado. La acción dirigida sigue disponible en el protocolo de doce zonas. El puntaje y las condiciones
+de suficiencia de cada caso permanecen intactos.
+
+**Verificación.** Vitest contrasta los estados de la medición con y sin signo. Playwright comprueba que la
+zona indicada en el texto coincide con la acción de la ficha y que la neumonía con una sola zona normal
+continúa requiriendo exploración. Se mantiene el control de la navegación y la paginación.

@@ -29,6 +29,18 @@ const signText = (signs: ReadonlySet<SiteSign>): string => {
   return first ? SIGN_TEXT[first] : '';
 };
 
+/** Dato del alumno que debe revisar en la zona sugerida. No incorpora el diagnóstico esperado. */
+export function pendingZone(z: ZoneResult, signs: ReadonlySet<SiteSign>): string {
+  const code = zoneCode(z.zone.label);
+  const sign = signText(signs);
+  if (sign) return `${code} · ${sign}`;
+  if (z.value === null) return `${code} sin medir`;
+  if (z.partial) return `${code} · Lectura parcial`;
+  if (z.value === 'NE') return `${code} · Sin grado`;
+  if (z.value === 0 && !z.slidingPresent) return `${code} · Grado 0. Falta confirmar el deslizamiento.`;
+  return `${code} · Grado ${z.value}`;
+}
+
 /**
  * Lo medido en una zona frente a lo esperado: `inside`, su peor espacio; `less`, lo que se ve en el centro cuando el peor espacio es otro
  * —bien medido, pero falta buscar—; `off`, ni una cosa ni la otra. Donde no hay pulmón que puntuar, lo correcto es no darle grado.
@@ -199,18 +211,24 @@ export class Conclusion {
         ? `${as('inside').length} de ${measured.length} con el grado esperado${left ? `, faltan ${left}` : ''}.`
         : `Mediste ${measured.length} de ${r.zones.length}.`,
     );
+    const review = enough
+      ? ''
+      : pendingZone(
+          r.zones.find((z) => z.zone.id === evidence.zone.id)!,
+          this.exam.signs(evidence.zone.id),
+        );
     const pending = enough
       ? []
       : conflict
         ? [
-            el('h3', '', 'Revisar la medición'),
+            el('h3', '', review),
             el(
               'p',
               '',
-              `El hallazgo en ${zoneCode(evidence.zone.label)} difiere del previsto en este caso. Consulta «Ampliar». Se conserva el peor grado. «Repetir examen» borra las medidas.`,
+              `El hallazgo difiere del previsto en este caso. Consulta «Ampliar». Se conserva el peor grado. «Repetir examen» borra las medidas.`,
             ),
           ]
-        : [el('h3', '', 'Hallazgos pendientes'), el('p', '', proof.missing)];
+        : [el('h3', '', 'Hallazgos pendientes'), el('p', '', review), el('p', '', proof.missing)];
     const [key, ...detail] = answer.findings.split(/(?<=\.) /);
     this.sheet.sections(
       ['Resultado', verdict, ...why, ...(summed ? [total] : []), summary, ...pending],
@@ -281,16 +299,18 @@ export class Conclusion {
         head.append(th);
       }
       table.append(head);
-      for (const { zone, value } of zones.filter((z) => z.zone.side === which)) {
+      for (const { zone, value, slidingPresent, partial } of zones.filter((z) => z.zone.side === which)) {
         const row = el('tr');
         const th = el('th', '', zoneCode(zone.label));
         th.scope = 'row';
         th.title = zone.label;
         const cell = el('td');
         cell.append(gradeChip(value));
-        if (value === null) cell.append(el('span', 'sr', 'Sin medir'));
         const sign = signText(this.exam.signs(zone.id));
+        if (value === null) cell.append(el('span', 'sr', sign ? 'Sin grado' : 'Sin medir'));
         if (sign) cell.append(' ', el('small', '', sign));
+        else if (value === 0) cell.append(' ', el('small', '', slidingPresent ? 'deslizamiento presente' : 'deslizamiento pendiente'));
+        if (partial) cell.append(' ', el('small', '', 'lectura parcial'));
         row.append(th, cell);
         const e = withExpected && this.exam.case.expected.find((x) => x.zones.includes(zone.id));
         if (e) {
