@@ -8789,3 +8789,101 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Aproximación de resolución calibrada con el banco histórico. No mide la anchura de una interfaz real. La banda de F-T34 empieza a 5 mm, fuera de esta transición. Se mantiene el eco directo sin corrección de amplitud.
 
 **Verificación.** M7 recupera 1,80066 con margen estrecho. Mantener las guardas históricas de brillo, costura y saturación, comprobar de nuevo las cuatro vistas de F-T34 y los cortes vecinos, y revisar la huella del programa central.
+
+## 190. Proyección sobre el eje de retorno en las líneas A
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** A igualdad de transmisión, los ecos repetidos pagaban la misma direccionalidad que la pleura primaria incluso al inclinar el haz. En la convexa, la primera réplica resulta prominente respecto al pequeño estrato de exploración.
+
+**Opciones.** En la pared plana, repetir el lóbulo de Kirchhoff por vuelta o desplazar dos aperturas gaussianas hacía que el detector perdiese el tercer orden. Se descartó también reducir el coeficiente de reflexión para toda la sonda, que afectaría a la pared y a la incidencia normal.
+
+**Decisión.** Para cada retorno adicional de la pleura parietal, proyectar el retorno sobre el eje opuesto al haz emitido por cada mirada. La reflexión desvía el rayo 2θ respecto a la dirección de regreso. Usar la componente positiva de cos(2θ), acotada a la unidad, una vez por vuelta adicional. Aplicar la misma regla en TypeScript y GLSL. La primaria, las copias de pared y las superficies con su propia pérdida angular conservan su modelo.
+
+**Consecuencias.** Extrapolación geométrica para la fracción direccional de la serie coherente. En miradas dirigidas este eje difiere de la normal del elemento. La aproximación usa la misma incidencia en cada retorno, sin trazar el siguiente elemento ni modificar el tiempo de vuelo. Se conserva el valor estimado de R_t de la decisión 109. No hay un nuevo parámetro de calibración.
+
+**Verificación.** Comparar a 0°, 5°, 15°, 30° y 46° con el ángulo reflejado, verificar la simetría axial y el caso sumergido. En la pared plana de ±15° comprobar la visibilidad de ambos órdenes y la anchura pleural. Mantener las guardas reforzadas de F-T01.
+
+## 191. Separar las réplicas sin apagar la línea primaria
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El control sin serie de la decisión 180 eliminaba también la pleura que excita el receptor. La caída de un pico podía proceder de una copia de ese eco primario.
+
+**Opciones.** Suprimir el coeficiente de la lente, que cambia las copias de pared, o inhibir solo el término de orden mayor que uno.
+
+**Decisión.** En el banco, repetir el campo original sin las réplicas pleurales y, por separado, sin la corrección angular. Conservar los pesos originales de pared, la línea primaria y el deslizamiento. Compartir la ranura de R_t y restaurar el estado incluso si falla una lectura.
+
+**Consecuencias.** La prueba afecta a la formación de B. La recepción posterior puede formar otros picos próximos. No marca ecos en la imagen ni añade controles al equipo.
+
+**Verificación.** Comparar el índice original del primer eco en los controles. Verificar respuesta en cabeza de serie en los tres puntos del preajuste y la restauración completa del campo y la envolvente.
+
+## 192. Aislar las reverberaciones de recepción de la pared
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Las copias de la pasada B y las réplicas del filtro axial C son fenómenos diferentes. Los picos cerca de 3D podían sobrevivir al retirar la serie.
+
+**Opciones.** Inferir el origen por el retardo o repetir con los dos coeficientes de reverberación de C a cero.
+
+**Decisión.** Desactivar solo esas dos ganancias en el banco. Conservar el campo, el pulso, la profundidad de la pared, la transmisión, la detección y la recepción lateral. Leer la misma muestra y volver a buscar el máximo en la ventana.
+
+**Consecuencias.** El receptor incluye una compuerta y el módulo de la envolvente. Una caída no es una estimación aditiva de energía de una fuente. El filtro puede copiar cualquier eco intenso próximo a la pared, incluida la pleura.
+
+**Verificación.** Comprobar la comparación pareada en los grupos con detección original y la ausencia de estimación de caída cuando falta ese pico. Examinar los grupos que conservan máximos.
+
+## 193. Contraste conjunto de retornos en B y C
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Si dos mecanismos se solapan en un mismo intervalo, retirar uno puede dejar un pico del otro. Sumar las caídas en decibelios ignora la interferencia.
+
+**Opciones.** Sumar diferencias de controles individuales o medir también la condición con ambas contribuciones retiradas.
+
+**Decisión.** Completar las cuatro condiciones en la misma adquisición. Conservar por grupo la detección y la caída en el pico original. Mantener la serie primaria, ambas copias de B y el ruido en el control conjunto.
+
+**Consecuencias.** La persistencia de un máximo no demuestra identidad del eco ni permite asignar el resto a una única causa.
+
+**Verificación.** Ejecutar los tres puntos en apnea y sin composición. Comprobar resultados finitos cuando hay soporte y conservar las pruebas de la serie y de la pared por separado. Exigir un efecto en la envolvente completa en los dos pares con y sin reverberación de recepción.
+
+## 194. Desplazamiento del máximo tras una intervención
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un grupo puede conservar un máximo y perder el que estaba en la posición inicial.
+
+**Opciones.** Identificar cualquier pico próximo con el original o separar el nivel de la posición.
+
+**Decisión.** Informar en mm del desplazamiento con signo entre índices dominantes de la envolvente promediada, además de la caída medida siempre en el índice inicial. Sin dos detecciones, el desplazamiento queda nulo.
+
+**Consecuencias.** Es una diferencia discreta con paso de muestra. No se interpola la posición ni se atribuye identidad al máximo.
+
+**Verificación.** Ensayar el cambio de índice en ambos sentidos, máximo estable, ausencia y paso inválido. Verificar los pares en las seis intervenciones de la GPU.
+
+## 195. Contraste absoluto en la repetición del espejo con control liso
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La revisión de 187–188 detectó que una mejora relativa en tres de las vistas con intervención aún podía dejar un contraste invertido, mientras la prueba sin intervención ya exigía 3 dB en todas.
+
+**Opciones.** Exigir solo el signo de la diferencia en la repetición o usar el mismo umbral en cada vista de ambas adquisiciones.
+
+**Decisión.** Exigir 3 dB por vista en la repetición con control liso. Conservar el mínimo del conjunto en la adquisición sin intervención y las pruebas de presencia, soporte y columna.
+
+**Consecuencias.** Se detecta una regresión de la adquisición con intervención incluso si la comparación relativa y el otro cuadro siguen pasando. Es un criterio del banco y no un umbral de reconocibilidad clínica.
+
+**Verificación.** Comparar los cuatro contrastes en cada uno de los dos registros F-T34. Verificar por separado el gris y la fracción de píxeles negros.
+
+## 196. Caída prevista de la serie parietal dirigida
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La estimación de F-T02 incluía el factor de coherencia de la pleura pero omitía la proyección del retorno de la decisión 190.
+
+**Opciones.** Sustituir la referencia analítica por la simulada o presentar las dos por separado con sus soportes.
+
+**Decisión.** Conservar predictedDb como referencia sin proyección. En projectedDb calcular por línea la pérdida adicional de amplitud de cada vuelta antes de resumir las pérdidas. Informar noReturn y dejar la estimación proyectada nula cuando no hay retorno finito.
+
+**Consecuencias.** La geometría procede del gemelo de pared, aproximación de la pleura parietal sana. La caída no equivale a la de un máximo que puede incluir interferencia o ecos del receptor. No se da por resuelta la desviación acumulada de F-T04.
+
+**Verificación.** Verificar la suma de soportes en los doce informes de calibración y la mayor pérdida mediana en el preajuste cuando el soporte coincide. Comparar en el gemelo plano la primaria, el fondo y ambas réplicas con la proyección omitida.

@@ -460,7 +460,17 @@ Un contraste negativo indica que la señal media virtual supera a la real. En ca
 de píxeles de valor cero y `mean` el gris medio. Las medias de señal se calculan en potencia y las del cuadro en gris.
 La meta de 3 dB se exige en las cuatro vistas (188). El ensayo del control liso de B (187) se ejecuta en otra
 adquisición. Comprueba los fasores directos, la reacción de la banda virtual y la restauración del cuadro.
-La ausencia de señal, una ventana virtual completamente negra o una inversión invalidan el control.
+También aquí se exige un contraste de al menos 3 dB por vista (195). La ausencia de señal o una ventana virtual
+completamente negra invalidan el control.
+
+El ensayo de la serie pleural (191–194) registra en `SERIE_JSON` los máximos de D, 2D y 3D. Repite cada punto
+sin la serie completa, sin las copias de pared de B, sin la proyección, sin las réplicas, sin la reverberación
+del receptor y sin estas dos últimas contribuciones a la vez. La caída se mide en el índice del pico original.
+El desplazamiento con signo en mm solo existe si se detectan ambos máximos.
+
+En el banco de calibración, `ft02.predictedDb` conserva la referencia sin proyección. La predicción
+parietal `projectedDb` incluye la pérdida angular por línea. Se contabilizan por separado las líneas
+sin retorno en `noReturn` (196).
 
 #### Alcance anatómico de las ventanas (decisión 136)
 

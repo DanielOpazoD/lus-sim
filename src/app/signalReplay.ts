@@ -9,7 +9,7 @@ import type { Simulator } from './simulator';
 function replay<T>(
   sim: Simulator,
   medium: boolean,
-  experiment: (repeat: (receive?: boolean) => void, read: () => Float32Array, reference: Float32Array) => T,
+  experiment: (repeat: (receive?: boolean) => void, read: () => Float32Array, reference: Float32Array, initial: Float32Array) => T,
 ) {
   const r = sim.renderer;
   if (sim.frozen || r.compoundState().active || !r.liveAcquisition) throw new Error('Se requiere un cuadro vivo sin composición');
@@ -21,6 +21,8 @@ function replay<T>(
     compression: sim.contact,
   };
   const passes = r['passes'];
+  const mode = r['replicaMode'];
+  const wall = r['receiveWall'];
   const phase = r['mirrorPhase'];
   const original = r['ifaceUniforms'];
   const parts = r['seriesParts'];
@@ -40,8 +42,10 @@ function replay<T>(
   }
   let result;
   try {
-    result = experiment(repeat, read, reference);
+    result = experiment(repeat, read, reference, envelope.data);
   } finally {
+    r['replicaMode'] = mode;
+    r['receiveWall'] = wall;
     r['mirrorPhase'] = phase;
     r['ifaceUniforms'] = original;
     r['seriesParts'] = parts;
@@ -84,13 +88,32 @@ export function replayInterfaces(sim: Simulator) {
 export function replaySeries(sim: Simulator) {
   const r = sim.renderer;
   const [mirror, direct, slide, pleura] = r['seriesParts'];
-  return replay(sim, false, (repeat) => {
+  return replay(sim, false, (repeat, _read, _reference, initial) => {
     r['seriesParts'] = [mirror, direct, slide, 0];
     repeat();
     const withoutPleura = r.readEnvelope().data;
     r['seriesParts'] = [0, 0, slide, pleura];
     repeat();
     const withoutWall = r.readEnvelope().data;
-    return { withoutPleura, withoutWall };
+    // Restituir la pared de B y aislar solo los órdenes k > 1. El primer eco no cambia.
+    r['seriesParts'] = [mirror, direct, slide, pleura];
+    r['replicaMode'] = 'unprojected';
+    repeat();
+    const withoutProjection = r.readEnvelope().data;
+    r['replicaMode'] = 'off';
+    repeat();
+    const withoutReplicas = r.readEnvelope().data;
+    // C añade copias de ecos intensos próximos a la pared a W y 2W. Ensayo factorial
+    // porque la compuerta y el módulo de la envolvente no son lineales.
+    r['receiveWall'] = false;
+    repeat();
+    const withoutBoth = r.readEnvelope().data;
+    r['replicaMode'] = 'projected';
+    repeat();
+    const withoutReceiverWall = r.readEnvelope().data;
+    // Control de intervención en toda la envolvente. Un máximo particular puede quedar intacto.
+    if (!initial.some((x, i) => x !== withoutReceiverWall[i]) || !withoutReplicas.some((x, i) => x !== withoutBoth[i]))
+      throw new Error('Sin respuesta al retirar las reverberaciones de recepción en el cuadro de control');
+    return { withoutPleura, withoutWall, withoutProjection, withoutReplicas, withoutBoth, withoutReceiverWall };
   });
 }

@@ -139,6 +139,24 @@ const db = (x: number) => 20 * Math.log10(x);
 const deg = Math.PI / 180;
 
 describe('la cara de la pleura parietal (decisión 61)', () => {
+  it('cada retorno adicional de la pleura parietal se proyecta sobre el eje de regreso del haz', () => {
+    for (const degrees of [0, 5, 15, 30, 46]) {
+      const angle = degrees * deg;
+      const c = Math.cos(angle);
+      const ratio = Math.max(0, Math.cos(2 * angle));
+      for (const k of [2, 3, 4]) {
+        const at = (delta: number) => pleuraPulseEcho(c, delta, K0, 20, k, CURTAIN_GAS_KIND);
+        const primary = pleuraSeriesEcho(c, 0, K0);
+        expect(primary).toBeGreaterThan(0);
+        expect(at(0) / primary).toBeCloseTo(ratio ** (k - 1), 10);
+        expect(at(-0.05)).toBeCloseTo(at(0.05), 10);
+        expect(at(0)).toBeLessThanOrEqual(primary);
+      }
+      // No duplicar la pérdida de las superficies sumergidas.
+      const submerged = pleuraPulseEcho(c, 0, K0, 20, 2, 2);
+      expect(submerged).toBe(pleuraSeriesEcho(Math.max(0, 1 - 4 * (1 - c)), 0, K0));
+    }
+  });
   it('decisión 105: el eco directo se ensancha a ambos lados de D, sin ensanchar ni amplificar las réplicas', () => {
     for (const d of [15, 28, 60, 120]) {
       const echo = (delta: number, order = 1, kind = CURTAIN_GAS_KIND) => pleuraPulseEcho(1, delta, K0, d, order, kind);
@@ -414,7 +432,7 @@ describe('serie de reverberaciones bajo la pleura: amplitudes frente a los camin
       'float pleuraCoherence(float cosI) { float x = uIface[IF_PLEURA_WALL].y * cosI; return exp(-0.5 * x * x); }',
     );
     // R_t como uniform (lus-sim, decisión 35: `uPleuraRt`, el valor del registro salvo en el barrido de calibración)
-    expect(PLEURA_GLSL).toContain('float pleuraRoundTrip(float tD, float chi) { return PLEURA_RP * chi * uPleuraRt * tD; }');
+    expect(PLEURA_GLSL).toContain('float pleuraRoundTrip(float tD, float chi) { return PLEURA_RP * chi * uPleuraRt.x * tD; }');
     // lus-sim (decisión 51): en la mirada 0, χ lleva además lo que las trampas de la línea le quitan a cada reflexión (ρ = bl.z)
     // y la superficie del aire (decisión 62: 1 en la pleura sin lesiones)
     expect(FRAG_RAWFIELD).toContain('float chi = pleuraCoherence(cosI) * bl.z * surf.x;');

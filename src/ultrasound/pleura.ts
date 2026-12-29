@@ -331,6 +331,11 @@ export function pleuraSeriesEcho(cosI: number, delta: number, k0: number): numbe
   return interfaceEchoField(Interface.PleuraWall, cosI, 1, delta + shift, k0);
 }
 
+/** Componente del retorno especular sobre el eje opuesto al haz de cada mirada (190). */
+export function pleuraReturnProjection(cosI: number): number {
+  return Math.min(1, Math.max(0, 2 * cosI * cosI - 1));
+}
+
 const WING_AMPLITUDE = 10 ** (PLEURA_TEXTURE.params.pulseWingDb.value / 20);
 const WING_LIMIT_MM = CONVEX_BEAM.lambdaMm + IFACE_SIGMA_H_MM;
 /** Alcance de la cara con sus lóbulos. Las trampas sustraen su parte de todo el eco, también por encima de D. */
@@ -344,6 +349,10 @@ export const PLEURA_REACH_MM = WING_LIMIT_MM + IFACE_REACH_MM;
  */
 export function pleuraPulseEcho(cosI: number, delta: number, k0: number, D: number, k: number, kind: number): number {
   const core = pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(delta, kind), k0);
+  // La primera recepción ya incorpora el lóbulo de la cara. Para cada retorno adicional
+  // se proyecta el rayo reflejado sobre el eje de regreso del haz de cada mirada (2θ).
+  // Bajo líquido o en una frontera irregular, seriesIncidence ya trata la oblicuidad.
+  if (k > 1 && kind >= 2.5) return core * pleuraReturnProjection(cosI) ** (k - 1);
   if (k !== 1 || kind < 2.5 || Math.abs(delta) > PLEURA_REACH_MM) return core;
   const d = Math.min(WING_LIMIT_MM, Math.hypot(CONVEX_BEAM.lambdaMm, D * PLEURA_TEXTURE.params.pulsePathSpread.value));
   return core + WING_AMPLITUDE * (pleuraSeriesEcho(cosI, delta - d, k0) + pleuraSeriesEcho(cosI, delta + d, k0));
@@ -630,7 +639,7 @@ float pleuraCapMm(float D, float step) { return (max(ceil(D / step - 0.5) - 1.0,
 
 export const PLEURA_GLSL = /* glsl */ `${CURTAIN_AIR_GLSL}${SUBPLEURAL_GLSL}${B_LINES_GLSL}${LUNG_SURFACE_GLSL}
 const float PLEURA_RP = ${glslFloat(PLEURA_RP)};
-uniform float uPleuraRt; // R_t (normalCalibration.ts); el barrido de calibración la cambia
+uniform vec3 uPleuraRt; // R_t, réplicas activas, proyección activa. Los dos últimos solo cambian en el banco.
 uniform vec4 uSeriesParts; // espejo, directa, deslizamiento y línea pleural con sus réplicas: 1 salvo en la descomposición de la neblina
 const float SLIDING_AMP = ${glslFloat(slidingAmplitude(0))};
 const float SLIDING_EFOLD_MM = ${glslFloat(SLIDING_EFOLD_MM)};
@@ -658,7 +667,7 @@ const float PLEURA_WALL_FIELD_BOUND = ${glslFloat(PLEURA_WALL_FIELD_BOUND)};
 const float WALL_COPY_FACE_GAIN = ${glslFloat(WALL_COPY_FACE_GAIN)};
 ${PLEURA_CAP_GLSL}// χ de Ament de la pleura parietal: la parte coherente de su reflexión especular
 float pleuraCoherence(float cosI) { float x = uIface[IF_PLEURA_WALL].y * cosI; return exp(-0.5 * x * x); }
-float pleuraRoundTrip(float tD, float chi) { return PLEURA_RP * chi * uPleuraRt * tD; }
+float pleuraRoundTrip(float tD, float chi) { return PLEURA_RP * chi * uPleuraRt.x * tD; }
 float seriesPow(float g, float n) { return n < 0.5 ? 1.0 : pow(max(g, 1e-30), n); }
 // (n, d espejo, d directa) a la distancia s > D
 vec3 pleuraSeriesDepths(float s, float D) {
@@ -674,6 +683,13 @@ float pleuraSeriesEcho(float cosI, float delta) {
 const float PLEURA_REACH = ${glslFloat(PLEURA_REACH_MM)};
 float pleuraPulseEcho(float cosI, float delta, float D, float k, float kind) {
   float core = pleuraSeriesEcho(seriesIncidence(cosI, k, kind), surfaceDelta(delta, kind));
+  if (k > 1.0) {
+    if (uPleuraRt.y == 0.0) return 0.0;
+    if (kind >= 2.5 && uPleuraRt.z > 0.0) {
+      float projection = clamp(2.0 * cosI * cosI - 1.0, 0.0, 1.0);
+      return core * pow(projection, k - 1.0);
+    }
+  }
   if (k != 1.0 || kind < 2.5 || abs(delta) > PLEURA_REACH) return core;
   float d = min(${glslFloat(WING_LIMIT_MM)}, length(vec2(${glslFloat(CONVEX_BEAM.lambdaMm)}, D * ${glslFloat(PLEURA_TEXTURE.params.pulsePathSpread.value)})));
   return core + ${glslFloat(WING_AMPLITUDE)} * (pleuraSeriesEcho(cosI, delta - d) + pleuraSeriesEcho(cosI, delta + d));

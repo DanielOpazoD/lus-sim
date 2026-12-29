@@ -7,6 +7,16 @@ su eco. La fracción incoherente no se propaga a otras direcciones ni se modela 
 de los dos rebotes. El segmento de A mantiene su pérdida heredada. La literatura describe el trayecto y la
 hipoecogenicidad frecuente (física E9 y E10), no el parámetro de este simulador ni un contraste universal.
 
+En la serie pleural parietal (190), cada retorno adicional lleva el factor de amplitud
+`max(0, cos(2θ))`, con θ el ángulo entre el rayo incidente y la normal a la pleura. Se proyecta el retorno
+sobre el eje opuesto al de emisión de cada mirada. En las dirigidas, ese eje difiere de la normal al elemento.
+Es una extrapolación geométrica sin cambio de impedancia ni de ganancia. Mantiene la misma incidencia en
+cada vuelta y no modela el desplazamiento sobre una superficie curva. La reflexión efectiva de la lente ya
+incorpora pérdidas estimadas y debe contrastarse con barridos angulares independientes. Las intervenciones
+191–194 miden cambios de la envolvente con el receptor completo. No separan energías aditivas de las fuentes. La recepción axial puede
+copiar cualquier eco intenso hasta 3 mm más allá del límite de pared, incluida la pleura. La predicción
+parietal (196) usa la orientación de pared del gemelo. F-T04 sigue pendiente.
+
 La normal acústica de la cúpula (decisión 55) selecciona la cara activa entre techo y ladera con
 distancias locales de primer orden (función implícita dividida por la norma de su gradiente).
 No son distancias euclidianas exactas lejos de la frontera y no suavizan la arista de unión.

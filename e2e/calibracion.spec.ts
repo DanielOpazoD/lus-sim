@@ -116,6 +116,7 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
           display: r.display,
           renderer: result.renderer,
           coherence: r.coherence,
+          ft02: r.aLineDrop.ft02,
           detectorSupport: { columnsAbove50: r.coherence.pleura.columns > 50, primary: r.display.dynamicRangeDb === 70 },
           referenceGroup: { split: split.id, group: 'exploration', subjects: convex.subjects },
           metrics: Object.fromEntries(METRICS.map((k) => [k, r.metrics[k]])),
@@ -136,6 +137,12 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
     expect(result.reports.map((r) => r.display.dynamicRangeDb)).toEqual([...RANGES_DB]);
     for (const r of result.reports) {
       expect(r.stack).toBeNull();
+      const { predictedDb, projectedDb, lines: paths, noReturn } = r.aLineDrop.ft02;
+      expect((projectedDb?.n ?? 0) + noReturn).toBe(paths);
+      if (r.display.dynamicRangeDb === 70) {
+        expect(projectedDb?.n ?? 0).toBeGreaterThan(0);
+        if (projectedDb?.n === predictedDb.n) expect(projectedDb.median).toBeGreaterThan(predictedDb.median);
+      }
       const wall = r.wallSampling!;
       console.log(`WALL_SAMPLING_JSON ${JSON.stringify({ startPoint, display: r.display, ...wall })}`);
       expect(wall.halfMmPerPx).toBe(2 * r.display.mmPerPx);

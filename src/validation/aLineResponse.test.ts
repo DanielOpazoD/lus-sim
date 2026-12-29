@@ -13,12 +13,18 @@ it('mide el cambio en la coordenada original aunque otro máximo domine la venta
   expect(peak?.best).toBe(1);
   const altered = (j: number) => (j === 0 ? 16 : j === 1 ? 4 : 1);
   expect(envelopePeak(altered, 2, 4, 6)?.best).toBe(0);
-  const r = responseAtPeak(peak, altered, true);
+  const other = envelopePeak(altered, 2, 4, 6);
+  const r = responseAtPeak(peak, altered, other, 0.125);
+  expect(r.shiftMm).toBe(-0.125);
+  expect(responseAtPeak(other, altered, peak, 0.25).shiftMm).toBe(0.25);
+  expect(responseAtPeak(other, altered, other, 0.25).shiftMm).toBe(0);
+  expect(responseAtPeak(other, altered, null, 0.25).shiftMm).toBeNull();
+  expect(() => responseAtPeak(other, altered, peak, 0)).toThrow(/paso axial/);
   expect(r.detected).toBe(true);
   expect(r.dropDb).toBeCloseTo(6.0206, 4);
-  expect(responseAtPeak(peak, () => 16, false).dropDb).toBeCloseTo(-6.0206, 4);
-  expect(responseAtPeak(peak, () => 0, false).dropDb).toBeNull();
-  expect(responseAtPeak(null, altered, true)).toEqual({ detected: true, dropDb: null });
+  expect(responseAtPeak(peak, () => 16, null, 1).dropDb).toBeCloseTo(-6.0206, 4);
+  expect(responseAtPeak(peak, () => 0, null, 1).dropDb).toBeNull();
+  expect(responseAtPeak(null, altered, other, 1)).toEqual({ detected: true, dropDb: null, shiftMm: null });
 });
 
 it('rechaza el extremo, el fondo uniforme y los perfiles dañados', () => {

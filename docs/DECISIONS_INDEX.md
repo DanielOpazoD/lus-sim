@@ -193,3 +193,10 @@ Generado por `npm run docs:index` — no editar a mano.
 | [187](DECISIONS.md#L8751) | Control liso del retorno sin retirar el eco de la cúpula | vigente |
 | [188](DECISIONS.md#L8765) | Exigir el mínimo de F-T34 sin perder el retorno virtual | vigente |
 | [189](DECISIONS.md#L8779) | Transición en el solapamiento de los perfiles de interfaz | vigente |
+| [190](DECISIONS.md#L8793) | Proyección sobre el eje de retorno en las líneas A | vigente |
+| [191](DECISIONS.md#L8807) | Separar las réplicas sin apagar la línea primaria | vigente |
+| [192](DECISIONS.md#L8821) | Aislar las reverberaciones de recepción de la pared | vigente |
+| [193](DECISIONS.md#L8835) | Contraste conjunto de retornos en B y C | vigente |
+| [194](DECISIONS.md#L8849) | Desplazamiento del máximo tras una intervención | vigente |
+| [195](DECISIONS.md#L8863) | Contraste absoluto en la repetición del espejo con control liso | vigente |
+| [196](DECISIONS.md#L8877) | Caída prevista de la serie parietal dirigida | vigente |
