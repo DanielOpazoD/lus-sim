@@ -55,3 +55,14 @@
     padding-inline: 4px;
   }
 }
+
+/* En el cine siguen disponibles Ajustes y la descarga docente. Cinco botones y el deslizador, ≥40 px cada uno. */
+@media (max-width: 279px) {
+  .frozen .bar {
+    padding-inline: 0;
+    gap: 2px;
+  }
+  .frozen .cine {
+    gap: 2px;
+  }
+}

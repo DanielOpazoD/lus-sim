@@ -8716,6 +8716,6 @@ en cero y la conclusión esté deshabilitada.
 
 **Decisión.** Conservar Ajustes con el cuadro congelado. Hasta 279 px reducir los huecos y el relleno horizontal de esa barra sin cambiar la altura, la imagen ni el mínimo táctil.
 
-**Consecuencias.** Desde 260 px permanecen el deslizador y cinco botones. El panel docente aún puede necesitar desplazamiento interno.
+**Consecuencias.** Desde 260 px permanecen el deslizador y cinco botones. El primer build llevó la hoja principal a 20 509 bytes para un máximo de 20 480. Las reglas de espaciado de la barra congelada se cargan con la hoja de revisión bajo demanda. El panel docente aún puede necesitar desplazamiento interno.
 
 **Verificación.** Comprobar en Chromium los seis controles en 36 anchos. Con Playwright verificar tamaño y separación en 260 y 300 px y descargar la comparación desde 390 px. Usar dos ángulos inequívocamente distintos en el control oblicuo de escritorio.
