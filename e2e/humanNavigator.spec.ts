@@ -55,6 +55,7 @@ test('cuerpo realista: vistas, capas, presupuesto, cuadro mostrado y cámara sin
     await canvas(page).screenshot({ path: info.outputPath(`torax-${id}.png`) });
   }
   expect(cameraPositions.size).toBe(4);
+  await nav.locator('[data-action=views]').click();
   await nav.locator('[data-action=center]').click();
   await settle(page);
   const idle = await stats(page);

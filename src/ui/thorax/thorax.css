@@ -84,89 +84,95 @@
   }
 }
 
-/* vistas */
-.tx-top {
-  position: absolute;
-  top: var(--tx-gap);
-  right: calc(var(--tx-gap) + 54px);
-  left: var(--tx-gap);
-  pointer-events: none;
-}
-.tx-views {
-  display: inline-flex;
-  max-width: 100%;
-  padding: 3px;
-  border-radius: 12px;
-  pointer-events: auto;
-}
-.tx-views button {
-  min-height: 40px;
-  min-width: 40px;
-  padding: 0 10px;
-  border-radius: 9px;
-  white-space: nowrap;
-}
-.tx-views span + span {
-  display: none;
-}
-.tx-views button[aria-pressed='true'] {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.17);
-  font-weight: 600;
-}
-
-/* herramientas y menú de capas */
+/* La vista indica el lado del paciente. Solo se despliega un grupo a la vez. */
+.tx-top,
 .tx-tools {
   position: absolute;
-  z-index: 2;
   top: var(--tx-gap);
+}
+.tx-top {
+  left: var(--tx-gap);
+}
+.tx-tools {
   right: var(--tx-gap);
-  display: grid;
-  padding: 3px;
+}
+.tx-views,
+.tx-tools {
+  display: flex;
+  padding: 2px;
   border-radius: 12px;
 }
-.tx-tools .tx-icon[aria-expanded='true'] {
-  color: #9fe3ef;
-  background: rgba(255, 255, 255, 0.12);
+.tx-views button,
+.tx-tools button,
+.tx-camera button {
+  display: flex;
+  width: auto;
+  height: 44px;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 13px;
+  color: white;
+  font-weight: 600;
+  border-radius: 9px;
 }
-.tx-tools [data-action='posture'] {
-  height: 50px;
-  align-content: center;
-  gap: 1px;
-}
-.tx-tools [data-action='posture'] span {
-  font-size: 9.5px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+.tx-views svg {
+  width: 16px;
 }
 .tx-tools [data-position='sitting'] {
-  color: #9fe3ef;
+  color: #b7f6ff;
 }
+.tx button[aria-expanded='true'],
+.tx-camera button[aria-pressed='true'],
+.tx-menu label:has(:checked) {
+  background: #174d60;
+  color: #d2f7ff;
+}
+.tx-camera,
 .tx-menu {
   position: absolute;
-  z-index: 3;
-  top: var(--tx-gap);
-  right: calc(var(--tx-gap) + 54px);
+  z-index: 2;
+  top: calc(var(--tx-gap) + 55px);
+  left: var(--tx-gap);
+  right: var(--tx-gap);
+  max-width: 400px;
+  margin: auto;
   display: grid;
-  width: 232px;
-  max-height: calc(100cqh - 2 * var(--tx-gap));
-  padding: 6px;
-  overflow: auto;
-  border-radius: 14px;
-  background: rgba(16, 26, 36, 0.92);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 5px;
+  gap: 3px;
+  border-radius: 13px;
+  background: rgba(16, 26, 36, 0.96);
   animation: tx-in 0.16s ease;
+}
+.tx-camera button {
+  padding: 0;
+  font-size: 12px;
+}
+.tx-camera span + span {
+  display: none;
+}
+.tx-camera [data-action='center'] {
+  grid-column: 1/-1;
+}
+.tx-menu {
+  grid-template-columns: 1fr 1fr;
 }
 .tx-menu label {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 10px;
   min-height: 40px;
   padding: 4px 8px;
-  border-radius: 9px;
+  border-radius: 8px;
   cursor: pointer;
 }
+.tx-menu label:has([type='radio']) {
+  grid-column: 1/-1;
+}
 .tx-menu label:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: #304454;
 }
 .tx-menu input {
   flex: none;
@@ -177,26 +183,23 @@
 }
 .tx-menu small {
   display: block;
-  color: #a4b2bd;
-  font-size: 11.5px;
+  color: #c6d6e0;
+  font-size: 12px;
   font-weight: 400;
 }
-.tx-menu hr {
-  width: calc(100% - 16px);
-  margin: 4px 8px;
-  border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-.tx-credit {
-  margin: 4px 8px 6px;
-  color: #93a2ae;
-  font-size: 10.5px;
-  font-weight: 400;
-  line-height: 1.4;
+.tx-menu label:has(:focus-visible) {
+  outline: 2px solid #9fe3ef;
+  outline-offset: -2px;
 }
 .tx-credit a {
-  color: inherit;
+  color: var(--accent-ink);
   text-decoration: underline;
+}
+.tx-foot [data-action='fine'] {
+  height: 44px;
+  font-size: 11px;
+  line-height: 1;
+  color: #e9f0f5;
 }
 @keyframes tx-in {
   from {
@@ -455,31 +458,54 @@
   }
 }
 
-/* estrecho o bajo: lo justo */
-@container torax (max-width: 362px) {
-  .tx-views button {
-    padding: 0 7px;
+@container torax (max-width:365px) {
+  .tx-views button,
+  .tx-tools button {
+    gap: 3px;
+    padding-inline: 7px;
     font-size: 12px;
   }
 }
-/* «Hacia D5: 5 cm atrás y 1 cm arriba» cabe entera */
-@container torax (max-width: 330px) {
-  .tx-place {
-    white-space: normal;
-    font-size: 11.5px;
-  }
-}
-@container torax (max-width: 335px) {
-  .tx-views span {
+@container torax (max-width:335px) {
+  .tx-camera span {
     display: none;
   }
-  .tx-views span + span {
+  .tx-camera span + span {
     display: inline;
   }
   .tx-where strong {
     font-size: 13px;
   }
-  /* la sonda se desplaza con el dedo o con las flechas: el sitio es para los demás ajustes */
+  .tx-place {
+    white-space: normal;
+    font-size: 11.5px;
+  }
+  .tx-menu label {
+    gap: 5px;
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+@container torax (max-width:298px) {
+  .tx-views button,
+  .tx-tools button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .tx-tools svg {
+    width: 16px;
+  }
+}
+@container torax (min-width:330px) and (max-width:370px) {
+  .tx-fine {
+    gap: 8px;
+  }
+  .tx-levels label {
+    grid-template-columns: 52px minmax(0, 1fr) 49px;
+    font-size: 11px;
+  }
+}
+@container torax (width < 330px) {
   .tx-pad {
     display: none;
   }
@@ -487,20 +513,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@container torax (max-width: 260px) {
-  .tx-views button {
-    padding: 0 5px;
-    font-size: 11.5px;
-  }
-}
-@container torax (max-height: 440px) {
+@container torax (max-height:440px) {
   .tx-detail {
     display: none;
   }
   .tx-top,
-  .tx-tools,
-  .tx-menu {
+  .tx-tools {
     top: 8px;
+  }
+  .tx-camera,
+  .tx-menu {
+    top: 62px;
   }
   .tx-foot {
     bottom: 8px;
@@ -515,34 +538,59 @@
     bottom: 70px;
   }
 }
-@container torax (max-height: 300px) {
-  .tx-tools .tx-icon,
-  .tx-tools [data-action='posture'] {
-    height: 40px;
+/* En dos filas las capas quedan por encima del pie incluso en la tableta baja. */
+@container torax (max-height:350px) {
+  .tx-menu {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .tx-tools [data-action='posture'] span {
-    display: none;
+  .tx-menu label:has([type='radio']) {
+    grid-column: span 2;
+    flex-direction: column;
+    font-size: 11px;
+    line-height: 1;
+    gap: 4px;
+    padding: 0;
   }
-  /* abierto, el ajuste fino necesita el sitio de las otras barras */
+  .tx-menu label {
+    grid-column: span 3;
+    justify-content: center;
+    padding: 0;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .tx-menu small {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+}
+@container torax (max-height:300px) {
   .tx[data-fine] :is(.tx-top, .tx-tools) {
     visibility: hidden;
   }
   .tx-fine {
-    gap: 12px;
+    gap: 10px;
     margin-top: 2px;
     padding-top: 4px;
   }
-
-  .tx[data-fine] .tx-foot {
-    max-height: calc(100cqh - 48px);
-    overflow: auto;
-  }
 }
-/* En los paneles bajos quedan dos grupos a los lados, con el centro libre para la sonda. */
-@container torax (max-height: 200px) {
+@container torax (max-height:232px) {
+  .tx:has(:is(.tx-camera, .tx-menu):not([hidden])) .tx-foot {
+    visibility: hidden;
+  }
+  .tx-views,
+  .tx-tools {
+    padding: 1px;
+  }
+  .tx-views button,
+  .tx-tools button,
+  .tx-camera button {
+    height: 40px;
+  }
   .tx-top {
     left: 4px;
-    right: auto;
   }
   .tx-tools {
     right: 4px;
@@ -551,25 +599,13 @@
   .tx-tools {
     top: 4px;
   }
-  .tx-views,
-  .tx-tools {
-    display: grid;
-    padding: 1px;
-    grid-template-columns: repeat(2, 40px);
-  }
-  .tx-views button {
-    padding: 0;
-    font-size: 12px;
-  }
-  .tx-views span {
-    display: none;
-  }
-  .tx-views span + span {
-    display: inline;
-  }
-  .tx-tools [data-action='layers'] {
-    grid-column: 1/-1;
-    width: 100%;
+  .tx-camera,
+  .tx-menu {
+    top: 50px;
+    left: 4px;
+    right: 4px;
+    padding: 4px;
+    gap: 2px;
   }
   .tx-foot {
     bottom: 4px;
@@ -581,12 +617,21 @@
     width: 40px;
     height: 40px;
   }
-  .tx-menu {
-    right: 88px;
-    width: min(232px, calc(100% - 92px));
-  }
   .tx-place {
     font-size: 11.5px;
+  }
+  .tx[data-fine] .tx-foot {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .tx[data-fine] :is(.tx-where, .tx-dial, .tx-pad) {
+    display: none;
+  }
+  .tx-fine {
+    grid-column: 2;
+    grid-template-columns: 1fr;
+    padding: 0;
+    margin: 0;
+    border: 0;
   }
 }
 /* Cuando ni siquiera caben dos filas, el botón abre los mandos en el espacio del examen.
@@ -617,7 +662,7 @@
     #thorax-tools {
       display: block;
     }
-    #thorax-tools[aria-expanded='false'] + #thorax-navigator :is(.tx-top, .tx-tools, .tx-menu, .tx-foot) {
+    #thorax-tools[aria-expanded='false'] + #thorax-navigator :is(.tx-top, .tx-tools, .tx-camera, .tx-menu, .tx-foot) {
       display: none;
     }
   }
@@ -627,38 +672,5 @@
   .tx *::before {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-/* con el dedo: el área que responde llega a 44 px sin agrandar lo que se ve */
-@media (pointer: coarse) {
-  .tx-views button,
-  .tx-foot .tx-icon {
-    position: relative;
-  }
-  .tx-views button::after {
-    position: absolute;
-    inset: -2px 0;
-    content: '';
-  }
-  .tx-foot > .tx-icon::after {
-    position: absolute;
-    inset: -3px;
-    content: '';
-  }
-  @container torax (max-height:200px) {
-    .tx-views button::after {
-      content: none;
-    }
-  }
-  @container torax (min-height: 220px) {
-    .tx-tools .tx-icon,
-    .tx-tools [data-action='posture'] {
-      width: 44px;
-      height: 44px;
-    }
-    .tx-tools [data-action='posture'] {
-      min-height: 44px;
-    }
   }
 }

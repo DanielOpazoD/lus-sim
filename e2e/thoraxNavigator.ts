@@ -84,6 +84,7 @@ export async function dragProbe(page: Page, dx: number, dy: number, steps = 6): 
   return [x + dx, y + dy];
 }
 export async function view(page: Page, id: 'front' | 'right' | 'left' | 'back'): Promise<void> {
+  await navigator(page).locator('[data-action=views]').click();
   const button = navigator(page).locator(`[data-view=${id}]`);
   await button.click();
   await settle(page);

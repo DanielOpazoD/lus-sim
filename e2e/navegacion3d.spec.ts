@@ -56,6 +56,19 @@ test('navegador 3D: tocar, arrastrar, girar y ajustar; congelado, solo se mueve 
   await page.mouse.wheel(0, -300);
   await settle(page);
   expect(await pose(page)).toEqual(dragged);
+  const views = nav.locator('[data-action=views]');
+  await views.press('Enter');
+  await expect(nav.locator('[data-view=front]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(views).toBeFocused();
+  await expect(nav.locator('.tx-camera')).toBeHidden();
+  const layers = nav.locator('[data-action=layers]');
+  await layers.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(nav.locator('.tx-menu input:checked').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layers).toBeFocused();
+  await views.click();
   await nav.locator('[data-action=center]').click();
   await settle(page);
 
@@ -404,6 +417,7 @@ test('navegador 3D: con «reducir movimiento», la sonda y la cámara llegan de 
   });
   await tap(page, x + 30, y + 60);
   await expectContact(page, [x + 30, y + 60], 'llega');
+  await navigator(page).locator('[data-action=views]').click();
   await navigator(page).locator('[data-view=right]').click();
   await twoFrames(page);
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.includes('true'))).toBe(false);

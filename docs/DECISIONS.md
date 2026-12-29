@@ -7411,3 +7411,17 @@ En el teléfono la lectura sustituye a la cuadrícula mientras se consulta. El b
 **Consecuencias.** Consultar el árbol requiere un toque. En una pantalla pequeña, los controles de página permiten leerlo completo. Se distinguen la posición actual, el siguiente punto y los no valorados. Se conservan las limitaciones diagnósticas, la hipótesis sobre la trombosis venosa y el espacio inferior del PLAPS. El algoritmo y la medición siguen en sus módulos originales.
 
 **Verificación.** En `e2e/blue.spec.ts` se contrasta la última decisión con el esquema en los siete pacientes, incluidas las tres vías hacia neumonía. La prueba del panel comprueba los seis objetivos sin solapamientos, el sector libre, la paginación en móvil y el retorno del foco.
+
+## 122. Reunir las orientaciones del tórax bajo la vista actual
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Cuatro vistas, la postura, las capas y el centrado ocupaban el borde superior y el flanco del tórax. La atribución del modelo alargaba el menú de capas. En pantallas bajas había que desplazarlo para acceder a las últimas opciones.
+
+**Opciones.** Mantener las cuatro vistas abreviadas dificultaba distinguirlas en móvil. Reunir todos los mandos en un menú ocultaba la postura, que condiciona el acceso a la región posterior.
+
+**Decisión.** La vista actual abre las cuatro orientaciones y «Centrar en la sonda». La postura permanece a la vista junto a «Capas». El giro sigue en el pie y «Sonda» ofrece el ajuste fino. Al abrir un grupo se pliega el anterior. Escape cierra el grupo y devuelve el foco al control correspondiente. Las atribuciones y sus enlaces se consultan en «Ayuda», dentro de «Modelo 3D».
+
+**Consecuencias.** Cambiar de vista y centrar requieren dos pulsaciones. La postura se cambia en una. En paneles bajos las capas se distribuyen en dos filas y el ajuste fino aprovecha el espacio del pie. La cámara, el contacto y la adquisición mantienen sus funciones.
+
+**Verificación.** `e2e/thoraxNavigator.ts`, `e2e/navegacion3d.spec.ts` y `e2e/humanNavigator.spec.ts` pasan por el selector para cambiar de vista o centrar. Comprueban el foco de los grupos, las cuatro orientaciones, la invariabilidad de la adquisición congelada, los gestos y la separación de los mandos táctiles.

@@ -125,3 +125,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [119](DECISIONS.md#L7373) | Presentar el motivo de consulta y desplegar la historia por secciones | vigente |
 | [120](DECISIONS.md#L7387) | Separar la respuesta, su justificación y la consulta por zonas | vigente |
 | [121](DECISIONS.md#L7401) | Consultar la rama activa del BLUE junto a la imagen | vigente |
+| [122](DECISIONS.md#L7415) | Reunir las orientaciones del tórax bajo la vista actual | vigente |
