@@ -8273,3 +8273,31 @@ y volver. La nueva descartó las nueve y mantuvo las tres mediciones con movimie
 En `e2e/paciente.spec.ts` se pide una nueva medición justo antes de restablecer y se exige que el examen siga
 vacío. En `e2e/blue.spec.ts` se cierra el cajón con una medición pendiente y se comprueba que al abrirlo
 queden los dos intentos antes de poder omitir el punto.
+
+## 159. Separar la cobertura del protocolo de la validez del total en Docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En los cuatro sitios de estrés, tres recuentos de cero y un sitio excluido por derrame
+daban «sin congestión». Los 28 sitios no evaluables daban «ausente». En el protocolo LUS de 12 zonas,
+doce lecturas sin grado podían mostrarse como un puntaje cero. El problema afectaba tanto a las lecturas
+del alumno como a las del modelo.
+
+**Opciones.** Dejar sin completar el recorrido aunque se haya valorado cada zona, ocultar todos los
+resultados parciales o distinguir la cobertura, la suma de los datos evaluables y la banda de congestión.
+
+**Decisión.** Conservar la cobertura y exigir un valor numérico sin parcialidad en cada zona para
+asignar una banda. El mapa y el cálculo comparten el criterio de exclusión del derrame en los
+protocolos de conteo y de zonas positivas. En Docente se distingue entre «Sin medir», «No evaluable»,
+el subtotal con zonas excluidas y el cero medido. El recuento bilateral indica qué lado carece de
+datos evaluables. Se mantienen las cotas inferiores y las reglas ya satisfechas por los datos disponibles.
+
+**Consecuencias.** Se puede completar la exploración sin clasificar la congestión. Los umbrales de
+cada protocolo y su ámbito clínico se conservan. En LUS de 12 zonas, el parénquima valorable junto
+al derrame sigue puntuando según las reglas del simulador (`docs/HEART_FAILURE.md` §§3 y 7).
+
+**Verificación.** `heartFailure.test.ts` comprueba cada exclusión individual en 4 y 28 sitios, la
+recuperación del valor, la ausencia de datos en los siete protocolos y la frontera de más de 15 líneas.
+En 7.168 combinaciones sintéticas se retiraron 175 bandas de estrés y 37 de 28 sitios respecto a
+041980b. No cambiaron los valores por zona, la cobertura, la suma ni las banderas. Son controles de
+lógica del simulador y no estiman la frecuencia del problema en pacientes.

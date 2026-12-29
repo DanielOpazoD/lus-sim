@@ -23,13 +23,14 @@ import {
   SITE_CAP,
   evaluateProtocol,
   protocolById,
+  protocolSiteCount,
   protocolSites,
   siteKey,
   type Protocol,
   type ProtocolId,
   type SiteObservation,
 } from '../lus/protocols';
-import { formatTotal, isHeartFailure, protocolNotes, showsSideCounts } from '../ui/heartFailurePanel';
+import { formatSideCounts, formatTotal, isHeartFailure, protocolNotes, showsSideCounts } from '../ui/heartFailurePanel';
 
 /**
  * La cadena de la presión al agua y a la aireación (decisión 52, `physiology/hemodynamics.ts`) y las reglas puras de los
@@ -416,7 +417,7 @@ describe('Lo que el panel puede afirmar: banda solo con el protocolo completo, y
       const empty = evaluateProtocol(p, new Map());
       expect(empty.complete).toBe(false);
       expect(empty.band).toBeNull();
-      expect(formatTotal(p, empty)).toBe('0 (incompleto)');
+      expect(formatTotal(p, empty)).toBe('Sin medir');
       const half = evaluateProtocol(
         p,
         obs(p, (i) => (i === 0 ? { count: 2, confluent: false } : undefined)),
@@ -432,6 +433,112 @@ describe('Lo que el panel puede afirmar: banda solo con el protocolo completo, y
       expect(formatTotal(p, full)).toContain(` · ${full.band}`);
     }
     expect(formatTotal(protocolById('blue28'), null)).toBe('—');
+  });
+
+  const dry = { count: 0, confluent: false };
+  const effusion = { ...dry, effusion: true };
+
+  it('el recuento por sitio del mapa coincide con la exclusión del derrame, salvo en el puntaje LUS', () => {
+    for (const p of PROTOCOLS) {
+      expect(protocolSiteCount(p, effusion)).toBe(p.id === 'lus12' ? 0 : 'NE');
+      expect(protocolSiteCount(p, nan)).toBeNull();
+      expect(protocolSiteCount(p, { ...dry, count: 12 })).toBe(10);
+      expect(protocolSiteCount(p, { ...dry, consolidation: true })).toBe(p.id === 'lus12' ? 0 : null);
+    }
+    const p = protocolById('stress4');
+    const one = evaluateProtocol(
+      p,
+      obs(p, (i) => (i === 0 ? effusion : undefined)),
+    );
+    expect(formatTotal(p, one)).toBe('1 NE · 3 sin medir');
+    expect(protocolNotes(p, [['Medido', one]], true).join(' ')).toContain('no evaluable');
+  });
+
+  it('los sitios explorados pero no evaluables conservan la cobertura sin atribuir una banda de congestión', () => {
+    for (const id of ['stress4', 'blue28'] as const) {
+      const p = protocolById(id);
+      for (const site of protocolSites(p)) {
+        const readings = obs(p, () => dry);
+        readings.set(siteKey(site), effusion);
+        const r = evaluateProtocol(p, readings);
+        expect(r.complete).toBe(true);
+        expect(r.partialZones).toBe(0);
+        expect(r.band, siteKey(site)).toBeNull();
+        expect(formatTotal(p, r)).toBe('Subtotal 0 · 1 NE');
+        readings.set(siteKey(site), dry);
+        expect(formatTotal(p, evaluateProtocol(p, readings))).toBe('0 · ' + p.bands[0].label);
+      }
+    }
+  });
+
+  it('sin ninguna cifra evaluable, ni el modelo ni el alumno tienen un total cero ni un recuento bilateral cero', () => {
+    for (const p of PROTOCOLS) {
+      const unavailable: SiteObservation = p.id === 'lus12' ? { ...nan, unread: 'air' } : effusion;
+      const r = evaluateProtocol(
+        p,
+        obs(p, () => unavailable),
+      );
+      expect(r.complete, p.id).toBe(true);
+      expect(r.evaluable).toEqual({ right: 0, left: 0 });
+      expect(r.band).toBeNull();
+      expect(formatTotal(p, r), p.id).toBe('No evaluable');
+      expect(formatSideCounts(r)).toBe('— / —');
+      expect(r.flags).toEqual([]);
+      expect(
+        formatTotal(
+          p,
+          evaluateProtocol(
+            p,
+            obs(p, () => nan),
+          ),
+        ),
+      ).toBe('No evaluable');
+    }
+    expect(formatSideCounts(null)).toBe('—');
+    const lus = protocolById('lus12');
+    const supported = evaluateProtocol(
+      lus,
+      obs(lus, () => effusion),
+    );
+    expect(formatTotal(lus, supported)).toBe('0');
+    expect(formatSideCounts(supported)).toBe('0 / 0');
+  });
+
+  it('distingue el subtotal de un umbral ya alcanzado sin contar los sitios excluidos', () => {
+    const p = protocolById('blue28');
+    const high = { count: 10, confluent: true };
+    const readings = obs(p, (i) => (i === 0 ? high : i === 1 ? { ...dry, count: 5 } : { ...high, effusion: true }));
+    const borderline = evaluateProtocol(p, readings);
+    expect(borderline.total).toBe(15);
+    expect(borderline.flags).toEqual([]);
+    readings.set(siteKey(protocolSites(p)[1]), { ...dry, count: 6 });
+    const reached = evaluateProtocol(p, readings);
+    expect(reached.band).toBeNull();
+    expect(formatTotal(p, reached)).toBe('Subtotal 16 · 26 NE');
+    expect(reached.flags).toEqual([p.flags[0].label]);
+    const both = [
+      ['Medido', borderline],
+      ['Modelo', reached],
+    ] as const;
+    const notes = protocolNotes(p, both, true).join(' ');
+    expect(notes).toContain('Modelo, en la insuficiencia cardiaca');
+    expect(notes).not.toContain('Medido, en la insuficiencia cardiaca');
+    expect(protocolNotes(p, both, false).join(' ')).not.toContain(p.flags[0].label);
+  });
+
+  it('conserva las cotas parciales y distingue el lado no evaluable del lado medido', () => {
+    const p = protocolById('zones8count');
+    const m = obs(p, () => dry);
+    for (const site of protocolSites(p)) if (site.side === 'left') m.set(siteKey(site), effusion);
+    const [a, b] = p.zones[0].sites;
+    m.set(siteKey(a), nan);
+    m.set(siteKey(b), { ...dry, count: 4 });
+    const r = evaluateProtocol(p, m);
+    expect(formatTotal(p, r)).toContain('≥ 4');
+    expect(formatTotal(p, r)).toContain('4 NE');
+    expect(formatTotal(p, r)).toContain('parcial');
+    expect(formatSideCounts(r)).toBe('1 / —');
+    expect(r.flags).toEqual([p.flags[0].label]);
   });
 
   it('un sitio ilegible no es 0: la zona queda parcial (cota inferior) o no evaluable, y el total lo dice', () => {

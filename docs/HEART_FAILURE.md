@@ -267,6 +267,10 @@ sin una opción aparte para PAI y PD2VI, que el modelo trata como la misma presi
 con derrame es «no evaluable» en los protocolos de conteo o de zonas positivas, pero en el de 12 zonas puntúa por lo que se lee en ella
 (`hf-effusion-not-scored`). La curva docente y el modo ensayo no están hechos.
 
+Para asignar una banda se necesita un valor numérico sin parcialidad en cada zona (decisión 159). Un recorrido con zonas
+excluidas por derrame puede estar completo y tener solo un subtotal. Si ninguna admite recuento se indica «No evaluable».
+Las banderas siguen señalando los umbrales que ya alcanzan las zonas evaluables, dentro de su contexto clínico.
+
 - **Panel «Hemodinamia»**: selector de la variable de mando (PAI, PD2VI, PCWP o EVLWI) con su deslizador en mmHg o mL/kg; el
   aviso de que las tres presiones se tratan como una; fenotipo, PAD y postura; y un control del tiempo («esperar 30 min»,
   reloj acelerado) para ver la cinética, porque las líneas B no cambian en el instante en que se mueve la presión. En el

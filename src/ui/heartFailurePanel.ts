@@ -4,7 +4,7 @@ import {
   PROTOCOLS,
   protocolSites,
   siteKey,
-  siteReadable,
+  protocolSiteCount,
   type Protocol,
   type ProtocolResult,
   type Site,
@@ -44,15 +44,27 @@ const LINE_SHORT: Record<(typeof LINE_ORDER)[number], string> = {
   paravertebral: 'PV',
 };
 
-/**
- * El total del protocolo como lo lee el alumno: la banda clínica solo con el protocolo completo; con zonas sin medir, «(incompleto)»;
- * con un sitio ilegible que pudo cambiar una zona, una cota inferior («≥») marcada como parcial.
- */
+/* Una zona no evaluable queda fuera del subtotal. Los sitios ilegibles que pueden cambiar una zona
+ * ya se indican como parciales y se conserva la cota inferior. */
 export function formatTotal(p: Protocol, r: ProtocolResult | null): string {
   if (r === null) return '—';
+  if (!r.evaluable.right && !r.evaluable.left) {
+    const pending = r.zones.filter((z) => z.value === null).length;
+    if (pending === r.zones.length) return 'Sin medir';
+    return pending ? `${r.zones.length - pending} NE · ${pending} sin medir` : 'No evaluable';
+  }
+  const excluded = r.zones.filter((z) => z.value === 'NE' && !z.partial).length;
   const n = r.partialZones;
   const state = n ? ` (parcial: ${n} zona${n > 1 ? 's' : ''} con un sitio ilegible)` : r.complete ? '' : ' (incompleto)';
-  return `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}${r.band ? ` · ${r.band}` : ''}`;
+  const value = `${n ? '≥ ' : ''}${r.total}${p.value === 'positive' ? ' zonas +' : ''}${state}`;
+  if (excluded) return `Subtotal ${value} · ${excluded} NE`;
+  return r.band ? `${value} · ${r.band}` : value;
+}
+
+/** Los lados sin zonas evaluables no acreditan un recuento de cero zonas positivas. */
+export function formatSideCounts(r: ProtocolResult | null): string {
+  if (!r) return '—';
+  return (['right', 'left'] as const).map((side) => (r.evaluable[side] ? r.positive[side] : '—')).join(' / ');
 }
 
 /** Las banderas que salen de series de pacientes con insuficiencia cardiaca: en otro enfermo no dicen nada. */
@@ -76,6 +88,8 @@ export function protocolNotes(
       .filter((f) => r?.flags.includes(f.label) && (failing || !only(f.source)))
       .map((f) => `${who}${only(f.source) ? ', en la insuficiencia cardiaca' : ''}: ${f.label} [${f.source}]`),
   );
+  if (results.some(([, r]) => r?.zones.some((z) => z.value === 'NE')))
+    met.push('NE indica una zona no evaluable. La suma incluye solo las zonas con valor numérico.');
   const none = !failing && (p.bands.length > 0 || p.flags.some((f) => only(f.source)));
   return none
     ? [...met, 'Los cortes de congestión, presión y reingreso son de pacientes con insuficiencia cardiaca: aquí no se aplican.']
@@ -336,15 +350,7 @@ export class HeartFailureControls {
     const rows = [
       ['', 'Medido', 'Modelo'],
       ['Total', total(student), total(truth)],
-      ...(showsSideCounts(p)
-        ? [
-            [
-              'Zonas + (der./izq.)',
-              `${student.positive.right} / ${student.positive.left}`,
-              truth ? `${truth.positive.right} / ${truth.positive.left}` : '—',
-            ],
-          ]
-        : []),
+      ...(showsSideCounts(p) ? [['Zonas + (der./izq.)', formatSideCounts(student), formatSideCounts(truth)]] : []),
     ];
     for (const [i, cells] of rows.entries()) {
       const row = el('tr');
@@ -404,10 +410,11 @@ export class HeartFailureControls {
         r.setAttribute('width', String(cw / 2 - 3));
         r.setAttribute('height', String(ch - 4));
         r.setAttribute('rx', '3');
-        const v = o && siteReadable(o) ? Math.min(10, o.count) : null;
-        r.setAttribute('fill', cellColor(v));
+        const v = o ? protocolSiteCount(p, o) : null;
+        r.setAttribute('fill', cellColor(v === 'NE' ? null : v));
         svg.appendChild(r);
-        text(x + 2 + dx + (cw / 2 - 3) / 2, y + ch / 2, !o ? '·' : v === null ? '?' : `${v}${o.confluent ? '*' : ''}`);
+        const label = !o ? '·' : typeof v === 'number' ? `${v}${o.confluent ? '*' : ''}` : (v ?? '?');
+        text(x + 2 + dx + (cw / 2 - 3) / 2, y + ch / 2, label);
       };
       half(0, st);
       half(cw / 2 - 1, tr);

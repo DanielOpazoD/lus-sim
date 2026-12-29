@@ -125,11 +125,11 @@ export interface ProtocolResult {
   positive: Record<Side, number>;
   /** Zonas medidas y evaluables por lado. */
   evaluable: Record<Side, number>;
-  /** Todas las zonas medidas y ninguna parcial (un sitio ilegible que pudo cambiarla). */
+  /** Cobertura del recorrido. Todas las zonas medidas y ninguna parcial, incluso si alguna no admite valor. */
   complete: boolean;
   /** Zonas con un sitio ilegible que pudo cambiar su valor: el total es entonces una cota inferior. */
   partialZones: number;
-  /** La banda clínica del total: solo con el protocolo completo (con zonas sin medir o parciales no hay banda que dar). */
+  /** La banda clínica exige un valor numérico sin parcialidad en cada zona. */
   band: string | null;
   flags: string[];
 }
@@ -410,6 +410,14 @@ export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {
   return (o.coverage ?? 0) > 0.5 ? 2 : 1;
 };
 
+/** Recuento por sitio del mapa y de los protocolos de líneas B. En LUS12 el grado se calcula por separado. */
+export function protocolSiteCount(p: Protocol, o: SiteObservation): number | 'NE' | null {
+  // El derrame excluye toda la zona en los protocolos de conteo o de zonas positivas (C-T18).
+  if (p.value !== 'score' && o.effusion) return 'NE';
+  if (!siteReadable(o) || (p.value !== 'score' && o.consolidation && !sitePositive(o))) return null;
+  return Math.min(SITE_CAP, o.count);
+}
+
 /** Valor de una zona a partir de lo medido en sus sitios (el peor; con sitios ilegibles, ver `ZoneResult.partial`). */
 function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservation>): ZoneResult {
   const seen = z.sites.map((s) => obs.get(siteKey(s))).filter((o): o is SiteObservation => !!o);
@@ -431,13 +439,14 @@ function zoneValue(p: Protocol, z: Zone, obs: ReadonlyMap<string, SiteObservatio
     const blind = seen.filter((o) => !known.includes(o) && o.unread !== 'air');
     return done(value, value < 3 && blind.length > 0);
   }
-  if (seen.some((o) => o.effusion)) return done('NE', false);
+  const counts = seen.map((o) => protocolSiteCount(p, o));
+  if (counts.includes('NE')) return done('NE', false);
   // un sitio ilegible (conteo NaN) no cuenta como 0: pudo ser el peor de la zona. Ni un pulmón sin aire en el que no se cuentan tres
   // líneas B: su 0 diría que está sano. Ninguna fuente dice qué vale una consolidación en estos conteos: es una regla del simulador
-  const readable = seen.filter((o) => siteReadable(o) && (!o.consolidation || sitePositive(o)));
+  const readable = counts.filter((v) => typeof v === 'number');
   const unreadable = seen.length - readable.length;
   if (readable.length === 0) return done('NE', true);
-  const worst = Math.max(...readable.map((o) => Math.min(SITE_CAP, o.count)));
+  const worst = Math.max(...readable);
   if (p.value === 'positive') {
     // una zona positiva lo es aunque otro sitio no se lea; una negativa con un sitio ilegible no se puede afirmar
     if (positive) return done(1, false);
@@ -464,8 +473,9 @@ export function evaluateProtocol(p: Protocol, obs: ReadonlyMap<string, SiteObser
   const partialZones = zones.filter((r) => r.partial).length;
   const complete = partialZones === 0 && zones.every((r) => r.value !== null);
   const result: ProtocolResult = { protocol: p, zones, total, positive, evaluable, complete, partialZones, band: null, flags: [] };
-  // la banda es del total completo: con zonas sin medir o parciales el total es una cota inferior y no cae en una banda
-  result.band = complete ? (p.bands.find((b) => total <= b.upTo)?.label ?? null) : null;
+  // Una zona no evaluable cuenta para la cobertura. Su exclusión de la suma impide asignar una banda.
+  if (complete && evaluable.right + evaluable.left === zones.length) result.band = p.bands.find((b) => total <= b.upTo)?.label ?? null;
+  // Los umbrales ya alcanzados por lo medido se conservan.
   result.flags = p.flags.filter((f) => f.test(result)).map((f) => f.label);
   return result;
 }
