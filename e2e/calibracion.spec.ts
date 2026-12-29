@@ -148,8 +148,8 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
       expect(lines.replicas).toHaveLength(FRAMES);
       const ratios = lines.replicas.map((x) => x.secondOverFirst).filter((x) => x !== null);
       expect(lines.usable).toEqual({
-        first: lines.replicas.filter((x) => x.first?.ratio != null).length,
-        second: lines.replicas.filter((x) => x.second?.ratio != null).length,
+        first: lines.replicas.filter((x) => typeof x.first?.ratio === 'number').length,
+        second: lines.replicas.filter((x) => typeof x.second?.ratio === 'number').length,
         pairs: ratios.length,
       });
       expect(lines.medianSecondOverFirst).toBe(ratios.length ? median(ratios) : null);
