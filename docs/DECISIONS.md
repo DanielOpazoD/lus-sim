@@ -7760,3 +7760,28 @@ atribuye el eco a un órgano. El cálculo es posterior a la adquisición y no se
 pendiente inversa y dos ventanas separadas 30 mm da un efecto de −9 dB. Dos reflectores con pesos 1 y 10
 distinguen el control por línea del contraste bruto. Playwright exige resultados finitos en las cuatro vistas
 antes del fallo esperado de la meta de 3 dB.
+
+## 139. Descomponer el contraste del moteado de la pared y comprobar su sensibilidad al muestreo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En las tres vistas del sano a DR70, T1 queda por debajo de las medianas de los clips convexos disponibles.
+El cociente disminuye tanto si se reduce la dispersión del gris residual de la pared como si aumenta la diferencia entre
+la pleura y la pared. La resolución de los clips y la de la pantalla simulada difieren.
+
+**Opciones.** Variar la dispersión del tejido, interpretar solo el cociente agregado o separar sus componentes por
+réplica y volver a medir los mismos píxeles con menor resolución.
+
+**Decisión.** En C3b-A, reconstruir σ en unidades de gris como T1 por la diferencia entre el pico pleural y la
+mediana de pared del mismo cuadro. Registrar el soporte, la censura y los anchos de autocorrelación. Repetir la medida
+sobre una copia con media de bloques 2 × 2, redondeo a ocho bits, geometría ajustada al centro de los bloques y doble
+mm/px. Conservar la resolución nativa como primaria y comparar las dos escalas dentro de cada réplica utilizable.
+
+**Consecuencias.** Se distinguen los cambios de σ y del contraste pleural. La reconstrucción es algebraica.
+La reducción también modifica las columnas elegidas por el detector y el ancho físico de la ventana de tendencia.
+Los clips carecen de una escala y una compresión equivalentes conocidas. Permanecen sin calibrar las propiedades
+acústicas del moteado. El control se limita a la instrumentación del ensayo y conserva la imagen mostrada.
+
+**Verificación.** `wallBench.test.ts` comprueba la escala espacial sobre el sintético convexo, la atenuación del damero,
+la separación de los dos componentes, la censura y el emparejamiento. `e2e/calibracion.spec.ts` registra los controles
+junto con las adquisiciones fijas y exige soporte nativo a DR70. La dirección del cambio queda abierta a refutación.

@@ -21,6 +21,7 @@ import { SPECKLE_PATCH, speckleMask, type EnvelopeFrame } from './speckle';
 import type { MeasurementViewId } from './measurementViews';
 import type { RibShadowStats } from './testHooks';
 import { EQUIPMENT_LIMITS } from './equipment';
+import { wallBench } from './wallBench';
 
 /**
  * Banco de fidelidad, lado del simulador (decisión 21): captura la imagen MOSTRADA (el gris de 8 bits del lienzo, tras la
@@ -44,6 +45,8 @@ export interface FidelityBenchOptions {
   gainDb?: number;
   /** Rango dinámico experimental: copia temporal del equipo, restaurada incluso si la medida falla. */
   dynamicRangeDb?: number;
+  /** Descomposición por réplica de C3b-A sobre el gris ya adquirido, solo en el ensayo de calibración. */
+  calibrationDetails?: boolean;
   /**
    * Lado (px) de las teselas de moteado que el informe devuelve para estimar el mapa de grises desde la imagen
    * (`speckleMap.ts`, decisión 31): la autoprueba del estimador sobre un mapa conocido. Sin él, no se devuelven.
@@ -91,6 +94,8 @@ export interface FidelityBenchReport {
   };
   /** Mediana e IQR de cada métrica sobre los cuadros, con la geometría verdadera (la línea base). */
   metrics: ClipAnalysis['summary'];
+  /** Control de muestreo de la pared en las réplicas simultáneas de C3b-A (decisión 139). */
+  wallSampling?: ReturnType<typeof wallBench>;
   stack: ClipAnalysis['stack'];
   /** Estructuras del cuadro medio (geometría verdadera). */
   structures: ClipAnalysis['meanStructures'];
@@ -481,6 +486,7 @@ function measureFidelity(
       trueDepthMm: dTrue * mmPerPx,
     },
     metrics: analysis.summary,
+    ...(opts.calibrationDetails ? { wallSampling: wallBench(frames, truth, mmPerPx, analysis.perFrame) } : {}),
     stack: analysis.stack,
     structures: analysis.meanStructures,
     detectedMetrics: analysisDetected.summary,

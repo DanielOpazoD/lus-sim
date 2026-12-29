@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { compareToReference, simValuesOf } from '../src/measure/fidelity/compare';
+import { median } from '../src/measure/fidelity/stats';
 import { calibrationReference, type CalibrationGroup } from '../tools/fidelity/calibration';
 import type { ReferenceStats } from '../tools/fidelity/reference';
 import { patience } from './support/software';
@@ -74,7 +75,15 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
           clock.pause();
           // Una sola llamada síncrona impide que requestAnimationFrame intercale adquisiciones entre candidatos.
           const reports = ranges.map((dynamicRangeDb) =>
-            hooks.fidelity({ startPoint, respiration: 'apnea-expiratory', frames, frameIntervalS: 0, settleS: 0, dynamicRangeDb }),
+            hooks.fidelity({
+              startPoint,
+              respiration: 'apnea-expiratory',
+              frames,
+              frameIntervalS: 0,
+              settleS: 0,
+              dynamicRangeDb,
+              calibrationDetails: true,
+            }),
           );
           const gl = document.createElement('canvas').getContext('webgl2');
           const ext = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -124,6 +133,16 @@ for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const)
     expect(result.reports.map((r) => r.display.dynamicRangeDb)).toEqual([...RANGES_DB]);
     for (const r of result.reports) {
       expect(r.stack).toBeNull();
+      const wall = r.wallSampling!;
+      console.log(`WALL_SAMPLING_JSON ${JSON.stringify({ startPoint, display: r.display, ...wall })}`);
+      expect(wall.halfMmPerPx).toBe(2 * r.display.mmPerPx);
+      expect(wall.replicas).toHaveLength(FRAMES);
+      for (const { native, half } of wall.replicas)
+        for (const sample of [native, half])
+          if (sample.t1 !== null) expect(sample.sigmaGrey! / (sample.pleuraGrey - sample.wallGrey)).toBeCloseTo(sample.t1, 10);
+      const nativeT1 = wall.replicas.map(({ native }) => native.t1).filter((value) => value !== null);
+      if (nativeT1.length === FRAMES) expect(median(nativeT1)).toBeCloseTo(r.metrics['T1.sigmaOverProminence'].median, 10);
+      if (r.display.dynamicRangeDb === 70) expect(nativeT1.length).toBeGreaterThan(0);
       expect(r.acquisition.timesS).toEqual(Array<number>(FRAMES).fill(SAMPLE_TIME_S));
       // DR70 es el preajuste primario; los otros rangos exploran también presentaciones que el detector rechaza.
       // Su soporte queda registrado, separado de la censura, y no se presenta como una adquisición aceptada.
