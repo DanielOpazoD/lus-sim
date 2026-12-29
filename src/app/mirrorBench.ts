@@ -41,6 +41,10 @@ export interface MirrorStats {
   contrastDb: number;
   /** Lo mismo con la envolvente sin compensar (dB): sobre todo la atenuación del camino de más; solo como referencia. */
   rawContrastDb: number;
+  /** Mismas muestras con la compensación evaluada en el espejo de cada línea para ambas ramas (dB). */
+  fixedContrastDb: number;
+  /** Contraste compensado menos el control a profundidad fija por línea (dB). */
+  depthEffectDb: number;
 }
 
 /**
@@ -156,7 +160,7 @@ export function mirrorContrast(
 ): MirrorStats {
   if (mirror.length !== env.lines) throw new RangeError(`mirrorContrast: ${mirror.length} espejos para ${env.lines} líneas`);
   const dz = depthMm / env.samples;
-  const acc = { real: 0, virt: 0, rawReal: 0, rawVirt: 0, nReal: 0, nVirt: 0 };
+  const acc = { real: 0, virt: 0, rawReal: 0, rawVirt: 0, fixedReal: 0, fixedVirt: 0, nReal: 0, nVirt: 0 };
   const used: number[] = [];
   for (let u = 0; u < env.lines; u++) {
     const m = mirror[u];
@@ -165,12 +169,17 @@ export function mirrorContrast(
     for (let k = 0; k < env.samples; k++) {
       const r = (k + 0.5) * dz;
       const a = env.data[k * env.lines + u];
-      const shown = 10 ** (level(20 * Math.log10(Math.max(a, 1e-12)), r) / 10);
-      if (inWindow(m - r)) {
+      if (!inWindow(Math.abs(r - m))) continue;
+      const db = 20 * Math.log10(Math.max(a, 1e-12));
+      const shown = 10 ** (level(db, r) / 10);
+      const fixed = 10 ** (level(db, m) / 10);
+      if (r < m) {
+        acc.fixedReal += fixed;
         acc.real += shown;
         acc.rawReal += a * a;
         acc.nReal++;
-      } else if (inWindow(r - m)) {
+      } else {
+        acc.fixedVirt += fixed;
         acc.virt += shown;
         acc.rawVirt += a * a;
         acc.nVirt++;
@@ -178,8 +187,18 @@ export function mirrorContrast(
     }
   }
   if (used.length === 0 || acc.nReal === 0 || acc.nVirt === 0)
-    return { lines: 0, mirrorMm: NaN, realDb: NaN, virtualDb: NaN, contrastDb: NaN, rawContrastDb: NaN };
+    return {
+      lines: 0,
+      mirrorMm: NaN,
+      realDb: NaN,
+      virtualDb: NaN,
+      contrastDb: NaN,
+      rawContrastDb: NaN,
+      fixedContrastDb: NaN,
+      depthEffectDb: NaN,
+    };
   used.sort((a, b) => a - b);
+  const fixedContrastDb = powerMeanDb(acc.fixedReal, acc.nReal) - powerMeanDb(acc.fixedVirt, acc.nVirt);
   const realDb = powerMeanDb(acc.real, acc.nReal);
   const virtualDb = powerMeanDb(acc.virt, acc.nVirt);
   return {
@@ -188,6 +207,8 @@ export function mirrorContrast(
     realDb,
     virtualDb,
     contrastDb: realDb - virtualDb,
+    fixedContrastDb,
+    depthEffectDb: realDb - virtualDb - fixedContrastDb,
     rawContrastDb: powerMeanDb(acc.rawReal, acc.nReal) - powerMeanDb(acc.rawVirt, acc.nVirt),
   };
 }

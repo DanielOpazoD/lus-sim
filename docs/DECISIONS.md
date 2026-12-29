@@ -7734,3 +7734,26 @@ Se conservan las cuatro poses, el gris, el contraste y la meta de 3 dB. El códi
 **Verificación.** Pruebas sintéticas de ramas distintas, pares, ventanas truncadas, cruces ausentes y discrepantes
 en `mirrorBench.test.ts`. Las dos pruebas F-T34 de Playwright verifican la correspondencia y el control hepático
 antes de aislar el fallo conocido de contraste. La ausencia de pares esplénicos no se fija como requisito.
+
+## 138. Separar el efecto de la compensación por profundidad en el contraste del espejo
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un contraste bruto positivo puede cambiar de signo tras la compensación. La comparación de las
+dos medias también depende del peso de cada línea, porque la profundidad del reflector varía en el sector.
+
+**Opciones.** Comparar solo las potencias brutas y compensadas, asignar una profundidad común a todo el sector
+o usar la profundidad de cada reflector como control interno de esa línea.
+
+**Decisión.** Recalcular sobre las mismas muestras de la envolvente el nivel a la profundidad del espejo de su
+línea en ambas ventanas. Registrar ese contraste y la diferencia en dB entre el contraste de F-T34 y el control.
+Se conserva el nivel real de presentación para las comprobaciones de presencia, columna y contraste.
+
+**Consecuencias.** El control conserva la ponderación entre líneas a la profundidad de su reflector. Un efecto
+negativo indica reducción del contraste por la compensación diferencial. No identifica una pérdida acústica ni
+atribuye el eco a un órgano. El cálculo es posterior a la adquisición y no se aplica a la imagen.
+
+**Verificación.** Con compensación constante, el efecto es cero. Una caída de 0,3 dB/mm compensada con la
+pendiente inversa y dos ventanas separadas 30 mm da un efecto de −9 dB. Dos reflectores con pesos 1 y 10
+distinguen el control por línea del contraste bruto. Playwright exige resultados finitos en las cuatro vistas
+antes del fallo esperado de la meta de 3 dB.

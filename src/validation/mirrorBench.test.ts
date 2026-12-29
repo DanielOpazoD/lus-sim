@@ -53,6 +53,7 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(r.mirrorMm).toBe(100);
     expect(r.contrastDb).toBeCloseTo(20 * Math.log10(2), 9);
     expect(r.rawContrastDb).toBeCloseTo(20 * Math.log10(2), 9);
+    expect(r.depthEffectDb).toBeCloseTo(0, 9);
     expect(r.realDb).toBeCloseTo(0, 9);
   });
 
@@ -65,6 +66,19 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     const r = mirrorContrast({ lines, samples, data }, mirror, depth, tgc);
     expect(r.contrastDb).toBeCloseTo(0, 6);
     expect(r.rawContrastDb).toBeGreaterThan(8);
+    expect(r.fixedContrastDb).toBeCloseTo(r.rawContrastDb, 6);
+    expect(r.depthEffectDb).toBeCloseTo(-9, 6);
+  });
+
+  it('mantiene la ponderación entre líneas cuando sus reflectores están a distinta profundidad', () => {
+    const m = [40, 80, -1, -1];
+    const env = frame(m, 1, 1);
+    for (let k = 0; k < 40; k++) env.data[k * lines] = 2;
+    const r = mirrorContrast(env, m, depth, (db, r) => db + (r < 50 ? 0 : 10));
+    // La línea con el reflector a 80 mm pesa diez veces más en ambas ramas del control.
+    expect(r.fixedContrastDb).toBeCloseTo(10 * Math.log10(14 / 11), 9);
+    expect(r.rawContrastDb).toBeCloseTo(10 * Math.log10(5 / 2), 9);
+    expect(r.depthEffectDb).toBeLessThan(0);
   });
 
   it('mutación «sin espejo, el rayo sigue recto»: detrás del espejo solo el ruido: el virtual no está presente', () => {

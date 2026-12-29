@@ -422,7 +422,9 @@ async function measureMirror(page: Page) {
     expect(v.support.matched + v.support.rejected, tag).toBe(v.lines);
     expect(v.support.matched, tag).toBeGreaterThan(v.support.rejected);
     expect(v.virtualDb, tag).toBeGreaterThanOrEqual(PRESENT_MIN_DB);
-    expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb].every(Number.isFinite), tag).toBe(true);
+    expect([v.realDb, v.virtualDb, v.contrastDb, v.rawContrastDb, v.fixedContrastDb, v.depthEffectDb].every(Number.isFinite), tag).toBe(
+      true,
+    );
     for (const band of [v.display.real, v.display.virtual]) {
       expect(band.pixels, tag).toBeGreaterThan(0);
       expect(Number.isFinite(band.mean), tag).toBe(true);
