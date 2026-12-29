@@ -591,6 +591,34 @@ describe('Registro clínico sin grado', () => {
       expect(result.band).toBe(p.bands[count - 1].label);
     }
   });
+  it.each(['zona', 'BLUE'])('una ventana con profundidad insuficiente no acredita irregularidad pleural desde %s', (via) => {
+    const sim = simOf('patient-4');
+    const c = caseById('patient-4');
+    let observation: SiteObservation = { count: NaN, confluent: false, unread: 'depth', irregularPleura: true };
+    const exam = new Exam(
+      () => sim,
+      new ZoneGuide(),
+      c,
+      (s, p) => {
+        const site = nearestSite(s, p);
+        return site && { site, observation, counts: [observation.count] };
+      },
+    );
+    const zone = exam.protocol.zones.find((z) => z.id === 'left-post-sup')!;
+    Object.assign(sim.pose, zoneCenter(sim.scene, zoneSpan(sim.scene, zone)));
+    const read = () => (via === 'BLUE' ? exam.look() : exam.measure(false));
+    const shallow = observation;
+    read();
+    expect(exam.signs(zone.id).size).toBe(0);
+    expect(exam.hasRecords).toBe(false);
+    observation = { count: 0, confluent: false, irregularPleura: true, sliding: 'present' };
+    read();
+    expect(exam.signs(zone.id)).toContain('irregularPleura');
+    observation = shallow;
+    read();
+    expect(exam.signs(zone.id)).toContain('irregularPleura');
+    expect(exam.lusResult().zones.find((z) => z.zone === zone)?.value).toBe(0);
+  });
   it('una pleura inmóvil y otro clip de grado cero sin movilidad valorable conservan la exclusión por derrame', () => {
     const air: SiteObservation = { count: NaN, confluent: false, unread: 'air', sliding: 'absent' };
     const wet = { count: 0, confluent: false, effusion: true };

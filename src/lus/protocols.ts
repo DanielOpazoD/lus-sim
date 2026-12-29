@@ -401,7 +401,8 @@ export const siteSigns = (o: SiteObservation): SiteSign[] => [
   ...(o.unread === 'air' && o.sliding === 'lungPoint' ? (['lungPoint'] as const) : []),
   ...(o.effusion ? (['effusion'] as const) : []),
   ...(o.complexEffusion ? (['complexEffusion'] as const) : []),
-  ...(o.irregularPleura ? (['irregularPleura'] as const) : []),
+  // Poco campo bajo la pleura exige repetir. La duda sobre la movilidad apical no invalida su morfología.
+  ...(o.irregularPleura && o.unread !== 'depth' ? (['irregularPleura'] as const) : []),
 ];
 /** El grado LUS de un sitio, con la proporción de pleura del consenso de 2026 para separar el 1 del 2. */
 export const siteScore = (o: SiteObservation): 0 | 1 | 2 | 3 => {

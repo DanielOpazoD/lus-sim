@@ -8414,3 +8414,28 @@ marca de la guía, su sustitución al obtener un grado, la persistencia del sign
 `heartFailure.test.ts` se distinguen uno y doce registros sin grado de la ausencia de mediciones.
 `e2e/protocolosIC.spec.ts` contrasta la descripción accesible del barrido ideal en los cuatro sitios de estrés.
 Queda pendiente la evaluación con lectores de pantalla y participantes.
+
+## 164. Exigir una ventana interpretable para registrar la irregularidad pleural
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el paciente 4 a 60 mm, la ventana I5 generó el aviso de profundidad insuficiente.
+La interfaz le atribuía un hallazgo sin grado y habilitaba la conclusión. El detector puede devolver
+una marca de irregularidad incluso si no hay campo suficiente para interpretar la región subpleural.
+
+**Opciones.** Admitir el signo aislado en una lectura técnicamente fallida, ocultar su indicación en
+la zona o comprobar la validez al registrar el signo en el examen.
+
+**Decisión.** Si el motivo de falta de lectura es profundidad insuficiente, exigir otra adquisición
+para registrar la irregularidad pleural. La incertidumbre aislada sobre el deslizamiento apical no
+impide valorar la morfología. Conservar los signos válidos ya registrados, el punto pulmonar y el
+derrame que impide graduar la zona.
+
+**Consecuencias.** Para el caso 4, aumentar la profundidad y repetir sigue siendo necesario ante ese aviso.
+Se mantiene la salida del detector. La decisión afecta a la evidencia admitida en el ejercicio.
+
+**Verificación.** El primer recorrido de GPU del PR 136 falló en I5 también tras el reintento.
+En memoria se reprodujo el registro indebido al medir la zona y desde BLUE. Se contrasta con una
+lectura válida y un nuevo clip inválido. En `e2e/examen.spec.ts` se mantienen las comprobaciones
+de profundidad y ausencia de grado y se exige además que I5 siga sin medir, el progreso se mantenga
+en cero y la conclusión esté deshabilitada.

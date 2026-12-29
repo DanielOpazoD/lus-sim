@@ -148,6 +148,13 @@ describe('Lo que el examen hace con ello', () => {
     // una pleura sana que se desliza no es ningún signo
     expect(siteSigns({ count: 0, confluent: false, sliding: 'present' })).toEqual([]);
   });
+  it('la profundidad insuficiente impide acreditar la irregularidad, la movilidad apical incierta por sí sola no', () => {
+    const clip = { count: NaN, confluent: false, irregularPleura: true };
+    expect(siteSigns({ ...clip, unread: 'depth' })).toEqual([]);
+    expect(siteSigns({ ...clip, unread: 'still' })).toEqual(['irregularPleura']);
+    expect(siteSigns({ ...quiet, irregularPleura: true })).toContain('irregularPleura');
+    expect(siteSigns({ ...clip, count: 0 })).toContain('irregularPleura');
+  });
   it('una lectura no interpretable no confirma abolición del deslizamiento ni punto pulmonar', () => {
     for (const unread of ['bright', 'dark', 'noPleura', 'depth', 'tissue', 'oblique', 'effusion', 'still'] as const)
       for (const sliding of ['absent', 'lungPoint'] as const)

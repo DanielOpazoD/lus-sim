@@ -167,3 +167,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [161](DECISIONS.md#L8332) | Preservar el recorrido BLUE al cambiar de protocolo docente | vigente |
 | [162](DECISIONS.md#L8353) | Registrar cada clip en la zona que corresponde a la sonda en cada protocolo | vigente |
 | [163](DECISIONS.md#L8391) | Localizar los signos sin grado en la guía y el mapa docente | vigente |
+| [164](DECISIONS.md#L8418) | Exigir una ventana interpretable para registrar la irregularidad pleural | vigente |
