@@ -371,6 +371,13 @@ El banco examina la ventana completa y puede omitir el recorte asimétrico de un
 La exigencia de más de 50 columnas de la comprobación de coherencia de DR70 se aplica al primer cuadro por otra vía.
 El recuento de columnas del perfil se registra por réplica.
 
+En `aLineReference` (decisión 146), `hasDistribution` indica si el banco publicó una distribución del orden.
+La posición respecto a ella se rige por el comparador habitual, incluido el tamaño mínimo de la muestra.
+Los recuentos `missing`, `sparse` y `censored` son exclusiones sucesivas de clips aptos para líneas A.
+Para cada clip, con N cuadros analizados y n₂ y n₃ valores finitos de cada orden, entre max(0, n₂ + n₃ − N)
+y min(n₂, n₃) cuadros contienen ambas medidas antes de la censura. `belowHalfEvenAtMax` señala si la cota superior
+queda por debajo de la mitad de los cuadros. El solapamiento de medidas utilizables sigue sin conocerse.
+
 ### Opciones de comparación
 
 `npm run fidelity:compare -- [opciones] informe.json ...` admite informes con una lista `reports`:

@@ -7940,3 +7940,29 @@ reflexión ni demuestra visibilidad de un órgano. No se altera la imagen presen
 **Verificación.** Control uniforme en dos bandas separadas 30 mm, control de una línea desacoplada y rechazo
 de lecturas incompatibles en `mirrorBench.test.ts`. La prueba anatómica traza por el centro del téxel de A0.
 `imagen.spec.ts` exige las tres lecturas en las cuatro ventanas y protege por separado la vista positiva.
+
+## 146. Explicar el soporte de las líneas A cuando falta una referencia en C3b-A
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** C3b-A solicita el cociente de prominencias de cada línea A respecto de la pleura. La comparación
+solo devuelve métricas comunes. En la exploración normal con sonda convexa, la segunda A (r3) desaparecía del
+informe comparativo aunque el detector midiera algunos cuadros. El simulador sí dispone de parejas en DR70.
+
+**Opciones.** Mantener la omisión, estimar una caída entre órdenes a partir de sus medianas marginales o mostrar
+cuántos clips contribuyen y acotar el solapamiento que permiten los datos publicados.
+
+**Decisión.** Conservar el comparador y sus umbrales. Informar por separado del soporte de r2 y r3 con la misma
+partición de exploración y el mismo estrato. Desglosar las exclusiones sucesivas por control de calidad de líneas A,
+falta de medida, medida en menos de la mitad de los cuadros y censura. Acotar por clip la coincidencia de valores
+finitos de ambos órdenes antes de la censura. Contrastar los recuentos con los del banco cuando hay distribución.
+
+**Consecuencias.** De los ocho clips de cuatro sujetos, cuatro admiten el análisis de líneas A. Tres aportan r2 y
+uno se excluye por censura. Para r3 los recuentos finitos son 1/60, 5/52, 13/46 y 14/52. Incluso con coincidencia
+máxima, en ningún clip se alcanzaría la mitad de los cuadros. Las estadísticas marginales no identifican parejas
+utilizables ni una distribución de r3/r2. La comparación con nuevos clips sigue pendiente.
+
+**Verificación.** `calibrationSplit.test.ts` comprueba los recuentos publicados, la mitad exacta con posible
+disyunción, las exclusiones sucesivas y el rechazo de recuentos incompatibles. `e2e/calibracion.spec.ts` adjunta
+el soporte a cada ventana y lo registra como `ALINE_REFERENCE_JSON`. El ensayo conserva las adquisiciones y la
+comparación por sujetos originales.

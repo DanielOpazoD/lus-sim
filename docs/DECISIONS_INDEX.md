@@ -149,3 +149,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [143](DECISIONS.md#L7862) | Confirmar el borrado del examen en el pie de la conclusión | vigente |
 | [144](DECISIONS.md#L7889) | Reintentar la navegación torácica sin reiniciar la exploración | vigente |
 | [145](DECISIONS.md#L7918) | Separar transmisión, contacto y envolvente en la prueba del espejo | vigente |
+| [146](DECISIONS.md#L7944) | Explicar el soporte de las líneas A cuando falta una referencia en C3b-A | vigente |
