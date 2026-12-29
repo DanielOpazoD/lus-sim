@@ -18,6 +18,15 @@ desactivar antes de confirmar. El modo axial se aplica solo a esta colocación. 
 las ediciones posteriores vuelven a ser libres. Una separación regular por sí sola no identifica
 una reverberación.
 
+Con **Axial**, B/A compara las profundidades desde la cara de la sonda. También aparece tras
+confirmar dos puntos en el mismo haz. Si A corresponde a la pleura, las primeras dos réplicas
+de una reverberación ideal estarían aproximadamente a dos y tres veces esa profundidad.
+Coloca B sobre un eco que observes. Un cociente próximo a 2 o a 3 no demuestra que sea una línea A.
+Si A está en el origen, el cociente no está definido. Las desigualdades en pantalla evitan
+redondear a cero o truncar un valor extremo. La descarga JSON incluye `axialComparison` con
+el cociente sin redondear (`depthRatioBA`) y la diferencia con signo B menos A (`deltaMm`).
+Este campo es nulo si falta una medida confirmada, A está en el origen o los ángulos difieren.
+
 **Borrar** elimina el calibre, no el cuadro ni la historia del cine.
 
 **Guardar imagen** captura B con su escala, los extremos confirmados y un encabezado que identifica
@@ -111,3 +120,5 @@ no equivale necesariamente a distancia anatómica real. No mide automáticamente
 ni excursión, y no valida ninguna conclusión clínica. Solo se mantiene un calibre del cuadro
 actual. M, anotaciones múltiples, DICOM y la reapertura de capturas no forman parte del alcance.
 La compatibilidad con iPhone físico, VoiceOver y otras GPU necesita verificación específica.
+
+Mientras el cuadro está congelado, **Ajustes** mantiene el acceso a Docente también en pantallas estrechas. El control de cine, la descarga de imagen y el calibre permanecen en la barra.

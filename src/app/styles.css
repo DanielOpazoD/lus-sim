@@ -944,8 +944,7 @@ sub {
     background: #fff;
     box-shadow: 0 12px 36px rgba(15, 27, 36, 0.28);
   }
-  .frozen .modes,
-  .frozen #settings-toggle {
+  .frozen .modes {
     display: none;
   }
 }

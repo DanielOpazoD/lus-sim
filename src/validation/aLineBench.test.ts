@@ -67,3 +67,22 @@ describe('C3b-A · primera y segunda líneas A sobre su fondo local', () => {
     expect(r.secondOverFirst).toBeCloseTo((second.grey - second.background) / (first.grey - first.background), 10);
   });
 });
+
+it('separa el espaciado observado del centro supuesto de búsqueda y de la prominencia', () => {
+  const measured = sample(80, 20, 10),
+    missing = sample(80, 20, 10),
+    censored = sample(80, 20, 10);
+  measured.structures.aLines[0].u = 1.02;
+  measured.structures.aLines[1].u = 2.04;
+  measured.structures.aLines[2].u = 3.162;
+  missing.structures.aLines[2].u = Number.NaN;
+  censored.censored['A2.r2'] = 'unknown';
+  const [a, b, c] = aLineBench([measured, missing, censored]).replicas;
+  expect(a.first?.position).toBeCloseTo(2);
+  expect(a.second?.position).toBeCloseTo(3.1);
+  expect(a.spacingError).toBeCloseTo(0.1);
+  expect(b.second?.position).toBeNull();
+  expect(b.spacingError).toBeNull();
+  expect(c.first?.position).toBeNull();
+  expect(c.spacingError).toBeNull();
+});

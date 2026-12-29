@@ -63,7 +63,8 @@ import {
   type ColumnStats,
   type MirrorStats,
 } from './mirrorBench';
-import { replayInterfaces } from './signalReplay';
+import { envelopePeak, groupFits, responseAtPeak } from './aLineResponse';
+import { replayInterfaces, replaySeries } from './signalReplay';
 import { gasWindows, type GasStats } from './gasBench';
 import { fidelityBench, type FidelityBenchOptions, type FidelityBenchReport } from './fidelityBench';
 import {
@@ -143,7 +144,7 @@ export interface TestHooks {
    * respiración `respiration`; con `compound` (lus-sim, decisión 15), en la envolvente compuesta de la pasada K con el
    * anillo de miradas lleno, y si no, en la mirada 0. Ver `ALineStats`.
    */
-  aLines: (opts: { startPoint: MeasurementViewId; respiration: RespiratoryPattern; compound?: boolean }) => ALineStats;
+  aLines: (opts: { startPoint: MeasurementViewId; respiration: RespiratoryPattern; compound?: boolean; response?: boolean }) => ALineStats;
   /**
    * Sombra costal en la envolvente de la GPU (propia de lus-sim: meta F-T08, `docs/knowledge/physics.md` §3.3): en
    * `startPoint` con la respiración `respiration`, una mirada; ver `RibShadowStats`.
@@ -376,7 +377,17 @@ export function frameMeasureOptions(opts: FrameCostOptions = {}): RenderMeasureO
  * detectan la línea pleural y el orden k (lo añadió la revisión del paso B2a: frente a D la prueba era casi circular,
  * porque el shader pone las réplicas en k·D con la misma D).
  */
+interface GroupResponse {
+  line: number;
+  k: number;
+  detected: boolean;
+  withoutPleura: ReturnType<typeof responseAtPeak>;
+  withoutWall: ReturnType<typeof responseAtPeak>;
+}
+
 export interface ALineStats {
+  /** Intervenciones emparejadas en las mismas ventanas, solo si se solicitan. */
+  response?: GroupResponse[];
   /** Líneas medidas (con pleura, contacto y sin costilla) y grupos en que se promedian. */
   lines: number;
   groups: number;
@@ -587,13 +598,14 @@ export function createTestHooks(
         sim.patient.respiratoryPattern = opts.respiration;
         const compound = opts.compound ?? false;
         return withCompound(sim, dispatch, compound, () => {
+          if (compound && opts.response) throw new Error('Serie pleural: se requiere una mirada sin composición');
           goToView(sim, opts.startPoint);
           if (compound) {
             fillRing(sim);
             return aLineStats(sim, 'compound');
           }
           sim.render();
-          return aLineStats(sim);
+          return aLineStats(sim, 'look0', opts.response ? replaySeries(sim) : undefined);
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;
@@ -1131,7 +1143,8 @@ function median(v: number[]): number {
 }
 
 /** Estadística de las líneas A del último cuadro (ver `ALineStats`). */
-export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0'): ALineStats {
+export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0', replay?: ReturnType<typeof replaySeries>): ALineStats {
+  const response: GroupResponse[] = [];
   const tr = sim.transducer;
   const depth = sim.bmode.depthMm;
   const env = sim.renderer.readEnvelope({ source });
@@ -1177,11 +1190,11 @@ export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0
   }
   const full = groups.filter((g) => g.length === A_LINE_GROUP_LINES);
   // la envolvente de la línea l a la profundidad r (mm), interpolada entre muestras (la muestra s está en (s + ½)·dz)
-  const at = (l: number, r: number) => {
+  const at = (data: Float32Array, l: number, r: number) => {
     const x = Math.min(env.samples - 1, Math.max(0, r / dz - 0.5));
     const s0 = Math.floor(x);
     const s1 = Math.min(env.samples - 1, s0 + 1);
-    return env.data[s0 * env.lines + l] + (env.data[s1 * env.lines + l] - env.data[s0 * env.lines + l]) * (x - s0);
+    return data[s0 * env.lines + l] + (data[s1 * env.lines + l] - data[s0 * env.lines + l]) * (x - s0);
   };
   const w = Math.round(A_LINE_WINDOW_MM / dz);
   const half = Math.ceil(A_LINE_BACKGROUND_MM / dz);
@@ -1190,18 +1203,30 @@ export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0
     const Dg = g.reduce((s, m) => s + m.D, 0) / g.length;
     const errOf = new Map<number, number>();
     for (let k = 1; k * Dg + A_LINE_BACKGROUND_MM + 1 <= depth; k++) {
+      if (!groupFits(g, k, half, dz, depth)) continue;
       const entry = found.get(k) ?? { groups: 0, err: [], spacing: [], shown: [], prom: [] };
       found.set(k, entry);
       entry.groups++;
       // el promedio de las líneas del grupo, cada una alineada en su k·D: j muestras respecto a k·D
-      const avg = (j: number) => g.reduce((s, m) => s + at(m.l, k * m.D + j * dz), 0) / g.length;
-      let best = -w;
-      for (let j = -w; j <= w; j++) if (avg(j) > avg(best)) best = j;
-      if (best === -w || best === w) continue;
-      const background: number[] = [];
-      for (let j = -half; j <= half; j++) background.push(avg(j));
-      const prominence = 20 * Math.log10(avg(best) / Math.max(1e-12, median(background)));
-      if (prominence < A_LINE_MIN_PROMINENCE_DB) continue;
+      const profile = (data: Float32Array) => (j: number) => g.reduce((s, m) => s + at(data, m.l, k * m.D + j * dz), 0) / g.length;
+      const avg = profile(env.data);
+      const detect = (p: typeof avg) => envelopePeak(p, w, half, A_LINE_MIN_PROMINENCE_DB);
+      const peak = detect(avg);
+      if (replay && k <= 3) {
+        const compare = (data: Float32Array) => {
+          const p = profile(data);
+          return responseAtPeak(peak, p, detect(p) !== null);
+        };
+        response.push({
+          line: g[0].l,
+          k,
+          detected: peak !== null,
+          withoutPleura: compare(replay.withoutPleura),
+          withoutWall: compare(replay.withoutWall),
+        });
+      }
+      if (!peak) continue;
+      const { best, prominence } = peak;
       const a = avg(best - 1);
       const b = avg(best);
       const c = avg(best + 1);
@@ -1234,6 +1259,7 @@ export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0
       shownErrMm: e.shown,
     }));
   return {
+    ...(replay ? { response } : {}),
     lines: measured.length,
     groups: full.length,
     pleuraMm: median(measured.map((m) => m.D)),

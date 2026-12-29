@@ -15,6 +15,7 @@ interface ReviewExport {
   };
   transducer: { curvatureRadius: number };
   measurement: { distanceMm: number } | null;
+  axialComparison: { depthRatioBA: number; deltaMm: number } | null;
 }
 
 async function boot(page: Page): Promise<string[]> {
@@ -93,10 +94,10 @@ async function exportData(page: Page): Promise<ReviewExport> {
   return data;
 }
 
-async function mark(page: Page, touch: boolean): Promise<number> {
+async function mark(page: Page, touch: boolean, oblique = false): Promise<number> {
   await page.locator('#review-measure').click();
   await expect(page.locator('#review-help')).toContainText('Toca el punto A');
-  const points = await page.evaluate(() => {
+  const points = await page.evaluate((oblique) => {
     const s = window.__lusTest!.sim();
     const r = s.renderer;
     const box = document.getElementById('sector-wrap')!.getBoundingClientRect();
@@ -106,13 +107,20 @@ async function mark(page: Page, touch: boolean): Promise<number> {
     };
     const a = pixel(20);
     const b = pixel(50);
-    return { a: { x: Math.round(a.x), y: Math.round(a.y) }, b: { x: Math.round(b.x), y: Math.round(b.y) }, ppm: (b.y - a.y) / 30 };
-  });
+    return {
+      a: { x: Math.round(a.x), y: Math.round(a.y) },
+      b: { x: Math.round(b.x) + (oblique ? 20 : 0), y: Math.round(b.y) },
+      // La caja CSS admite fracciones. El lienzo redondea ancho y alto por separado.
+      // La pareja axial de 30 mm calibra Y. Para X hay que corregir la relación de aspecto.
+      ppmY: (b.y - a.y) / 30,
+      aspect: box.width / r.canvas.width / (box.height / r.canvas.height),
+    };
+  }, oblique);
   for (const point of [points.a, points.b]) {
     if (touch) await page.touchscreen.tap(point.x, point.y);
     else await page.mouse.click(point.x, point.y);
   }
-  const expected = Math.hypot(points.b.x - points.a.x, points.b.y - points.a.y) / points.ppm;
+  const expected = Math.hypot((points.b.x - points.a.x) / points.aspect, points.b.y - points.a.y) / points.ppmY;
   await expect.poll(async () => Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeCloseTo(expected, 5);
   return expected;
 }
@@ -140,7 +148,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   const host = (await page.locator('#sector-wrap').boundingBox())!;
   const bar = (await page.locator('#cine-bar').boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(host.y + host.height - 1);
-  const expected = await mark(page, false);
+  const expected = await mark(page, false, true);
   await page.screenshot({ path: info.outputPath('mmode-review-desktop.png') });
   const size = () =>
     page.locator('#gl').evaluate((c) => ({ width: (c as HTMLCanvasElement).width, height: (c as HTMLCanvasElement).height }));
@@ -153,6 +161,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(data.acquisition).toEqual(before.acquisition);
   expect(data.bmode).toEqual(before.bmode);
   expect(data.measurement).not.toBeNull();
+  expect(data.axialComparison).toBeNull();
   if (!data.measurement) throw new Error('La exportación perdió el calibre confirmado');
   expect(data.measurement.distanceMm).toBeCloseTo(expected, 5);
   const pngDownload = page.waitForEvent('download');
@@ -194,6 +203,7 @@ test('revisión B: medida, historial y exportación local coherentes sin cambiar
   expect(historicalData.acquisition).toEqual(historic.acquisition);
   expect(historicalData.bmode).toEqual(historic.bmode);
   expect(historicalData.measurement).toBeNull();
+  expect(historicalData.axialComparison).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -305,6 +315,8 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     await axial.press('Enter');
     await expect(axial).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#sector-wrap')).toBeFocused();
+    const ratio = page.locator('#review-ratio');
+    await expect(ratio).toHaveText('B/A 1,00');
     const was = await depth.textContent();
     await page.keyboard.press('Shift+ArrowLeft');
     await expect(depth).toHaveText(was!);
@@ -312,11 +324,52 @@ test('revisión táctil y teclado: geometría estable al rotar y sin mediciones 
     expect(Number(await depth.getAttribute('data-mm'))).toBeCloseTo(0, 8);
     await page.locator('#review-b').click();
     await expect(axial).toHaveAttribute('aria-pressed', 'false');
+    await expect(ratio).toBeHidden();
     await axial.tap();
     await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     expect(Number(await page.locator('#review-value').getAttribute('data-mm'))).toBeGreaterThan(0);
     await expect(depth).toHaveAccessibleName('Distancia entre A y B');
+    const d = Number(await depth.getAttribute('data-mm'));
+    const q = 1 + d / initial;
+    await expect(ratio).toHaveText('B/A ' + q.toFixed(2).replace('.', ','));
+    for (const [width, height] of [
+      [300, 650],
+      [260, 560],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(ratio).toBeVisible();
+      await expect(page.locator('#settings-toggle')).toBeVisible();
+      const controls = await page.locator('.bar button:visible,#cine').evaluateAll((nodes) =>
+        nodes
+          .map((n) => {
+            const { x, right, width, height } = n.getBoundingClientRect();
+            return { x, right, width, height };
+          })
+          .sort((a, b) => a.x - b.x),
+      );
+      expect(controls.length).toBeGreaterThanOrEqual(6);
+      for (const [i, b] of controls.entries()) {
+        expect(b.x).toBeGreaterThanOrEqual(i === 0 ? 0 : controls[i - 1].right);
+        expect(b.right).toBeLessThanOrEqual(width);
+        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(40);
+      }
+      await expect
+        .poll(() =>
+          ratio.evaluate(
+            (e) =>
+              e.scrollWidth <= e.clientWidth &&
+              e.getBoundingClientRect().right <= document.querySelector('#review-a')!.getBoundingClientRect().left,
+          ),
+        )
+        .toBe(true);
+      const card = await page.locator('#review-card').boundingBox();
+      expect(card!.height).toBeLessThan((await page.locator('#sector-wrap').boundingBox())!.height / 2);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const exported = await exportData(page);
+    expect(exported.axialComparison?.depthRatioBA).toBeCloseTo(q, 6);
+    expect(exported.axialComparison?.deltaMm).toBeCloseTo(d, 6);
     await page.locator('#freeze').click();
     await expect(page.locator('#review-card')).toBeHidden();
     await freeze(page);

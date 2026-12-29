@@ -8635,3 +8635,87 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Es una intervención de ensayo. El efecto tras la detección incluye interferencia y recepción lateral. No permite suponer presencia de bazo o hígado.
 
 **Verificación.** Verificar cobertura y niveles finitos en la prueba ordinaria de F-T34, separada del fallo esperado del contraste mínimo.
+
+## 179. Medir los órdenes de la serie pleural con el preajuste y sin extrapolar
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** F-T01 aumenta la reflectividad del transductor para comprobar la geometría de cuatro órdenes. Con el preajuste habitual el soporte y la detectabilidad son otros. La profundidad media del grupo no asegura que cada línea cubra todo el fondo local.
+
+**Opciones.** Reutilizar la adquisición reforzada o medir por separado el preajuste. Admitir bordes por interpolación o exigir soporte completo.
+
+**Decisión.** Mantener F-T01 y añadir un ensayo de una mirada en BLUE superior, BLUE inferior y PLAPS. Para cada orden exigir que en las ocho líneas quepan la ventana de fondo y el medio paso hasta el centro de muestra, además del margen previo.
+
+**Consecuencias.** Los grupos que necesitarían repetir un valor extremo no aportan un pico. Se mantiene el mínimo técnico de prominencia de la envolvente de 6 dB. Los recuentos no indican visibilidad en la pantalla.
+
+**Verificación.** Probar el límite exacto, una línea fuera de rango, un fondo uniforme y un máximo en el borde. Verificar los cuatro órdenes de F-T01 y contar el soporte del preajuste por separado.
+
+## 180. Separar la serie pleural de las dos copias de pared en el mismo instante
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La pared y la pleura pueden producir ecos próximos a un múltiplo de la misma profundidad. Desplazar el máximo al cambiar una fuente confunde el cambio de amplitud con el de posición.
+
+**Opciones.** Comparar el máximo de cuadros sucesivos o repetir sobre la misma transmisión y con idéntico ruido.
+
+**Decisión.** Interrumpir por separado la serie pleural completa y las dos copias de pared usando los controles de ensayo existentes. Mantener el término de deslizamiento. Medir en el índice del máximo original la caída en dB de la amplitud media del grupo. Buscar además cualquier pico en la misma ventana en cada intervención.
+
+**Consecuencias.** La caída puede ser negativa y carece de valor si falta el pico original o el nivel intervenido es cero. Otro pico en la ventana no implica identidad del eco. La intervención pleural también elimina la línea primaria.
+
+**Verificación.** Probar máximos desplazados, supresión, refuerzo y cero. Comparar los grupos con los del cuadro intacto, comprobar la respuesta de ambas intervenciones y recuperar el campo y la envolvente de forma exacta.
+
+## 181. Relacionar posición y contraste utilizables en el perfil de grises
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Un pico detectable en la envolvente puede no ser visible en el perfil de grises. Los cocientes de prominencia no informan sobre el espaciado.
+
+**Opciones.** Usar centros teóricos o leer la posición de máximos del mismo perfil y conservar los casos sin soporte.
+
+**Decisión.** En el banco C3b-A informar la posición de cada réplica dividida por la posición de la línea pleural en el perfil normalizado. Exigir posición finita positiva, visibilidad, contraste utilizable y ausencia de censura. Solo con ambas informar la diferencia de posiciones menos una unidad.
+
+**Consecuencias.** Son magnitudes adimensionales. La búsqueda de la segunda réplica depende de la primera. No se trata de una prueba independiente de periodicidad ni de una distancia por columna.
+
+**Verificación.** Probar un desplazamiento de la pleura, una réplica sin posición y otra censurada. En el barrido de rango dinámico verificar los pares y las ausencias.
+
+## 182. Comparar profundidades en el mismo haz sin marcar réplicas esperadas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La distancia entre puntos no indica cuántas profundidades del primer punto representa la posición del segundo. Sugerir una ubicación induciría la respuesta.
+
+**Opciones.** Añadir guías a múltiplos regulares o calcular la relación a partir de los puntos elegidos.
+
+**Decisión.** Mostrar B/A durante la colocación axial y tras confirmar dos puntos con el mismo ángulo. Usar la profundidad desde la cara de la sonda. Omitirlo si A está en el origen. El usuario decide dónde están los ecos.
+
+**Consecuencias.** No se identifica la pleura ni una línea A. Una medida libre oblicua conserva solo la distancia. Las razones extremas se muestran con desigualdades.
+
+**Verificación.** Comprobar orden inverso, origen, ángulos opuestos y ausencia de puntos. Verificar teclado, tacto y lectura en pantallas de 300 y 260 px.
+
+## 183. Conservar el sentido de una medición axial en la exportación docente
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Una distancia positiva no permite distinguir un desplazamiento hacia la sonda de uno en sentido distal. La razón en la tarjeta está redondeada.
+
+**Opciones.** Derivar los datos de una captura rotulada o conservarlos en la exportación sintética del mismo cuadro.
+
+**Decisión.** Agregar axialComparison al JSON. Guardar depthRatioBA y deltaMm, la profundidad de B menos la de A, solo cuando existe una medición comparable confirmada. Usar la misma función que en pantalla y conservar la distancia euclídea.
+
+**Consecuencias.** La extensión es aditiva. Sin los dos puntos, con A en el origen o tras un cambio de ángulo queda nula. El PNG de grises sigue sin marcas.
+
+**Verificación.** Comparar JSON, lectura y profundidad con las posiciones de teclado. Comprobar la ausencia en una medición oblicua y en el cine al cambiar de cuadro.
+
+## 184. Mantener el acceso al cuadro docente al congelar en pantallas estrechas
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La barra compacta ocultaba Ajustes justo cuando el JSON del cuadro de interés estaba disponible. Reanudar para llegar al menú invalida la medida.
+
+**Opciones.** Exigir rotación, añadir otro menú o mantener Ajustes junto al cine.
+
+**Decisión.** Conservar Ajustes con el cuadro congelado. Hasta 279 px reducir los huecos y el relleno horizontal de esa barra sin cambiar la altura, la imagen ni el mínimo táctil.
+
+**Consecuencias.** Desde 260 px permanecen el deslizador y cinco botones. El primer build llevó la hoja principal a 20 509 bytes para un máximo de 20 480. Las reglas de espaciado de la barra congelada se cargan con la hoja de revisión bajo demanda. El panel docente aún puede necesitar desplazamiento interno.
+
+**Verificación.** Comprobar en Chromium los seis controles en 36 anchos. Con Playwright verificar tamaño y separación en 260 y 300 px y descargar la comparación desde 390 px. Usar dos ángulos inequívocamente distintos en el control oblicuo de escritorio.

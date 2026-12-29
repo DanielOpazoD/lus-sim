@@ -182,3 +182,9 @@ Generado por `npm run docs:index` — no editar a mano.
 | [176](DECISIONS.md#L8597) | Separar potencias y término de interferencia en el espejo | vigente |
 | [177](DECISIONS.md#L8611) | Refutar la hipótesis de suma de campos con una intervención intermedia | vigente |
 | [178](DECISIONS.md#L8625) | Contrastar la intervención del espejo después de la recepción | vigente |
+| [179](DECISIONS.md#L8639) | Medir los órdenes de la serie pleural con el preajuste y sin extrapolar | vigente |
+| [180](DECISIONS.md#L8653) | Separar la serie pleural de las dos copias de pared en el mismo instante | vigente |
+| [181](DECISIONS.md#L8667) | Relacionar posición y contraste utilizables en el perfil de grises | vigente |
+| [182](DECISIONS.md#L8681) | Comparar profundidades en el mismo haz sin marcar réplicas esperadas | vigente |
+| [183](DECISIONS.md#L8695) | Conservar el sentido de una medición axial en la exportación docente | vigente |
+| [184](DECISIONS.md#L8709) | Mantener el acceso al cuadro docente al congelar en pantallas estrechas | vigente |

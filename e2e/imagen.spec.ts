@@ -589,6 +589,34 @@ test('el mapa de grises de la GPU es el de `greyMap.ts`: con codo y sin él, del
   expect(errors).toEqual([]);
 });
 
+test('serie pleural y copias de pared en la envolvente con el preajuste habitual', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await openBench(page);
+  for (const startPoint of ['blueUpper', 'blueLower', 'plaps'] as const) {
+    const a = await page.evaluate(
+      (id) => window.__lusTest!.aLines({ startPoint: id, respiration: 'apnea-expiratory', response: true }),
+      startPoint,
+    );
+    const rows = a.response!;
+    console.log('SERIE_JSON ' + JSON.stringify({ startPoint, pleuraMm: a.pleuraMm, groups: a.groups, rows }));
+    for (const order of a.orders.slice(0, 3)) {
+      const selected = rows.filter((x) => x.k === order.k);
+      expect(selected.length).toBeGreaterThan(0);
+      expect(new Set(selected.map((r) => r.line)).size).toBe(order.groups);
+      expect(selected.filter((x) => x.detected)).toHaveLength(order.peaks);
+      for (const row of selected)
+        for (const part of [row.withoutPleura, row.withoutWall]) {
+          if (!row.detected) expect(part.dropDb).toBeNull();
+          else expect(Number.isFinite(part.dropDb)).toBe(true);
+        }
+    }
+    // Controles positivos en el preajuste. Un pico residual cercano puede proceder de otra fuente.
+    for (const k of [1, 2]) expect(rows.some((row) => row.k === k && row.detected && row.withoutPleura.dropDb! > 0)).toBe(true);
+    expect(rows.some((row) => row.detected && Math.abs(row.withoutWall.dropDb!) > 0)).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('líneas A en la envolvente de la GPU: a k veces la línea pleural mostrada (F-T01) y separadas por la profundidad de la pleura', async ({
   page,
 }) => {
