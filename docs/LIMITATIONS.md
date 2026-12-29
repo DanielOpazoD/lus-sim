@@ -578,10 +578,11 @@ conservan su identificador (decisiones 10 y 11).
   la pared comparten el cambio de reflexión.
 - **La serie bajo la pleura remuestrea la pared en la misma línea** (`pleura-series-same-line`): las copias
   de la pared y las líneas A se forman con la pared del propio camino, no con la de la dirección reflejada
-  por una pleura oblicua; las líneas A llevan el lóbulo de Kirchhoff una sola vez y tienen la anchura de la
-  línea pleural. Así, al inclinar la sonda, las líneas A no se apagan antes que la línea pleural (F-T04). El lóbulo en cada
-  ida y vuelta se probó y quedó aplazado (decisión 38): censura M y r₂ en el BLUE inferior y su
-  modelo (un Λ(θ) constante por orden) no es aún el de la desviación acumulada de `physics.md` §2.3.
+  por una pleura oblicua. Desde la decisión 190, las líneas A de la pleura parietal pierden amplitud con la
+  oblicuidad en cada vuelta adicional. El modelo proyecta el retorno con el mismo ángulo en cada vuelta.
+  El lóbulo de Kirchhoff se aplica una vez. Quedan pendientes la desviación acumulada y el solapamiento
+  de aperturas de `physics.md` §2.3. Los controles 191–194 distinguen contribuciones a un pico cercano
+  mediante repeticiones de la misma toma. Un pico residual puede tener un origen distinto al inicial.
 - **El eco de interfaz es solo la parte coherente de una cara lisa** (`interface-echo-coherent-only`, decisiones 24 y 69): sin destellos ni la
   parte difusa de las superficies rugosas, una cara por estructura y sin interferencia de capa fina. La excepción es la pleura, que desde la 69
   devuelve difusa una parte de lo que su rugosidad quita al espejo. El nivel de todas depende de K, una escala estimada del modelo
@@ -644,8 +645,9 @@ conservan su identificador (decisiones 10 y 11).
   comprobación no es independiente ni ciega. Lo que se sabe que no calza con los clips del banco:
   - **La neblina** queda más lejos de la pleura que en los clips: M, 1,32–1,40 frente a 0,87–1,00. M de la pared, 1,22–1,30, sí cae en su rango
     (0,85–1,40). M se define en la 21; los valores son los de la 72.
-  - **Las líneas A** caen más despacio: la de orden 2 queda en 0,30–0,32 de la pleura, y en los clips en 0,17–0,25. Falta una pérdida que paguen
-    ellas y no el espejo de la pared (decisión 38).
+  - **Las líneas A** decaían más despacio en la comparación de la decisión 72, con el orden 2 en 0,30–0,32 de la
+    pleura frente a 0,17–0,25 en los clips. La proyección de la decisión 190 reduce la amplitud de la serie oblicua.
+    La referencia de exploración con tres sujetos para la primera réplica es insuficiente para calibrar la serie.
   - **El gris deja de ser proporcional a la ganancia** por encima del codo del mapa (67): dos imágenes con distinta ganancia no se pueden comparar
     en gris sin deshacerlo, como hace el banco.
   - El moteado y el movimiento de la pared son más quietos que en un clip. Tras los cambios de la 67 a la 73 **no se ha repetido** la comparación con

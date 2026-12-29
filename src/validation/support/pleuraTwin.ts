@@ -167,6 +167,8 @@ export interface PleuraTwinOpts {
   noReradiation?: boolean;
   /** Control de la decisión 105 sobre una pleura plana sana, solo el núcleo axial. */
   noWings?: boolean;
+  /** Control de la decisión 190, sin proyección en los retornos de la pleura plana. */
+  noProjection?: boolean;
   /**
    * Calibración (decisión 51): en lugar de la población, una sola trampa con κ = 1 en (u, z) = (0, `zMm`) del mapa, o el campo
    * difuso con ηa fijo en todo el pulmón; sin pérdida en la serie, para medir solo la reirradiación frente a la línea pleural.
@@ -398,7 +400,7 @@ export function simulatePleura(o: PleuraTwinOpts): PleuraTwinOut {
             // el grano de la arena
             if (!parts.pleura) continue;
             const profile =
-              o.noWings && kind === CURTAIN_GAS_KIND
+              kind === CURTAIN_GAS_KIND && (term.order === 1 ? o.noWings : o.noProjection)
                 ? pleuraSeriesEcho(cosI, term.depth, K0)
                 : pleuraPulseEcho(cosI, term.depth, K0, D, term.order, kind);
             const echo = term.gain * surface.line * profile;

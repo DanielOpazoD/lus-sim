@@ -14,7 +14,7 @@ import { pointOnLine } from '../probe/probe';
 import type { RespiratoryPattern } from '../physiology/patientState';
 import { GREY_CURVE, levelOfGrey } from '../ultrasound/greyMap';
 import { roughnessCoherence } from '../ultrasound/interfaceEcho';
-import { PLEURA_RP, pleuraCapMm } from '../ultrasound/pleura';
+import { PLEURA_RP, pleuraCapMm, pleuraReturnProjection } from '../ultrasound/pleura';
 import { COARSE_DEPTH, displayLevelDb, nominalTgcDbPerCm } from '../ultrasound/renderer';
 import type { Simulator } from './simulator';
 import { SPECKLE_PATCH, speckleMask, type EnvelopeFrame } from './speckle';
@@ -121,7 +121,11 @@ export interface FidelityBenchReport {
   aLineDrop: {
     orders: { k: number; displayDb: number | null; envelopeDb: number; dropDisplayDb: number | null; dropEnvelopeDb: number }[];
     ft02: {
+      /** F-T02 de referencia, sin proyección direccional. */
       predictedDb: ReturnType<typeof medianIqr>;
+      /** Predicción parietal de la serie proyectada. Una línea sin retorno no tiene caída finita. */
+      projectedDb: ReturnType<typeof medianIqr> | null;
+      noReturn: number;
       chi: number;
       /** Incidencia de la línea en la pleura (cos θ): mediana de las líneas intercostales (decisión 38). */
       cosI: number;
@@ -430,6 +434,8 @@ function measureFidelity(
   const toMaterial = (p: readonly number[]) => sim.anatomy.deformation.toMaterial([p[0], p[1], p[2]], sim.sample.resp);
   const inside = (p: readonly number[]): number => scene.insideWallMm(toMaterial(p));
   const pred: number[] = [];
+  const projected: number[] = [];
+  let noReturn = 0;
   const chis: number[] = [];
   const cosIs: number[] = [];
   const tDs: number[] = [];
@@ -456,7 +462,16 @@ function measureFidelity(
     chis.push(chi);
     cosIs.push(cosI);
     tDs.push(tD);
-    pred.push(-20 * Math.log10(PLEURA_RP * chi * calib.pleuraRt * tD) - nominalTgcDbPerCm(fB) * (D / 10));
+    const gain = PLEURA_RP * chi * calib.pleuraRt * tD;
+    const projection = pleuraReturnProjection(cosI);
+    if (!(gain > 0)) {
+      noReturn++;
+      continue;
+    }
+    const loss = -20 * Math.log10(gain) - nominalTgcDbPerCm(fB) * (D / 10);
+    pred.push(loss);
+    if (projection > 0) projected.push(loss - 20 * Math.log10(projection));
+    else noReturn++;
   }
   const dTrue = b.depthMm * lay.scale;
   const dDet = dg.kind === 'linear' ? dg.yBottom - dg.yTop : dg.rhoMax - dg.rhoMin;
@@ -512,6 +527,8 @@ function measureFidelity(
       orders: withDrop,
       ft02: {
         predictedDb: medianIqr(pred),
+        projectedDb: projected.length ? medianIqr(projected) : null,
+        noReturn,
         chi: median(chis),
         cosI: median(cosIs),
         transmissionDb: 20 * Math.log10(median(tDs)),

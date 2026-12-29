@@ -470,11 +470,22 @@ describe('línea pleural y reverberaciones con la convexa de 3,5 MHz', () => {
       expect(Math.abs(line.u - order) * structure.dPlPx * image.dr).toBeLessThan(0.5);
     }
     expect(second.ratio).toBeLessThan(first.ratio);
+    // La proyección no debe desplazar el eco ni recortar la línea pleural.
+    expect(first.grey).toBeLessThan(structure.aLines[0].grey);
+    expect(second.grey).toBeLessThan(first.grey);
     expect(first.ratio).toBeLessThan(0.5);
     // Gris entre las dos réplicas, en la misma ventana del detector de estructuras.
     const between = central.map((u, j) => grey.data[Math.floor((2.5 * image.D[u]) / image.dr) * grey.cols + j]);
     expect(median(between)).toBeLessThan(32);
-  });
+    const control = preset({ noProjection: true });
+    const original = control.structure.aLines;
+    expect(structure.aLines[0].grey).toBe(original[0].grey);
+    expect(first.grey).toBeLessThan(original[1].grey);
+    expect(second.grey).toBeLessThan(original[2].grey);
+    expect(median(between)).toBe(
+      median(central.map((u, j) => control.grey.data[Math.floor((2.5 * control.image.D[u]) / control.image.dr) * control.grey.cols + j])),
+    );
+  }, 180_000);
 
   it('SDRA anterior y posterior más grueso que la pleura sana y el edema cardiogénico, menos que la fibrosis', () => {
     const ards = lesionScene(ardsLesions()).lungFill.fill;

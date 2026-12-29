@@ -439,6 +439,9 @@ export class UltrasoundRenderer {
   private mirrorPhase: number;
   /** R_t de la serie de la pleura (uPleuraRt): `PLEURA_RT`, salvo el barrido de calibración (`calibrationOverride`). */
   private pleuraRt = PLEURA_RT;
+  /** Contrafactuales de una adquisición de banco. No se exponen como ajustes del equipo. */
+  private replicaMode: 'projected' | 'unprojected' | 'off' = 'projected';
+  private receiveWall = true;
   /** Pesos de las partes del pulmón bajo la pleura (espejo, directa, deslizamiento, línea pleural y réplicas): 1 salvo en la descomposición de la neblina (`calibrationOverride`). */
   private seriesParts: [number, number, number, number] = [1, 1, 1, 1];
   private hazeStill = HAZE_STILL;
@@ -1539,7 +1542,7 @@ export class UltrasoundRenderer {
     p.v2('uHarmonicNear', ...harmonicNearUniform(inputs.bmode.harmonic));
     // el ruido del receptor es nuevo en cada columna M del cuadro (decisión 54): la sal del paso intermedio
     p.f('uFrame', this.frameCount + this.substepSalt);
-    p.f('uPleuraRt', this.pleuraRt);
+    p.v3('uPleuraRt', [this.pleuraRt, Number(this.replicaMode !== 'off'), Number(this.replicaMode === 'projected')]);
     p.v4('uSeriesParts', ...this.seriesParts);
     drawFullscreen(this.gl);
   }
@@ -1579,7 +1582,13 @@ export class UltrasoundRenderer {
     // transmisión de ida y vuelta de la línea hasta la pared, la del camino de la mirada del cuadro
     const cp = this.clutterFor(inputs);
     const w = Math.round(cp.wallMm / dz);
-    this.pAxial.v4('uReverb', w, cp.reverb[0], cp.reverb[1], w + Math.round(CLUTTER.reverbSourceMarginMm / dz));
+    this.pAxial.v4(
+      'uReverb',
+      w,
+      this.receiveWall ? cp.reverb[0] : 0,
+      this.receiveWall ? cp.reverb[1] : 0,
+      w + Math.round(CLUTTER.reverbSourceMarginMm / dz),
+    );
     this.pAxial.tex('uTrans', 1, this.tTrans.textures[this.steeredLook() ? 3 : 0]);
     drawFullscreen(gl);
   }

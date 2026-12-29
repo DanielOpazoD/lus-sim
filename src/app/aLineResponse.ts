@@ -16,10 +16,20 @@ export function envelopePeak(at: (j: number) => number, window: number, half: nu
 }
 
 /** Medir en el índice original aunque otro máximo pase a dominar la ventana. */
-export function responseAtPeak(peak: ReturnType<typeof envelopePeak>, at: (j: number) => number, detected: boolean) {
-  if (!peak) return { detected, dropDb: null };
-  const amplitude = at(peak.best);
-  return { detected, dropDb: amplitude > 0 ? 20 * Math.log10(peak.amplitude / amplitude) : null };
+export function responseAtPeak(
+  peak: ReturnType<typeof envelopePeak>,
+  at: (j: number) => number,
+  after: ReturnType<typeof envelopePeak>,
+  dzMm: number,
+) {
+  if (!(dzMm > 0 && Number.isFinite(dzMm))) throw new RangeError('Serie pleural: paso axial inválido');
+  const amplitude = peak ? at(peak.best) : 0;
+  return {
+    detected: after !== null,
+    // Cambio del índice dominante, sin inferir que corresponda a la misma fuente.
+    shiftMm: peak && after ? (after.best - peak.best) * dzMm : null,
+    dropDb: peak && amplitude > 0 ? 20 * Math.log10(peak.amplitude / amplitude) : null,
+  };
 }
 
 /** No extrapolar la última muestra si una sola línea del grupo sale de la envolvente. */

@@ -391,6 +391,10 @@ interface GroupResponse {
   detected: boolean;
   withoutPleura: ReturnType<typeof responseAtPeak>;
   withoutWall: ReturnType<typeof responseAtPeak>;
+  withoutReplicas: ReturnType<typeof responseAtPeak>;
+  withoutProjection: ReturnType<typeof responseAtPeak>;
+  withoutBoth: ReturnType<typeof responseAtPeak>;
+  withoutReceiverWall: ReturnType<typeof responseAtPeak>;
 }
 
 export interface ALineStats {
@@ -1229,7 +1233,7 @@ export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0
       if (replay && k <= 3) {
         const compare = (data: Float32Array) => {
           const p = profile(data);
-          return responseAtPeak(peak, p, detect(p) !== null);
+          return responseAtPeak(peak, p, detect(p), dz);
         };
         response.push({
           line: g[0].l,
@@ -1237,6 +1241,10 @@ export function aLineStats(sim: Simulator, source: 'look0' | 'compound' = 'look0
           detected: peak !== null,
           withoutPleura: compare(replay.withoutPleura),
           withoutWall: compare(replay.withoutWall),
+          withoutReplicas: compare(replay.withoutReplicas),
+          withoutProjection: compare(replay.withoutProjection),
+          withoutBoth: compare(replay.withoutBoth),
+          withoutReceiverWall: compare(replay.withoutReceiverWall),
         });
       }
       if (!peak) continue;

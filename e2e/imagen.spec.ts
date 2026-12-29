@@ -335,13 +335,15 @@ test('F-T34: señal en el trayecto reflejado y nivel en la proyección de la col
   // del receptor (`PRESENT_MIN_DB`; medido con GPU real, 03-10-2026: −69,0 / −76,1 / −70,7 / −76,0 dB; con la mutación de la GLSL
   // «sin espejo, el rayo sigue recto», −89,5 / −88,2 / −87,9 / −88,1: la prueba la ve). La columna: en la cuarta vista 45 líneas,
   // rectas tras el espejo, la encontrarían; ahí el nivel (−72,9) no supera el del tejido real (−66,4). La tercera parte, el
-  // virtual ≥ 3 dB más débil que el real tras la compensación, se comprueba aparte. El gris se registra sin inferir visibilidad clínica.
+  // virtual ≥ 3 dB más débil que el real tras la compensación, se exige en las dos adquisiciones. El gris se registra sin inferir visibilidad clínica.
   test.setTimeout(patience(300_000));
   const errors = await openBench(page);
   const views = await measureMirror(page, true);
   const tag = JSON.stringify(views);
   console.log('F-T34', tag);
   for (const v of views) {
+    // El contraste absoluto debe mantenerse también en la adquisición con intervenciones.
+    expect(v.contrastDb, tag).toBeGreaterThanOrEqual(3);
     const c = v.components!;
     expect(c.contrastDb, tag).toBeCloseTo(v.field!.contrastDb, 4);
     expect(c.received.lines, tag).toBe(v.lines);
@@ -436,8 +438,6 @@ async function measureMirror(page: Page, components = false) {
     },
   );
   expect(views).toHaveLength(4);
-  // El control de la columna también se exige en la adquisición con intervenciones.
-  expect(views[3].contrastDb, JSON.stringify(views[3])).toBeGreaterThanOrEqual(3);
   // Control positivo de la geometría central derecha. No se presupone tejido esplénico por el lado de la sonda.
   for (const { support } of views.slice(0, 2)) expect(support.liver.paired, JSON.stringify(support)).toBeGreaterThan(support.pairs / 2);
   for (const v of views) {
@@ -611,7 +611,16 @@ test('serie pleural y copias de pared en la envolvente con el preajuste habitual
       expect(new Set(selected.map((r) => r.line)).size).toBe(order.groups);
       expect(selected.filter((x) => x.detected)).toHaveLength(order.peaks);
       for (const row of selected)
-        for (const part of [row.withoutPleura, row.withoutWall]) {
+        for (const part of [
+          row.withoutPleura,
+          row.withoutWall,
+          row.withoutProjection,
+          row.withoutReplicas,
+          row.withoutReceiverWall,
+          row.withoutBoth,
+        ]) {
+          if (row.detected && part.detected) expect(Number.isFinite(part.shiftMm)).toBe(true);
+          else expect(part.shiftMm).toBeNull();
           if (!row.detected) expect(part.dropDb).toBeNull();
           else expect(Number.isFinite(part.dropDb)).toBe(true);
         }
@@ -619,6 +628,17 @@ test('serie pleural y copias de pared en la envolvente con el preajuste habitual
     // Controles positivos en el preajuste. Un pico residual cercano puede proceder de otra fuente.
     for (const k of [1, 2]) expect(rows.some((row) => row.k === k && row.detected && row.withoutPleura.dropDb! > 0)).toBe(true);
     expect(rows.some((row) => row.detected && Math.abs(row.withoutWall.dropDb!) > 0)).toBe(true);
+    // Mismo índice del pico. La fase de otros ecos puede invertir el efecto en un grupo individual.
+    const first = rows.filter((row) => row.k === 2 && row.detected);
+    expect(first.some((row) => row.withoutReplicas.dropDb! > 0)).toBe(true);
+    expect(first.some((row) => row.withoutProjection.dropDb! < 0)).toBe(true);
+    // El primer eco permanece al retirar únicamente las réplicas.
+    const primary = rows.filter((row) => row.k === 1 && row.detected);
+    expect(primary.length).toBeGreaterThan(0);
+    for (const row of primary) {
+      expect(row.withoutProjection.dropDb).toBe(0);
+      expect(row.withoutReplicas.dropDb).toBe(0);
+    }
   }
   expect(errors).toEqual([]);
 });
