@@ -188,6 +188,10 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   const [[k, phase]] = GAPS;
   const angle = k[0] * m[0] + k[1] * m[1] + phase;
   const u: Vec3 = [m[0], m[1], m[2] + P.sheetMm.value * Math.sin(angle)];
+  // 222. Segunda cizalla de determinante uno. La componente z ya contiene la primera.
+  const [, [l, phase2]] = GAPS;
+  const bend = l[1] * u[1] + l[2] * u[2] + phase2;
+  u[0] += P.sheetMm.value * Math.sin(bend);
   const x = WAVES.map(([v, b]) => dot(v, u) + b);
   const p = u.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
   const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
@@ -203,6 +207,7 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   // Jᵀn lleva al cuerpo la normal de la cara. Su módulo corrige la distancia en la dirección normal.
   const g: Vec3 = [...n];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g[j] += a * Math.cos(x[i]) * n[i] * WAVES[i][0][j];
+  for (let j = 1; j < 3; j++) g[j] += g[0] * P.sheetMm.value * Math.cos(bend) * l[j];
   for (let j = 0; j < 2; j++) g[j] += g[2] * P.sheetMm.value * Math.cos(angle) * k[j];
   const L = Math.hypot(...g);
   let gap = 0;
@@ -211,7 +216,9 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   return {
     distance: (-PITCH * Math.min(square, hex)) / L,
     // 202. Espesor en la dirección normal, sin amplificar las caras en distensión.
-    width: (Math.sqrt(amount) * P.sheetMm.value * (1 + P.thicknessVariation.value * Math.sin(x[0] + x[2]))) / Math.max(1, L),
+    width:
+      (Math.sqrt(amount) * P.sheetMm.value * (1 + P.thicknessVariation.value * 0.5 * (Math.sin(x[0] + x[2]) + Math.sin(x[1] - x[0])))) /
+      Math.max(1, L),
     normal: [g[0] / L, g[1] / L, g[2] / L],
     amount,
   };
@@ -236,8 +243,11 @@ vec4 fibrinAt(vec3 m, out float width) {
   const vec2 shear = vec2(${GAPS[0][0].slice(0, 2).map(f4).join(', ')});
   float angle = dot(m.xy, shear) + ${f4(GAPS[0][1])};
   m.z += ${f4(P.sheetMm.value)} * sin(angle);
+  const vec2 shear2=vec2(${GAPS[1][0].slice(1).map(f4).join(', ')});
+  float bend=dot(m.yz,shear2)+${f4(GAPS[1][1])};
+  m.x+=${f4(P.sheetMm.value)}*sin(bend);
   vec3 x = m * K + vec3(${WAVES.map(([, phase]) => f4(phase)).join(', ')});
-  width = ${f4(P.sheetMm.value)} * (1.0 + ${f4(P.thicknessVariation.value)} * sin(x.x + x.z));
+  width = ${f4(P.sheetMm.value)} * (1.0 + ${f4(P.thicknessVariation.value)} * 0.5*(sin(x.x + x.z)+sin(x.y-x.x)));
   vec3 p = (m + ${f4(P.bendMm.value)} * sin(x)) / ${PITCH};
   vec3 corner = fract(p + 0.5) - 0.5, center = fract(p) - 0.5;
   vec3 q = dot(corner, corner) < dot(center, center) ? corner : center;
@@ -248,6 +258,7 @@ vec4 fibrinAt(vec3 m, out float width) {
   if (square <= hex) n[j] = sign(q[j]);
   else n = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), q)) / sqrt(3.0);
   vec3 g = n + K * (${f4(P.bendMm.value)} * cos(x) * n);
+  g.yz += g.x * ${f4(P.sheetMm.value)} * cos(bend) * shear2;
   g.xy += g.z * ${f4(P.sheetMm.value)} * cos(angle) * shear;
   width /= max(1.0, length(g));
   return vec4(g, -${PITCH} * min(square, hex)) / length(g);

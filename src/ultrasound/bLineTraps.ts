@@ -3,6 +3,7 @@ import {
   B_LINES,
   COHERENT_SALT,
   OFFSET_SALT,
+  ESCAPE_SALT,
   SLOPE_SALT,
   CONNECTIVE_ENTRY,
   CONNECTIVE_RATE,
@@ -122,6 +123,12 @@ export function ringWeights(loss: number): readonly [number, number, number] {
   return [Math.sqrt(2 * tone), RING_WEIGHTS[1], Math.sqrt(BP.ringGrainFraction.value + BP.ringSteadyFraction.value - tone)];
 }
 
+/** 220. Reparto impar de potencia en una apertura finita. La orientación pertenece a la fuente. */
+export function escapeBias(h: number, tau: number, dl: number, extent: number): number {
+  const sign = pcgHash((h ^ ESCAPE_SALT) >>> 0) < 0x80000000 ? -1 : 1;
+  return sign * extent * (tau / (tau + RING_COHERENCE_MM)) * (dl / Math.hypot(dl, BP.ringWidthMm.value));
+}
+
 /**
  * La reirradiación de la trampa de hash `h` a la profundidad aparente τ ≥ 0 (sin la caída), de energía media 2 (1 por componente): el tono de su
  * resonancia (amplitud constante y fase propia), una parte lenta de paso `ringCoherenceMm` y el resto con el grano del moteado
@@ -135,6 +142,7 @@ export function ringDown(
   dl = 0,
   weights: readonly [number, number, number] = RING_WEIGHTS,
   pointSource = false,
+  delay = pointSource ? 0 : escapeBias(h, tau, dl, trapSigmaMm(h, 1) - 1),
 ): [number, number] {
   let a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
   // 205–206. La retícula interna y la pendiente espectral pertenecen al acceso, incluso al deslizar.
@@ -142,7 +150,7 @@ export function ringDown(
   const slope = pointSource ? 0 : (2 * u24(pcgHash((h ^ SLOPE_SALT) >>> 0)) - 1) * BP.angularPhaseRad.value;
   const slow = tau / RING_COHERENCE_MM;
   a += (slope * slow * dl) / Math.hypot(dl, BP.ringWidthMm.value);
-  const s = ringScale((h ^ COHERENT_SALT) >>> 0, slow + (shift & 0xffff) / 65536);
+  const s = ringScale((h ^ COHERENT_SALT) >>> 0, slow + delay + (shift & 0xffff) / 65536);
   const g = ringGrain(h, tau / RING_LATTICE_MM + (shift >>> 16) / 65536, dl);
   const [w0, w1, w2] = weights;
   return [w0 * Math.cos(a) + w1 * s[0] + w2 * g[0], w0 * Math.sin(a) + w1 * s[1] + w2 * g[1]];
@@ -326,8 +334,15 @@ export function trapScan(
           eta += kappa0 * c.size * w;
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
-            const s = ringDown(c.hash, stretched, slideMm, dl, weights, historical108 || fine);
-            const kr = kappa0 * c.size * (w + ws * skirtSurvival(dl, sK, tau - early, loss)) * ringReach(c.hash, early, lateInTissue);
+            const point = historical108 || fine;
+            const bias = point ? 0 : escapeBias(c.hash, stretched, dl, sL / g.sigmaDrawMm - 1);
+            const s = ringDown(c.hash, stretched, slideMm, dl, weights, point, bias);
+            const kr =
+              Math.sqrt(1 + bias) *
+              kappa0 *
+              c.size *
+              (w + ws * skirtSurvival(dl, sK, tau - early, loss)) *
+              ringReach(c.hash, early, lateInTissue);
             re += kr * s[0];
             im += kr * s[1];
           }

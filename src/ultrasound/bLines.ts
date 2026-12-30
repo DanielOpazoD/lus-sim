@@ -297,6 +297,7 @@ export const RING_WEIGHTS = [
 export const DIFFUSE_WEIGHTS = [Math.sqrt(BP.diffuseSlowFraction.value), Math.sqrt(1 - BP.diffuseSlowFraction.value)] as const;
 /** Sal de la parte lenta (otra población que la granulada de la misma trampa). */
 export const OFFSET_SALT = 0xa54ff53a;
+export const ESCAPE_SALT = 0x1f83d9ab;
 export const SLOPE_SALT = 0x510e527f;
 export const COHERENT_SALT = 0x5bd1e995;
 /** Tope de la fracción del haz que entra en las trampas de una línea (siempre queda algo de reflexión especular). */
@@ -378,13 +379,17 @@ vec2 ringWeights(float loss) {
   float tone = ${glslFloat(BP.ringSteadyFraction.value)} * exp(-2.0 * loss);
   return sqrt(vec2(2.0 * tone, ${glslFloat(BP.ringGrainFraction.value + BP.ringSteadyFraction.value)} - tone));
 }
-vec2 ringDown(uint h, float tau, float s, float dl, vec2 w, bool fine) {
+vec2 ringDown(uint h, float tau, float s, float dl, vec2 w, bool fine, float extent) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
   uint shift = fine ? 0u : pcgHash(h ^ ${OFFSET_SALT}u);
   vec2 offset = vec2(shift & 0xffffu, shift >> 16) / 65536.0;
   float slope = fine ? 0.0 : (2.0 * u24(pcgHash(h ^ ${SLOPE_SALT}u)) - 1.0) * ${glslFloat(BP.angularPhaseRad.value)};
-  a += slope * (tau / BL_SLOW) * dl / length(vec2(dl, BL_WIDTH));
-  return w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW + offset.x) + w.y * ringGrain(h, tau / BL_RING + offset.y, dl);
+  float lateral = dl / length(vec2(dl, BL_WIDTH));
+  a += slope * (tau / BL_SLOW) * lateral;
+  // 220–221. El mismo reparto limitado determina la potencia y el desfase de la envolvente lenta.
+  float side = pcgHash(h ^ ${ESCAPE_SALT}u) < 0x80000000u ? -1.0 : 1.0;
+  float bias = side * extent * (tau / (tau + BL_SLOW)) * lateral;
+  return sqrt(1.0 + bias) * (w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW + bias + offset.x) + w.y * ringGrain(h, tau / BL_RING + offset.y, dl));
 }
 float ringReach(uint h, float early, float lateInTissue) {
   float x = u24(pcgHash(h ^ ${REACH_SALT}u));
@@ -490,7 +495,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
           if (w >= BL_DRAW.w) traps += 1.0;
           if (tau >= 0.0) {
             float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));
-            f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine);
+            f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex);
           }
         }
       }

@@ -45,6 +45,7 @@ import {
   lungMayOpen,
   nodeWeights,
   ringDown,
+  escapeBias,
   ringReach,
   lateSkirt,
   ringWeights,
@@ -597,7 +598,10 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float loss = lateInTissue * BL_CONNECTIVE.x;',
       'vec2 weights = ringWeights(loss);',
       'float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));',
-      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine);',
+      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex);',
+      'float bias = side * extent * (tau / (tau + BL_SLOW)) * lateral;',
+      'return sqrt(1.0 + bias) * (w.x * vec2(cos(a), sin(a))',
+      'tau / BL_SLOW + bias + offset.x',
       'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,
@@ -634,4 +638,44 @@ it('200: solo la cola fuera del eje pierde contribución periférica con el reta
   expect(lateSkirt(2, 2, late, 0)).toBeCloseTo(Math.exp(-0.5), 12);
   expect(lateSkirt(-2, 2, late, 0)).toBe(lateSkirt(2, 2, late, 0));
   expect(lateSkirt(2, 2, late, 1)).toBeLessThan(lateSkirt(2, 2, late, 0));
+});
+
+it('220: la asimetría del escape conserva la potencia del perfil por pares y se anula al inicio', () => {
+  const signs = new Set<number>();
+  for (let h = 0; h < 64; h++) {
+    for (const mm of [0, 1, 24, 72, 160]) {
+      const a = escapeBias(h, mm, 0.6, 0.3),
+        b = escapeBias(h, mm, -0.6, 0.3);
+      expect(Math.sqrt(1 + a) ** 2 + Math.sqrt(1 + b) ** 2).toBeCloseTo(2, 12);
+      expect(Math.abs(a)).toBeLessThan(0.3);
+      expect(Math.abs(escapeBias(h, mm, 0.6, 0))).toBe(0);
+      expect(Math.abs(escapeBias(h, mm, 0, 0.3))).toBe(0);
+      if (mm === 0) expect(Math.abs(a)).toBe(0);
+      else signs.add(Math.sign(a));
+    }
+  }
+  expect(signs).toEqual(new Set([-1, 1]));
+});
+
+it('221: las envolventes lentas se separan con el retardo en accesos extensos y conservan potencia media', () => {
+  const stats = (tau: number, point: boolean) => {
+    let dot = 0,
+      p = 0,
+      q = 0;
+    for (let i = 0; i < 4096; i++) {
+      const f = (dl: number) => ringDown(Math.imul(i, 2654435761) >>> 0, tau, 0, dl, [0, 1, 0], point);
+      const [x, y] = f(0.6),
+        [u, v] = f(-0.6);
+      dot += x * u + y * v;
+      p += x * x + y * y;
+      q += u * u + v * v;
+    }
+    return { corr: dot / Math.sqrt(p * q), energy: (p + q) / 16384 };
+  };
+  expect(stats(0, false).corr).toBeCloseTo(1, 12);
+  expect(stats(72, true).corr).toBeCloseTo(1, 12);
+  const late = stats(72, false);
+  expect(late.corr).toBeLessThan(0.995);
+  expect(late.corr).toBeGreaterThan(0.85);
+  expect(Math.abs(late.energy - 1)).toBeLessThan(0.06);
 });

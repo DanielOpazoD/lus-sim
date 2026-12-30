@@ -223,3 +223,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [217](DECISIONS.md#L9171) | Ofrecer una ventana oblicua izquierda de inspiración | vigente |
 | [218](DECISIONS.md#L9185) | Exigir pulpa en la clasificación central de la GPU | vigente |
 | [219](DECISIONS.md#L9199) | Aislar la retrodispersión esplénica en el retorno | vigente |
+| [220](DECISIONS.md#L9213) | Redistribuir la emisión lateral en los accesos septales | vigente |
+| [221](DECISIONS.md#L9227) | Separar gradualmente las envolventes lentas de cada flanco | vigente |
+| [222](DECISIONS.md#L9241) | Curvar la red de fibrina también en el plano transversal | vigente |
+| [223](DECISIONS.md#L9255) | Desacoplar el calibre de los tabiques de una dirección única | vigente |
