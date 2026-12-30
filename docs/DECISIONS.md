@@ -9433,3 +9433,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Las uniones siguen el movimiento del líquido. La flexión entre ellas conserva volumen local y es reversible. El límite de 1 mm se aplica en la red de referencia. No mide tensión real ni predice desplazamientos respecto a la pared torácica.
 
 **Verificación.** Comprobar las 36 aristas de cada tipo de celda con 17 posiciones por arista, la flexión interior, el reposo, el límite de excursión, las derivadas y la normal compuesta por diferencias centradas. Comparar el campo en CPU y WebGL y la serie respiratoria en D6 con la sonda fija.
+
+## 236. Modular la flexión por la luz entre uniones y la excitación local
+
+**Fecha.** 2026-12-30
+
+**Contexto.** En la decisión 235 todas las zonas compartían una amplitud temporal. El pulso y la respiración se sumaban siempre y el sentido de la flexión dependía del signo de un producto trigonométrico de la retícula.
+
+**Opciones.** Mantener la respuesta común, asignar propiedades distintas sin geometría de soporte o usar los límites proyectados de cada tramo y las ondas que ya movilizan el líquido.
+
+**Decisión.** Usar como longitud equivalente la raíz del área entre líneas de apoyo en la proyección transversal de referencia. Dentro de un cuadrado de medio paso, el rombo central tiene área 1/8 del paso al cuadrado y cada triángulo 1/32. Suponer que la excursión máxima a igual carga escala con el cuadrado de esa longitud. Normalizar el modo al cuadrado para que su valor y su pendiente sean nulos en las uniones. Evaluar las dos ondas de la cizalla axial en ese plano antes de la saturación y transportar la derivada tanto del modo como de la excitación.
+
+**Consecuencias.** Una misma respiración puede inducir flexión en sentidos opuestos. El pulso puede reforzarla o atenuarla. El desplazamiento adicional sigue siendo independiente de z, por lo que conserva volumen en la retícula. Se mantiene el límite estimado de 1 mm para el tramo mayor. La longitud es una aproximación geométrica. No se identifican inserciones anatómicas en la pleura.
+
+**Verificación.** Contrastar los máximos bajo carga saturada, la continuidad del desplazamiento y la pendiente en aristas, la reversibilidad, los dos signos de respuesta y la derivada de la normal. Comparar CPU y WebGL, la movilidad en D6 y la ventana lateral D4 con la misma ganancia y posición.
