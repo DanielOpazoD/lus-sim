@@ -486,7 +486,7 @@ export function createTestHooks(
           // Una apnea solicitada con el reloj detenido no puede reutilizar la muestra de la fase anterior.
           if (
             step === sim.physiology.clock.step &&
-            sim.sample.resp.volume !== (sim.patient.respiratoryPattern === 'apnea-inspiratory' ? 1 : 0)
+            sim.sample.resp.diaphragmCaudalMm !== sim.physiology.respiratory.sample(sim.sample.t).diaphragmCaudalMm
           ) {
             sim.physiology.step();
             sim.advance(0);

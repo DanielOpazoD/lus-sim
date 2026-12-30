@@ -535,6 +535,7 @@ describe('Dirección del espejo en el mundo', () => {
     expect(paths.far).toEqual({ samples: 5, liver: 0, spleen: 5 });
     const blocked = mirrorPaths([40], 160, 1, hits, trace, new Set());
     expect(blocked.lines).toBe(1);
+    expect(blocked.maxChord).toBeCloseTo(Math.SQRT2);
     expect(blocked.near.samples + blocked.far.samples).toBe(0);
     expect(paths.maxChord).toBeCloseTo(Math.SQRT2);
     expect(mirrorPaths([43], 160, 1, hits, trace, new Set([0])).lines).toBe(0);

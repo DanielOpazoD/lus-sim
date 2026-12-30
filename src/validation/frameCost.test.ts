@@ -51,6 +51,21 @@ function rig() {
   return { fake, sim, equipment, dispatch, hooks: createTestHooks(() => sim, dispatch) };
 }
 
+it('211: al detener el reloj en el máximo corriente, la apnea profunda actualiza la excursión aunque el volumen ya sea uno', () => {
+  const { sim, hooks, fake } = rig();
+  sim.patient.ventilation = 'positive-pressure';
+  sim.patient.respiratoryRateMin = 15;
+  sim.physiology.clock.pause();
+  for (let i = 0; i < 400; i++) sim.physiology.step();
+  expect(sim.sample.resp.volume).toBe(1);
+  expect(sim.sample.resp.diaphragmCaudalMm).toBe(16);
+  // Basta llegar a la primera adquisición, sin leer texturas reales.
+  fake.failAfter = 0;
+  expect(() => hooks.mirror({ pose: sim.pose, depthMm: 160, respiration: 'apnea-inspiratory' })).toThrow('fallo de GPU simulado');
+  expect(sim.sample.resp.diaphragmCaudalMm).toBe(53);
+  expect(sim.patient.respiratoryPattern).toBe('quiet');
+});
+
 describe('frameCostMs: el coste del cuadro y por pasada', () => {
   it('dibuja n + 1 cuadros completos (uno de calentamiento) sincronizados con la GPU al principio y al final', () => {
     const { fake, equipment, hooks } = rig();
