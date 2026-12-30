@@ -977,3 +977,39 @@ test('A0 y A2: salida vertebral en el cruce y primer hueso en el retorno', async
   expect(result.errors).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('217: pulpa esplénica emparejada y señal en la oblicua y en un corte vecino', async ({ page }) => {
+  test.setTimeout(patience(320_000));
+  const errors = await openBench(page);
+  const views = await page.evaluate(({ pose, depthMm }) => {
+    const h = window.__lusTest!,
+      sim = h.sim();
+    const { focusMm } = sim.bmode;
+    const views = [0, -1, null].map((offset) => {
+      const { splenic, descentMm, paths, response } = h.mirror({
+        pose: { ...pose, z: pose.z + (offset ?? 0) },
+        depthMm,
+        respiration: offset === null ? 'apnea-expiratory' : 'apnea-inspiratory',
+        verifySpleen: true,
+      });
+      return { splenic, descentMm, clear: paths.clear, response };
+    });
+    if (sim.bmode.focusMm !== focusMm) throw Error('El banco no restauró el foco');
+    return views;
+  }, BASAL_WINDOWS[2]);
+  const tag = JSON.stringify(views);
+  console.log('ESPLENICO', tag);
+  for (const { splenic, descentMm, response } of views.slice(0, 2)) {
+    expect(descentMm, tag).toBeCloseTo(53);
+    expect(splenic.longest, tag).toBeGreaterThanOrEqual(3);
+    expect(splenic.pairs, tag).toBeGreaterThan(splenic.lines);
+    expect(response?.lines, tag).toBeGreaterThanOrEqual(3);
+    expect(response?.energy, tag).toBeGreaterThan(0);
+    expect(splenic.display?.real.mean, tag).toBeGreaterThan(0);
+    expect(splenic.display?.virtual.mean, tag).toBeGreaterThan(0);
+  }
+  expect(views[2].descentMm, tag).toBe(0);
+  expect(views[2].splenic.pairs, tag).toBe(0);
+  expect(views[2].splenic.display, tag).toBeNull();
+  expect(errors).toEqual([]);
+});

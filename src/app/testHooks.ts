@@ -37,7 +37,7 @@ import {
   rayAttenuationDb,
   transmissionHitsLine,
 } from '../ultrasound/transmission';
-import { pleuraCapMm } from '../ultrasound/pleura';
+import { curtainAirFractionAt, pleuraCapMm } from '../ultrasound/pleura';
 import { APERTURE_TAPS, boneCoherence, type ApertureGeometry } from '../ultrasound/aperture';
 import { lateralSigmaMm } from '../ultrasound/beamModel';
 import { levelOfGrey } from '../ultrasound/greyMap';
@@ -60,13 +60,16 @@ import {
   mirrorPixels,
   mirrorReceiver,
   mirrorSupport,
+  inactiveRim,
+  splenicMask,
+  splenicCore,
   mirrorPaths,
   mirrorTransmission,
   type ColumnStats,
   type MirrorStats,
 } from './mirrorBench';
 import { envelopePeak, groupFits, responseAtPeak } from './aLineResponse';
-import { replayInterfaces, replaySeries } from './signalReplay';
+import { replayInterfaces, replaySeries, replaySpleen } from './signalReplay';
 import { gasWindows, type GasStats } from './gasBench';
 import { fidelityBench, type FidelityBenchOptions, type FidelityBenchReport } from './fidelityBench';
 import {
@@ -246,12 +249,15 @@ export interface TestHooks {
     pose: ProbePose;
     depthMm: number;
     components?: boolean;
+    verifySpleen?: boolean;
     respiration?: 'apnea-expiratory' | 'apnea-inspiratory';
   }) => MirrorStats & {
     paths: ReturnType<typeof mirrorPaths>;
     descentMm: number;
     column: ColumnStats;
-    transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines'>;
+    transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines' | 'openLines'>;
+    response: ReturnType<typeof replaySpleen> | null;
+    splenic: { pairs: number; lines: number; longest: number; display: ReturnType<typeof mirrorPixels> | null };
     clearEnvelope: MirrorStats | null;
     clearSupport: ReturnType<typeof mirrorSupport>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
@@ -475,7 +481,7 @@ export function createTestHooks(
       const sim = getSim();
       if (sim.frozen) throw new Error('Espejo: se requiere una adquisición en tiempo real');
       const pattern = sim.patient.respiratoryPattern;
-      const depth = sim.bmode.depthMm;
+      const { depthMm: depth, focusMm } = sim.bmode;
       try {
         sim.patient.respiratoryPattern = opts.respiration ?? 'apnea-expiratory';
         dispatch({ type: 'bmode', patch: { depthMm: opts.depthMm } });
@@ -521,7 +527,32 @@ export function createTestHooks(
               tissues: (d: number): [Tissue, Tissue] => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue],
             };
           };
-          const { clearLines, ...transmission } = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
+          const h2 = sim.renderer.readPleuraHits();
+          const beam = bmodeBeam(sim.profile, sim.bmode);
+          const direction = (u: number) => -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
+          const { clearLines, openLines, ...transmission } = mirrorTransmission(
+            tr,
+            sim.renderer.readSegments(depthMm),
+            mirror,
+            depthMm,
+            level,
+            (u) =>
+              inactiveRim(
+                h2,
+                u,
+                (D, dz) =>
+                  curtainAirFractionAt(
+                    dz,
+                    D,
+                    lineDirection(sim.frame, direction(u)),
+                    sim.frame.elevation,
+                    t.elevationFocusMm,
+                    (r) => lateralSigmaMm(r, sim.bmode.focusMm, beam),
+                    sim.bmode.harmonic,
+                  ).fAir,
+              ),
+          );
+          const mask = splenicMask(depthMm / tr.samples);
           const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, trace);
           // Mantener los índices originales del sector para consultar la misma trayectoria en TS.
           const clearMirror = mirror.map((m, u) => (clearLines.has(u) ? m : -1));
@@ -533,6 +564,7 @@ export function createTestHooks(
             sim.renderer['readRgba'](sim.renderer['tHits'], 1),
             trace,
             clearLines,
+            { lines: openLines, mask, direct: (u, d) => q.at(pointOnLine(sim.frame, t, direction(u), mirror[u] - d)).tissue },
           );
           const clearEnvelope = clearLines.size ? mirrorContrast(env, clearMirror, depthMm, level) : null;
           const lateral = sim.renderer.readLateralInputs();
@@ -568,6 +600,15 @@ export function createTestHooks(
               }
             : null;
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
+          const target = sim.renderer['tMediumCore'];
+          if (target.width !== tr.lines || target.height !== env.samples) throw new RangeError('Espejo: rejilla B0 incompatible');
+          const confirmed = mask.stats().pairs
+            ? splenicCore(sim.renderer['readRgba'](target, 0), target.height, depthMm, mirror, mask)
+            : mask;
+          const paired = confirmed.stats();
+          const splenic = { ...paired, display: paired.pairs ? mirrorPixels(sim.renderer, t, mirror, depthMm, confirmed.contains) : null };
+          const response =
+            opts.verifySpleen && paired.pairs ? replaySpleen(sim, (u, r) => r > mirror[u] && confirmed.contains(u, r - mirror[u])) : null;
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
           const { gl } = sim.renderer;
           const error = gl.getError();
@@ -578,6 +619,8 @@ export function createTestHooks(
             support,
             clearSupport,
             paths,
+            splenic,
+            response,
             descentMm: sim.sample.resp.diaphragmCaudalMm,
             clearEnvelope,
             transmission,
@@ -590,7 +633,7 @@ export function createTestHooks(
         });
       } finally {
         sim.patient.respiratoryPattern = pattern;
-        dispatch({ type: 'bmode', patch: { depthMm: depth } });
+        dispatch({ type: 'bmode', patch: { depthMm: depth, focusMm } });
       }
     },
     stomachGas: (opts) => {

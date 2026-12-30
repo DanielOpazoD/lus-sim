@@ -31,6 +31,9 @@ import {
   mirrorPixels,
   mirrorReceiver,
   mirrorSupport,
+  inactiveRim,
+  splenicMask,
+  splenicCore,
   mirrorPaths,
   mirrorTransmission,
 } from '../app/mirrorBench';
@@ -137,6 +140,12 @@ describe('mirrorBench: el contraste del espejo en la envolvente', () => {
     expect(pixels.virtual).toEqual({ pixels: 20, black: 19, white: 1, mean: 12.75 });
     expect(pixels.overlap).toBeCloseTo(19 / 20, 12);
     expect(pixels.positiveOverlap).toBe(0);
+    const mask = splenicMask(1);
+    expect(mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth, mask.contains).virtual.mean).toBeNull();
+    mask.add(1, 10.5, Tissue.Spleen, Tissue.Spleen);
+    const matched = mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth, mask.contains);
+    expect(matched.virtual.mean).toBe(255);
+    expect(matched.real.mean).toBe(0);
     gray[2 * 90] = 100;
     gray[2 * 91] = 100;
     expect(mirrorPixels(rendered(layout, gray), CONVEX_C35, [-1, 80], depth).positiveOverlap).toBe(1);
@@ -266,6 +275,8 @@ describe('Transmisión del espejo en la rejilla de A', () => {
     grid.pleuraD[0] = 25;
     const r = mirrorTransmission(tr, grid, m, 160, flat);
     expect([...r.clearLines]).toEqual([1]);
+    const open = () => mirrorTransmission(tr, grid, m, 160, flat, () => true).openLines;
+    expect([...open()]).toEqual([1]);
     grid.contact[0] = 1;
     expect([...mirrorTransmission(tr, grid, m, 160, flat).clearLines]).toEqual([1]);
     expect(r.path).toEqual({ lines: 2, uncoupled: 1, bone: 1, priorGas: 1, pleura: 1, clear: 1 });
@@ -275,6 +286,19 @@ describe('Transmisión del espejo en la rejilla de A', () => {
     grid.contact.fill(0);
     expect(mirrorTransmission(tr, grid, m, 160, flat).clearLines.size).toBe(0);
     expect(mirrorTransmission(tr, grid, m, 160, flat).coupled).toBeNull();
+  });
+
+  it('214: solo recupera el margen inactivo con contacto y sin obstáculos', () => {
+    const { tr, grid } = fixture();
+    grid.pleuraD[0] = 20;
+    const check = () => mirrorTransmission(tr, grid, m, 160, flat, (u) => u === 0);
+    expect([...check().clearLines]).toEqual([1]);
+    expect([...check().openLines]).toEqual([0, 1]);
+    grid.gas[10] = 2;
+    expect([...check().openLines]).toEqual([1]);
+    grid.gas[10] = 0;
+    grid.boneEntryMm[0] = 5;
+    expect([...check().openLines]).toEqual([1]);
   });
 
   it('rechaza un contacto inválido o una lectura de otra rejilla o mirada', () => {
@@ -541,4 +565,65 @@ describe('Dirección del espejo en el mundo', () => {
     expect(mirrorPaths([43], 160, 1, hits, trace, new Set([0])).lines).toBe(0);
     expect(() => mirrorPaths([40], 160, 1, new Float32Array(4), trace, new Set([0]))).toThrow(RangeError);
   });
+});
+
+describe('Soporte del espejo esplénico', () => {
+  it('214: un registro sin lámina sigue activo en el umbral de la cortina', () => {
+    const check = (dz: number, air: number, encoded: number, f: number) =>
+      inactiveRim(new Float32Array([18, dz, air, encoded]), 0, () => f);
+    expect(check(-12, 0, 3, 0.0009)).toBe(true);
+    expect(check(-12, 0, 3, 0.001)).toBe(false);
+    expect(check(-12, 0, 2, 0)).toBe(false);
+    expect(check(-12, 1, 3, 0)).toBe(false);
+    expect(check(-12, 0, 7, 0)).toBe(false);
+    expect(check(1, 0, 3, 0)).toBe(false);
+  });
+  it('215: exige pulpa en ambos trayectos, sin sumar intervalos repetidos ni unir líneas separadas', () => {
+    const mask = splenicMask(1);
+    for (const u of [4, 2, 1, 2]) mask.add(u, 6.5, Tissue.Spleen, Tissue.Spleen);
+    mask.add(3, 6.5, Tissue.Liver, Tissue.Spleen);
+    mask.add(3, 6.5, Tissue.Spleen, Tissue.Liver);
+    mask.add(3, 4.5, Tissue.Spleen, Tissue.Spleen);
+    expect(mask.stats()).toEqual({ pairs: 3, lines: 3, longest: 2 });
+    expect(mask.contains(3, 6.5)).toBe(false);
+  });
+  it('215: la máscara sigue la dirección de A0 y no cruza el primer obstáculo', () => {
+    const mask = splenicMask(1);
+    const paths = mirrorPaths(
+      [40],
+      160,
+      1,
+      new Float32Array([1, 0, 0, 40]),
+      () => ({
+        crossing: 40,
+        dir: [1, 0, 0],
+        tissue: (v, d) => (d > 8 && d < 10 ? Tissue.Lung : v[0] === 1 ? Tissue.Spleen : Tissue.Liver),
+      }),
+      new Set(),
+      { lines: new Set([0]), direct: () => Tissue.Spleen, mask },
+    );
+    expect(paths.clear).toBe(0);
+    expect(mask.stats()).toEqual({ pairs: 3, lines: 1, longest: 1 });
+  });
+});
+
+it('218: sin pulpa en B0 tras el rebote se pierde el par aunque el gemelo no cambie', () => {
+  const mask = splenicMask(1);
+  mask.add(0, 10.5, Tissue.Spleen, Tissue.Spleen);
+  const data = new Float32Array(4 * 100).fill(-1);
+  const read = () => splenicCore(data, 100, 100, [40.2], mask);
+  data[4 * 29 + 3] = 64 + Tissue.Spleen + 0.25;
+  data[4 * 50 + 3] = 128 + Tissue.Spleen;
+  expect(read().stats().pairs).toBe(1);
+  expect(read().contains(0, 10.7)).toBe(true);
+  expect(read().contains(0, 10.9)).toBe(false);
+  // Centros a 29,1 y 30,1 mm. La fila real emparejada es la 29, no su vecina.
+  expect(read().contains(0, 40.2 - 29.1, true)).toBe(true);
+  expect(read().contains(0, 40.2 - 30.1, true)).toBe(false);
+  data[4 * 50 + 3] = Tissue.Liver;
+  expect(read().stats().pairs).toBe(0);
+  data[4 * 50 + 3] = Tissue.Spleen;
+  data[4 * 29 + 3] = -1;
+  expect(read().stats().pairs).toBe(0);
+  expect(() => splenicCore(data, 99, 100, [40.2], mask)).toThrow(RangeError);
 });

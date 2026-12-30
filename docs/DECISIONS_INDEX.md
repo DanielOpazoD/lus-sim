@@ -217,3 +217,9 @@ Generado por `npm run docs:index` — no editar a mano.
 | [211](DECISIONS.md#L9087) | Separar dirección del rebote y origen del eco bajo el hemidiafragma izquierdo | vigente |
 | [212](DECISIONS.md#L9101) | Exponer más pulpa e hilio en la maniobra basal izquierda | vigente |
 | [213](DECISIONS.md#L9115) | Cerrar la marcha de impactos en el primer espejo | vigente |
+| [214](DECISIONS.md#L9129) | Separar el registro del borde pleural de la cortina activa | vigente |
+| [215](DECISIONS.md#L9143) | Comprobar la pulpa en el trayecto real y en el virtual | vigente |
+| [216](DECISIONS.md#L9157) | Medir el gris sobre los pares de tejido esplénico | vigente |
+| [217](DECISIONS.md#L9171) | Ofrecer una ventana oblicua izquierda de inspiración | vigente |
+| [218](DECISIONS.md#L9185) | Exigir pulpa en la clasificación central de la GPU | vigente |
+| [219](DECISIONS.md#L9199) | Aislar la retrodispersión esplénica en el retorno | vigente |

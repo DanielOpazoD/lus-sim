@@ -9125,3 +9125,87 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** A0 conserva en h0.z el hueso directo. La salida del prefijo conserva también el reflejado. Sin más programas ni texturas. Se elimina la marcha redundante tras el cruce.
 
 **Verificación.** Mantener sin cambios shaderLimits, verificar bisecciones, coste de compilación, prueba del prefijo y equivalencias de transmisión en GPU. Refutar ante pérdida del primer hueso o divergencia con el gemelo.
+
+## 214. Separar el registro del borde pleural de la cortina activa
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El control histórico del espejo excluye incluso el margen caudal de 20 mm registrado por A0 para el cálculo del volumen parcial. Puede omitir ecos transmitidos.
+
+**Opciones.** Ampliar todos los controles, ignorar la pleura o distinguir el margen inactivo en un análisis adicional.
+
+**Decisión.** Conservar F-T34 y las líneas despejadas de 211. En el análisis esplénico admitir también un registro de borde sin lámina, sin aire interpuesto y con fracción del haz en pulmón por debajo del umbral de B. Usar las anchuras del equipo.
+
+**Consecuencias.** No cambia la señal. La distinción se limita a la mirada central. Se mantienen las exclusiones por gas, hueso y desacoplamiento.
+
+**Verificación.** Refutar si una lámina, un neumotórax o un haz con cortina activa pasan el filtro. Contrastar el umbral con un registro inactivo.
+
+## 215. Comprobar la pulpa en el trayecto real y en el virtual
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Encontrar bazo en un trayecto oblicuo de regreso no implica observar bazo antes del rebote.
+
+**Opciones.** Contar muestras aisladas, aceptar toda coincidencia de lado o exigir pulpa en ambos trayectos a distancia equivalente.
+
+**Decisión.** Reconstruir desde el impacto y vector de A0, exigir concordancia con el cruce del gemelo y emparejar muestras entre 5 y 25 mm. Interrumpir al interceptar hueso o gas en el regreso. Medir extensión en líneas consecutivas.
+
+**Consecuencias.** La identidad tisular no asegura identidad del dispersor. El corte puede perderse al rotar o respirar.
+
+**Verificación.** Probar trayectos desparejados, obstrucciones y cortes contiguos. Rechazar si los pares desaparecen al repetir la adquisición central en GPU.
+
+## 216. Medir el gris sobre los pares de tejido esplénico
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Una coincidencia anatómica puede quedar bajo el suelo de presentación.
+
+**Opciones.** Medir el sector completo o restringir las dos bandas a los intervalos emparejados.
+
+**Decisión.** Contar los centros de píxel de la imagen de 8 bits que pertenecen a cada intervalo emparejado. Conservar el negro y devolver ausencia de medida si no hay soporte.
+
+**Consecuencias.** La interpolación y el ancho del haz mezclan contribuciones. El gris por sí solo no demuestra que un clínico reconozca una réplica.
+
+**Verificación.** Exigir señal no negra en las dos ramas y verificar que una máscara vacía no atribuye señal de líneas vecinas. Pendiente lectura clínica independiente.
+
+## 217. Ofrecer una ventana oblicua izquierda de inspiración
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La vista esplénica directa permite identificar el hilio pero carece de pares de pulpa en el espejo. El riesgo es atribuir cualquier eco profundo al bazo.
+
+**Opciones.** Desplazar el órgano, sustituir la vista directa o mantenerla y ofrecer una oblicua adicional.
+
+**Decisión.** Añadir un acceso posterolateral oblicuo a 10 cm y orientar al alumno hacia la apnea inspiratoria. No alterar la respiración, el paciente ni la ganancia al posicionar. Selección por continuidad de pulpa en el avatar de referencia a 53 mm de descenso.
+
+**Consecuencias.** El contacto es parcial. Se verifica cada línea y se conserva la exploración manual. La geometría depende del paciente y la fase.
+
+**Verificación.** En el adulto de referencia contrastar la apnea espiratoria con la inspiratoria. Exigir una banda de líneas adyacentes y repetir en un corte vecino. Comprobar foco, ganancia y profundidad con teclado. Revisar capturas antes y después.
+
+## 218. Exigir pulpa en la clasificación central de la GPU
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La revisión adversarial encontró que la geometría reconstruida de A0 podía sobrevivir a la pérdida de la etiqueta tisular del retorno en B0. Ruido o señal vecina también aportan gris.
+
+**Opciones.** Conservar solo la reconstrucción, exigir un nivel arbitrario de gris o comprobar B0 antes de interpretar la presentación.
+
+**Decisión.** Intersectar los intervalos emparejados en TS con los códigos centrales de B0 de ambas ramas, sin cambiar la adquisición. A cada centro de la banda posterior se le asigna el centro anterior más cercano a su posición especular. Contar pares en la rejilla fina y medir el gris solo en sus intervalos.
+
+**Consecuencias.** Se excluyen coincidencias que solo existen en el gemelo. La etiqueta identifica el centro del haz. Sigue pendiente separar la contribución de todo el volumen de resolución y validar el reconocimiento.
+
+**Verificación.** Anular solo la etiqueta de la rama posterior en un cuadro sintético. Deben desaparecer los pares aunque sigan intactas las posiciones. Exigir varias líneas consecutivas en dos cortes adquiridos con corazón activo.
+
+## 219. Aislar la retrodispersión esplénica en el retorno
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Ni siquiera la etiqueta central de B0 demuestra que la pulpa aporte al campo. Un píxel puede contener ruido, señal de interfaces o ecos vecinos.
+
+**Opciones.** Elevar el umbral de gris, comparar dos instantes o repetir el medio del mismo cuadro con una sola intervención.
+
+**Decisión.** Solo en el banco, retirar temporalmente la retrodispersión de la pulpa. Mantener la transmisión, las interfaces, el ruido y la máscara. Medir la variación del campo complejo de B en los pares reflejados y restaurar el cuadro original.
+
+**Consecuencias.** El cambio de fasores permite atribuir parte del campo a la pulpa. Por interferencia la amplitud puede subir o bajar. No cuantifica la visibilidad clínica.
+
+**Verificación.** Exigir respuesta en varias líneas y restauración exacta del campo y envolvente. Mantener la mano activa en el control de adquisición. Rechazar cambios permanentes del foco o del equipo debidos al banco.
