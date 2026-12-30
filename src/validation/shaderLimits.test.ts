@@ -388,7 +388,8 @@ describe('Límites del shader con margen para crecer', () => {
     const mainOf = (src: string): string => src.slice(src.lastIndexOf('\nvoid main() {'));
     const print = (src: string): string => createHash('sha256').update(mainOf(src)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(LOOK_PAIRS.map((p) => [p.name, print(p.look0)]))).toEqual({
-      FRAG_TRANS_PREFIX: '96cbff76912bf550',
+      // 213. A2 registra la primera entrada al hueso en los segmentos de A1, también tras el espejo.
+      FRAG_TRANS_PREFIX: 'd165e8f70b04ce77',
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
       FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
       FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',

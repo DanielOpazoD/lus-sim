@@ -594,3 +594,7 @@ Estas hipótesis emplean las escalas existentes. Se evalúan mediante controles 
 En cada acceso septal extenso, dos traslaciones uniformes de las retículas internas evitan sincronizar los mínimos de la derivada axial. La fase adicional del tono es proporcional al camino estirado en unidades de coherencia y a la distancia lateral dividida por su hipotenusa con el ancho de correlación. Su pendiente simétrica es propia del acceso. Es una hipótesis sobre la mezcla de trayectos, sin calibración espectral. La potencia del tono aislado es constante, la de una suma con interferencia puede variar.
 
 La cizalla previa a la curvatura de la fibrina conserva volumen por sí sola. Su amplitud máxima estimada es un semigrosor de lámina. El espesor usa el jacobiano compuesto y se atenúa con la raíz del depósito, además de la variación de amplitud preexistente. Es una aproximación de morfología y volumen parcial, sin ley de crecimiento ni tensiones entre lóculos.
+
+### Reflexión en la base pulmonar (209–213)
+
+La dirección especular se obtiene de la pendiente de la cúpula desplazada con el peso respiratorio y de la transformación local de la compresión. Se conservan el paso espacial del modelo de cúpula y la bisección del impacto. La normal no incorpora una geometría independiente de la interfaz pulmón–líquido en derrame subpulmonar. El transporte se aplica al rebote del rayo central. No resuelve el frente de onda ni la dispersión en una superficie rugosa.

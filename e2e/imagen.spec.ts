@@ -903,3 +903,77 @@ test('F-T34: soporte hepático despejado en la ventana oblicua y dos cortes adya
   }
   expect(errors).toEqual([]);
 });
+
+test('F-T34: dirección del espejo en las dos apneas de la base izquierda', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await openBench(page);
+  const views = await page.evaluate(
+    ({ pose, depthMm }) =>
+      (['apnea-expiratory', 'apnea-inspiratory'] as const).map((respiration) => {
+        // En inspiración profunda el pulmón cubre la ventana inicial. Seguir la cúpula hacia caudal.
+        const view = respiration === 'apnea-inspiratory' ? { ...pose, z: -140, rock: 0.4 } : pose;
+        const { paths, descentMm, clearSupport, support, transmission } = window.__lusTest!.mirror({ pose: view, depthMm, respiration });
+        return { paths, descentMm, matched: support.matched, clear: clearSupport.matched, blockers: transmission.path };
+      }),
+    { pose: BASAL_WINDOWS[1].pose, depthMm: BASAL_DEPTH_MM },
+  );
+  const tag = JSON.stringify(views);
+  expect(views[0].descentMm, tag).toBe(0);
+  expect(views[1].descentMm, tag).toBeCloseTo(53);
+  expect(views[0].paths.near.samples, tag).toBeGreaterThan(0);
+  expect(views[0].paths.far.samples, tag).toBeGreaterThan(0);
+  for (const { paths, matched, clear } of views) {
+    expect(paths.lines, tag).toBe(matched);
+    expect(paths.lines, tag).toBeGreaterThan(0);
+    expect(paths.clear, tag).toBe(clear);
+    if (clear) expect(paths.near.samples, tag).toBeGreaterThan(0);
+    else expect(paths.near.samples + paths.far.samples, tag).toBe(0);
+    expect(paths.maxChord, tag).toBeLessThan(0.01);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('A0 y A2: salida vertebral en el cruce y primer hueso en el retorno', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await openBench(page);
+  const result = await page.evaluate(
+    ({ pose, depthMm }) => {
+      const sim = window.__lusTest!.sim(),
+        r = sim.renderer;
+      const hand = sim.operator.enabled;
+      sim.operator.enabled = false;
+      try {
+        window.__lusTest!.mirror({
+          pose: { phi: -0.5415784494862659, z: -5, tilt: 0.67, rock: 0, lift: 0, yaw: 0 },
+          depthMm,
+          respiration: 'apnea-expiratory',
+        });
+        const exit = r.readSegments(depthMm).boneExitMm![105];
+        window.__lusTest!.mirror({ pose, depthMm, respiration: 'apnea-inspiratory' });
+        const grid = r.readSegments(depthMm),
+          pre = r['readRgba'](r['tPre'], 0);
+        let reflected = 0,
+          errors = 0;
+        for (let u = 0; u < grid.lines; u++) {
+          let first = -1;
+          for (let k = 0; k < grid.rows; k++) {
+            const i = k * grid.lines + u;
+            if (first < 0 && grid.bone[u * grid.rows + k]) {
+              first = (k + 0.5) * grid.stepMm;
+              if (grid.mirrorSeg[u] >= 0 && k > grid.mirrorSeg[u]) reflected++;
+            }
+            if (pre[i * 4 + 2] !== first) errors++;
+          }
+        }
+        return { exit, reflected, errors };
+      } finally {
+        sim.operator.enabled = hand;
+      }
+    },
+    { pose: BASAL_WINDOWS[1].pose, depthMm: BASAL_DEPTH_MM },
+  );
+  expect(Math.abs(result.exit - 138.5078125)).toBeLessThanOrEqual(1 / 64);
+  expect(result.reflected).toBeGreaterThan(0);
+  expect(result.errors).toBe(0);
+  expect(errors).toEqual([]);
+});

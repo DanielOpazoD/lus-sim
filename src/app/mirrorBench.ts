@@ -1,4 +1,5 @@
-import { Tissue } from '../anatomy/tissues';
+import type { Vec3 } from '../core/vec3';
+import { TISSUES, Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
 import { lineHits, type SegmentGrid } from '../ultrasound/transmission';
 import type { TransmissionRead, UltrasoundRenderer } from '../ultrasound/renderer';
@@ -114,6 +115,50 @@ export function mirrorSupport(
     }
   }
   return { matched, rejected, pairs, liver, spleen };
+}
+
+/**
+ * 211. Direcciones de A0 frente al gemelo en todo cruce concordante. Solo se atribuyen tejidos en líneas despejadas.
+ * Trayecto virtual de la GPU hasta el fondo de la imagen o un nuevo obstáculo.
+ * Las clases de tejido proceden de la anatomía TS. No mide potencia ni identifica por el lado.
+ */
+export function mirrorPaths(
+  mirror: readonly number[],
+  depth: number,
+  step: number,
+  hits: Float32Array,
+  trace: (line: number) => { crossing: number; dir: Vec3; tissue: (direction: Vec3, d: number) => Tissue },
+  clearLines: ReadonlySet<number>,
+) {
+  if (!Number.isFinite(step) || step <= 0 || hits.length !== 4 * mirror.length) throw new RangeError('mirrorPaths: cuadro incompatible');
+  let lines = 0,
+    clear = 0,
+    maxChord = 0;
+  const count = () => ({ samples: 0, liver: 0, spleen: 0 });
+  const near = count(),
+    far = count();
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depth)) continue;
+    const t = trace(u);
+    if (!eligible(t.crossing, depth) || Math.abs(t.crossing - m) > step) continue;
+    const v: Vec3 = [hits[4 * u], hits[4 * u + 1], hits[4 * u + 2]];
+    if (!(Math.abs(Math.hypot(...v) - 1) < 1e-4 && Math.abs(hits[4 * u + 3] - m) <= step))
+      throw new RangeError('mirrorPaths: impacto incoherente');
+    lines++;
+    maxChord = Math.max(maxChord, Math.hypot(v[0] - t.dir[0], v[1] - t.dir[1], v[2] - t.dir[2]));
+    if (!clearLines.has(u)) continue;
+    clear++;
+    for (let d = step / 2; d <= depth - m; d += step) {
+      const tissue = t.tissue(v, d);
+      if (TISSUES[tissue].gas || TISSUES[tissue].bone) break;
+      if (d <= MIRROR_WINDOW.gapMm) continue;
+      const bucket = inWindow(d) ? near : far;
+      bucket.samples++;
+      if (tissue === Tissue.Spleen) bucket.spleen++;
+      if (tissue === Tissue.Liver) bucket.liver++;
+    }
+  }
+  return { lines, clear, maxChord, near, far };
 }
 
 /**

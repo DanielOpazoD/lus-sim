@@ -339,6 +339,7 @@ conservan su identificador (decisiones 10 y 11).
   espejo del diafragma (F-T34) usa dos reflexiones coherentes con rugosidad fina extrapolada de la serie pleural
   (185–189). Los 3 dB se exigen en cuatro vistas. No se garantizan en cortes adyacentes ni se ha calibrado el brillo virtual en pacientes. La decisión 135 mide
   también el gris del cuadro de 8 bits. La presencia de señal sobre el ruido no demuestra que el órgano virtual sea reconocible.
+  La normal sigue la respiración y la compresión de la sonda (209–210). Se conserva la cúpula de referencia como aproximación de la superficie tras líquido subpulmonar. En la base izquierda se accede directamente al bazo y su hilio. La señal virtual del mismo sector puede proceder de otros tejidos. La maniobra 212 no garantiza duplicación esplénica.
   En las dos vistas izquierdas del control de la decisión 136 había bazo en el sector, fuera de las dos bandas de medida.
   La reproducción del bazo en el trayecto reflejado queda sin verificar.
 - **El estómago es una lente bajo el espacio de Traube** (`stomach-traube-lens`, decisiones 43 y 68): medio elipsoide en las coordenadas de la pared,

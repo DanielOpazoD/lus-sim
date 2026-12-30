@@ -292,7 +292,7 @@ describe('Los tabiques de fibrina', () => {
         const at = (d: number) => fibrinAt(m.map((x, k) => (k === j ? x + d : x)) as Vec3, 1).distance;
         return (at(1e-4) - at(-1e-4)) / 2e-4;
       });
-      expect(Math.hypot(...grad.map((x, j) => x - h.normal[j]))).toBeLessThan(0.05);
+      expect(Math.hypot(...grad.map((x, j) => x - h.normal[j]))).toBeLessThan(0.01);
       n++;
     }
     expect(n).toBeGreaterThan(4);

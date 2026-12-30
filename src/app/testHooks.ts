@@ -60,6 +60,7 @@ import {
   mirrorPixels,
   mirrorReceiver,
   mirrorSupport,
+  mirrorPaths,
   mirrorTransmission,
   type ColumnStats,
   type MirrorStats,
@@ -238,10 +239,17 @@ export interface TestHooks {
    */
   frameCostMs: (n: number, opts?: FrameCostOptions) => number;
   /**
-   * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea espiratoria y con la profundidad `depthMm`,
+   * El espejo del diafragma (lus-sim, decisión 37; meta F-T34): en la pose, en apnea (espiratoria por omisión) y con la profundidad `depthMm`,
    * el contraste en la envolvente de la mirada 0 y el gris de ambas ventanas en el mismo cuadro de 8 bits (`mirrorBench.ts`).
    */
-  mirror: (opts: { pose: ProbePose; depthMm: number; components?: boolean }) => MirrorStats & {
+  mirror: (opts: {
+    pose: ProbePose;
+    depthMm: number;
+    components?: boolean;
+    respiration?: 'apnea-expiratory' | 'apnea-inspiratory';
+  }) => MirrorStats & {
+    paths: ReturnType<typeof mirrorPaths>;
+    descentMm: number;
     column: ColumnStats;
     transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines'>;
     clearEnvelope: MirrorStats | null;
@@ -261,7 +269,7 @@ export interface TestHooks {
     display: ReturnType<typeof mirrorPixels>;
   };
   /**
-   * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea espiratoria y con la profundidad `depthMm`, el nivel
+   * La firma del gas del estómago (lus-sim, decisión 43): en la pose, en apnea (espiratoria por omisión) y con la profundidad `depthMm`, el nivel
    * mostrado delante del gas, en su sombra, en su primera reverberación y en el valle (`gasBench.ts`), con el gas de cada línea
    * de la anatomía de TS (el primero que encuentra, antes de cualquier pulmón). `noGas`: la mutación, con la luz del estómago
    * sin gas, pared plegada (el nivel del gas por encima de todo) y las mismas ventanas. Sin `pose`, la del espacio de Traube de la
@@ -469,11 +477,20 @@ export function createTestHooks(
       const pattern = sim.patient.respiratoryPattern;
       const depth = sim.bmode.depthMm;
       try {
-        sim.patient.respiratoryPattern = 'apnea-expiratory';
+        sim.patient.respiratoryPattern = opts.respiration ?? 'apnea-expiratory';
         dispatch({ type: 'bmode', patch: { depthMm: opts.depthMm } });
         return withCompound(sim, dispatch, false, () => {
           sim.setPose(opts.pose);
+          const step = sim.physiology.clock.step;
           sim.advance(1);
+          // Una apnea solicitada con el reloj detenido no puede reutilizar la muestra de la fase anterior.
+          if (
+            step === sim.physiology.clock.step &&
+            sim.sample.resp.diaphragmCaudalMm !== sim.physiology.respiratory.sample(sim.sample.t).diaphragmCaudalMm
+          ) {
+            sim.physiology.step();
+            sim.advance(0);
+          }
           sim.render();
           const env = sim.renderer.readEnvelope();
           const tr = sim.renderer.readTransmission();
@@ -491,19 +508,32 @@ export function createTestHooks(
             return -1;
           });
           const q = hitsQuery(sim);
-          const trace: Parameters<typeof mirrorSupport>[3] = (u) => {
+          const trace = (u: number) => {
             const theta = -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
             const point = (r: number) => pointOnLine(sim.frame, t, theta, r);
             const hit = transmissionHitsLine(q, point(0), lineDirection(sim.frame, theta), depthMm, tr.samples);
             const crossing = hit.mirrorR;
             const origin = point(crossing);
-            return { crossing, tissues: (d) => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue] };
+            return {
+              crossing,
+              dir: hit.dir,
+              tissue: (dir: Vec3, d: number) => q.at(add(point(mirror[u]), scale(dir, d))).tissue,
+              tissues: (d: number): [Tissue, Tissue] => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue],
+            };
           };
           const { clearLines, ...transmission } = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
           const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, trace);
           // Mantener los índices originales del sector para consultar la misma trayectoria en TS.
           const clearMirror = mirror.map((m, u) => (clearLines.has(u) ? m : -1));
           const clearSupport = mirrorSupport(clearMirror, depthMm, depthMm / tr.samples, trace);
+          const paths = mirrorPaths(
+            mirror,
+            depthMm,
+            depthMm / tr.samples,
+            sim.renderer['readRgba'](sim.renderer['tHits'], 1),
+            trace,
+            clearLines,
+          );
           const clearEnvelope = clearLines.size ? mirrorContrast(env, clearMirror, depthMm, level) : null;
           const lateral = sim.renderer.readLateralInputs();
           if (!tr.drawn || lateral.lines !== env.lines || lateral.samples !== env.samples)
@@ -547,6 +577,8 @@ export function createTestHooks(
             column: columnLevel(env, mirror, vertebra, depthMm, level),
             support,
             clearSupport,
+            paths,
+            descentMm: sim.sample.resp.diaphragmCaudalMm,
             clearEnvelope,
             transmission,
             field,
@@ -1064,7 +1096,7 @@ function look0ApertureParity(
   let maxErrMm = 0;
   for (let u = 0; u < gpu.lines; u += every) {
     const theta = -tr.halfSector + (2 * tr.halfSector * (u + 0.5)) / gpu.lines;
-    const until = grid.mirrorSeg[u] >= 0 ? (grid.mirrorSeg[u] + 0.5) * step - 1e-6 : depth;
+    const until = grid.mirrorSeg[u] >= 0 ? (grid.mirrorSeg[u] + 0.5) * step : depth;
     const cpu = boneRunAlongLine(
       (r) => TISSUES[sim.anatomy.classifyWorld(pointOnLine(sim.frame, tr, theta, r), sim.sample).tissue].bone,
       depth,

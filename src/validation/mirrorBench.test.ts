@@ -1,11 +1,14 @@
 import { AnatomyScene } from '../anatomy/scene';
 import { hitsQuery } from '../app/lesionBench';
 import type { Simulator } from '../app/simulator';
-import { add, scale } from '../core/vec3';
+import { mirrorNormal } from '../anatomy/mirrorNormal';
+import { pointAtArc } from '../anatomy/organs/spleen';
+import { diaphragmHeight } from '../anatomy/primitives';
+import { add, scale, dot, sub, normalize, type Vec3 } from '../core/vec3';
 import { defaultPatient } from '../physiology/patientState';
 import { lineDirection, pointOnLine } from '../probe/probe';
 import { transmissionHitsLine } from '../ultrasound/transmission';
-import { chestView } from './support/chestView';
+import { chestView, END_EXPIRATION } from './support/chestView';
 import { reflectionCosine, roughnessCoherence } from '../ultrasound/interfaceEcho';
 import { Tissue } from '../anatomy/tissues';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +31,7 @@ import {
   mirrorPixels,
   mirrorReceiver,
   mirrorSupport,
+  mirrorPaths,
   mirrorTransmission,
 } from '../app/mirrorBench';
 
@@ -487,4 +491,54 @@ it('dos reflexiones de una superficie gaussiana conservan la tangencia y son inv
       expect(Math.hypot(...r.map((x, i) => x - d[i])) / 2).toBeCloseTo(c, 10);
     }
   }
+});
+
+describe('Dirección del espejo en el mundo', () => {
+  it('209–210: es perpendicular a la cúpula desplazada y comprimida por la sonda', () => {
+    const scene = new AnatomyScene(defaultPatient());
+    const [x, y] = pointAtArc(243, 0, 25, scene.torso);
+    const dome = (a: number, b: number): Vec3 => [a, b, diaphragmHeight(a, b, scene.diaphragm, scene.torso)];
+    const m = dome(x, y);
+    for (const mm of [0, 16, 53]) {
+      const v = chestView(
+        scene,
+        { phi: -0.236195, z: -45, rock: 0, yaw: 0, tilt: 0, lift: -6 },
+        { ...END_EXPIRATION, diaphragmCaudalMm: mm },
+      );
+      const def = v.query.deformation;
+      const w = (a: number, b: number) => def.toWorld(dome(a, b), v.resp);
+      const p = w(x, y);
+      const dx = normalize(sub(w(x + 0.1, y), w(x - 0.1, y))),
+        dy = normalize(sub(w(x, y + 0.1), w(x, y - 0.1)));
+      const n = mirrorNormal(scene, m, p, mm, v.contact);
+      expect(Math.hypot(...n)).toBeCloseTo(1, 10);
+      expect(Math.abs(dot(dx, n))).toBeLessThan(0.002);
+      expect(Math.abs(dot(dy, n))).toBeLessThan(0.002);
+      expect(Math.abs(dot(dx, mirrorNormal(scene, m, p, mm, null)))).toBeGreaterThan(0.04);
+      if (mm > 0) expect(Math.abs(dot(dx, mirrorNormal(scene, m, p, 0, v.contact)))).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('211: separa el tejido virtual distal y detiene el recuento ante el gas', () => {
+    const trace = () => ({
+      crossing: 40,
+      dir: [0, 1, 0] as Vec3,
+      tissue: (v: Vec3, d: number) => {
+        expect(v).toEqual([1, 0, 0]);
+        if (d > 30 && d < 32) return Tissue.Lung;
+        return d > 25 ? Tissue.Spleen : Tissue.Liver;
+      },
+    });
+    const hits = new Float32Array([1, 0, 0, 40]);
+    const paths = mirrorPaths([40], 160, 1, hits, trace, new Set([0]));
+    expect(paths.near).toEqual({ samples: 20, liver: 20, spleen: 0 });
+    expect(paths.far).toEqual({ samples: 5, liver: 0, spleen: 5 });
+    const blocked = mirrorPaths([40], 160, 1, hits, trace, new Set());
+    expect(blocked.lines).toBe(1);
+    expect(blocked.maxChord).toBeCloseTo(Math.SQRT2);
+    expect(blocked.near.samples + blocked.far.samples).toBe(0);
+    expect(paths.maxChord).toBeCloseTo(Math.SQRT2);
+    expect(mirrorPaths([43], 160, 1, hits, trace, new Set([0])).lines).toBe(0);
+    expect(() => mirrorPaths([40], 160, 1, new Float32Array(4), trace, new Set([0]))).toThrow(RangeError);
+  });
 });
