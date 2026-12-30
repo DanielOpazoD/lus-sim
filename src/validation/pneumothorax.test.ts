@@ -436,3 +436,58 @@ it('203: la fase y el módulo de la fibrina no replican detritos en nodos despla
     expect(delta / 256).toBeGreaterThan(0.1);
   }
 });
+
+it('222: la curvatura lateral desplaza la lámina sin abrir una fisura', () => {
+  // Antes de la segunda cizalla, la membrana pasaba a 0,395 mm de este centro.
+  const p: Vec3 = [-106, -40, 10];
+  const h = fibrinAt(p, 1);
+  expect(Math.abs(h.distance)).toBeLessThan(0.03);
+  const step = 0.0001; // Menor que la distancia al tabique para no cruzar su plano medio.
+  for (let j = 0; j < 3; j++) {
+    const at = (delta: number) => fibrinAt(p.map((x, k) => (k === j ? x + delta : x)) as Vec3, 1).distance;
+    expect(Math.abs((at(step) - at(-step)) / (2 * step) - h.normal[j])).toBeLessThan(0.01);
+  }
+});
+
+it('223: el calibre varía a lo largo de una línea de fase constante de la primera onda de espesor', () => {
+  // En el espacio previo a WAVES, recorrer la dirección ortogonal a k0 + k2 en el plano xy.
+  // Para no confundir el calibre basal con la compresión medimos sobre caras con normal sin estirar.
+  const widths: number[] = [];
+  const P = PLEURAL_FIBRIN.params;
+  const q = Math.PI / P.cellMm.value;
+  for (let t = -50; t <= 50; t++) {
+    const x = -106 + t * (0.31 + 0.89 * 0.72),
+      y = -40 - t * (0.42 + 0.89 * 0.58),
+      z = 10;
+    const mx = x - P.sheetMm.value * Math.sin(0.052 * y + 0.071 * z + 2.9);
+    const m: Vec3 = [mx, y, z - P.sheetMm.value * Math.sin(0.061 * mx + 0.083 * y + 0.4)];
+    const h = fibrinAt(m, 1);
+    if (h.amount < 1) continue;
+    const a = q * (0.42 * x + 0.31 * y + 0.85 * z) + 0.7;
+    const b = q * 1.13 * (-0.71 * x + 0.55 * y + 0.44 * z) + 2.1;
+    const c = q * 0.89 * (0.58 * x + 0.72 * y - 0.38 * z) + 4.4;
+    const limit = P.sheetMm.value * (1 + (P.thicknessVariation.value * (Math.sin(a + c) + Math.sin(b - a))) / 2);
+    // Los vectores de la tabla se redondean a seis decimales.
+    expect(h.width).toBeLessThanOrEqual(limit + 0.0001);
+    if (Math.abs(h.width - limit) < 0.0001) widths.push(h.width);
+  }
+  expect(widths.length).toBeGreaterThan(8);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(0.1);
+});
+
+it('222–223: la GPU curva en dos ejes, transporta la normal en orden inverso y combina los espesores', () => {
+  const a = PLEURAL_FIBRIN.params.sheetMm.value.toFixed(4);
+  let cursor = -1;
+  for (const line of [
+    'm.z += ' + a + ' * sin(angle);',
+    'float bend=dot(m.yz,shear2)',
+    'm.x+=' + a + '*sin(bend);',
+    'g.yz += g.x * ' + a + ' * cos(bend) * shear2;',
+    'g.xy += g.z * ' + a + ' * cos(angle) * shear;',
+  ]) {
+    const i = PLEURAL_FIBRIN_GLSL.indexOf(line);
+    expect(i, line).toBeGreaterThan(cursor);
+    cursor = i;
+  }
+  expect(PLEURAL_FIBRIN_GLSL).toContain('0.5*(sin(x.x + x.z)+sin(x.y-x.x))');
+});

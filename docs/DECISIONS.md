@@ -9209,3 +9209,59 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El cambio de fasores permite atribuir parte del campo a la pulpa. Por interferencia la amplitud puede subir o bajar. No cuantifica la visibilidad clínica.
 
 **Verificación.** Exigir respuesta en varias líneas y restauración exacta del campo y envolvente. Mantener la mano activa en el control de adquisición. Rechazar cambios permanentes del foco o del equipo debidos al banco.
+
+## 220. Redistribuir la emisión lateral en los accesos septales
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Las líneas B intensas pueden tener flancos rígidamente simétricos incluso cuando el corte atraviesa una fuente extendida.
+
+**Opciones.** Modificar la apertura de entrada, animar la línea o repartir de forma asimétrica la potencia emitida a medida que aumenta el retardo.
+
+**Decisión.** Aplicar a la emisión una corrección impar de potencia entre los dos flancos. La magnitud queda limitada por la extensión relativa del acceso. Se proyecta una de cuatro direcciones diagonales fijas en el mapa pleural sobre el eje lateral unitario del haz. El lado favorecido pertenece a la fuente y la asimetría crece hasta saturarse.
+
+**Consecuencias.** Es un modelo de escape estimado, no una medida de anisotropía. Conserva la potencia de la envolvente simétrica en posiciones opuestas antes de la interferencia. No modifica los accesos puntuales, el eje, el inicio, la fracción transmitida ni las líneas A de la pared.
+
+**Verificación.** Comparar flancos opuestos, potencia y límites de una fuente aislada, incluida una inversión de la sonda de 180° con el mismo haz físico. Verificar recuento, confluencia, deslizamiento, imágenes y gemelo GPU.
+
+## 221. Separar gradualmente las envolventes lentas de cada flanco
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El tono y el grano cambian transversalmente pero la componente lenta de la trampa sigue idéntica a ambos lados a toda profundidad.
+
+**Opciones.** Mantener la correlación perfecta, sortear fases por cuadro o separar los caminos efectivos en la fuente.
+
+**Decisión.** Variar la coordenada de la envolvente lenta según el desplazamiento transversal y el retardo normalizados. Limitar la separación por la extensión de la trampa en unidades de su longitud de coherencia.
+
+**Consecuencias.** Aproximación de caminos múltiples, fija en la fuente. Se conservan el tiempo del eco, la posición de la pleura, el decaimiento y las fuentes puntuales. La ley de retardo interno no tiene calibración clínica.
+
+**Verificación.** Comparar la correlación transversal al inicio y a varios pasos de retardo con potencia media estable. Refutar si se separan las fuentes puntuales o aparece un artefacto en pulmón normal.
+
+## 222. Curvar la red de fibrina también en el plano transversal
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Una única cizalla craneocaudal mantiene planos de organización muy regulares en el derrame tabicado.
+
+**Opciones.** Aleatorizar cada celda, doblar solo las caras o componer deformaciones continuas con determinante unidad.
+
+**Decisión.** Añadir una cizalla lateral dependiente de las coordenadas restantes con la segunda onda de organización. Derivar la normal mediante la regla de la cadena en orden inverso.
+
+**Consecuencias.** Las uniones se conservan y el desplazamiento adicional se limita por el semigrosor de la lámina. La red subyacente sigue siendo geométrica.
+
+**Verificación.** Comprobar gradiente, espesor, continuidad de lóculos y diferenciación entre líquido tabicado y consolidación. Revisar D4 y D6.
+
+## 223. Desacoplar el calibre de los tabiques de una dirección única
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El semigrosor basal sigue una sola onda plana que repite bandas paralelas sobre las láminas.
+
+**Opciones.** Asignar anchuras aleatorias a las caras o promediar dos variaciones suaves de direcciones distintas.
+
+**Decisión.** Combinar en partes iguales dos ondas materiales preexistentes antes de corregir el ancho por la deformación y la fracción de depósito.
+
+**Consecuencias.** El intervalo de anchos no crece. Se conserva el adelgazamiento de depósitos parciales. La distribución espacial de calibre se estima, sin datos de espesor local en pacientes.
+
+**Verificación.** Medir variación fuera del eje previo, límites de ancho y conservación de lóculos. Comprobar contenido anecoico en líquido simple, falsos positivos y comportamiento de los dos gemelos.

@@ -598,3 +598,9 @@ La cizalla previa a la curvatura de la fibrina conserva volumen por sí sola. Su
 ### Reflexión en la base pulmonar (209–213)
 
 La dirección especular se obtiene de la pendiente de la cúpula desplazada con el peso respiratorio y de la transformación local de la compresión. Se conservan el paso espacial del modelo de cúpula y la bisección del impacto. La normal no incorpora una geometría independiente de la interfaz pulmón–líquido en derrame subpulmonar. El transporte se aplica al rebote del rayo central. No resuelve el frente de onda ni la dispersión en una superficie rugosa.
+
+### Escape lateral y variación del espesor de la fibrina (220–223)
+
+La extensión relativa ya estimada del acceso septal (103) acota tanto la redistribución lateral de potencia como el desfase en unidades de la longitud de coherencia. Son dos efectos acoplados por hipótesis. La fracción de potencia que pasa de un lado al otro es impar en la distancia al eje y se satura con el retardo. El signo se fija en la fuente. Se conservan la suma en posiciones opuestas del perfil de potencia aislado, la apertura y el término de pérdida pleural. La interferencia posterior y el muestreo del sector no conservan necesariamente la suma de grises. No hay una estimación clínica de esta anisotropía.
+
+La segunda cizalla de la red de fibrina usa el mismo límite de un semigrosor que la primera, con la proyección de la segunda onda de organización en el plano restante. Cada transformación mantiene el volumen de coordenadas. El calibre basal se modula con la media de dos ondas de distinta orientación dentro del intervalo previo. Ni las direcciones ni el reparto son mediciones histológicas.
