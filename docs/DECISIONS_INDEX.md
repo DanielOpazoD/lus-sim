@@ -240,3 +240,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [234](DECISIONS.md#L9409) | Usar el centro virtual para la incidencia sobre la textura de pared | vigente |
 | [235](DECISIONS.md#L9423) | Flexión diferencial de los tabiques entre uniones móviles | sustituida en parte por 236 |
 | [236](DECISIONS.md#L9437) | Modular la flexión por la luz entre uniones y la excitación local | vigente |
+| [237](DECISIONS.md#L9451) | Depósito parcial de fibrina alrededor de las uniones triples | vigente |

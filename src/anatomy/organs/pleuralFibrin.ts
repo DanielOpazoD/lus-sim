@@ -73,6 +73,14 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
       'Moteado del líquido turbio donde es más denso: 22 dB por debajo del hígado, ecos finos que se distinguen del negro sin parecer tejido ' +
       '[ESTIMACIÓN PROPIA]',
   },
+  junctionMm: {
+    value: 2,
+    unit: 'mm',
+    range: [1, 3],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Alcance del depósito preferente junto a las uniones en la métrica de la red de referencia [ESTIMACIÓN PROPIA]',
+  },
   flexionMm: {
     value: 1,
     unit: 'mm',
@@ -248,6 +256,18 @@ export function sheetBend(x: number, y: number, excitation: readonly [number, nu
   };
 }
 
+/**
+ * 237. Diferencia entre las distancias cuadráticas al tercer centro y al primero,
+ * dividida por dos pasos de la red. Se anula en una unión triple. El segundo
+ * competidor es el mejor entre la otra familia de caras y el segundo hexágono.
+ */
+export function junctionGapMm(q: Vec3) {
+  const [a, b, c] = q.map(Math.abs);
+  const square = 1 - 2 * Math.max(a, b, c);
+  const hex = 0.75 - a - b - c;
+  return PITCH * 0.5 * Math.min(Math.max(square, hex), hex + 2 * Math.min(a, b, c));
+}
+
 /** La lámina de fibrina más próxima al punto material m, con una tabicación de 0 a 1 (gemelo GLSL `fibrinAt`). */
 export function fibrinAt(m: Vec3, septation: number, excitation: readonly [number, number] = [0, 0]): FibrinHit {
   // 207. Cizalla z ← z + f(x,y), de determinante uno. El depósito sigue en coordenadas materiales.
@@ -283,7 +303,11 @@ export function fibrinAt(m: Vec3, septation: number, excitation: readonly [numbe
   const L = Math.hypot(...g);
   let gap = 0;
   for (const [k, phase] of GAPS) gap += 0.5 * Math.sin(k[0] * m[0] + k[1] * m[1] + k[2] * m[2] + phase);
-  const amount = septation > 0 ? smoothstep(-0.25, 0.25, gap + 2 * clamp(septation, 0, 1) - 1) : 0;
+  const degree = clamp(septation, 0, 1);
+  const junction = 1 - smoothstep(0, P.junctionMm.value, junctionGapMm(q));
+  const loss = 1 + Math.sin(x[0] + x[1]) * Math.cos(x[2] - x[0]);
+  const bias = junction - (1 - junction) * loss;
+  const amount = degree > 0 ? smoothstep(-0.25, 0.25, gap + 2 * degree - 1 + degree * (1 - degree) * bias) : 0;
   return {
     distance: (-PITCH * Math.min(square, hex)) / L,
     // 202. Espesor en la dirección normal, sin amplificar las caras en distensión.
@@ -310,7 +334,7 @@ const dotK = (k: Vec3): string => `dot(m, vec3(${k.map((x) => x.toFixed(6)).join
  */
 export const PLEURAL_FIBRIN_GLSL = /* glsl */ `
 // la lámina de fibrina más próxima: (normal, distancia con signo)
-vec4 fibrinAt(vec3 m, out float width) {
+vec4 fibrinAt(vec3 m, out float width, out float bias) {
   const mat3 K = mat3(${WAVES.map(([k]) => `vec3(${k.map((v) => v.toFixed(6)).join(', ')})`).join(', ')});
   const vec2 shear = vec2(${GAPS[0][0].slice(0, 2).map(f4).join(', ')});
   float angle = dot(m.xy, shear) + ${f4(GAPS[0][1])};
@@ -342,6 +366,12 @@ vec4 fibrinAt(vec3 m, out float width) {
   vec3 corner = fract(p + 0.5) - 0.5, center = fract(p) - 0.5;
   vec3 q = dot(corner, corner) < dot(center, center) ? corner : center;
   vec3 b = abs(q);
+  float sqGap = 1.0-2.0*max(b.x,max(b.y,b.z));
+  float hexGap = 0.75-b.x-b.y-b.z;
+  float third = min(max(sqGap,hexGap),hexGap+2.0*min(b.x,min(b.y,b.z)));
+  float junction = 1.0-smoothstep(0.0,${f4(P.junctionMm.value)},0.5*${PITCH}*third);
+  float loss = 1.0+sin(x.x+x.y)*cos(x.z-x.x);
+  bias = junction-(1.0-junction)*loss;
   int j = b.x >= b.y && b.x >= b.z ? 0 : (b.y >= b.z ? 1 : 2);
   float square = 0.5 - b[j], hex = (0.75 - (b.x + b.y + b.z)) / sqrt(3.0);
   vec3 n = vec3(0.0);
@@ -354,9 +384,10 @@ vec4 fibrinAt(vec3 m, out float width) {
   width /= max(1.0, length(g));
   return vec4(g, -${PITCH} * min(square, hex)) / length(g);
 }
-float fibrinAmount(vec3 m, float septation) {
+float fibrinAmount(vec3 m, float degree, float bias) {
+  float septation = clamp(degree,0.0,1.0);
   float gap = 0.5 * (${GAPS.map(([k, phase]) => `sin(${dotK(k)} + ${f4(phase)})`).join(' + ')});
-  return septation > 0.0 ? smoothstep(-0.25, 0.25, gap + 2.0 * septation - 1.0) : 0.0;
+  return septation > 0.0 ? smoothstep(-0.25, 0.25, gap + 2.0 * septation - 1.0 + septation*(1.0-septation)*bias) : 0.0;
 }
 // 226–229. Cizallas de determinante unidad y gradientes de cada paso.
 vec3 fluidMaterial(vec3 m,float drift,out mat3 slopes) {
@@ -391,11 +422,13 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se, vec3 beamElev) {
   field += scattererField(md, uLattice, uSeed + 57.0) * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
   // las láminas
   m = fluidMaterial(m, 1.0, slopes);
-  float amount = fibrinAmount(m, c.x);
+  if (c.x <= 0.0) return field;
+  float width, bias;
+  vec4 s = fibrinAt(m, width, bias);
+  float amount = fibrinAmount(m, c.x, bias);
   if (amount <= 0.0) return field;
   vec2 grain = scattererField(m, uLattice, uSeed + (57.0 + TISSUE_SALT_STEP));
-  float width;
-  vec4 s = fibrinAt(m, width);
+
   width *= sqrt(amount);
   s = transportedSheet(s, slopes, width);
   float across = se * dot(s.xyz, beamElev);
