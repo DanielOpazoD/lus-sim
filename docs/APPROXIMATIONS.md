@@ -612,3 +612,5 @@ El índice de tabicación 0,75 se eligió en el modelo para conservar depósitos
 ### Transporte en el interior del derrame (226–229)
 
 Las ondas de la decisión 97 desplazan sucesivamente los tres ejes. Se proyectan sus vectores de onda en el plano transversal a cada eje. La amplitud es un límite por componente, no la excursión total. La deriva de las partículas se aplica antes de cada desplazamiento. La composición conserva volumen local por construcción. No impone adherencia ni impermeabilidad en los límites de la colección. La normal, distancia y semigrosor se transforman localmente con la misma derivada. El modelo aproxima la cinemática de un líquido sin resolver fuerzas de tensión en las membranas. Las amplitudes siguen siendo estimadas.
+
+El transporte de la normal se limita al movimiento interior del líquido. La comparación con el haz sigue aproximando la normal material como si estuviera en el marco de la sonda. Falta componer la derivada completa del mapa corporal respiratorio y de la compresión. En la periferia de la colección esto puede modificar de forma importante el componente especular.
