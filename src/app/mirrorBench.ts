@@ -118,7 +118,7 @@ export function mirrorSupport(
 }
 
 /**
- * 211. Direcciones de A0 frente al gemelo en líneas despejadas y con cruce concordante.
+ * 211. Direcciones de A0 frente al gemelo en todo cruce concordante. Solo se atribuyen tejidos en líneas despejadas.
  * Trayecto virtual de la GPU hasta el fondo de la imagen o un nuevo obstáculo.
  * Las clases de tejido proceden de la anatomía TS. No mide potencia ni identifica por el lado.
  */
@@ -128,9 +128,11 @@ export function mirrorPaths(
   step: number,
   hits: Float32Array,
   trace: (line: number) => { crossing: number; dir: Vec3; tissue: (direction: Vec3, d: number) => Tissue },
+  clearLines: ReadonlySet<number>,
 ) {
   if (!Number.isFinite(step) || step <= 0 || hits.length !== 4 * mirror.length) throw new RangeError('mirrorPaths: cuadro incompatible');
   let lines = 0,
+    clear = 0,
     maxChord = 0;
   const count = () => ({ samples: 0, liver: 0, spleen: 0 });
   const near = count(),
@@ -144,6 +146,8 @@ export function mirrorPaths(
       throw new RangeError('mirrorPaths: impacto incoherente');
     lines++;
     maxChord = Math.max(maxChord, Math.hypot(v[0] - t.dir[0], v[1] - t.dir[1], v[2] - t.dir[2]));
+    if (!clearLines.has(u)) continue;
+    clear++;
     for (let d = step / 2; d <= depth - m; d += step) {
       const tissue = t.tissue(v, d);
       if (TISSUES[tissue].gas || TISSUES[tissue].bone) break;
@@ -154,7 +158,7 @@ export function mirrorPaths(
       if (tissue === Tissue.Liver) bucket.liver++;
     }
   }
-  return { lines, maxChord, near, far };
+  return { lines, clear, maxChord, near, far };
 }
 
 /**

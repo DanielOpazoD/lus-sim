@@ -9092,7 +9092,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Inferir el órgano por el lado o reconstruir el trayecto, incluyendo el vector de salida real de A0.
 
-**Decisión.** Permitir apnea inspiratoria en el banco del espejo. Contrastar dirección de salida GPU y gemelo en cruces concordantes. Muestrear por separado el trayecto despejado más allá de la ventana de contraste con la dirección de la GPU. Mantener intacta la medida F-T34.
+**Decisión.** Permitir apnea inspiratoria en el banco del espejo. Contrastar dirección de salida GPU y gemelo en todos los cruces concordantes. La primera prueba descartaba todos los cruces al interponerse la cortina en inspiración profunda. La ley de reflexión sigue siendo verificable aunque no haya señal visible. Muestrear por separado el trayecto despejado más allá de la ventana de contraste con la dirección de la GPU. Mantener intacta la medida F-T34.
 
 **Consecuencias.** Se detectan discrepancias angulares y se evita atribuir por defecto al bazo la señal virtual del lado izquierdo. Una coincidencia de tejidos tampoco acredita que se reconozca una copia del órgano.
 

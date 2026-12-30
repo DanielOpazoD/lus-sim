@@ -530,11 +530,14 @@ describe('Dirección del espejo en el mundo', () => {
       },
     });
     const hits = new Float32Array([1, 0, 0, 40]);
-    const paths = mirrorPaths([40], 160, 1, hits, trace);
+    const paths = mirrorPaths([40], 160, 1, hits, trace, new Set([0]));
     expect(paths.near).toEqual({ samples: 20, liver: 20, spleen: 0 });
     expect(paths.far).toEqual({ samples: 5, liver: 0, spleen: 5 });
+    const blocked = mirrorPaths([40], 160, 1, hits, trace, new Set());
+    expect(blocked.lines).toBe(1);
+    expect(blocked.near.samples + blocked.far.samples).toBe(0);
     expect(paths.maxChord).toBeCloseTo(Math.SQRT2);
-    expect(mirrorPaths([43], 160, 1, hits, trace).lines).toBe(0);
-    expect(() => mirrorPaths([40], 160, 1, new Float32Array(4), trace)).toThrow(RangeError);
+    expect(mirrorPaths([43], 160, 1, hits, trace, new Set([0])).lines).toBe(0);
+    expect(() => mirrorPaths([40], 160, 1, new Float32Array(4), trace, new Set([0]))).toThrow(RangeError);
   });
 });

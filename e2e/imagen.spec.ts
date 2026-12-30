@@ -912,18 +912,22 @@ test('F-T34: dirección del espejo en las dos apneas de la base izquierda', asyn
       (['apnea-expiratory', 'apnea-inspiratory'] as const).map((respiration) => {
         // En inspiración profunda el pulmón cubre la ventana inicial. Seguir la cúpula hacia caudal.
         const view = respiration === 'apnea-inspiratory' ? { ...pose, z: -140, rock: 0.4 } : pose;
-        const { paths, descentMm, clearSupport } = window.__lusTest!.mirror({ pose: view, depthMm, respiration });
-        return { paths, descentMm, matched: clearSupport.matched };
+        const { paths, descentMm, clearSupport, support, transmission } = window.__lusTest!.mirror({ pose: view, depthMm, respiration });
+        return { paths, descentMm, matched: support.matched, clear: clearSupport.matched, blockers: transmission.path };
       }),
     { pose: BASAL_WINDOWS[1].pose, depthMm: BASAL_DEPTH_MM },
   );
   const tag = JSON.stringify(views);
   expect(views[0].descentMm, tag).toBe(0);
   expect(views[1].descentMm, tag).toBeCloseTo(53);
-  for (const { paths, matched } of views) {
+  expect(views[0].paths.near.samples, tag).toBeGreaterThan(0);
+  expect(views[0].paths.far.samples, tag).toBeGreaterThan(0);
+  for (const { paths, matched, clear } of views) {
     expect(paths.lines, tag).toBe(matched);
     expect(paths.lines, tag).toBeGreaterThan(0);
-    expect(paths.near.samples, tag).toBeGreaterThan(0);
+    expect(paths.clear, tag).toBe(clear);
+    if (clear) expect(paths.near.samples, tag).toBeGreaterThan(0);
+    else expect(paths.near.samples + paths.far.samples, tag).toBe(0);
     expect(paths.maxChord, tag).toBeLessThan(0.01);
   }
   expect(errors).toEqual([]);

@@ -526,7 +526,14 @@ export function createTestHooks(
           // Mantener los índices originales del sector para consultar la misma trayectoria en TS.
           const clearMirror = mirror.map((m, u) => (clearLines.has(u) ? m : -1));
           const clearSupport = mirrorSupport(clearMirror, depthMm, depthMm / tr.samples, trace);
-          const paths = mirrorPaths(clearMirror, depthMm, depthMm / tr.samples, sim.renderer['readRgba'](sim.renderer['tHits'], 1), trace);
+          const paths = mirrorPaths(
+            mirror,
+            depthMm,
+            depthMm / tr.samples,
+            sim.renderer['readRgba'](sim.renderer['tHits'], 1),
+            trace,
+            clearLines,
+          );
           const clearEnvelope = clearLines.size ? mirrorContrast(env, clearMirror, depthMm, level) : null;
           const lateral = sim.renderer.readLateralInputs();
           if (!tr.drawn || lateral.lines !== env.lines || lateral.samples !== env.samples)
