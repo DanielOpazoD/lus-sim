@@ -981,7 +981,7 @@ test('A0 y A2: salida vertebral en el cruce y primer hueso en el retorno', async
 test('217: pulpa esplénica emparejada y señal en la oblicua y en un corte vecino', async ({ page }) => {
   test.setTimeout(patience(320_000));
   const errors = await openBench(page);
-  const views = await page.evaluate(({ pose, depthMm }) => {
+  const { views, wide } = await page.evaluate(({ pose, depthMm }) => {
     const h = window.__lusTest!,
       sim = h.sim();
     const { focusMm } = sim.bmode;
@@ -994,11 +994,22 @@ test('217: pulpa esplénica emparejada y señal en la oblicua y en un corte veci
       });
       return { splenic, descentMm, clear: paths.clear, response };
     });
+    // 225. Medir el límite distal en el campo amplio, sin sesgo por el recorte que se comprueba.
+    const wide = [0, -1].map(
+      (offset) => h.mirror({ pose: { ...pose, z: pose.z + offset }, depthMm: 100, respiration: 'apnea-inspiratory' }).splenic,
+    );
     if (sim.bmode.focusMm !== focusMm) throw Error('El banco no restauró el foco');
-    return views;
+    return { views, wide };
   }, BASAL_WINDOWS[2]);
   const tag = JSON.stringify(views);
   console.log('ESPLENICO', tag);
+  console.log('OBLICUA_100', JSON.stringify(wide));
+  for (const [i, ref] of wide.entries()) {
+    const near = views[i].splenic;
+    expect(ref.distalMm).not.toBeNull();
+    expect(ref.distalMm!).toBeLessThan(BASAL_WINDOWS[2].depthMm);
+    expect(near.display!.virtual.pixels).toBeGreaterThan(ref.display!.virtual.pixels);
+  }
   for (const { splenic, descentMm, response } of views.slice(0, 2)) {
     expect(descentMm, tag).toBeCloseTo(53);
     expect(splenic.longest, tag).toBeGreaterThanOrEqual(3);

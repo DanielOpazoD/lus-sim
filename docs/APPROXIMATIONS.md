@@ -604,3 +604,7 @@ La dirección especular se obtiene de la pendiente de la cúpula desplazada con 
 La extensión relativa ya estimada del acceso septal (103) acota tanto la redistribución lateral de potencia como el desfase en unidades de la longitud de coherencia. Son dos efectos acoplados por hipótesis. La fracción de potencia que pasa de un lado al otro es impar en la distancia al eje y se satura con el retardo. El signo se fija en la fuente. Se conservan la suma en posiciones opuestas del perfil de potencia aislado, la apertura y el término de pérdida pleural. La interferencia posterior y el muestreo del sector no conservan necesariamente la suma de grises. No hay una estimación clínica de esta anisotropía.
 
 La segunda cizalla de la red de fibrina usa el mismo límite de un semigrosor que la primera, con la proyección de la segunda onda de organización en el plano restante. Cada transformación mantiene el volumen de coordenadas. El calibre basal se modula con la media de dos ondas de distinta orientación dentro del intervalo previo. Ni las direcciones ni el reparto son mediciones histológicas.
+
+### Distribución de fibrina en el paciente 6 (224)
+
+El índice de tabicación 0,75 se eligió en el modelo para conservar depósitos completos junto a terminaciones parciales y regiones sin fibrina en D4 y D6. Es una calibración interna. La fuente clínica describe patrones ecográficos y no cuantifica este índice. Los huecos en el depósito no modelan flujo entre lóculos.

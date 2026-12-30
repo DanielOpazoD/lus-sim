@@ -257,7 +257,7 @@ export interface TestHooks {
     column: ColumnStats;
     transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines' | 'openLines'>;
     response: ReturnType<typeof replaySpleen> | null;
-    splenic: { pairs: number; lines: number; longest: number; display: ReturnType<typeof mirrorPixels> | null };
+    splenic: { distalMm: number | null; pairs: number; lines: number; longest: number; display: ReturnType<typeof mirrorPixels> | null };
     clearEnvelope: MirrorStats | null;
     clearSupport: ReturnType<typeof mirrorSupport>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
@@ -606,7 +606,11 @@ export function createTestHooks(
             ? splenicCore(sim.renderer['readRgba'](target, 0), target.height, depthMm, mirror, mask)
             : mask;
           const paired = confirmed.stats();
-          const splenic = { ...paired, display: paired.pairs ? mirrorPixels(sim.renderer, t, mirror, depthMm, confirmed.contains) : null };
+          const splenic = {
+            ...paired,
+            distalMm: confirmed.distalMm(),
+            display: paired.pairs ? mirrorPixels(sim.renderer, t, mirror, depthMm, confirmed.contains) : null,
+          };
           const response =
             opts.verifySpleen && paired.pairs ? replaySpleen(sim, (u, r) => r > mirror[u] && confirmed.contains(u, r - mirror[u])) : null;
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.

@@ -267,7 +267,7 @@ conservan su identificador (decisiones 10 y 11).
   y la fase respiratoria. En la izquierda el control anatómico alcanza la pulpa directamente, sin exigir reflejo esplénico. En la derecha el
   banco distingue los pares de tejido y la envolvente en líneas centrales despejadas del contraste y el gris globales de las ventanas.
   La apertura y la interferencia limitan la atribución de la señal a un órgano.
-  En la oblicua izquierda (214–217), el contacto es parcial y el acceso al espejo esplénico depende de la inspiración profunda.
+  En la oblicua izquierda (214–217), el contacto es parcial y el acceso al espejo esplénico depende de la inspiración profunda. El campo de 7 cm prioriza el encuadre del retorno y limita el contexto profundo (225).
   La presencia de pulpa en intervalos emparejados no garantiza una réplica perceptible del órgano ni que el eco proceda únicamente de él.
 - **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
   posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
@@ -473,7 +473,7 @@ conservan su identificador (decisiones 10 y 11).
   junto a una adherencia son hipótesis cinemáticas. Falta medir la excursión por región, postura y volumen corriente.
 - **Lo que dura un hallazgo en la respiración no se ha medido en clips reales** (`breath-clip-uncalibrated`, decisión 82): dos cuadros de 16 para el líquido y las líneas B, y cuatro para el pulmón sin aire, salen del simulador. Lo que asoma
   menos de eso no se dice.
-- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101, 102 y 113): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
+- **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101, 102 y 113): en el paciente 6 el depósito de fibrina es parcial (224). La distribución de tabiques y ecos finos no cambia
   con los días. Los tabiques ondean y los ecos finos giran con la respiración y el latido, pero es un vaivén que se repite, no un flujo, y cuánto se
   mueven es una estimación. Las cizallas, el calibre y el afinamiento junto a depósitos parciales son estimaciones (207–208, 222–223). La red de fibrina delimita lóculos geométricos que comparten una misma presión y dinámica de líquido. No hay engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos, salvo sentado con esa bolsa (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
