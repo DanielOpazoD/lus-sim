@@ -211,12 +211,12 @@ export const EMPYEMA_47 = defineParameters('cases.empyema47', {
     note: 'Líquido en el lado derecho: bastante para verse de lado y por detrás y colapsar el pulmón que queda debajo',
   },
   septation: {
-    value: 1,
+    value: 0.75,
     unit: '1',
     range: [0.7, 1],
     evidence: 'estimado',
     sources: ['yang-derrame-1992'],
-    note: 'Fase fibrinopurulenta: el líquido, partido en celdas en todo su volumen',
+    note: 'Fase fibrinopurulenta con depósito heterogéneo de fibrina. Índice del modelo calibrado en D4 y D6, no una proporción de volumen',
   },
   debris: {
     value: 1,

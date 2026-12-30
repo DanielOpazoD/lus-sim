@@ -137,16 +137,21 @@ export function splenicMask(step: number, origin?: readonly number[]) {
   const cell = (u: number, d: number) => Math.floor(((origin?.[u] ?? 0) + d) / step);
   const cells = new Map<number, Set<number>>();
   const directRows = new Map<number, Set<number>>();
+  let distal = -1;
   return {
     add(u: number, d: number, direct: Tissue, reflected: Tissue) {
       if (!inWindow(d) || direct !== Tissue.Spleen || reflected !== Tissue.Spleen) return;
       if (!cells.has(u)) cells.set(u, new Set());
-      cells.get(u)!.add(cell(u, d));
+      const row = cell(u, d);
+      cells.get(u)!.add(row);
+      if (origin) distal = Math.max(distal, row);
       if (origin) {
         if (!directRows.has(u)) directRows.set(u, new Set());
         directRows.get(u)!.add(Math.floor((origin[u] - d) / step));
       }
     },
+    // Borde profundo de la última fila confirmada, solo en la rejilla absoluta de B0.
+    distalMm: () => (distal < 0 ? null : (distal + 1) * step),
     contains: (u: number, d: number, real = false) =>
       real && origin ? (directRows.get(u)?.has(Math.floor((origin[u] - d) / step)) ?? false) : (cells.get(u)?.has(cell(u, d)) ?? false),
     stats() {

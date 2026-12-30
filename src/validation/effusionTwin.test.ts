@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { polarFrame } from '../app/bLineClip';
 import { observeAt } from '../app/heartFailure';
 import { locateProbe, spanPhi, zoneCenter, zoneHeights, zoneSpan } from '../app/probeLocation';
-import { fluidContent } from '../anatomy/organs/pleuralFibrin';
+import { fibrinAt, fluidContent } from '../anatomy/organs/pleuralFibrin';
 import { AnatomyScene } from '../anatomy/scene';
 import { Tissue, TISSUES } from '../anatomy/tissues';
 import { caseById } from '../cases';
@@ -109,12 +109,47 @@ function sections(v: ChestView, beat: number, contents: readonly (readonly [numb
 }
 
 describe('El contenido del derrame en el plano central (113)', () => {
+  it.each(['right-lat-bas', 'right-post-bas'])('224: el depósito de fibrina presenta zonas completas, parciales y ausentes en %s', (id) => {
+    const scene = new AnatomyScene(caseById('patient-6').patient());
+    const [septation] = fluidContent(scene.lungFill.fill, -1);
+    const zone = protocolById('lus12').zones.find((z) => z.id === id)!;
+    const center = zoneCenter(scene, zoneSpan(scene, zone));
+    // Planos de control a 2 mm del centro, independientes de la malla de calibración (0 y ±3 mm).
+    for (const offset of [-2, 2]) {
+      const v = chestView(scene, { ...center, z: center.z + offset, lift: 0, rock: 0, yaw: 0, tilt: 0 }, END_EXPIRATION);
+      let gaps = 0,
+        edges = 0,
+        full = 0;
+      for (let l = 0; l < v.tr.lines; l += 2) {
+        const theta = v.tr.halfSector * ((2 * (l + 0.5)) / v.tr.lines - 1);
+        const { pleuraMm, ribMm } = scanLine(v, theta);
+        if (pleuraMm === null) continue;
+        for (let r = pleuraMm; r < Math.min(ribMm ?? Infinity, DEFAULT_BMODE.depthMm); r += 0.5) {
+          const m = v.material(pointOnLine(v.contact.frame, v.tr, theta, r));
+          if (scene.classify(m, v.instant).tissue !== Tissue.PleuralFluid) continue;
+          const ref = fibrinAt(m, 1);
+          if (Math.abs(ref.distance) >= ref.width) continue;
+          const h = fibrinAt(m, septation);
+          if (h.amount === 0) gaps++;
+          else if (h.amount === 1) full++;
+          else if (Math.abs(h.distance) < h.width) edges++;
+        }
+      }
+      expect(gaps).toBeGreaterThan(0);
+      expect(edges).toBeGreaterThan(0);
+      expect(full).toBeGreaterThan(gaps + edges);
+    }
+  });
+
   it('el medidor separa el líquido limpio de los tabiques, solos o con ecos', () => {
     const scene = lesionScene(empyemaLesions(), 'sitting');
+    const [septation, debris] = fluidContent(scene.lungFill.fill, -1);
     const contents = [
       [0, 0],
       [1, 0],
       [1, 1],
+      [septation, 0],
+      [septation, debris],
     ] as const;
     const clips = ['right-lat-bas', 'right-post-bas'].map((id) => {
       const zone = protocolById('lus12').zones.find((z) => z.id === id)!;
@@ -124,10 +159,11 @@ describe('El contenido del derrame en el plano central (113)', () => {
       );
       return frames[0].map((_, k) => clipSolid(frames.map((f) => f[k])));
     });
-    for (const k of [0, 1, 2]) {
+    expect(clips.every((c) => c[0].septa === 0)).toBe(true);
+    for (const k of [0, 1, 2, 3, 4]) {
       expect(clips.some((c) => c[k].effusion)).toBe(true);
       expect(clips.some((c) => c[k].complexEffusion)).toBe(k > 0);
-      if (k === 1) expect(clips.some((c) => c[k].septa > 0)).toBe(true);
+      if (k === 1 || k === 3) expect(clips.some((c) => c[k].septa > 0 && c[k].complexEffusion)).toBe(true);
     }
   });
 

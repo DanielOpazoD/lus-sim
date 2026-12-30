@@ -227,3 +227,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [221](DECISIONS.md#L9227) | Separar gradualmente las envolventes lentas de cada flanco | vigente |
 | [222](DECISIONS.md#L9241) | Curvar la red de fibrina también en el plano transversal | vigente |
 | [223](DECISIONS.md#L9255) | Desacoplar el calibre de los tabiques de una dirección única | vigente |
+| [224](DECISIONS.md#L9269) | Representar una organización incompleta del derrame del paciente 6 | vigente |
+| [225](DECISIONS.md#L9283) | Acercar la oblicua esplénica sin recortar el retorno emparejado | vigente |

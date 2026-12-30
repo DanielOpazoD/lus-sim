@@ -9265,3 +9265,31 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El intervalo de anchos no crece. Se conserva el adelgazamiento de depósitos parciales. La distribución espacial de calibre se estima, sin datos de espesor local en pacientes.
 
 **Verificación.** Medir variación fuera del eje previo, límites de ancho y conservación de lóculos. Comprobar contenido anecoico en líquido simple, falsos positivos y comportamiento de los dos gemelos.
+
+## 224. Representar una organización incompleta del derrame del paciente 6
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El caso usaba el extremo superior de tabicación. En los centros de D4 y D6, y a 3 mm a ambos lados, el modelo conservaba material en todas las caras muestreadas dentro del líquido. Esto favorece interpretar una retícula uniforme como requisito de derrame complejo.
+
+**Opciones.** Deformar de nuevo la geometría, alterar la ecogenicidad de las láminas o utilizar la distribución espacial de depósito ya existente.
+
+**Decisión.** Elegir 0,75 en la escala estimada del caso. Con el campo de organización existente equivale a centrar la transición en el nivel −0,5. En el barrido de calibración deja zonas sin depósito y extremos parciales en los seis planos, con mayoría de muestras de depósito completo. El valor no expresa una fracción clínica de volumen.
+
+**Consecuencias.** Se espera menor continuidad local sin desplazar la superficie de las membranas conservadas. No varían los 900 mL, los ecos en suspensión, la posición, la ganancia ni el modelo del derrame simple. La distribución es una aproximación estática a un caso ficticio.
+
+**Verificación.** Contrastar ambos centros y cortes vecinos con el caso previo, buscar terminaciones y verificar que la lectura de complejidad persiste. Refutar si la tabicación aislada se pierde, el derrame limpio produce tabiques o D4 genera consolidación falsa. Revisar imágenes con la misma fase. Queda pendiente el contraste perceptivo externo.
+
+## 225. Acercar la oblicua esplénica sin recortar el retorno emparejado
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** En el adulto de referencia la pulpa virtual ocupa una región pequeña a 10 cm. Confundir una réplica tenue con ausencia de retorno puede inducir un error de interpretación. Treinta perturbaciones de la posición no aumentaron a la vez la continuidad y la extensión del emparejamiento.
+
+**Opciones.** Mantener 10 cm, modificar la orientación o reducir la profundidad con el propio equipo en la misma posición.
+
+**Decisión.** Fijar 7 cm en la maniobra oblicua, manteniendo la posición y las vistas directas a 16 cm. En la exploración con SwiftShader de 10, 8 y 7 cm, a 7 cm se conservan siete y cinco líneas con respuesta y se amplía el área virtual presentada en los dos cortes. Se elige por ocupación en pantalla, no por número de muestras axiales, que depende del paso.
+
+**Consecuencias.** Se pierde contexto profundo. Los controles de profundidad siguen disponibles. No se atribuye un aumento de energía al cambio de escala. La mano, el contacto parcial y la fase pueden modificar el resultado. No se cambia la ganancia, la anatomía ni la reflexión.
+
+**Verificación.** Con la mano activa y el reloj detenido en el mismo paso, exigir más píxeles emparejados que a 10 cm sin perder el extremo distal medido en la referencia dentro del error de muestreo de ambas mallas. Comprobar ambos cortes a 1 mm de separación, respuesta específica y control espiratorio. Si el retorno de referencia excede el campo elegido, descartar la reducción. El reconocimiento perceptivo requiere evaluación independiente.

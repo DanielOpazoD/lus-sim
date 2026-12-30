@@ -3,6 +3,7 @@ import { AnatomyScene } from '../src/anatomy/scene';
 import { observe } from '../src/app/heartFailure';
 import { zoneCenter, zoneSpan } from '../src/app/probeLocation';
 import { CASES } from '../src/cases';
+import { empyemaLesions } from '../src/cases/lesions';
 import { protocolById, siteScore, type SiteObservation } from '../src/lus/protocols';
 import { patience } from './support/software';
 
@@ -99,6 +100,7 @@ test('el derrame complejo se reconoce, el simple no se confunde con él', async 
     ['limpio', {}, false],
     ['con tabiques', { septation: 1 }, true],
     ['tabiques y detrito', { septation: 1, debris: 1 }, true],
+    ['paciente 6', empyemaLesions().effusion!, true],
   ] as const) {
     await page.evaluate((l) => window.__lusTest!.setLungLesions(l, 'sitting'), lesions(content));
     const read3 = [];
