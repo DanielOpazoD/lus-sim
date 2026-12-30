@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fluidMap, movingFibrin, sheetBend, fibrinAt, PLEURAL_FIBRIN } from '../anatomy/organs/pleuralFibrin';
 import { cross, dot, normalize, scale, sub, type Vec3 } from '../core/vec3';
 
@@ -40,7 +40,7 @@ it('228: la normal sigue las tangentes transportadas durante el ciclo', () => {
   for (const p of points) {
     const flow = fluidMap(p, 16, 0.8),
       h = movingFibrin(flow, 1),
-      rest = fibrinAt(flow.material, 1, flow.flexion);
+      rest = fibrinAt(flow.material, 1, flow.excitation);
     const J = columns(p, 16, 0.8);
     const expected = normalize(J.map((c) => dot(c, rest.normal)) as Vec3);
     expect(dot(expected, h.normal)).toBeCloseTo(1, 10);
@@ -56,7 +56,7 @@ it('229: el semigrosor móvil responde a la deformación y conserva el perfil re
   for (const p of points) {
     const flow = fluidMap(p, 16, 0.5),
       h = movingFibrin(flow, 1),
-      rest = fibrinAt(flow.material, 1, flow.flexion);
+      rest = fibrinAt(flow.material, 1, flow.excitation);
     expect(movingFibrin(flow, 0).width).toBe(0);
     expect(h.amount).toBe(rest.amount);
     expect(h.distance / h.width).toBeCloseTo(rest.distance / rest.width, 9);
@@ -71,10 +71,8 @@ it('229: el semigrosor móvil responde a la deformación y conserva el perfil re
 });
 
 it('235: la flexión conserva las 36 aristas de cada celda y moviliza el interior de las caras hexagonales', () => {
-  const mm = fluidMap([0, 0, 0], 16, 0).flexion;
-  expect(mm).toBeGreaterThan(0);
-  expect(fluidMap([0, 0, 0], 0, 0).flexion).toBe(0);
-  expect(fluidMap([0, 0, 0], 53, 1).flexion).toBeLessThanOrEqual(PLEURAL_FIBRIN.params.flexionMm.value);
+  const drive = fluidMap([0, 0, 0], 16, 0).excitation;
+  expect(fluidMap([0, 0, 0], 0, 0).excitation).toEqual([0, 0]);
   const vertices: Vec3[] = [];
   for (let j = 0; j < 3; j++)
     for (let l = 0; l < 3; l++)
@@ -96,11 +94,11 @@ it('235: la flexión conserva las 36 aristas de cada celda y moviliza el interio
         for (let k = 0; k <= 16; k++) {
           const x = a[0] + (v[0] * k) / 16 + c,
             y = a[1] + (v[1] * k) / 16 + c;
-          expect(Math.abs(sheetBend(x, y, mm).shift)).toBeLessThan(1e-12);
+          expect(Math.abs(sheetBend(x, y, drive).shift)).toBeLessThan(1e-12);
         }
     }
   expect(edges).toBe(36);
-  expect(Math.abs(sheetBend(0.25, 0.25, mm).shift)).toBeGreaterThan(0.01);
+  expect(Math.abs(sheetBend(0.25, 0.25, drive).shift)).toBeGreaterThan(0.01);
 });
 it('235: derivada de la flexión y normal total en la superficie móvil por diferencias centradas', () => {
   let checked = 0;
@@ -108,9 +106,10 @@ it('235: derivada de la flexión y normal total en la superficie móvil por dife
     const h = 1e-5,
       x = p[0] / 37,
       y = p[1] / 23;
-    const b = sheetBend(x, y, 1);
-    expect(b.dx).toBeCloseTo((sheetBend(x + h, y, 1).shift - sheetBend(x - h, y, 1).shift) / (2 * h), 7);
-    expect(b.dy).toBeCloseTo((sheetBend(x, y + h, 1).shift - sheetBend(x, y - h, 1).shift) / (2 * h), 7);
+    const drive = fluidMap(p, 16, 0.8).excitation;
+    const b = sheetBend(x, y, drive);
+    expect(b.dx).toBeCloseTo((sheetBend(x + h, y, drive).shift - sheetBend(x - h, y, drive).shift) / (2 * h), 7);
+    expect(b.dy).toBeCloseTo((sheetBend(x, y + h, drive).shift - sheetBend(x, y - h, drive).shift) / (2 * h), 7);
     const at = (q: Vec3) => movingFibrin(fluidMap(q, 16, 0.8), 1);
     const s = at(p);
     if (Math.abs(s.distance) > 0.12) continue;
@@ -128,10 +127,54 @@ it('235: la membrana cambia respecto al transporte del líquido solo, con el mis
   let shift = 0;
   for (const p of points) {
     const flow = fluidMap(p, 16, 0);
-    const base = fibrinAt(flow.material, 1, 0);
-    const bent = fibrinAt(flow.material, 1, flow.flexion);
+    const base = fibrinAt(flow.material, 1);
+    const bent = fibrinAt(flow.material, 1, flow.excitation);
     expect(bent.amount).toBe(base.amount);
     if (Math.abs(base.distance) < base.width) shift = Math.max(shift, Math.abs(bent.distance - base.distance));
   }
   expect(shift).toBeGreaterThan(0.1);
+});
+
+describe('236: respuesta entre uniones según la luz proyectada y el impulso local', () => {
+  const pitch = +((PLEURAL_FIBRIN.params.cellMm.value * (3 + 6 * Math.sqrt(3))) / 8).toFixed(6);
+  it('a igual carga saturada la mitad de longitud equivalente permite un cuarto de flexión', () => {
+    const limit = PLEURAL_FIBRIN.params.flexionMm.value;
+    // Carga sintética para aislar el límite geométrico de la fase de cada onda.
+    const at = (v: number) => Math.abs(sheetBend(v, v, [1000, 0]).shift) * pitch;
+    expect(at(1 / 4)).toBeCloseTo(limit, 10);
+    expect(at(1 / 12)).toBeCloseTo(limit / 4, 10);
+    for (const p of points) {
+      const b = sheetBend(p[0] / pitch, p[1] / pitch, fluidMap(p, 53, 1).excitation);
+      expect(Math.abs(b.shift) * pitch).toBeLessThanOrEqual(limit);
+    }
+  });
+  it('una unión sin desplazamiento adicional tampoco introduce un salto de pendiente', () => {
+    for (const t of [0.04, 0.125, 0.23, 0.37]) {
+      for (const [x, y] of [
+        [0, t],
+        [t, 0],
+        [t, 0.25 - t],
+        [0.25 + t, t],
+      ]) {
+        for (const h of [-1e-8, 0, 1e-8]) {
+          for (const direction of [-1, 1]) {
+            const b = sheetBend(x + h, y + direction * h, [4, 0.8]);
+            expect(Math.abs(b.shift)).toBeLessThan(1e-12);
+            expect(Math.hypot(b.dx, b.dy)).toBeLessThan(1e-6);
+          }
+        }
+      }
+    }
+  });
+  it('el mismo descenso admite sentidos opuestos y el pulso puede reforzar o atenuar la flexión', () => {
+    const at = (x: number, d: number, c: number) => sheetBend(x, 0.25, fluidMap([0, 0, 0], d, c).excitation).shift * pitch;
+    const xs = Array.from({ length: 12 }, (_, i) => 0.25 + 0.5 * i);
+    const resp = xs.map((x) => at(x, 16, 0));
+    expect(Math.min(...resp)).toBeLessThan(-0.5);
+    expect(Math.max(...resp)).toBeGreaterThan(0.5);
+    const change = xs.map((x, i) => Math.abs(at(x, 16, 1)) - Math.abs(resp[i]));
+    expect(Math.min(...change)).toBeLessThan(-0.05);
+    expect(Math.max(...change)).toBeGreaterThan(0.05);
+    for (const x of xs) expect(at(x, 0, 0)).toBeCloseTo(0, 12);
+  });
 });

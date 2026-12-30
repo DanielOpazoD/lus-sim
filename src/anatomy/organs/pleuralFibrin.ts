@@ -183,7 +183,7 @@ export function fluidMap(m: Vec3, descentMm: number, ejection: number, drift = 1
     material[i] -= r * Math.sin(x) + c * Math.sin(y);
     return s.r.map((v, j) => r * Math.cos(x) * v + c * Math.cos(y) * s.c[j]) as Vec3;
   });
-  return { material, slopes, flexion: P.flexionMm.value * Math.tanh((r + c) / P.bendMm.value) };
+  return { material, slopes, excitation: [r, c] as const };
 }
 
 /** Desplazamiento desde la posición de reposo hasta m en el instante solicitado. */
@@ -194,7 +194,7 @@ export function fluidSway(m: Vec3, descentMm: number, ejection: number): Vec3 {
 
 /** 228–229. Transporte de una cara en el interior del líquido, después de la deformación estática de fibrinAt. */
 export function movingFibrin(flow: ReturnType<typeof fluidMap>, septation: number): FibrinHit {
-  const h = fibrinAt(flow.material, septation, flow.flexion);
+  const h = fibrinAt(flow.material, septation, flow.excitation);
   const g = h.normal;
   for (let i = 2; i >= 0; i--) {
     const ni = g[i];
@@ -219,21 +219,37 @@ export interface FibrinHit {
  * x o y múltiplo de 1/2, o x ± y = 1/4 módulo 1/2. En ellas se anula uno de los tres factores.
  * El mapa inverso solo modifica z y su desplazamiento es independiente de z.
  */
-export function sheetBend(x: number, y: number, mm: number) {
+export function sheetBend(x: number, y: number, excitation: readonly [number, number]) {
   const k = 2 * Math.PI,
     a = Math.sin(k * x),
     b = Math.sin(k * y);
   const f = a * a + b * b - 1;
-  const amp = mm / PITCH;
+  // 236. El rombo entre uniones tiene cuatro veces el área de cada triángulo.
+  // |abf| alcanza 1 en el rombo y 1/8 en el triángulo. El cuadrado fija también la pendiente en las aristas.
+  const mode = a * b * f;
+  const weight = f < 0 ? 16 : 1;
+  const shape = weight * mode * mode;
+  const slope = 2 * weight * mode * k;
+  const dx = slope * Math.cos(k * x) * b * (f + 2 * a * a);
+  const dy = slope * Math.cos(k * y) * a * (f + 2 * b * b);
+  // La onda axial se evalúa en el plano de referencia. Así la cizalla sigue siendo independiente de z.
+  const { r, c, a: ar, b: ac } = SHEARS[2];
+  const pr = PITCH * (x * r[0] + y * r[1]) + ar,
+    pc = PITCH * (x * c[0] + y * c[1]) + ac;
+  const [resp, pulse] = excitation;
+  const load = Math.tanh((resp * Math.sin(pr) + pulse * Math.sin(pc)) / P.bendMm.value);
+  const derivative = ((1 - load * load) * PITCH) / P.bendMm.value;
+  const gradient = (i: number) => derivative * (resp * Math.cos(pr) * r[i] + pulse * Math.cos(pc) * c[i]);
+  const amp = P.flexionMm.value / PITCH;
   return {
-    shift: amp * a * b * f,
-    dx: amp * k * Math.cos(k * x) * b * (f + 2 * a * a),
-    dy: amp * k * Math.cos(k * y) * a * (f + 2 * b * b),
+    shift: amp * shape * load,
+    dx: amp * (dx * load + shape * gradient(0)),
+    dy: amp * (dy * load + shape * gradient(1)),
   };
 }
 
 /** La lámina de fibrina más próxima al punto material m, con una tabicación de 0 a 1 (gemelo GLSL `fibrinAt`). */
-export function fibrinAt(m: Vec3, septation: number, flexionMm = 0): FibrinHit {
+export function fibrinAt(m: Vec3, septation: number, excitation: readonly [number, number] = [0, 0]): FibrinHit {
   // 207. Cizalla z ← z + f(x,y), de determinante uno. El depósito sigue en coordenadas materiales.
   const a = P.bendMm.value;
   const [[k, phase]] = GAPS;
@@ -245,7 +261,7 @@ export function fibrinAt(m: Vec3, septation: number, flexionMm = 0): FibrinHit {
   u[0] += P.sheetMm.value * Math.sin(bend);
   const x = WAVES.map(([v, b]) => dot(v, u) + b);
   const p = u.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
-  const flex = sheetBend(p[0], p[1], flexionMm);
+  const flex = sheetBend(p[0], p[1], excitation);
   p[2] -= flex.shift;
   const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
   const center = p.map((v) => v - Math.floor(v) - 0.5) as Vec3;
@@ -285,6 +301,7 @@ export function fluidContent(f: LungFill, side: -1 | 1): [septation: number, deb
   return [f.data[o], f.data[o + 1]];
 }
 
+const axial = SHEARS[2];
 const dotK = (k: Vec3): string => `dot(m, vec3(${k.map((x) => x.toFixed(6)).join(', ')}))`;
 
 /**
@@ -309,10 +326,19 @@ vec4 fibrinAt(vec3 m, out float width) {
   vec2 phase = turn * p.xy;
   vec2 sn = sin(phase);
   float shape = dot(sn,sn)-1.0;
-  float drive = ${f4(P.swayPerDescent.value)}*uResp.x + ${f4(P.swayPulseMm.value)}*uLungPulse.x;
-  float amp = (${f4(P.flexionMm.value)}/${PITCH}) * tanh(drive/${f4(P.bendMm.value)});
-  p.z -= amp*sn.x*sn.y*shape;
-  vec2 slope = amp*turn*cos(phase)*sn.yx*(shape+2.0*sn*sn);
+  // 236. Modo normalizado por área y carga local de la cizalla axial.
+  float mode = sn.x*sn.y*shape;
+  float weight = shape < 0.0 ? 16.0 : 1.0;
+  vec2 ds = 2.0*weight*mode*turn*cos(phase)*sn.yx*(shape+2.0*sn*sn);
+  float areaMode = weight*mode*mode;
+  const mat2 waves = mat2(vec2(${axial.r.slice(0, 2).join(',')}),vec2(${axial.c.slice(0, 2).join(',')}));
+  vec2 angles = (${PITCH} * p.xy) * waves + vec2(${f4(axial.a)},${f4(axial.b)});
+  vec2 drive = vec2(${f4(P.swayPerDescent.value)}*uResp.x,${f4(P.swayPulseMm.value)}*uLungPulse.x);
+  float load = tanh(dot(drive,sin(angles))/${f4(P.bendMm.value)});
+  vec2 dl = (1.0-load*load)*(${PITCH}/${f4(P.bendMm.value)})*(waves*(drive*cos(angles)));
+  const float amp = ${f4(P.flexionMm.value)}/${PITCH};
+  p.z -= amp*areaMode*load;
+  vec2 slope = amp*(ds*load+areaMode*dl);
   vec3 corner = fract(p + 0.5) - 0.5, center = fract(p) - 0.5;
   vec3 q = dot(corner, corner) < dot(center, center) ? corner : center;
   vec3 b = abs(q);
