@@ -204,7 +204,8 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   for (const [k, phase] of GAPS) gap += 0.5 * Math.sin(k[0] * m[0] + k[1] * m[1] + k[2] * m[2] + phase);
   return {
     distance: (-PITCH * Math.min(square, hex)) / L,
-    width: P.sheetMm.value * (1 + P.thicknessVariation.value * Math.sin(x[0] + x[2])),
+    // 202. Espesor en la dirección normal, sin amplificar las caras en distensión.
+    width: (P.sheetMm.value * (1 + P.thicknessVariation.value * Math.sin(x[0] + x[2]))) / Math.max(1, L),
     normal: [g[0] / L, g[1] / L, g[2] / L],
     amount: septation > 0 ? smoothstep(-0.25, 0.25, gap + 2 * clamp(septation, 0, 1) - 1) : 0,
   };
@@ -238,6 +239,7 @@ vec4 fibrinAt(vec3 m, out float width) {
   if (square <= hex) n[j] = sign(q[j]);
   else n = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), q)) / sqrt(3.0);
   vec3 g = n + K * (${f4(P.bendMm.value)} * cos(x) * n);
+  width /= max(1.0, length(g));
   return vec4(g, -${PITCH} * min(square, hex)) / length(g);
 }
 float fibrinAmount(vec3 m, float septation) {
@@ -262,7 +264,7 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   m -= sway;
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;
-  vec2 grain = scattererField(m, uLattice, uSeed + 57.0);
+  vec2 grain = scattererField(m, uLattice, uSeed + (57.0 + TISSUE_SALT_STEP));
   float width;
   vec4 s = fibrinAt(m, width);
   float across = se * dot(s.xyz, uElev);

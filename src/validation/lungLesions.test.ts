@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BRONCHI_PER_CELL, BRONCHOGRAM, airSegment, branchAxis, bronchialAdvanceMm, bronchogramAt } from '../anatomy/organs/bronchogram';
+import {
+  BRONCHI_PER_CELL,
+  BRONCHOGRAM,
+  airRadius,
+  airSegment,
+  branchAxis,
+  bronchialAdvanceMm,
+  bronchogramAt,
+} from '../anatomy/organs/bronchogram';
 import {
   BRONCHI_BASE,
   BRONCHI_CELLS_BASE,
@@ -395,6 +403,15 @@ describe('la consolidación', () => {
     for (let c = 0; c < BRONCHI_GRID.NU * BRONCHI_GRID.NZ; c++) data.set([0, 1, 0, 0], (BRONCHI_CELLS_BASE + c) * 4);
     return { ...f, data };
   };
+
+  it('204: la cara de una rama de radio 2 mm se aproxima al eje en el frente móvil', () => {
+    // Cuerda vertical. En su punto medio la ocupación vale 1/2 al final de la espiración.
+    const branch = alone([0, 0, -10, 2, 0, 0, 10, 10]);
+    const face = (x: number, descent: number) => bronchogramAt(branch, [x, 0, 0], 0, [1, 0, 0], [0, 1, 0], descent)[0];
+    const h = -Math.sqrt(2);
+    expect(face(h, 0)).toBeGreaterThan(face(-2, 0));
+    expect(face(-2, P.quietCaudalMm.value)).toBeGreaterThan(face(h, P.quietCaudalMm.value));
+  });
 
   it('el árbol bronquial: cada rama con aire sale de otra con aire, más gruesa, y converge al hilio', () => {
     const all = branchesOf(f);
@@ -1226,4 +1243,12 @@ describe('Las pleuras pegadas (decisión 83)', () => {
     expect(() => validateLesions(air(300, 0))).toThrow(/mismo lado/);
     expect(() => validateLesions(air(0, 300))).not.toThrow();
   });
+});
+
+it('204: la sección aérea sigue la ocupación y conserva el calibre en un tramo lleno', () => {
+  for (const radius of [0.6, 1, 2]) {
+    expect(airRadius(radius, 0)).toBe(0);
+    expect(airRadius(radius, 1)).toBe(radius);
+    for (const f of [0.1, 0.5, 0.85]) expect((airRadius(radius, f) / radius) ** 2).toBeCloseTo(f, 12);
+  }
 });

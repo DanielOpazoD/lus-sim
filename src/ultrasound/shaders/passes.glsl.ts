@@ -769,7 +769,7 @@ ${STEERED_CURTAIN_GLSL}  float sCap = alongLineMm(uCurvR + pleuraCapMm(max(h2.x,
     float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * tD * surf.y * pleuraPulseEcho(cosI, k * sD - s, sD, k, kind);
     float aS = under ? uSeriesParts.z * slidingAmplitude(s - sD) * tD : 0.0;
     if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR)
-      air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), cosI, eP, aS, s - sD, uLookSalt, touch, kind);
+      air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), cosI, eP, aS, s - sD, uLookSalt, touch, kind, k);
     out2 += air * (fAir * coupling);
   }
   // la acumulación del armónico (decisión 77) es del eco del tejido, no del transitorio ni del ruido
@@ -1070,7 +1070,7 @@ ${LOOK0_CURTAIN_GLSL}  float rCap = pleuraCapMm(max(D, 0.0), uDepth / float(ts.y
     float k = aLineOrder(r, D);
     float eP = uSeriesParts.w * seriesPow(G, k - 1.0) * bl.z * tD * surf.y * pleuraPulseEcho(cosI, k * D - r, D, k, kind);
     float aS = under ? uSeriesParts.z * slidingAmplitude(r - D) * tD : 0.0;
-    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind);
+    if ((eP + aS) * coupling > PLEURA_SERIES_FLOOR) air += pleuraAndSliding(mD, cosI, eP, aS, r - D, 0.0, touch, kind, k);
     air += bl.xy * (tD * surf.z);
     out2 += air * (fAir * coupling);
   }

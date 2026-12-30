@@ -392,7 +392,8 @@ describe('Límites del shader con margen para crecer', () => {
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
       FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
       FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',
-      FRAG_RAWFIELD: 'f9552a89dbb29e74',
+      // 199. Se pasa k a pleuraAndSliding. Al retirar solo ese argumento se recupera f9552a89dbb29e74.
+      FRAG_RAWFIELD: 'd6611b28ae55d876',
     });
     // y el resto de B es el mismo texto en los dos programas: solo cambian sus entradas y su main
     const inputs0 = 'uniform sampler2D uTrans0;\nuniform sampler2D uTrans1;\n';

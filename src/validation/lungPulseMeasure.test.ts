@@ -89,7 +89,7 @@ describe('el latido en la GLSL (decisión 32)', () => {
   it('la arena del deslizamiento se ancla al punto del pulmón antes del latido, y la consulta lo devuelve', () => {
     // lus-sim (decisión 51): la mirada 0 lo calcula una vez (lo usan también las trampas de las líneas B); la dirigida, al llamarla
     expect(PLEURA_GLSL).toContain(
-      'vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float salt, float touch, float kind) {',
+      'vec2 pleuraAndSliding(vec3 m, float cosI, float eP, float aS, float h, float salt, float touch, float kind, float order) {',
     );
     expect(FRAG_RAWFIELD_STEERED).toContain('pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), ');
     expect(FRAG_RAWFIELD).toContain('vec3 mD = curtain ? toMaterial(pD) : vec3(0.0);');

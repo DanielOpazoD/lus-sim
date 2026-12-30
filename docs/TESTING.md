@@ -660,3 +660,7 @@ Cada fila incluye el número de réplicas finitas y la censura. `no-reference` i
 `n/a` un valor no disponible y `sparse` menos de la mitad de las réplicas. Las demás posiciones proceden
 de `compareToReference`, sobre sujetos. Un valor entre los percentiles de dos sujetos no acredita equivalencia.
 No usar estos resultados para elegir otros ajustes sin declarar una nueva exploración.
+
+### Controles de formación de imagen (199 a 204)
+
+En el gemelo de pleura, comparar la incidencia repetida con pérdida única y con proyección omitida por separado. Revisar el gris de la primaria, las dos réplicas y el intervalo entre ambas. Para las B, el control de faldón constante debe recuperar las muestras complejas de la decisión 111. Comprobar también la señal con el nuevo faldón y conservar los umbrales clínicos. Los controles de sección aérea, compresión de láminas y fase de los detritos se complementan con las pruebas de los gemelos y las adquisiciones en GPU.

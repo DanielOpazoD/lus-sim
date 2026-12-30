@@ -8915,3 +8915,87 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El control se limita al rayo central. La apertura, la magnitud del acoplamiento y la interferencia siguen afectando al eco.
 
 **Verificación.** Excluir una línea obstruida y otra desacoplada en el gemelo. En GPU contrastar con el corte lateral y exigir pares hepáticos en los cortes adyacentes.
+
+## 199. Pérdida especular local por retorno pleural
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La proyección angular ya se acumula por vuelta. La modulación especular del tejido solo intervenía una vez, cualquiera que fuese el número de incidencias.
+
+**Opciones.** Conservar la pérdida única o volver a aplicarla en cada interacción coherente con la misma parcela.
+
+**Decisión.** En la reflexión parietal, incluido el aire inmóvil del neumotórax, elevar el grano especular acotado al orden de la réplica. Mantener la primaria, la contribución difusa y las copias de pared. Aproximación de incidencia repetida en el mismo punto.
+
+**Consecuencias.** Puede reducirse el soporte de réplicas distales. Se mantienen los límites anteriores de presencia, contraste y separación.
+
+**Verificación.** Verificar por separado tramos con pérdida y sin ella, eco directo, gemelo plano, sombras y serie en GPU.
+
+## 200. Alcance lateral tardío de las líneas B
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** El faldón ancho de cada trampa conservaba su proporción incluso en la cola tardía, con bordes muy regulares.
+
+**Opciones.** Cambiar el ancho del haz o limitar la persistencia de su contribución periférica.
+
+**Decisión.** Aplicar solo al faldón una pérdida gaussiana lateral acumulada durante el trayecto tardío. Usar su propia anchura y las escalas de atenuación ya presentes para agua y conectivo. Es una hipótesis de pérdida de coherencia espacial.
+
+**Consecuencias.** Conserva el eje, el campo difuso alveolar y la extracción de energía a nivel de la pleura. Una periferia atenuada puede modificar la separación aparente.
+
+**Verificación.** Exigir simetría, conservación en el eje y al inicio, atenuación distal mayor con pérdida conectiva y mantenimiento de las pruebas clínicas.
+
+## 201. Entrada progresiva del eco difuso subpleural
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Al pasar de la superficie al primer punto profundo, el término difuso de inflamación o cicatriz saltaba de cero a su valor máximo.
+
+**Opciones.** Modificar el brillo de la línea o representar la ocupación parcial en el espesor de resolución axial.
+
+**Decisión.** Introducir la banda detrás del cruce con una transición suave de una sigma de la interfaz. Conservar la extensión finita aguda y el decaimiento variable crónico.
+
+**Consecuencias.** Se reduce el salto en la primera fracción de milímetro. La escala se deriva de la interfaz existente y carece de calibración histológica.
+
+**Verificación.** Comprobar límites en ambas bandas, preservación de áreas indemnes y diferenciación en el gemelo entre edema, inflamación y fibrosis.
+
+## 202. Compresión del espesor material de la fibrina
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** La distancia a la lámina se corregía por la deformación normal pero su grosor se mantenía incluso en los tramos comprimidos.
+
+**Opciones.** Reducir todos los radios o proyectar localmente el espesor con el gradiente de la cara.
+
+**Decisión.** Dividir el semigrosor por el módulo del gradiente si supera la unidad. Conservar el máximo previo en distensión para evitar engrosar las láminas.
+
+**Consecuencias.** Se atenúan las caras comprimidas por debajo de la resolución. La geometría sigue siendo celular y el límite unilateral es una aproximación.
+
+**Verificación.** Verificar la dispersión de espesores y la persistencia de lóculos cerrados, tabiques detectables y líquido simple.
+
+## 203. Dispersores independientes del líquido y del tabique
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** Con desplazamiento nulo los detritos y el tabique compartían semilla y posición, lo que forzaba la misma fase local.
+
+**Opciones.** Conservar la correlación perfecta o independizar los campos materiales.
+
+**Decisión.** Separar la fibrina de los detritos por el paso fraccional de sal entre tejidos, constante en el ciclo y compartido por ambos motores. Una diferencia entera trasladaba exactamente el módulo o la fase a otros nodos de la retícula.
+
+**Consecuencias.** Cambia el moteado de las láminas. La concentración del líquido, su movimiento y el mapa de grises permanecen intactos.
+
+**Verificación.** Medir la correlación de las componentes en cuadratura a desplazamiento nulo y exigir igualdad exacta con el campo de entrada en líquido limpio.
+
+## 204. Sección aérea en el frente del broncograma
+
+**Fecha.** 2026-12-29.
+
+**Contexto.** En el extremo de un tramo el brillo decrecía sin estrecharse la columna de aire.
+
+**Opciones.** Aplicar otra pérdida de amplitud o usar la ocupación ya calculada como fracción de sección.
+
+**Decisión.** El radio efectivo es el radio de la rama por la raíz de la fracción local de aire. Usarlo para la posición de la cara y la extensión transversal. Mantener el movimiento respiratorio y la continuidad de los tramos llenos.
+
+**Consecuencias.** Hipótesis de sección circular equivalente. Un fotograma aislado sigue sin demostrar movimiento inspiratorio.
+
+**Verificación.** Verificar límites de área, respuesta oblicua y avance respiratorio del broncograma en la consolidación.
