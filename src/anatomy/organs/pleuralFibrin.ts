@@ -73,6 +73,14 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
       'Moteado del líquido turbio donde es más denso: 22 dB por debajo del hígado, ecos finos que se distinguen del negro sin parecer tejido ' +
       '[ESTIMACIÓN PROPIA]',
   },
+  flexionMm: {
+    value: 1,
+    unit: 'mm',
+    range: [0, 2],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Límite de flexión adicional entre uniones en la red de referencia. Modelo cinemático sin medición de tensión [ESTIMACIÓN PROPIA]',
+  },
   swayPerDescent: {
     value: 0.22,
     unit: 'mm por mm de descenso del diafragma',
@@ -175,7 +183,7 @@ export function fluidMap(m: Vec3, descentMm: number, ejection: number, drift = 1
     material[i] -= r * Math.sin(x) + c * Math.sin(y);
     return s.r.map((v, j) => r * Math.cos(x) * v + c * Math.cos(y) * s.c[j]) as Vec3;
   });
-  return { material, slopes };
+  return { material, slopes, flexion: P.flexionMm.value * Math.tanh((r + c) / P.bendMm.value) };
 }
 
 /** Desplazamiento desde la posición de reposo hasta m en el instante solicitado. */
@@ -186,7 +194,7 @@ export function fluidSway(m: Vec3, descentMm: number, ejection: number): Vec3 {
 
 /** 228–229. Transporte de una cara en el interior del líquido, después de la deformación estática de fibrinAt. */
 export function movingFibrin(flow: ReturnType<typeof fluidMap>, septation: number): FibrinHit {
-  const h = fibrinAt(flow.material, septation);
+  const h = fibrinAt(flow.material, septation, flow.flexion);
   const g = h.normal;
   for (let i = 2; i >= 0; i--) {
     const ni = g[i];
@@ -206,8 +214,26 @@ export interface FibrinHit {
   width: number;
 }
 
+/**
+ * 235. Modo de flexión axial en coordenadas de celda. Las aristas proyectadas cumplen
+ * x o y múltiplo de 1/2, o x ± y = 1/4 módulo 1/2. En ellas se anula uno de los tres factores.
+ * El mapa inverso solo modifica z y su desplazamiento es independiente de z.
+ */
+export function sheetBend(x: number, y: number, mm: number) {
+  const k = 2 * Math.PI,
+    a = Math.sin(k * x),
+    b = Math.sin(k * y);
+  const f = a * a + b * b - 1;
+  const amp = mm / PITCH;
+  return {
+    shift: amp * a * b * f,
+    dx: amp * k * Math.cos(k * x) * b * (f + 2 * a * a),
+    dy: amp * k * Math.cos(k * y) * a * (f + 2 * b * b),
+  };
+}
+
 /** La lámina de fibrina más próxima al punto material m, con una tabicación de 0 a 1 (gemelo GLSL `fibrinAt`). */
-export function fibrinAt(m: Vec3, septation: number): FibrinHit {
+export function fibrinAt(m: Vec3, septation: number, flexionMm = 0): FibrinHit {
   // 207. Cizalla z ← z + f(x,y), de determinante uno. El depósito sigue en coordenadas materiales.
   const a = P.bendMm.value;
   const [[k, phase]] = GAPS;
@@ -219,6 +245,8 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   u[0] += P.sheetMm.value * Math.sin(bend);
   const x = WAVES.map(([v, b]) => dot(v, u) + b);
   const p = u.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
+  const flex = sheetBend(p[0], p[1], flexionMm);
+  p[2] -= flex.shift;
   const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
   const center = p.map((v) => v - Math.floor(v) - 0.5) as Vec3;
   const q = dot(corner, corner) < dot(center, center) ? corner : center;
@@ -230,6 +258,8 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   if (square <= hex) n[j] = Math.sign(q[j]);
   else for (let i = 0; i < 3; i++) n[i] = (q[i] < 0 ? -1 : 1) / Math.sqrt(3);
   // Jᵀn lleva al cuerpo la normal de la cara. Su módulo corrige la distancia en la dirección normal.
+  n[0] -= n[2] * flex.dx;
+  n[1] -= n[2] * flex.dy;
   const g: Vec3 = [...n];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g[j] += a * Math.cos(x[i]) * n[i] * WAVES[i][0][j];
   for (let j = 1; j < 3; j++) g[j] += g[0] * P.sheetMm.value * Math.cos(bend) * l[j];
@@ -274,6 +304,15 @@ vec4 fibrinAt(vec3 m, out float width) {
   vec3 x = m * K + vec3(${WAVES.map(([, phase]) => f4(phase)).join(', ')});
   width = ${f4(P.sheetMm.value)} * (1.0 + ${f4(P.thicknessVariation.value)} * 0.5*(sin(x.x + x.z)+sin(x.y-x.x)));
   vec3 p = (m + ${f4(P.bendMm.value)} * sin(x)) / ${PITCH};
+  // 235. Misma flexión que sheetBend, incluida su derivada en los dos ejes.
+  const float turn = 6.28318530718;
+  vec2 phase = turn * p.xy;
+  vec2 sn = sin(phase);
+  float shape = dot(sn,sn)-1.0;
+  float drive = ${f4(P.swayPerDescent.value)}*uResp.x + ${f4(P.swayPulseMm.value)}*uLungPulse.x;
+  float amp = (${f4(P.flexionMm.value)}/${PITCH}) * tanh(drive/${f4(P.bendMm.value)});
+  p.z -= amp*sn.x*sn.y*shape;
+  vec2 slope = amp*turn*cos(phase)*sn.yx*(shape+2.0*sn*sn);
   vec3 corner = fract(p + 0.5) - 0.5, center = fract(p) - 0.5;
   vec3 q = dot(corner, corner) < dot(center, center) ? corner : center;
   vec3 b = abs(q);
@@ -282,6 +321,7 @@ vec4 fibrinAt(vec3 m, out float width) {
   vec3 n = vec3(0.0);
   if (square <= hex) n[j] = sign(q[j]);
   else n = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), q)) / sqrt(3.0);
+  n.xy -= n.z*slope;
   vec3 g = n + K * (${f4(P.bendMm.value)} * cos(x) * n);
   g.yz += g.x * ${f4(P.sheetMm.value)} * cos(bend) * shear2;
   g.xy += g.z * ${f4(P.sheetMm.value)} * cos(angle) * shear;

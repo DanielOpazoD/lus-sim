@@ -9419,3 +9419,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El centro es local a la línea interceptada. Las muestras laterales conservan su propia radial y la fase se linealiza en el centro.
 
 **Verificación.** Comparar con la reflexión por el punto de impacto y verificar que la textura use la dirección de la mirada en tres planos. Verificar por separado la proyección que aplica el ancla del moteado.
+
+## 235. Flexión diferencial de los tabiques entre uniones móviles
+
+**Fecha.** 2026-12-30
+
+**Contexto.** El transporte del líquido de las decisiones 226–229 mueve todas las caras de la red con el mismo campo. No incorpora una respuesta diferencial de la membrana en función de la distancia a sus uniones.
+
+**Opciones.** Mantener la advección sola, resolver una membrana elástica con tensiones y contornos sin calibrar o añadir un modo de flexión acotado con desplazamiento relativo nulo en las aristas.
+
+**Decisión.** Añadir una cizalla axial en coordenadas de celda. Si a y b son los senos de las dos coordenadas transversales en vueltas, la forma es a·b·(a² + b² − 1). Se anula en las aristas de las dos subredes y su módulo no supera la unidad. La amplitud es la tangente hiperbólica de la suma de las excitaciones respiratoria y pulsátil dividida por la escala de curvatura estática, multiplicada por el parámetro estimado flexionMm. Se transporta también el gradiente para la incidencia y el perfil local.
+
+**Consecuencias.** Las uniones siguen el movimiento del líquido. La flexión entre ellas conserva volumen local y es reversible. El límite de 1 mm se aplica en la red de referencia. No mide tensión real ni predice desplazamientos respecto a la pared torácica.
+
+**Verificación.** Comprobar las 36 aristas de cada tipo de celda con 17 posiciones por arista, la flexión interior, el reposo, el límite de excursión, las derivadas y la normal compuesta por diferencias centradas. Comparar el campo en CPU y WebGL y la serie respiratoria en D6 con la sonda fija.
