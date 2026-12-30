@@ -281,6 +281,8 @@ describe('Los tabiques de fibrina', () => {
     }
   });
   it('207: la normal sigue el gradiente en ambas caras de los septos deformados', () => {
+    // En este corte la cizalla lleva una membrana a menos de 0,1 mm del punto.
+    expect(Math.abs(fibrinAt([-105, -40, -60], 1).distance)).toBeLessThan(0.1);
     let n = 0;
     for (let i = 0; i < 1000; i++) {
       const m: Vec3 = [-140 + (i % 100), -40 + Math.sin(i), -60 + i / 10];

@@ -222,13 +222,16 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       [RING_COHERENCE_MM, [0, 1, 0]],
       [RING_LATTICE_MM, [0, 0, 1]],
     ] as const) {
-      let moving = 0;
-      for (let h = 1; h <= 128; h++) {
-        const [x, y] = ringDown(h, mm, 0, 0, weights);
-        const [u, v] = ringDown(h, mm * 1.001, 0, 0, weights);
-        if (Math.hypot(x - u, y - v) > 0.0001) moving++;
+      for (let j = 0; j < 16; j++) {
+        const t = 1 + j / 16;
+        let moving = 0;
+        for (let h = 1; h <= 128; h++) {
+          const [x, y] = ringDown(h, mm * t, 0, 0, weights);
+          const [u, v] = ringDown(h, mm * (t + 0.001), 0, 0, weights);
+          if (Math.hypot(x - u, y - v) > 0.0001) moving++;
+        }
+        expect(moving).toBeGreaterThan(100);
       }
-      expect(moving).toBeGreaterThan(100);
     }
   });
 
@@ -262,8 +265,11 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(control.im).toBeCloseTo(im, 12);
       expect(d.eta).toBe(control.eta);
       expect(d.rho).toBe(control.rho);
-      if (control.eta > 0) expect(Math.hypot(d.re - re, d.im - im)).toBeGreaterThan(0);
-      else expect(d).toEqual(control);
+      const flat = trapScan(geom(0, 3), q, gas, 921, tau, 5, 1, () => 1);
+      if (control.eta > 0) {
+        expect(Math.hypot(d.re - re, d.im - im)).toBeGreaterThan(0);
+        expect(Math.hypot(d.re - flat.re, d.im - flat.im)).toBeGreaterThan(0);
+      } else expect(d).toEqual(control);
       expect(trapScan(geom(0, 3), { ...q, connective: 0 }, gas, 921, tau, 5, 6 / 3.5)).toEqual(d);
     }
   });
