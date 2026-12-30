@@ -9447,3 +9447,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Una misma respiración puede inducir flexión en sentidos opuestos. El pulso puede reforzarla o atenuarla. El desplazamiento adicional sigue siendo independiente de z, por lo que conserva volumen en la retícula. Se mantiene el límite estimado de 1 mm para el tramo mayor. La longitud es una aproximación geométrica. No se identifican inserciones anatómicas en la pleura.
 
 **Verificación.** Contrastar los máximos bajo carga saturada, la continuidad del desplazamiento y la pendiente en aristas, la reversibilidad, los dos signos de respuesta y la derivada de la normal. Comparar CPU y WebGL, la movilidad en D6 y la ventana lateral D4 con la misma ganancia y posición.
+
+## 237. Depósito parcial de fibrina alrededor de las uniones triples
+
+**Fecha.** 2026-12-30
+
+**Contexto.** Las dos ondas de organización producen zonas extensas con una cantidad de fibrina similar. En la tabicación intermedia de la decisión 224, las interrupciones dependen poco de la posición de las ramificaciones.
+
+**Opciones.** Añadir otra red de láminas, recortar el depósito sin considerar las uniones o modular el depósito existente según la cercanía a tres celdas y la variación local en la escala de una cara.
+
+**Decisión.** Conservar la geometría y el campo de movimiento. Estimar la proximidad a una unión con la diferencia entre las distancias cuadráticas al tercer centro y al primero, dividida por el doble del paso. Favorecer la continuidad alrededor de esas uniones y el adelgazamiento irregular hacia el centro de la cara. Multiplicar la corrección por s(1−s), donde s es el grado de tabicación, y mantener el afinamiento del semigrosor de la decisión 208.
+
+**Consecuencias.** Pueden persistir ramas finas junto a membranas incompletas. El sesgo local está entre −2 y 1, de modo que el argumento de la transición crece con s y conserva ambos extremos. No se añaden centros ni se incrementa la amplitud del eco de referencia. La organización preferente cerca de uniones es una hipótesis geométrica.
+
+**Verificación.** Comparar la métrica con una enumeración independiente de centros y verificar progresión, ausencia de fibrina en líquido simple, conservación del depósito máximo y coexistencia de prolongaciones y terminaciones. Examinar D4 y D6 en el centro y a ±2 mm, comparar CPU con WebGL y repetir el control del medidor de derrame.
