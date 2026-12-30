@@ -280,6 +280,42 @@ describe('Los tabiques de fibrina', () => {
       expect(Math.abs(fibrinAt(q, 1).distance)).toBeLessThan(0.35);
     }
   });
+  it('207: la normal sigue el gradiente en ambas caras de los septos deformados', () => {
+    // En este corte la cizalla lleva una membrana a menos de 0,1 mm del punto.
+    expect(Math.abs(fibrinAt([-122, -40, -54], 1).distance)).toBeLessThan(0.1);
+    let n = 0;
+    for (let i = 0; i < 1000; i++) {
+      const m: Vec3 = [-140 + (i % 100), -40 + Math.sin(i), -60 + i / 10];
+      const h = fibrinAt(m, 1);
+      if (Math.abs(h.distance) > 0.05 || Math.abs(h.distance) < 0.001) continue;
+      const grad = m.map((_, j) => {
+        const at = (d: number) => fibrinAt(m.map((x, k) => (k === j ? x + d : x)) as Vec3, 1).distance;
+        return (at(1e-4) - at(-1e-4)) / 2e-4;
+      });
+      expect(Math.hypot(...grad.map((x, j) => x - h.normal[j]))).toBeLessThan(0.05);
+      n++;
+    }
+    expect(n).toBeGreaterThan(4);
+  });
+
+  it('208: al interrumpirse el depósito se afina la lámina sin trasladarla', () => {
+    let edges = 0;
+    for (let i = 0; i < 300; i++) {
+      const m: Vec3 = [-120 + i / 3, -30 + i / 5, -40];
+      const h = fibrinAt(m, 0.5),
+        full = fibrinAt(m, 1);
+      expect(h.distance).toBe(full.distance);
+      expect(h.normal).toEqual(full.normal);
+      if (h.amount > 0 && h.amount < 1) {
+        expect(h.width).toBeGreaterThan(0);
+        expect(h.width).toBeLessThan(full.width);
+        edges++;
+      }
+      expect(fibrinAt(m, 0).width).toBe(0);
+    }
+    expect(edges).toBeGreaterThan(10);
+  });
+
   it('sin tabicación no hay fibrina; con más, ocupa más líquido', () => {
     const share = (s: number): number => {
       let n = 0;

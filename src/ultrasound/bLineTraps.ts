@@ -2,6 +2,8 @@ import {
   ALVEOLAR_SOURCE,
   B_LINES,
   COHERENT_SALT,
+  OFFSET_SALT,
+  SLOPE_SALT,
   CONNECTIVE_ENTRY,
   CONNECTIVE_RATE,
   DIFFUSE_SALT,
@@ -132,10 +134,16 @@ export function ringDown(
   slideMm = 0,
   dl = 0,
   weights: readonly [number, number, number] = RING_WEIGHTS,
+  pointSource = false,
 ): [number, number] {
-  const a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
-  const s = ringScale((h ^ COHERENT_SALT) >>> 0, tau / RING_COHERENCE_MM);
-  const g = ringGrain(h, tau / RING_LATTICE_MM, dl);
+  let a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
+  // 205–206. La retícula interna y la pendiente espectral pertenecen al acceso, incluso al deslizar.
+  const shift = pointSource ? 0 : pcgHash((h ^ OFFSET_SALT) >>> 0);
+  const slope = pointSource ? 0 : (2 * u24(pcgHash((h ^ SLOPE_SALT) >>> 0)) - 1) * BP.angularPhaseRad.value;
+  const slow = tau / RING_COHERENCE_MM;
+  a += (slope * slow * dl) / Math.hypot(dl, BP.ringWidthMm.value);
+  const s = ringScale((h ^ COHERENT_SALT) >>> 0, slow + (shift & 0xffff) / 65536);
+  const g = ringGrain(h, tau / RING_LATTICE_MM + (shift >>> 16) / 65536, dl);
   const [w0, w1, w2] = weights;
   return [w0 * Math.cos(a) + w1 * s[0] + w2 * g[0], w0 * Math.sin(a) + w1 * s[1] + w2 * g[1]];
 }
@@ -260,6 +268,7 @@ export function trapScan(
   frequencyRatio = 1,
   // Solo el gemelo TS permite aislar la contribución anterior del faldón (control 111).
   skirtSurvival = lateSkirt,
+  historical108 = false,
 ): BLineSample {
   if (!lungMayOpen(minGas)) return NONE;
   // los caminos de las trampas se alargan con el pulmón
@@ -317,7 +326,7 @@ export function trapScan(
           eta += kappa0 * c.size * w;
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
-            const s = ringDown(c.hash, stretched, slideMm, dl, weights);
+            const s = ringDown(c.hash, stretched, slideMm, dl, weights, historical108 || fine);
             const kr = kappa0 * c.size * (w + ws * skirtSurvival(dl, sK, tau - early, loss)) * ringReach(c.hash, early, lateInTissue);
             re += kr * s[0];
             im += kr * s[1];

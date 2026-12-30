@@ -35,6 +35,7 @@ import {
   DIFFUSE_WEIGHTS,
   ETA_MAX,
   RING_LATTICE_MM,
+  RING_COHERENCE_MM,
   RING_WEIGHTS,
   TRAP_SOURCE,
 } from '../ultrasound/bLines';
@@ -216,7 +217,41 @@ describe('Trampas subpleurales (estado físico)', () => {
 });
 
 describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () => {
-  it('111: sin la pérdida periférica se recupera la cola acuosa de la decisión 108, también en los accesos finos y el campo difuso', () => {
+  it('205: las envolventes de distintas trampas no se detienen todas en el mismo nodo axial', () => {
+    for (const [mm, weights] of [
+      [RING_COHERENCE_MM, [0, 1, 0]],
+      [RING_LATTICE_MM, [0, 0, 1]],
+    ] as const) {
+      for (let j = 0; j < 16; j++) {
+        const t = 1 + j / 16;
+        let moving = 0;
+        for (let h = 1; h <= 128; h++) {
+          const [x, y] = ringDown(h, mm * t, 0, 0, weights);
+          const [u, v] = ringDown(h, mm * (t + 0.001), 0, 0, weights);
+          if (Math.hypot(x - u, y - v) > 0.0001) moving++;
+        }
+        expect(moving).toBeGreaterThan(100);
+      }
+    }
+  });
+
+  it('206: dispersión lateral del tono creciente con el camino, sin desplazar el origen ni alterar la potencia', () => {
+    const tone = (mm: number, d: number) => ringDown(17, mm, 3, d, [1, 0, 0]);
+    const axis = tone(0, 0);
+    const phase = (mm: number, d: number) => {
+      const [x, y] = tone(mm, d);
+      expect(Math.hypot(x, y)).toBeCloseTo(1, 12);
+      return Math.atan2(axis[0] * y - axis[1] * x, axis[0] * x + axis[1] * y);
+    };
+    expect(tone(0, 2)).toEqual(axis);
+    expect(tone(80, 0)).toEqual(axis);
+    const a = phase(RING_COHERENCE_MM, 1);
+    expect(Math.abs(a)).toBeGreaterThan(0.001);
+    expect(Math.abs(a)).toBeLessThan(B_LINES.params.angularPhaseRad.value);
+    expect(phase(RING_COHERENCE_MM * 2, -1)).toBeCloseTo(-2 * a, 12);
+  });
+
+  it('111: sin la pérdida periférica ni los cambios de fase de 205–206 se recupera la cola acuosa de la decisión 108, también en los accesos finos y el campo difuso', () => {
     // Testigos del gemelo anterior, en los tres regímenes de apertura.
     for (const [gas, tau, re, im] of [
       [0.56, 100, -0.14801849357279975, 0.1876057999676096],
@@ -225,13 +260,16 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
     ]) {
       const q = quadOf(gas);
       const d = trapScan(geom(0, 3), q, gas, 921, tau, 5);
-      const control = trapScan(geom(0, 3), q, gas, 921, tau, 5, 1, () => 1);
+      const control = trapScan(geom(0, 3), q, gas, 921, tau, 5, 1, () => 1, true);
       expect(control.re).toBeCloseTo(re, 12);
       expect(control.im).toBeCloseTo(im, 12);
       expect(d.eta).toBe(control.eta);
       expect(d.rho).toBe(control.rho);
-      if (control.eta > 0) expect(Math.hypot(d.re - re, d.im - im)).toBeGreaterThan(0);
-      else expect(d).toEqual(control);
+      const flat = trapScan(geom(0, 3), q, gas, 921, tau, 5, 1, () => 1);
+      if (control.eta > 0) {
+        expect(Math.hypot(d.re - re, d.im - im)).toBeGreaterThan(0);
+        expect(Math.hypot(d.re - flat.re, d.im - flat.im)).toBeGreaterThan(0);
+      } else expect(d).toEqual(control);
       expect(trapScan(geom(0, 3), { ...q, connective: 0 }, gas, 921, tau, 5, 6 / 3.5)).toEqual(d);
     }
   });
@@ -302,7 +340,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(d.eta).toBeCloseTo(eta, 12);
       expect(d.rho).toBeCloseTo((1 - eta) * (1 - d.alveolar), 12);
       const tr = tau * (1 + bp.breathStrainPerMm.value * slide);
-      const source = ringDown(c.hash, tr, slide);
+      const source = ringDown(c.hash, tr, slide, 0, RING_WEIGHTS, true);
       const background = diffuseField(c.u, c.z, tr, 921);
       const amplitude = TRAP_SOURCE * eta * (1 + bp.beamSkirtAmplitude.value) * ringReach(c.hash, tau);
       for (const [i, value] of [d.re, d.im].entries()) {
@@ -559,7 +597,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float loss = lateInTissue * BL_CONNECTIVE.x;',
       'vec2 weights = ringWeights(loss);',
       'float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));',
-      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);',
+      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine);',
       'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,

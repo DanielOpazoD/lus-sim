@@ -8999,3 +8999,59 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Hipótesis de sección circular equivalente. Un fotograma aislado sigue sin demostrar movimiento inspiratorio.
 
 **Verificación.** Verificar límites de área, respuesta oblicua y avance respiratorio del broncograma en la consolidación.
+
+## 205. Desfasar las retículas internas de cada trampa
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La interpolación de la envolvente lenta y del grano imponía derivada axial nula a todos los accesos en los mismos planos de cada escala. La pleura fija el inicio de la emisión, pero no hay razón física para compartir los extremos del moteado.
+
+**Opciones.** Mover la pleura, desplazar la imagen o distribuir el origen de cada proceso estacionario.
+
+**Decisión.** En las fuentes septales extensas, dos fracciones del hash del acceso trasladan las retículas lenta y granular dentro de su propio paso. El retardo causal y la envolvente de caída se conservan. Hipótesis de independencia estadística, sin calibración clínica.
+
+**Consecuencias.** Cambia la realización de la señal. Mismo acceso, semilla y desplazamiento reproducen los mismos ecos sin ruido temporal añadido.
+
+**Verificación.** Refutar si la derivada sigue anulándose en conjunto en un nodo, deriva la energía de la población, cambia la apertura o se pierde el control histórico de la decisión 111.
+
+## 206. Coherencia transversal de la resonancia en las líneas B
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El grano ya dependía del punto de recepción. El tono dominante permanecía en fase a ambos lados de la trampa incluso tras trayectos largos.
+
+**Opciones.** Variar la ganancia, desplazar geométricamente la línea o dispersar la fase del tono.
+
+**Decisión.** Limitar la variación de fase y retícula a las fuentes septales extensas. Con el mismo tratamiento en los accesos intralobulillares puntuales apareció confluencia espuria en F-T27 al 45 % de aire. Modelar una pequeña dispersión angular de frecuencia dentro de la resonancia. Acumular fase según el camino estirado en unidades de ringCoherenceMm y la distancia lateral normalizada por ringWidthMm. El signo y la pendiente pertenecen al acceso. Límite estimado de un radián por longitud de coherencia en la periferia, sin modificar la amplitud.
+
+**Consecuencias.** La interferencia puede aumentar o reducir algún eco. Se mantienen el origen pleural, el eje, la envolvente y el reparto de potencia. Aproximación de banda estrecha, sin espectro medido.
+
+**Verificación.** Contrastar el tono aislado a ambos lados, en el eje y en el origen. Refutar si crece la potencia del tono, se pierde continuidad, se ilumina pulmón sin accesos o falla la concordancia TS y GPU.
+
+## 207. Cizalla de largo alcance en la red de fibrina
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Las mismas familias de caras de la red vuelven a aparecer en planos paralelos aun con la curvatura local de la decisión 113.
+
+**Opciones.** Jitter por celda con riesgo de fisuras, una rotación rígida o una cizalla suave del mapa completo.
+
+**Decisión.** Desplazar la coordenada craneocaudal según la proyección transversal de una onda larga de organización, antes de la deformación local. Acotar el desplazamiento por el semigrosor sheetMm. Con otra flecha bendMm de 2,6 mm se perdió la lectura de derrame en D6 del paciente 6. La onda local conserva su amplitud original. La cizalla tiene determinante uno y se transporta la normal por la transpuesta de ambos jacobianos.
+
+**Consecuencias.** Hay cambios de orientación entre regiones vecinas sin cortes por celda. La anatomía del derrame, sus ecos libres y su volumen no cambian. La orientación es una hipótesis geométrica.
+
+**Verificación.** Refutar ante discontinuidad entre cortes, discrepancia del gradiente y la normal cerca de la lámina, pérdida de lóculos, alteración del líquido simple o fallo del gemelo.
+
+## 208. Afinamiento periférico de la fibrina parcialmente organizada
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La densidad del depósito disminuía al borde de las zonas sin organizar pero el espesor seguía oscilando con el mismo patrón repetitivo de la curvatura local.
+
+**Opciones.** Reducir la reflectividad global o acoplar la sección del filamento al depósito local.
+
+**Decisión.** Limitar el espesor de la decisión 202 por la raíz de la fracción de depósito. Es una interpolación sublineal estimada entre ausencia y lámina completa. La fracción sigue gobernando la amplitud en el volumen parcial.
+
+**Consecuencias.** Los extremos se afinan. Con depósito completo no cambia el espesor. El campo sin depósito se omite antes de dividir por el ancho. No infiere el estadio clínico a partir del brillo.
+
+**Verificación.** Comparar el mismo punto con distinta tabicación. Refutar si se engrosa un extremo, hay valores no finitos o desaparecen lóculos a tabicación completa. Verificar también en el derrame del caso 6.
