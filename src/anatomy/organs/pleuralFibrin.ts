@@ -160,15 +160,40 @@ const SWAY: ReadonlyArray<readonly [Vec3, number, number]> = (
   ] as const
 ).map(([d, a, b]) => [d.map((x) => +((x * 2 * Math.PI) / P.swayCellMm.value).toFixed(6)) as unknown as Vec3, a, b] as const);
 
-/**
- * Decisión 97: lo que se ha desplazado el contenido del líquido en el punto material m (mm), con el diafragma `descentMm` por debajo de su
- * sitio en espiración y la fracción `ejection` del volumen latido ya expulsada. En espiración y en telediástole, nada. Gemelo GLSL `fluidSway`.
- */
+// 226–227. Cada velocidad es transversal al eje que desplaza. Se proyecta también la onda del latido.
+const transverse = (k: Vec3, i: number) => k.map((v, j) => (i === j ? 0 : v)) as Vec3;
+const SHEARS = SWAY.map(([k, a, b], i) => ({ r: transverse(k, i), c: transverse(SWAY[(i + 1) % 3][0], i), a, b }));
+
+/** Mapa inverso hacia el depósito en reposo. Las columnas son los gradientes de los desplazamientos sucesivos. */
+export function fluidMap(m: Vec3, descentMm: number, ejection: number, drift = 1) {
+  const r = drift * P.swayPerDescent.value * descentMm;
+  const c = drift * P.swayPulseMm.value * ejection;
+  const material: Vec3 = [...m];
+  const slopes = SHEARS.map((s, i) => {
+    const x = dot(material, s.r) + s.a,
+      y = dot(material, s.c) + s.b;
+    material[i] -= r * Math.sin(x) + c * Math.sin(y);
+    return s.r.map((v, j) => r * Math.cos(x) * v + c * Math.cos(y) * s.c[j]) as Vec3;
+  });
+  return { material, slopes };
+}
+
+/** Desplazamiento desde la posición de reposo hasta m en el instante solicitado. */
 export function fluidSway(m: Vec3, descentMm: number, ejection: number): Vec3 {
-  const r = P.swayPerDescent.value * descentMm;
-  const c = P.swayPulseMm.value * ejection;
-  const x = SWAY.map(([k]) => k[0] * m[0] + k[1] * m[1] + k[2] * m[2]);
-  return [0, 1, 2].map((i) => r * Math.sin(x[i] + SWAY[i][1]) + c * Math.sin(x[(i + 1) % 3] + SWAY[i][2])) as Vec3;
+  const { material } = fluidMap(m, descentMm, ejection);
+  return m.map((v, j) => v - material[j]) as Vec3;
+}
+
+/** 228–229. Transporte de una cara en el interior del líquido, después de la deformación estática de fibrinAt. */
+export function movingFibrin(flow: ReturnType<typeof fluidMap>, septation: number): FibrinHit {
+  const h = fibrinAt(flow.material, septation);
+  const g = h.normal;
+  for (let i = 2; i >= 0; i--) {
+    const ni = g[i];
+    for (let j = 0; j < 3; j++) g[j] -= ni * flow.slopes[i][j];
+  }
+  const L = Math.hypot(...g);
+  return { normal: [g[0] / L, g[1] / L, g[2] / L], distance: h.distance / L, width: h.width / L, amount: h.amount };
 }
 
 export interface FibrinHit {
@@ -267,28 +292,46 @@ float fibrinAmount(vec3 m, float septation) {
   float gap = 0.5 * (${GAPS.map(([k, phase]) => `sin(${dotK(k)} + ${f4(phase)})`).join(' + ')});
   return septation > 0.0 ? smoothstep(-0.25, 0.25, gap + 2.0 * septation - 1.0) : 0.0;
 }
-// decisión 97: el vaivén del contenido con la respiración (uResp.x) y el latido (uLungPulse.x)
-vec3 fluidSway(vec3 m) {
-  vec3 x = vec3(${SWAY.map(([k]) => dotK(k)).join(', ')});
-  return ${f4(P.swayPerDescent.value)} * uResp.x * sin(x + vec3(${SWAY.map((w) => f4(w[1])).join(', ')})) + ${f4(P.swayPulseMm.value)} * uLungPulse.x * sin(x.yzx + vec3(${SWAY.map((w) => f4(w[2])).join(', ')}));
+// 226–229. Cizallas de determinante unidad y gradientes de cada paso.
+vec3 fluidMaterial(vec3 m,float drift,out mat3 slopes) {
+  vec2 amplitude=drift*vec2(${f4(P.swayPerDescent.value)}*uResp.x,${f4(P.swayPulseMm.value)}*uLungPulse.x);
+  ${SHEARS.map(
+    ({ r, c, a, b }, i) => `{
+    vec2 phase=vec2(${dotK(r)},${dotK(c)})+vec2(${f4(a)},${f4(b)});
+    m[${i}]-=dot(amplitude,sin(phase));
+    vec2 grad=amplitude*cos(phase);
+    slopes[${i}]=grad.x*vec3(${r.join(',')})+grad.y*vec3(${c.join(',')});
+  }`,
+  ).join('\n')}
+  return m;
+}
+vec4 transportedSheet(vec4 s,mat3 slopes,inout float width){
+  vec3 g=s.xyz;
+  g-=g.z*slopes[2];
+  g-=g.y*slopes[1];
+  g-=g.x*slopes[0];
+  float L=length(g);
+  width/=L;
+  return vec4(g,s.w)/L;
 }
 vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   vec4 c = sceneTexel(${LUNG_FILL_BASE + FIBRIN_HEADER} + (m.x < 0.0 ? 0 : 1));
   if (c.x + c.y <= 0.0) return field;
   float liver = tissueBack(T_LIVER);
-  vec3 sway = fluidSway(m);
+  mat3 slopes;
   // el detrito, en nubes: flota suelto y se mueve más que las láminas
-  vec3 md = m - ${f4(P.debrisDrift.value)} * sway;
+  vec3 md = fluidMaterial(m, ${f4(P.debrisDrift.value)}, slopes);
   float cloud = valueNoise(md * ${f4(1 / P.cloudMm.value)}, uSeed + 58.0);
   field += scattererField(md, uLattice, uSeed + 57.0) * (liver * c.y * ${f4(P.debrisEcho.value)} * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud)));
   // las láminas
-  m -= sway;
+  m = fluidMaterial(m, 1.0, slopes);
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;
   vec2 grain = scattererField(m, uLattice, uSeed + (57.0 + TISSUE_SALT_STEP));
   float width;
   vec4 s = fibrinAt(m, width);
   width *= sqrt(amount);
+  s = transportedSheet(s, slopes, width);
   float across = se * dot(s.xyz, uElev);
   float w2 = width * width + across * across;
   float facing = dot(s.xyz, dir);

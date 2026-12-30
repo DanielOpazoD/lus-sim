@@ -9293,3 +9293,59 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se pierde contexto profundo. Los controles de profundidad siguen disponibles. No se atribuye un aumento de energía al cambio de escala. La mano, el contacto parcial y la fase pueden modificar el resultado. No se cambia la ganancia, la anatomía ni la reflexión.
 
 **Verificación.** Con la mano activa y el reloj detenido en el mismo paso, exigir más píxeles emparejados que a 10 cm sin perder el extremo distal medido en la referencia dentro del error de muestreo de ambas mallas. Comprobar ambos cortes a 1 mm de separación, respuesta específica y control espiratorio. Si el retorno de referencia excede el campo elegido, descartar la reducción. El reconocimiento perceptivo requiere evaluación independiente.
+
+## 226. Conservar el volumen local al movilizar las láminas
+
+**Fecha.** 2026-12-30
+
+**Contexto.** La resta simultánea de tres desplazamientos sinusoidales podía invertir la orientación del mapa al aumentar la excursión. Aparecían pliegues artificiales en un líquido que se pretende incompresible.
+
+**Opciones.** Reducir el desplazamiento máximo o componer cizallas transversales.
+
+**Decisión.** Evaluar la posición material con tres cizallas sucesivas. Cada desplazamiento usa únicamente las otras dos coordenadas ya actualizadas, con las escalas respiratoria y cardíaca existentes.
+
+**Consecuencias.** Cada paso tiene determinante uno e inversa explícita. Es una aproximación cinemática local. No resuelve adherencias ni condiciones de contorno pleural.
+
+**Verificación.** Comparar el jacobiano numérico con la unidad en reposo, respiración tranquila, apnea profunda y latido. Refutar si se invierte, se pierde la identidad en reposo o se supera el desplazamiento acotado por eje.
+
+## 227. Separar la trayectoria de las partículas en suspensión
+
+**Fecha.** 2026-12-30
+
+**Contexto.** Multiplicar a posteriori el desplazamiento resultante de las membranas amplifica también su gradiente. Una nube podría invertirse y simular tabiques nuevos.
+
+**Opciones.** Reutilizar el desplazamiento total escalado o aplicar la deriva en cada cizalla.
+
+**Decisión.** Introducir la relación de deriva del detrito en cada etapa de su transporte. Conservar sal, densidad y contraste.
+
+**Consecuencias.** La amplitud por eje queda limitada como antes. Las nubes y las láminas comparten escalas de tiempo, pero recorren puntos distintos.
+
+**Verificación.** Exigir determinante uno también en las nubes, deriva diferenciada en movimiento e identidad en reposo. Comprobar líquido limpio y tabicación con y sin detritos.
+
+## 228. Transportar la normal de la fibrina durante el movimiento
+
+**Fecha.** 2026-12-30
+
+**Contexto.** El eco especular se calculaba con la normal de reposo aunque la onda respiratoria inclinase la lámina. Esto desacoplaba la orientación visible y la incidencia del haz.
+
+**Opciones.** Mantener la incidencia estática, diferenciar por muestras o propagar el gradiente analítico.
+
+**Decisión.** Aplicar la traspuesta de la derivada del mapa de movimiento en orden inverso a las cizallas. Usar la normal unitaria actualizada en la incidencia y el promedio en elevación.
+
+**Consecuencias.** La orientación responde a la deformación local sin añadir brillo ni ruido por fotograma. No modela elasticidad de la fibrina.
+
+**Verificación.** Comparar con diferencias centrales independientes de la transformación y con una tangente transportada. Exigir coincidencia con el estado estático si no hay excursión ni eyección.
+
+## 229. Mantener el perfil de la membrana en coordenadas móviles
+
+**Fecha.** 2026-12-30
+
+**Contexto.** Al cambiar la normal, distancia y semigrosor quedaban en el marco de reposo. El ancho aparente en elevación podía variar sin relación con la deformación.
+
+**Opciones.** Mantener el ancho fijo o transportar distancia y semigrosor con la misma métrica.
+
+**Decisión.** Dividir ambos por el módulo del gradiente transformado. Usar la distancia corregida en la gaussiana y el semigrosor corregido en el promedio elevacional.
+
+**Consecuencias.** Sin apertura en elevación se conserva el perfil transversal relativo. La corrección es local de primer orden y no cuantifica grosor clínico.
+
+**Verificación.** Comprobar que el cociente distancia/semigrosor se mantiene, que existen compresión y extensión y que el depósito nulo sigue sin contribuir. Revisar D4 y una secuencia de D6 con la sonda fija.

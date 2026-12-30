@@ -1,6 +1,6 @@
-import { fibrinAt, fluidSway, PLEURAL_FIBRIN } from '../anatomy/organs/pleuralFibrin';
+import { movingFibrin, fluidMap, PLEURAL_FIBRIN } from '../anatomy/organs/pleuralFibrin';
 import { Tissue, TISSUES } from '../anatomy/tissues';
-import { dot, scale, smoothstep, sub, type Vec3 } from '../core/vec3';
+import { dot, scale, smoothstep, type Vec3 } from '../core/vec3';
 import { scattererField, TISSUE_SALT_STEP, valueNoise } from './speckleField';
 
 export const DEBRIS_SALT = 57;
@@ -24,14 +24,14 @@ export function pleuralFluidField(
   const [septation, debris] = content;
   if (septation + debris <= 0) return field;
   const liver = TISSUES[Tissue.Liver].backscatter;
-  const sway = fluidSway(m, descentMm, ejection);
-  const md = sub(m, scale(sway, P.debrisDrift.value));
+  const md = fluidMap(m, descentMm, ejection, P.debrisDrift.value).material;
   const cloud = valueNoise(scale(md, +(1 / P.cloudMm.value).toFixed(4)), seed + 58);
   const dust = scattererField(md, lattice, seed + DEBRIS_SALT);
   const d = liver * debris * P.debrisEcho.value * (0.6 + 0.4 * smoothstep(0.25, 0.75, cloud));
   const f: [number, number] = [field[0] + dust[0] * d, field[1] + dust[1] * d];
-  m = sub(m, sway);
-  const s = fibrinAt(m, septation);
+  const flow = fluidMap(m, descentMm, ejection);
+  m = flow.material;
+  const s = movingFibrin(flow, septation);
   if (s.amount <= 0) return f;
   // 203. Detritos y láminas mantienen fases independientes incluso sin vaivén.
   const grain = scattererField(m, lattice, seed + SHEET_SALT);
