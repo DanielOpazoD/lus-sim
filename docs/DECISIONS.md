@@ -9461,3 +9461,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Pueden persistir ramas finas junto a membranas incompletas. El sesgo local está entre −2 y 1, de modo que el argumento de la transición crece con s y conserva ambos extremos. No se añaden centros ni se incrementa la amplitud del eco de referencia. La organización preferente cerca de uniones es una hipótesis geométrica.
 
 **Verificación.** Comparar la métrica con una enumeración independiente de centros y verificar progresión, ausencia de fibrina en líquido simple, conservación del depósito máximo y coexistencia de prolongaciones y terminaciones. Examinar D4 y D6 en el centro y a ±2 mm, comparar CPU con WebGL y repetir el control del medidor de derrame.
+
+## 238. Resistencia relativa a la flexión según la tabicación
+
+**Fecha.** 2026-12-30
+
+**Contexto.** Con igual luz entre apoyos, una red casi completa y otra incipiente responden igual al impulso. Esto puede sugerir que la continuidad de los tabiques no influye en su movilidad relativa al líquido.
+
+**Opciones.** Conservar la misma respuesta, reducir el movimiento de todo el líquido o limitar solo la flexión adicional según la tabicación de cada lado.
+
+**Decisión.** Ensayar una resistencia relativa 1 + s con la tabicación s entre cero y uno. Dividir por ella la carga antes de la saturación y derivar la misma función en CPU y GLSL. A carga pequeña, la pendiente inicial con tabicación máxima será la mitad de la de referencia. Se elige el incremento lineal más sencillo de una unidad como hipótesis.
+
+**Consecuencias.** Se conserva el límite geométrico de flexión, el movimiento común del líquido y el reposo. La tabicación lateral aproxima la organización global. No mide tensión ni distingue la rigidez de dos fibras individuales del mismo derrame.
+
+**Verificación.** Rechazar si se mueve un apoyo respecto a la red, cambia la geometría en reposo, aumenta la flexión absoluta a mayor tabicación o divergen las normales calculadas y numéricas. Comparar D4 y D6, CPU y WebGL, y el control de derrame. Queda pendiente la validación clínica de la relación entre tabicación y flexión.

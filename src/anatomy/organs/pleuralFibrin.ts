@@ -81,6 +81,14 @@ export const PLEURAL_FIBRIN = defineParameters('anatomy.pleuralFibrin', {
     sources: [],
     note: 'Alcance del depósito preferente junto a las uniones en la métrica de la red de referencia [ESTIMACIÓN PROPIA]',
   },
+  resistanceIncrement: {
+    value: 1,
+    unit: 'adimensional',
+    range: [0, 2],
+    evidence: 'estimado',
+    sources: [],
+    note: 'Incremento de resistencia relativa a la flexión con tabicación completa. Hipótesis cinemática sin medición de rigidez [ESTIMACIÓN PROPIA]',
+  },
   flexionMm: {
     value: 1,
     unit: 'mm',
@@ -227,7 +235,7 @@ export interface FibrinHit {
  * x o y múltiplo de 1/2, o x ± y = 1/4 módulo 1/2. En ellas se anula uno de los tres factores.
  * El mapa inverso solo modifica z y su desplazamiento es independiente de z.
  */
-export function sheetBend(x: number, y: number, excitation: readonly [number, number]) {
+export function sheetBend(x: number, y: number, excitation: readonly [number, number], septation = 0) {
   const k = 2 * Math.PI,
     a = Math.sin(k * x),
     b = Math.sin(k * y);
@@ -245,8 +253,10 @@ export function sheetBend(x: number, y: number, excitation: readonly [number, nu
   const pr = PITCH * (x * r[0] + y * r[1]) + ar,
     pc = PITCH * (x * c[0] + y * c[1]) + ac;
   const [resp, pulse] = excitation;
-  const load = Math.tanh((resp * Math.sin(pr) + pulse * Math.sin(pc)) / P.bendMm.value);
-  const derivative = ((1 - load * load) * PITCH) / P.bendMm.value;
+  // 238. La resistencia es uniforme por lado y solo atenúa la carga relativa a la red.
+  const scale = P.bendMm.value * (1 + P.resistanceIncrement.value * clamp(septation, 0, 1));
+  const load = Math.tanh((resp * Math.sin(pr) + pulse * Math.sin(pc)) / scale);
+  const derivative = ((1 - load * load) * PITCH) / scale;
   const gradient = (i: number) => derivative * (resp * Math.cos(pr) * r[i] + pulse * Math.cos(pc) * c[i]);
   const amp = P.flexionMm.value / PITCH;
   return {
@@ -281,7 +291,7 @@ export function fibrinAt(m: Vec3, septation: number, excitation: readonly [numbe
   u[0] += P.sheetMm.value * Math.sin(bend);
   const x = WAVES.map(([v, b]) => dot(v, u) + b);
   const p = u.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
-  const flex = sheetBend(p[0], p[1], excitation);
+  const flex = sheetBend(p[0], p[1], excitation, septation);
   p[2] -= flex.shift;
   const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
   const center = p.map((v) => v - Math.floor(v) - 0.5) as Vec3;
@@ -334,7 +344,7 @@ const dotK = (k: Vec3): string => `dot(m, vec3(${k.map((x) => x.toFixed(6)).join
  */
 export const PLEURAL_FIBRIN_GLSL = /* glsl */ `
 // la lámina de fibrina más próxima: (normal, distancia con signo)
-vec4 fibrinAt(vec3 m, out float width, out float bias) {
+vec4 fibrinAt(vec3 m, float degree, out float width, out float bias) {
   const mat3 K = mat3(${WAVES.map(([k]) => `vec3(${k.map((v) => v.toFixed(6)).join(', ')})`).join(', ')});
   const vec2 shear = vec2(${GAPS[0][0].slice(0, 2).map(f4).join(', ')});
   float angle = dot(m.xy, shear) + ${f4(GAPS[0][1])};
@@ -358,8 +368,9 @@ vec4 fibrinAt(vec3 m, out float width, out float bias) {
   const mat2 waves = mat2(vec2(${axial.r.slice(0, 2).join(',')}),vec2(${axial.c.slice(0, 2).join(',')}));
   vec2 angles = (${PITCH} * p.xy) * waves + vec2(${f4(axial.a)},${f4(axial.b)});
   vec2 drive = vec2(${f4(P.swayPerDescent.value)}*uResp.x,${f4(P.swayPulseMm.value)}*uLungPulse.x);
-  float load = tanh(dot(drive,sin(angles))/${f4(P.bendMm.value)});
-  vec2 dl = (1.0-load*load)*(${PITCH}/${f4(P.bendMm.value)})*(waves*(drive*cos(angles)));
+  float scale = ${f4(P.bendMm.value)}*(1.0+${f4(P.resistanceIncrement.value)}*clamp(degree,0.0,1.0));
+  float load = tanh(dot(drive,sin(angles))/scale);
+  vec2 dl = (1.0-load*load)*(${PITCH}/scale)*(waves*(drive*cos(angles)));
   const float amp = ${f4(P.flexionMm.value)}/${PITCH};
   p.z -= amp*areaMode*load;
   vec2 slope = amp*(ds*load+areaMode*dl);
@@ -424,7 +435,7 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se, vec3 beamElev) {
   m = fluidMaterial(m, 1.0, slopes);
   if (c.x <= 0.0) return field;
   float width, bias;
-  vec4 s = fibrinAt(m, width, bias);
+  vec4 s = fibrinAt(m, c.x, width, bias);
   float amount = fibrinAmount(m, c.x, bias);
   if (amount <= 0.0) return field;
   vec2 grain = scattererField(m, uLattice, uSeed + (57.0 + TISSUE_SALT_STEP));

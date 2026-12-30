@@ -178,3 +178,52 @@ describe('236: respuesta entre uniones según la luz proyectada y el impulso loc
     for (const x of xs) expect(at(x, 0, 0)).toBeCloseTo(0, 12);
   });
 });
+
+describe('238: resistencia a la flexión de la red móvil', () => {
+  it('la tabicación atenúa la flexión en ambos sentidos y conserva el reposo y los apoyos', () => {
+    for (const sign of [-1, 1]) {
+      const at = (s: number) => sheetBend(0.25, 0.25, [sign * 3, sign * 0.8], s).shift;
+      expect(Math.abs(at(1))).toBeLessThan(Math.abs(at(0.75)));
+      expect(Math.abs(at(0.75))).toBeLessThan(Math.abs(at(0.25)));
+      expect(at(1) * at(0.25)).toBeGreaterThan(0);
+      expect(at(2)).toBe(at(1));
+      expect(at(-1)).toBe(at(0));
+    }
+    for (const s of [0.25, 0.75, 1]) {
+      expect(Math.abs(sheetBend(0.25, 0.25, [0, 0], s).shift)).toBe(0);
+      const b = sheetBend(0.125, 0.125, [3, 0.8], s);
+      expect(Math.hypot(b.shift, b.dx, b.dy)).toBeLessThan(1e-12);
+    }
+  });
+  it('la pendiente inicial se reduce a la mitad con tabicación máxima y se mantiene la derivada espacial', () => {
+    const small = (s: number) => sheetBend(0.25, 0.25, [1e-5, 0], s).shift;
+    expect(small(1) / small(0)).toBeCloseTo(0.5, 9);
+    const h = 1e-6;
+    for (const s of [0.25, 0.75, 1]) {
+      const at = (x: number, y: number) => sheetBend(x, y, [3.52, 0.72], s);
+      for (const x of [0.06, 0.21]) {
+        const y = 0.12,
+          b = at(x, y);
+        expect(b.dx).toBeCloseTo((at(x + h, y).shift - at(x - h, y).shift) / (2 * h), 7);
+        expect(b.dy).toBeCloseTo((at(x, y + h).shift - at(x, y - h).shift) / (2 * h), 7);
+      }
+    }
+  });
+});
+
+it('238: la geometría con carga equivalente coincide aunque cambie el depósito', () => {
+  let mobile = 0;
+  for (const p of points) {
+    const rest = fibrinAt(p, 1);
+    const partial = fibrinAt(p, 0.5);
+    expect(partial.distance).toBe(rest.distance);
+    expect(partial.normal).toEqual(rest.normal);
+    // La razón de resistencias es 1,5/2. Se escala tanto la componente respiratoria como la pulsátil.
+    const a = fibrinAt(p, 0.5, [3, 0.6]);
+    const b = fibrinAt(p, 1, [4, 0.8]);
+    expect(a.distance).toBeCloseTo(b.distance, 10);
+    expect(dot(a.normal, b.normal)).toBeCloseTo(1, 10);
+    if (a.amount > 0 && Math.abs(a.distance) < a.width && Math.abs(a.distance - rest.distance) > 1e-3) mobile++;
+  }
+  expect(mobile).toBeGreaterThan(0);
+});
