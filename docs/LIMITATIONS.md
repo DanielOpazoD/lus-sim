@@ -472,7 +472,7 @@ conservan su identificador (decisiones 10 y 11).
   menos de eso no se dice.
 - **El derrame complejo es uno** (`effusion-simple`, decisiones 62, 63, 80, 97, 101, 102 y 113): los tabiques y los ecos finos se reparten por todo el líquido y no cambian
   con los días. Los tabiques ondean y los ecos finos giran con la respiración y el latido, pero es un vaivén que se repite, no un flujo, y cuánto se
-  mueven es una estimación. La red de fibrina delimita lóculos geométricos que comparten una misma presión y dinámica de líquido. No hay engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
+  mueven es una estimación. La cizalla y el afinamiento junto a depósitos parciales son estimaciones (207–208). La red de fibrina delimita lóculos geométricos que comparten una misma presión y dinámica de líquido. No hay engrosamiento de la pleura. Con el tronco erguido el pulmón colapsado se levanta de la cúpula y de su base cuelga una lengua que se dobla con la respiración y por la que corre una onda con cada latido (decisión 102); la hondura de la bolsa, la forma de la lengua y cuánto se mueve son estimaciones a la vista, su moteado no viaja con ella y el volumen que ocupa no se descuenta del líquido. La bolsa es líquido añadido al de la capa de la pared, no repartido con él. Acostado no hay bolsa ni lengua. Los mililitros son el volumen clínico que da la separación de las pleuras en la base: el líquido de la escena
   ocupa entre un 28 y un 40 % menos, salvo sentado con esa bolsa (`docs/APPROXIMATIONS.md`). Al inspirar la capa se adelgaza sin repartir el volumen. No se encontró
   cifra publicada de cuánto se mueve la pleura con la respiración ni de desde qué volumen se colapsa el pulmón.
 - **La consolidación es un solo tejido** (`consolidation-simple`, decisiones 62, 66 y 70): el aire de los bronquios avanza lo mismo en toda
@@ -524,7 +524,7 @@ conservan su identificador (decisiones 10 y 11).
   consolidación, pero no las líneas Z de la pared, las E del enfisema subcutáneo (no hay gas en la pared) ni un modelo propio de los
   artefactos verticales de ese margen con sus metas (F-T28, F-T29, F-T37).
 - **Selectividad en frecuencia de las trampas** (`blines-no-frequency-selectivity`, decisiones 51 y 111). La pérdida adicional con conectivo
-  es proporcional a la frecuencia central recibida. Faltan el pico de resonancia y su ancho de banda (B26–B27).
+  es proporcional a la frecuencia central recibida. Las fases internas y su dispersión lateral (205–206) son estadísticas. Faltan el pico de resonancia y su ancho de banda (B26–B27).
   La convexa de 3,5 MHz no permite comprobar la transición de 2 a 6 MHz ni la conversión de líneas B en Z (F-T20 y F-T21).
 - **Composición estimada de las trampas** (`blines-connective-estimated`, decisión 111). Se infiere de la ocupación regional
   y se comparte entre los accesos que ve el haz. La pérdida de coherencia y el reparto entre los accesos discretos y el campo

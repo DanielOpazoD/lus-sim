@@ -587,3 +587,9 @@ Estas hipótesis emplean las escalas existentes. Se evalúan mediante controles 
 - **Banda subpleural.** El volumen ocupado por la banda crece suavemente desde el cruce durante una sigma axial de la interfaz (0,14 mm). Tanto esta escala como la de persistencia lateral se aplican antes de la recepción.
 - **Derrame.** Se acota el semigrosor por el valor material local y se proyecta con el gradiente de la deformación en compresión. La transformación omite la conservación de masa. Se suponen fases independientes para dispersores ligados a la fibrina y partículas en suspensión.
 - **Broncograma.** Una fracción aérea local de la sección implica un radio proporcional a su raíz cuadrada. Se conserva el mínimo de dispersión transversal de la pared. La hipótesis circular omite la distribución excéntrica del líquido.
+
+### Fase de las líneas B y geometría de los tabiques (205–208)
+
+En cada acceso discreto, dos traslaciones uniformes de las retículas internas evitan sincronizar los mínimos de la derivada axial. La fase adicional del tono es proporcional al camino estirado en unidades de coherencia y a la distancia lateral dividida por su hipotenusa con el ancho de correlación. Su pendiente simétrica es propia del acceso. Es una hipótesis sobre la mezcla de trayectos, sin calibración espectral. La potencia del tono aislado es constante, la de una suma con interferencia puede variar.
+
+La cizalla previa a la curvatura de la fibrina conserva volumen por sí sola. El espesor usa el jacobiano compuesto y se atenúa con la raíz del depósito, además de la variación de amplitud preexistente. Es una aproximación de morfología y volumen parcial, sin ley de crecimiento ni tensiones entre lóculos.

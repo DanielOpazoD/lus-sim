@@ -208,3 +208,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [202](DECISIONS.md#L8961) | Compresión del espesor material de la fibrina | vigente |
 | [203](DECISIONS.md#L8975) | Dispersores independientes del líquido y del tabique | vigente |
 | [204](DECISIONS.md#L8989) | Sección aérea en el frente del broncograma | vigente |
+| [205](DECISIONS.md#L9003) | Desfasar las retículas internas de cada trampa | vigente |
+| [206](DECISIONS.md#L9017) | Coherencia transversal de la resonancia en las líneas B | vigente |
+| [207](DECISIONS.md#L9031) | Cizalla de largo alcance en la red de fibrina | vigente |
+| [208](DECISIONS.md#L9045) | Afinamiento periférico de la fibrina parcialmente organizada | vigente |

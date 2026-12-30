@@ -183,6 +183,14 @@ export const B_LINES = defineParameters('ultrasound.bLines', {
       'Parte de la energía con el grano del moteado (la dispersión múltiple de banda ancha): la textura fina de la línea B. El ' +
       'resto, hasta 1, va en la parte lenta (`ringCoherenceMm`) [ESTIMACIÓN PROPIA, a la vista]',
   },
+  angularPhaseRad: {
+    value: 1,
+    unit: 'rad',
+    range: [0, Math.PI],
+    evidence: 'estimado',
+    sources: ['demi-verticales-2022', 'kameda-mecanismos-2022'],
+    note: 'Dispersión transversal máxima de fase por longitud de coherencia en una fuente extensa. La banda de resonancia motiva el modelo, sin dato de dispersión lateral [ESTIMACIÓN PROPIA, 206]',
+  },
   ringWidthMm: {
     value: 0.6,
     unit: 'mm',
@@ -288,6 +296,8 @@ export const RING_WEIGHTS = [
 /** Pesos de amplitud del campo difuso: la parte lenta y la granulada. */
 export const DIFFUSE_WEIGHTS = [Math.sqrt(BP.diffuseSlowFraction.value), Math.sqrt(1 - BP.diffuseSlowFraction.value)] as const;
 /** Sal de la parte lenta (otra población que la granulada de la misma trampa). */
+export const OFFSET_SALT = 0xa54ff53a;
+export const SLOPE_SALT = 0x510e527f;
 export const COHERENT_SALT = 0x5bd1e995;
 /** Tope de la fracción del haz que entra en las trampas de una línea (siempre queda algo de reflexión especular). */
 export const ETA_MAX = 0.98;
@@ -370,7 +380,11 @@ vec2 ringWeights(float loss) {
 }
 vec2 ringDown(uint h, float tau, float s, float dl, vec2 w) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
-  return w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW) + w.y * ringGrain(h, tau / BL_RING, dl);
+  uint shift = pcgHash(h ^ ${OFFSET_SALT}u);
+  vec2 offset = vec2(shift & 0xffffu, shift >> 16) / 65536.0;
+  float slope = (2.0 * u24(pcgHash(h ^ ${SLOPE_SALT}u)) - 1.0) * ${glslFloat(BP.angularPhaseRad.value)};
+  a += slope * (tau / BL_SLOW) * dl / length(vec2(dl, BL_WIDTH));
+  return w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW + offset.x) + w.y * ringGrain(h, tau / BL_RING + offset.y, dl);
 }
 float ringReach(uint h, float early, float lateInTissue) {
   float x = u24(pcgHash(h ^ ${REACH_SALT}u));
