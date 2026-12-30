@@ -1,3 +1,4 @@
+import { Tissue } from '../anatomy/tissues';
 import type { FrameInputs } from '../ultrasound/renderer';
 import type { Simulator } from './simulator';
 
@@ -115,5 +116,39 @@ export function replaySeries(sim: Simulator) {
     if (!initial.some((x, i) => x !== withoutReceiverWall[i]) || !withoutReplicas.some((x, i) => x !== withoutBoth[i]))
       throw new Error('Sin respuesta al retirar las reverberaciones de recepción en el cuadro de control');
     return { withoutPleura, withoutWall, withoutProjection, withoutReplicas, withoutBoth, withoutReceiverWall };
+  });
+}
+
+/** 219. Solo banco. La geometría y la máscara corresponden al mismo cuadro que el campo. */
+export function replaySpleen(sim: Simulator, selected: (u: number, r: number) => boolean) {
+  const r = sim.renderer;
+  const { width, height } = r['tRaw'];
+  return replay(sim, true, (repeat, read, reference) => {
+    const prior = r['back'];
+    try {
+      r['back'] = prior.slice();
+      r['back'][Tissue.Spleen] = 0;
+      repeat(false);
+      const muted = read();
+      let samples = 0,
+        lines = 0,
+        energy = 0;
+      for (let u = 0; u < width; u++) {
+        let changed = false;
+        for (let k = 0; k < height; k++) {
+          if (!selected(u, ((k + 0.5) * sim.bmode.depthMm) / height)) continue;
+          const i = 4 * (k * width + u);
+          const delta = (muted[i] - reference[i]) ** 2 + (muted[i + 1] - reference[i + 1]) ** 2;
+          energy += delta;
+          samples++;
+          if (delta > 0) changed = true;
+        }
+        if (changed) lines++;
+      }
+      if (!Number.isFinite(energy)) throw new Error('Campo esplénico no finito');
+      return { lines, samples, energy };
+    } finally {
+      r['back'] = prior;
+    }
   });
 }

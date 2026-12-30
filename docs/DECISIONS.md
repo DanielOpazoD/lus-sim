@@ -9181,3 +9181,31 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El contacto es parcial. Se verifica cada línea y se conserva la exploración manual. La geometría depende del paciente y la fase.
 
 **Verificación.** En el adulto de referencia contrastar la apnea espiratoria con la inspiratoria. Exigir una banda de líneas adyacentes y repetir en un corte vecino. Comprobar foco, ganancia y profundidad con teclado. Revisar capturas antes y después.
+
+## 218. Exigir pulpa en la clasificación central de la GPU
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La revisión adversarial encontró que la geometría reconstruida de A0 podía sobrevivir a la pérdida de la etiqueta tisular del retorno en B0. Ruido o señal vecina también aportan gris.
+
+**Opciones.** Conservar solo la reconstrucción, exigir un nivel arbitrario de gris o comprobar B0 antes de interpretar la presentación.
+
+**Decisión.** Intersectar los intervalos emparejados en TS con los códigos centrales de B0 de ambas ramas, sin cambiar la adquisición. A cada centro de la banda posterior se le asigna el centro anterior más cercano a su posición especular. Contar pares en la rejilla fina y medir el gris solo en sus intervalos.
+
+**Consecuencias.** Se excluyen coincidencias que solo existen en el gemelo. La etiqueta identifica el centro del haz. Sigue pendiente separar la contribución de todo el volumen de resolución y validar el reconocimiento.
+
+**Verificación.** Anular solo la etiqueta de la rama posterior en un cuadro sintético. Deben desaparecer los pares aunque sigan intactas las posiciones. Exigir varias líneas consecutivas en dos cortes adquiridos con corazón activo.
+
+## 219. Aislar la retrodispersión esplénica en el retorno
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** Ni siquiera la etiqueta central de B0 demuestra que la pulpa aporte al campo. Un píxel puede contener ruido, señal de interfaces o ecos vecinos.
+
+**Opciones.** Elevar el umbral de gris, comparar dos instantes o repetir el medio del mismo cuadro con una sola intervención.
+
+**Decisión.** Solo en el banco, retirar temporalmente la retrodispersión de la pulpa. Mantener la transmisión, las interfaces, el ruido y la máscara. Medir la variación del campo complejo de B en los pares reflejados y restaurar el cuadro original.
+
+**Consecuencias.** El cambio de fasores permite atribuir parte del campo a la pulpa. Por interferencia la amplitud puede subir o bajar. No cuantifica la visibilidad clínica.
+
+**Verificación.** Exigir respuesta en varias líneas y restauración exacta del campo y envolvente. Mantener la mano activa en el control de adquisición. Rechazar cambios permanentes del foco o del equipo debidos al banco.

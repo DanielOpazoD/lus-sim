@@ -983,28 +983,28 @@ test('217: pulpa esplénica emparejada y señal en la oblicua y en un corte veci
   const errors = await openBench(page);
   const views = await page.evaluate(({ pose, depthMm }) => {
     const h = window.__lusTest!,
-      sim = h.sim(),
-      hand = sim.operator.enabled;
-    sim.operator.enabled = false;
-    try {
-      return [0, -1, null].map((offset) => {
-        const { splenic, descentMm, paths } = h.mirror({
-          pose: { ...pose, z: pose.z + (offset ?? 0) },
-          depthMm,
-          respiration: offset === null ? 'apnea-expiratory' : 'apnea-inspiratory',
-        });
-        return { splenic, descentMm, clear: paths.clear };
+      sim = h.sim();
+    const { focusMm } = sim.bmode;
+    const views = [0, -1, null].map((offset) => {
+      const { splenic, descentMm, paths, response } = h.mirror({
+        pose: { ...pose, z: pose.z + (offset ?? 0) },
+        depthMm,
+        respiration: offset === null ? 'apnea-expiratory' : 'apnea-inspiratory',
+        verifySpleen: true,
       });
-    } finally {
-      sim.operator.enabled = hand;
-    }
+      return { splenic, descentMm, clear: paths.clear, response };
+    });
+    if (sim.bmode.focusMm !== focusMm) throw Error('El banco no restauró el foco');
+    return views;
   }, BASAL_WINDOWS[2]);
   const tag = JSON.stringify(views);
   console.log('ESPLENICO', tag);
-  for (const { splenic, descentMm } of views.slice(0, 2)) {
+  for (const { splenic, descentMm, response } of views.slice(0, 2)) {
     expect(descentMm, tag).toBeCloseTo(53);
     expect(splenic.longest, tag).toBeGreaterThanOrEqual(3);
     expect(splenic.pairs, tag).toBeGreaterThan(splenic.lines);
+    expect(response?.lines, tag).toBeGreaterThanOrEqual(3);
+    expect(response?.energy, tag).toBeGreaterThan(0);
     expect(splenic.display?.real.mean, tag).toBeGreaterThan(0);
     expect(splenic.display?.virtual.mean, tag).toBeGreaterThan(0);
   }

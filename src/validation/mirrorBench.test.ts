@@ -33,6 +33,7 @@ import {
   mirrorSupport,
   inactiveRim,
   splenicMask,
+  splenicCore,
   mirrorPaths,
   mirrorTransmission,
 } from '../app/mirrorBench';
@@ -604,4 +605,22 @@ describe('Soporte del espejo esplénico', () => {
     expect(paths.clear).toBe(0);
     expect(mask.stats()).toEqual({ pairs: 3, lines: 1, longest: 1 });
   });
+});
+
+it('218: sin pulpa en B0 tras el rebote se pierde el par aunque el gemelo no cambie', () => {
+  const mask = splenicMask(1);
+  mask.add(0, 10.5, Tissue.Spleen, Tissue.Spleen);
+  const data = new Float32Array(4 * 100).fill(-1);
+  const read = () => splenicCore(data, 100, 100, [40.2], mask);
+  data[4 * 29 + 3] = 64 + Tissue.Spleen + 0.25;
+  data[4 * 50 + 3] = 128 + Tissue.Spleen;
+  expect(read().stats().pairs).toBe(1);
+  expect(read().contains(0, 10.7)).toBe(true);
+  expect(read().contains(0, 10.9)).toBe(false);
+  data[4 * 50 + 3] = Tissue.Liver;
+  expect(read().stats().pairs).toBe(0);
+  data[4 * 50 + 3] = Tissue.Spleen;
+  data[4 * 29 + 3] = -1;
+  expect(read().stats().pairs).toBe(0);
+  expect(() => splenicCore(data, 99, 100, [40.2], mask)).toThrow(RangeError);
 });

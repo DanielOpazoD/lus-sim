@@ -1,4 +1,5 @@
 import { CURTAIN_GAS_KIND, CURTAIN_MIN_AIR } from '../ultrasound/pleura';
+import { MEDIUM_SAME } from '../ultrasound/medium';
 import type { Vec3 } from '../core/vec3';
 import { TISSUES, Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
@@ -132,15 +133,16 @@ export function inactiveRim(h2: Float32Array, u: number, fraction: (D: number, d
 }
 
 /** 215–216. Una celda solo cuenta si hay pulpa a los dos lados, a igual distancia del cruce de A0. */
-export function splenicMask(step: number) {
+export function splenicMask(step: number, origin?: readonly number[]) {
+  const cell = (u: number, d: number) => Math.floor(((origin?.[u] ?? 0) + d) / step);
   const cells = new Map<number, Set<number>>();
   return {
     add(u: number, d: number, direct: Tissue, reflected: Tissue) {
       if (!inWindow(d) || direct !== Tissue.Spleen || reflected !== Tissue.Spleen) return;
       if (!cells.has(u)) cells.set(u, new Set());
-      cells.get(u)!.add(Math.floor(d / step));
+      cells.get(u)!.add(cell(u, d));
     },
-    contains: (u: number, d: number) => cells.get(u)?.has(Math.floor(d / step)) ?? false,
+    contains: (u: number, d: number) => cells.get(u)?.has(cell(u, d)) ?? false,
     stats() {
       let pairs = 0,
         longest = 0,
@@ -155,6 +157,38 @@ export function splenicMask(step: number) {
       return { pairs, lines: cells.size, longest };
     },
   };
+}
+
+/** 218. Confirmación en la malla de B0. La celda se indexa por la fila reflejada y no por la de la transmisión. */
+export function splenicCore(
+  core: Float32Array,
+  rows: number,
+  depth: number,
+  mirror: readonly number[],
+  candidate: ReturnType<typeof splenicMask>,
+) {
+  const lines = mirror.length,
+    step = depth / rows;
+  if (!lines || !Number.isInteger(rows) || !(step > 0 && Number.isFinite(step)) || core.length !== 4 * lines * rows)
+    throw new RangeError('B0: cuadro incompatible');
+  const confirmed = splenicMask(step, mirror);
+  const tissue = (u: number, k: number) => {
+    const code = core[4 * (k * lines + u) + 3];
+    if (!Number.isFinite(code)) throw new RangeError('B0: etiqueta no válida');
+    return code < 0 ? Tissue.Air : Math.floor(code) % MEDIUM_SAME;
+  };
+  for (const [u, m] of mirror.entries()) {
+    if (!eligible(m, depth)) continue;
+    for (let k = Math.floor((m + MIRROR_WINDOW.gapMm) / step); k < rows; k++) {
+      const d = (k + 0.5) * step - m;
+      if (d > MIRROR_WINDOW.gapMm + MIRROR_WINDOW.lengthMm) break;
+      if (!inWindow(d) || !candidate.contains(u, d)) continue;
+      const j = Math.floor((m - d) / step);
+      if (!inWindow(m - (j + 0.5) * step)) continue;
+      confirmed.add(u, d, tissue(u, j), tissue(u, k));
+    }
+  }
+  return confirmed;
 }
 
 /**
