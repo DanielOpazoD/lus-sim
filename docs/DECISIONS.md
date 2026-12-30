@@ -9096,7 +9096,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Consecuencias.** Se detectan discrepancias angulares y se evita atribuir por defecto al bazo la señal virtual del lado izquierdo. Una coincidencia de tejidos tampoco acredita que se reconozca una copia del órgano.
 
-**Verificación.** Probar la base izquierda en las dos apneas, verificar cruces, muestras y dirección frente a TS. Control positivo de tejido y negativo de atribución. Mantener las cuatro vistas históricas.
+**Verificación.** Probar la base izquierda en las dos apneas, siguiendo el descenso en inspiración profunda, verificar cruces, muestras y dirección frente a TS. Control positivo de tejido y negativo de atribución. Mantener las cuatro vistas históricas.
 
 ## 212. Exponer más pulpa e hilio en la maniobra basal izquierda
 
@@ -9120,7 +9120,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Relajar el presupuesto, duplicar la clasificación o terminar A0 y completar el dato óseo durante la suma de segmentos.
 
-**Decisión.** Detener A0 al hallar el cruce, calcular el rebote una vez fuera del bucle y recuperar en A2 el primer segmento de hueso reflejado si no había otro directo. El cono en A usa el primer obstáculo, que siempre es anterior o igual al espejo cuando existe. El gemelo TS recorre todo el rayo como control independiente.
+**Decisión.** Detener A0 al hallar el cruce tras completar cualquier bisección ósea pendiente, calcular el rebote una vez fuera del bucle y recuperar en A2 el primer segmento de hueso reflejado si no había otro directo. El cono en A usa el primer obstáculo, que siempre es anterior o igual al espejo cuando existe. El gemelo TS recorre todo el rayo como control independiente.
 
 **Consecuencias.** A0 conserva en h0.z el hueso directo. La salida del prefijo conserva también el reflejado. Sin más programas ni texturas. Se elimina la marcha redundante tras el cruce.
 

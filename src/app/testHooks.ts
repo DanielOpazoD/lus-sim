@@ -481,7 +481,13 @@ export function createTestHooks(
         dispatch({ type: 'bmode', patch: { depthMm: opts.depthMm } });
         return withCompound(sim, dispatch, false, () => {
           sim.setPose(opts.pose);
+          const step = sim.physiology.clock.step;
           sim.advance(1);
+          // Una apnea solicitada con el reloj detenido no puede reutilizar la muestra de la fase anterior.
+          if (opts.respiration && step === sim.physiology.clock.step) {
+            sim.physiology.step();
+            sim.advance(0);
+          }
           sim.render();
           const env = sim.renderer.readEnvelope();
           const tr = sim.renderer.readTransmission();
@@ -1080,7 +1086,7 @@ function look0ApertureParity(
   let maxErrMm = 0;
   for (let u = 0; u < gpu.lines; u += every) {
     const theta = -tr.halfSector + (2 * tr.halfSector * (u + 0.5)) / gpu.lines;
-    const until = grid.mirrorSeg[u] >= 0 ? (grid.mirrorSeg[u] + 0.5) * step - 1e-6 : depth;
+    const until = grid.mirrorSeg[u] >= 0 ? (grid.mirrorSeg[u] + 0.5) * step : depth;
     const cpu = boneRunAlongLine(
       (r) => TISSUES[sim.anatomy.classifyWorld(pointOnLine(sim.frame, tr, theta, r), sim.sample).tissue].bone,
       depth,

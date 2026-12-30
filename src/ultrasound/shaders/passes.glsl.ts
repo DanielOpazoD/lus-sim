@@ -230,6 +230,8 @@ void main() {
   int s = -1;
   for (int it = 0; it < ${512 + 2 * MIRROR_BISECTION_STEPS}; it++) {
     bool bis = boneBis > 0;
+    // Si la misma muestra cierra el hueso y abre el espejo, completar su bisección antes de salir.
+    if (!bis && mirrorSeg >= 0.0) break;
     if (!bis) s++;
     if (s >= n) break;
     float r = (float(s) + 0.5) * step;
@@ -322,7 +324,7 @@ void main() {
         }
         mirrorSeg = float(s); hitR = 0.5 * (lo + hi); lungR = hi;
         if (gasSeg < 0.0) { gasSeg = float(s); gasKind = 1.0; }
-        break;
+        continue;
 
       }
       if (gasSeg < 0.0) { gasSeg = float(s); gasKind = 2.0; }

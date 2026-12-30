@@ -37,6 +37,7 @@ import {
   prefixDb,
   rayAttenuationDb,
   steeredPrefixDb,
+  transmissionHitsLine,
   type SegmentGrid,
 } from '../ultrasound/transmission';
 import { GRID_GEOMETRY, segmentGridFromScene } from './support/segmentGrid';
@@ -203,6 +204,31 @@ describe('la cuerda de la costilla: entrada y salida exactas de A0 (h3)', () => 
     expect(FRAG_TRANS_HITS).toContain('dir = reflect(dir, mirrorNormal(origin + dir * lungR));');
     expect(FRAG_TRANS_PREFIX).toContain('if (g.z > 0.5 && boneSeg < 0.0)');
     expect(FRAG_TRANS_PREFIX).toContain('float boneHit = boneSeg >= 0.0 ? (boneSeg + 0.5) * step : -1.0;');
+  });
+
+  it('213: la muestra que entra en pulmón aún resuelve la salida del hueso anterior', () => {
+    // Los centros a 9 y 11 mm ven hueso y pulmón. El fin del hueso no coincide con el borde a 10 mm.
+    const hit = transmissionHitsLine(
+      {
+        at: ([x]) => ({
+          tissue: x < 5 ? Tissue.Fat : x < 9.3 ? Tissue.Bone : x < 10.4 ? Tissue.Diaphragm : Tissue.Lung,
+          normal: [-1, 0, 0],
+          curtain: false,
+        }),
+        insideWall: () => -1,
+        behind: () => Tissue.Fat,
+        curtainEdge: () => null,
+      },
+      [0, 0, 0],
+      [1, 0, 0],
+      20,
+      10,
+    );
+    expect(hit.bone?.exit).toBeCloseTo(9.3, 2);
+    // Cota de la bisección para un paso de 2 mm.
+    expect(Math.abs(hit.mirrorR - 10.4)).toBeLessThanOrEqual(2 / 2 ** (MIRROR_BISECTION_STEPS + 1));
+    expect(FRAG_TRANS_HITS).toContain('if (!bis && mirrorSeg >= 0.0) break;');
+    expect(FRAG_TRANS_HITS).toMatch(/gasKind = 1\.0; \}\s+continue;/);
   });
 
   it('el hueso de la toma hasta la fila: el de la costilla que ya cruzó, y lo mismo por el camino dirigido con θ = 0', () => {
