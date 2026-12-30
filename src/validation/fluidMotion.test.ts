@@ -157,9 +157,11 @@ describe('236: respuesta entre uniones según la luz proyectada y el impulso loc
         [0.25 + t, t],
       ]) {
         for (const h of [-1e-8, 0, 1e-8]) {
-          const b = sheetBend(x + h, y - h, [4, 0.8]);
-          expect(Math.abs(b.shift)).toBeLessThan(1e-12);
-          expect(Math.hypot(b.dx, b.dy)).toBeLessThan(1e-6);
+          for (const direction of [-1, 1]) {
+            const b = sheetBend(x + h, y + direction * h, [4, 0.8]);
+            expect(Math.abs(b.shift)).toBeLessThan(1e-12);
+            expect(Math.hypot(b.dx, b.dy)).toBeLessThan(1e-6);
+          }
         }
       }
     }

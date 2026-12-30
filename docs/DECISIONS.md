@@ -9420,7 +9420,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Verificación.** Comparar con la reflexión por el punto de impacto y verificar que la textura use la dirección de la mirada en tres planos. Verificar por separado la proyección que aplica el ancla del moteado.
 
-## 235. Flexión diferencial de los tabiques entre uniones móviles
+## 235. Flexión diferencial de los tabiques entre uniones móviles [Estado: sustituida en parte por 236]
 
 **Fecha.** 2026-12-30
 

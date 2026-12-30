@@ -238,5 +238,5 @@ Generado por `npm run docs:index` — no editar a mano.
 | [232](DECISIONS.md#L9381) | Corregir los ejes de incidencia de las interfaces virtuales | vigente |
 | [233](DECISIONS.md#L9395) | Transportar el gradiente de fase de la composición | vigente |
 | [234](DECISIONS.md#L9409) | Usar el centro virtual para la incidencia sobre la textura de pared | vigente |
-| [235](DECISIONS.md#L9423) | Flexión diferencial de los tabiques entre uniones móviles | vigente |
+| [235](DECISIONS.md#L9423) | Flexión diferencial de los tabiques entre uniones móviles | sustituida en parte por 236 |
 | [236](DECISIONS.md#L9437) | Modular la flexión por la luz entre uniones y la excitación local | vigente |
