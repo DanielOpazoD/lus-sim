@@ -1,4 +1,4 @@
-import { BASAL_DEPTH_MM, BASAL_WINDOWS } from '../app/basalWindows';
+import { BASAL_WINDOWS } from '../app/basalWindows';
 import { EQUIPMENT_LIMITS, type EquipmentCommand } from '../app/equipment';
 import type { Simulator } from '../app/simulator';
 import type { Store } from '../app/store';
@@ -44,17 +44,24 @@ export class Settings {
     this.locked.append(el('p', '', 'Imagen congelada: son los ajustes de este cuadro.'));
     button(this.locked, 'Reanudar', actions.resume);
     body.append(this.locked);
-    const basal = this.group('Ventanas basales · ' + formatDepthMm(BASAL_DEPTH_MM));
+    const basal = this.group('Ventanas basales');
     const pair = el('div', 'pair basal');
-    for (const { label, pose } of BASAL_WINDOWS) {
+    for (const { label, pose, depthMm } of BASAL_WINDOWS) {
       button(pair, label, () => {
         if (store.get().frozen) return;
         actions.setPose({ ...pose });
-        dispatch({ type: 'bmode', patch: { depthMm: BASAL_DEPTH_MM } });
+        dispatch({ type: 'bmode', patch: { depthMm } });
         this.sheet.close();
       });
     }
-    basal.append(pair, el('p', 'hint', 'Ajuste la inclinación para identificar el diafragma y evitar la sombra costal.'));
+    basal.append(
+      pair,
+      el(
+        'p',
+        'hint',
+        'Para la oblicua izquierda, seleccione apnea inspiratoria en decúbito supino. Ajuste la inclinación para evitar la sombra costal.',
+      ),
+    );
     this.patient(this.group('Paciente'));
     this.probe(this.group('Sonda'));
     this.image(this.group('Imagen'));

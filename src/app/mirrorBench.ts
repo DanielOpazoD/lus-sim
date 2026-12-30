@@ -1,3 +1,4 @@
+import { CURTAIN_GAS_KIND, CURTAIN_MIN_AIR } from '../ultrasound/pleura';
 import type { Vec3 } from '../core/vec3';
 import { TISSUES, Tissue } from '../anatomy/tissues';
 import type { Transducer } from '../probe/probe';
@@ -117,6 +118,45 @@ export function mirrorSupport(
   return { matched, rejected, pairs, liver, spleen };
 }
 
+/** 214. h2 de A0. Un borde registrado sin lámina puede estar completamente fuera del haz de B. */
+export function inactiveRim(h2: Float32Array, u: number, fraction: (D: number, dz: number) => number): boolean {
+  const k = 4 * u;
+  // El entero codifica tipo + 4·(último segmento de cortina + 1). La rugosidad añade una fracción.
+  return (
+    h2[k] > 0 &&
+    h2[k + 1] < 0 &&
+    h2[k + 2] === 0 &&
+    Math.floor(h2[k + 3]) === CURTAIN_GAS_KIND &&
+    fraction(h2[k], h2[k + 1]) < CURTAIN_MIN_AIR
+  );
+}
+
+/** 215–216. Una celda solo cuenta si hay pulpa a los dos lados, a igual distancia del cruce de A0. */
+export function splenicMask(step: number) {
+  const cells = new Map<number, Set<number>>();
+  return {
+    add(u: number, d: number, direct: Tissue, reflected: Tissue) {
+      if (!inWindow(d) || direct !== Tissue.Spleen || reflected !== Tissue.Spleen) return;
+      if (!cells.has(u)) cells.set(u, new Set());
+      cells.get(u)!.add(Math.floor(d / step));
+    },
+    contains: (u: number, d: number) => cells.get(u)?.has(Math.floor(d / step)) ?? false,
+    stats() {
+      let pairs = 0,
+        longest = 0,
+        run = 0,
+        previous = -2;
+      for (const u of [...cells.keys()].sort((a, b) => a - b)) {
+        pairs += cells.get(u)!.size;
+        run = u === previous + 1 ? run + 1 : 1;
+        longest = Math.max(longest, run);
+        previous = u;
+      }
+      return { pairs, lines: cells.size, longest };
+    },
+  };
+}
+
 /**
  * 211. Direcciones de A0 frente al gemelo en todo cruce concordante. Solo se atribuyen tejidos en líneas despejadas.
  * Trayecto virtual de la GPU hasta el fondo de la imagen o un nuevo obstáculo.
@@ -129,6 +169,7 @@ export function mirrorPaths(
   hits: Float32Array,
   trace: (line: number) => { crossing: number; dir: Vec3; tissue: (direction: Vec3, d: number) => Tissue },
   clearLines: ReadonlySet<number>,
+  splenic?: { lines: ReadonlySet<number>; direct: (u: number, d: number) => Tissue; mask: ReturnType<typeof splenicMask> },
 ) {
   if (!Number.isFinite(step) || step <= 0 || hits.length !== 4 * mirror.length) throw new RangeError('mirrorPaths: cuadro incompatible');
   let lines = 0,
@@ -146,12 +187,16 @@ export function mirrorPaths(
       throw new RangeError('mirrorPaths: impacto incoherente');
     lines++;
     maxChord = Math.max(maxChord, Math.hypot(v[0] - t.dir[0], v[1] - t.dir[1], v[2] - t.dir[2]));
-    if (!clearLines.has(u)) continue;
-    clear++;
+    const open = clearLines.has(u);
+    if (open) clear++;
+    const checkSpleen = splenic?.lines.has(u);
+    if (!open && !checkSpleen) continue;
     for (let d = step / 2; d <= depth - m; d += step) {
       const tissue = t.tissue(v, d);
       if (TISSUES[tissue].gas || TISSUES[tissue].bone) break;
       if (d <= MIRROR_WINDOW.gapMm) continue;
+      if (checkSpleen && splenic && inWindow(d) && tissue === Tissue.Spleen) splenic.mask.add(u, d, splenic.direct(u, d), tissue);
+      if (!open) continue;
       const bucket = inWindow(d) ? near : far;
       bucket.samples++;
       if (tissue === Tissue.Spleen) bucket.spleen++;
@@ -171,6 +216,7 @@ export function mirrorPixels(
   tr: Transducer,
   mirror: readonly number[],
   depthMm: number,
+  include?: (line: number, distance: number) => boolean,
 ) {
   const { width, height, gray } = renderer.readDisplay();
   const layout = renderer.display;
@@ -186,6 +232,7 @@ export function mirrorPixels(
       const u = Math.min(mirror.length - 1, Math.floor(((beam.theta + tr.halfSector) / (2 * tr.halfSector)) * mirror.length));
       const m = mirror[u];
       if (!eligible(m, depthMm) || !inWindow(Math.abs(beam.r - m))) continue;
+      if (include && !include(u, Math.abs(beam.r - m))) continue;
       const band = beam.r < m ? real : virtual;
       const grey = gray[y * width + x];
       band.pixels++;
@@ -285,6 +332,7 @@ export function mirrorTransmission(
   mirror: readonly number[],
   depthMm: number,
   level: (db: number, r: number) => number,
+  inactive?: (u: number) => boolean,
 ) {
   const { lines, samples, single, aperture } = tr;
   const { contact, boneEntryMm, pleuraD } = grid;
@@ -302,6 +350,7 @@ export function mirrorTransmission(
   )
     throw new RangeError('mirrorTransmission: adquisición incompleta o incompatible');
   const clearLines = new Set<number>();
+  const openLines = new Set<number>();
   const path = { lines: 0, uncoupled: 0, bone: 0, priorGas: 0, pleura: 0 };
   for (const [u, m] of mirror.entries()) {
     if (!eligible(m, depthMm)) continue;
@@ -315,7 +364,10 @@ export function mirrorTransmission(
     if (bone) path.bone++;
     if (gas) path.priorGas++;
     if (pleura) path.pleura++;
-    if (contact[u] > 0 && !bone && !gas && !pleura) clearLines.add(u);
+    if (contact[u] > 0 && !bone && !gas) {
+      if (!pleura) clearLines.add(u);
+      if (!pleura || inactive?.(u)) openLines.add(u);
+    }
   }
   function contrast(data: Float32Array) {
     // Un coeficiente de transmisión nulo debe contribuir exactamente cero potencia.
@@ -328,6 +380,7 @@ export function mirrorTransmission(
     stepMm: grid.stepMm,
     path: { ...path, clear: clearLines.size },
     clearLines,
+    openLines,
     single: contrast(single),
     aperture: contrast(aperture),
     coupled: contrast(aperture.map((a, i) => a * contact[i % lines])),

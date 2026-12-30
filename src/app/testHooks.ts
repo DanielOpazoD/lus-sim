@@ -37,7 +37,7 @@ import {
   rayAttenuationDb,
   transmissionHitsLine,
 } from '../ultrasound/transmission';
-import { pleuraCapMm } from '../ultrasound/pleura';
+import { curtainAirFractionAt, pleuraCapMm } from '../ultrasound/pleura';
 import { APERTURE_TAPS, boneCoherence, type ApertureGeometry } from '../ultrasound/aperture';
 import { lateralSigmaMm } from '../ultrasound/beamModel';
 import { levelOfGrey } from '../ultrasound/greyMap';
@@ -60,6 +60,8 @@ import {
   mirrorPixels,
   mirrorReceiver,
   mirrorSupport,
+  inactiveRim,
+  splenicMask,
   mirrorPaths,
   mirrorTransmission,
   type ColumnStats,
@@ -251,7 +253,8 @@ export interface TestHooks {
     paths: ReturnType<typeof mirrorPaths>;
     descentMm: number;
     column: ColumnStats;
-    transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines'>;
+    transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines' | 'openLines'>;
+    splenic: { pairs: number; lines: number; longest: number; display: ReturnType<typeof mirrorPixels> | null };
     clearEnvelope: MirrorStats | null;
     clearSupport: ReturnType<typeof mirrorSupport>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
@@ -521,7 +524,32 @@ export function createTestHooks(
               tissues: (d: number): [Tissue, Tissue] => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue],
             };
           };
-          const { clearLines, ...transmission } = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
+          const h2 = sim.renderer['readRgba'](sim.renderer['tHits'], 2);
+          const beam = bmodeBeam(sim.profile, sim.bmode);
+          const direction = (u: number) => -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
+          const { clearLines, openLines, ...transmission } = mirrorTransmission(
+            tr,
+            sim.renderer.readSegments(depthMm),
+            mirror,
+            depthMm,
+            level,
+            (u) =>
+              inactiveRim(
+                h2,
+                u,
+                (D, dz) =>
+                  curtainAirFractionAt(
+                    dz,
+                    D,
+                    lineDirection(sim.frame, direction(u)),
+                    sim.frame.elevation,
+                    t.elevationFocusMm,
+                    (r) => lateralSigmaMm(r, sim.bmode.focusMm, beam),
+                    sim.bmode.harmonic,
+                  ).fAir,
+              ),
+          );
+          const mask = splenicMask(depthMm / tr.samples);
           const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, trace);
           // Mantener los índices originales del sector para consultar la misma trayectoria en TS.
           const clearMirror = mirror.map((m, u) => (clearLines.has(u) ? m : -1));
@@ -533,6 +561,7 @@ export function createTestHooks(
             sim.renderer['readRgba'](sim.renderer['tHits'], 1),
             trace,
             clearLines,
+            { lines: openLines, mask, direct: (u, d) => q.at(pointOnLine(sim.frame, t, direction(u), mirror[u] - d)).tissue },
           );
           const clearEnvelope = clearLines.size ? mirrorContrast(env, clearMirror, depthMm, level) : null;
           const lateral = sim.renderer.readLateralInputs();
@@ -568,6 +597,8 @@ export function createTestHooks(
               }
             : null;
           const display = mirrorPixels(sim.renderer, t, mirror, depthMm);
+          const paired = mask.stats();
+          const splenic = { ...paired, display: paired.pairs ? mirrorPixels(sim.renderer, t, mirror, depthMm, mask.contains) : null };
           // readPixels puede dejar el búfer a cero sin lanzar. No confundir una adquisición fallida con negro real.
           const { gl } = sim.renderer;
           const error = gl.getError();
@@ -578,6 +609,7 @@ export function createTestHooks(
             support,
             clearSupport,
             paths,
+            splenic,
             descentMm: sim.sample.resp.diaphragmCaudalMm,
             clearEnvelope,
             transmission,

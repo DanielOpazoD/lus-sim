@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASAL_WINDOWS, BASAL_DEPTH_MM } from '../src/app/basalWindows';
+import { BASAL_WINDOWS } from '../src/app/basalWindows';
 import { START_POINTS } from '../src/app/startPoints';
 import { patience } from './support/software';
 
@@ -251,13 +251,14 @@ test('pantalla de 320 px: profundidad y ganancia se abren junto a la barra, sin 
   expect(errors).toEqual([]);
 });
 
-test('las dos ventanas basales se adquieren con teclado sin modificar la ganancia', async ({ page }) => {
+test('las tres ventanas basales conservan la ganancia y la respiración con teclado', async ({ page }) => {
   test.setTimeout(patience(240_000));
   const errors = await boot(page);
   const trigger = page.locator('#settings-toggle');
   await page.keyboard.press('-');
   const gain = await page.evaluate(() => window.__lusTest!.sim().bmode.gainDb);
-  for (const { label, pose } of BASAL_WINDOWS) {
+  const pattern = await page.evaluate(() => window.__lusTest!.sim().patient.respiratoryPattern);
+  for (const { label, pose, depthMm } of BASAL_WINDOWS) {
     await trigger.press('Enter');
     const button = page.getByRole('button', { name: label, exact: true });
     await expect(button).toBeVisible();
@@ -275,7 +276,8 @@ test('las dos ventanas basales se adquieren con teclado sin modificar la gananci
           }),
         { timeout: 60_000 },
       )
-      .toEqual([BASAL_DEPTH_MM, gain, pose.z]);
+      .toEqual([depthMm, gain, pose.z]);
+    expect(await page.evaluate(() => window.__lusTest!.sim().patient.respiratoryPattern)).toBe(pattern);
     const actual = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.pose);
     for (const k of Object.keys(pose) as (keyof typeof pose)[]) expect(actual[k]).toBeCloseTo(pose[k], 5);
   }

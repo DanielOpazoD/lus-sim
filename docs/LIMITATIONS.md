@@ -267,6 +267,8 @@ conservan su identificador (decisiones 10 y 11).
   y la fase respiratoria. En la izquierda el control anatómico alcanza la pulpa directamente, sin exigir reflejo esplénico. En la derecha el
   banco distingue los pares de tejido y la envolvente en líneas centrales despejadas del contraste y el gris globales de las ventanas.
   La apertura y la interferencia limitan la atribución de la señal a un órgano.
+  En la oblicua izquierda (214–217), el contacto es parcial y el acceso al espejo esplénico depende de la inspiración profunda.
+  La presencia de pulpa en intervalos emparejados no garantiza una réplica perceptible del órgano ni que el eco proceda únicamente de él.
 - **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
   posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
   entre dos, y la costilla llega hasta ella. Sin articulaciones costotransversas ni cuellos costales, y sin cara cortical propia: la transversa y la

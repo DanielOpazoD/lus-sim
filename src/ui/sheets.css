@@ -400,6 +400,9 @@ details[open] > summary::after {
 .pair.basal {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.pair.basal .btn:last-child {
+  grid-column: 1 / -1;
+}
 .pair.basal .btn {
   min-height: 44px;
   white-space: normal;
