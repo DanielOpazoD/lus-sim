@@ -332,7 +332,7 @@ describe('Uniforms y GLSL del eco de interfaz', () => {
     expect(FRAG_RAWFIELD).toContain(LATERAL_PSF_GLSL);
     expect(FRAG_LATERAL).toContain(LATERAL_PSF_GLSL);
     // la muestra de la imagen (decisión 61), una vez y fuera de bucles: el eco sale de B0 y B1 lo suma al moteado (`medium.ts`)
-    expect(FRAG_MEDIUM_CORE).toContain('vec2 echo = interfaceEcho(c, m, dir, r, se, w);');
+    expect(FRAG_MEDIUM_CORE).toContain('vec2 echo = interfaceEcho(c, m, dir, r, se, w, beamElev);');
     // módulo del eco y, en la parte fraccionaria del código, su fase (decisión 89)
     expect(FRAG_MEDIUM_CORE).toContain('return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));');
     expect(FRAG_MEDIUM_SIDES).toContain('return field + echo.x * vec2(cos(ph), sin(ph));');

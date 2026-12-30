@@ -259,7 +259,7 @@ const dotK = (k: Vec3): string => `dot(m, vec3(${k.map((x) => x.toFixed(6)).join
 
 /**
  * Gemelo GLSL (B1, junto al broncograma): el campo del líquido en el punto material m con el haz en `dir`. `field` es el del líquido limpio.
- * La lámina que no llega a cubrir el grosor de corte (`se`, a lo largo de `uElev`) se reparte en él: de canto se ensancha y se apaga.
+ * La lámina que no llega a cubrir el grosor de corte (`se`, a lo largo de `beamElev`) se reparte en él: de canto se ensancha y se apaga.
  */
 export const PLEURAL_FIBRIN_GLSL = /* glsl */ `
 // la lámina de fibrina más próxima: (normal, distancia con signo)
@@ -314,7 +314,7 @@ vec4 transportedSheet(vec4 s,mat3 slopes,inout float width){
   width/=L;
   return vec4(g,s.w)/L;
 }
-vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
+vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se, vec3 beamElev) {
   vec4 c = sceneTexel(${LUNG_FILL_BASE + FIBRIN_HEADER} + (m.x < 0.0 ? 0 : 1));
   if (c.x + c.y <= 0.0) return field;
   float liver = tissueBack(T_LIVER);
@@ -332,7 +332,7 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   vec4 s = fibrinAt(m, width);
   width *= sqrt(amount);
   s = transportedSheet(s, slopes, width);
-  float across = se * dot(s.xyz, uElev);
+  float across = se * dot(s.xyz, beamElev);
   float w2 = width * width + across * across;
   float facing = dot(s.xyz, dir);
   float lobe = facing * facing;

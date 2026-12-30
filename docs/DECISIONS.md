@@ -9349,3 +9349,73 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Sin apertura en elevación se conserva el perfil transversal relativo. La corrección es local de primer orden y no cuantifica grosor clínico.
 
 **Verificación.** Comprobar que el cociente distancia/semigrosor se mantiene, que existen compresión y extensión y que el depósito nulo sigue sin contribuir. Revisar D4 y una secuencia de D6 con la sonda fija.
+
+## 230. Reflejar la dirección propia de cada mirada oblicua
+
+**Fecha.** 2026-12-30
+
+**Contexto.** Después del rebote, la clasificación dirigida empleaba la salida del rayo central aunque la pérdida por rugosidad ya usaba la incidencia dirigida. Con composición podía muestrear otro dispersor.
+
+**Opciones.** Mantener la dirección central o reconstruir la normal local a partir del cambio de dirección de la línea interceptada.
+
+**Decisión.** Usar la misma reflexión especular del rayo dirigido para elegir punto, incidencia y coherencia. Mantener el cruce y el camino de transmisión tabulados.
+
+**Consecuencias.** Es una reconstrucción plana local en recepción. La transmisión dirigida continúa aproximada por la rejilla central. No cambia el modo de mirada única.
+
+**Verificación.** Verificar la ley de reflexión con orientaciones conocidas, ambos signos y ángulo cero. Exigir identidad de la rama sin espejo y coincidencia de los puntos en el impacto.
+
+## 231. Transportar la apertura de elevación tras el espejo
+
+**Fecha.** 2026-12-30
+
+**Contexto.** La dirección axial se reflejaba, pero las muestras vecinas seguían separadas por el eje de elevación incidente. Eso puede introducir un desplazamiento axial espurio en el espesor del haz sobre la pulpa.
+
+**Opciones.** Proyectar el eje original perpendicularmente o reflejar el marco completo.
+
+**Decisión.** Aplicar al eje de elevación la reflexión del mismo plano tangente en B1. Muestrear los dos lados sobre la nueva perpendicular sin cambiar pesos, ancho ni fase central.
+
+**Consecuencias.** Conserva la sección local del haz plano. No modela focalización por curvatura global del diafragma ni cambia el anclaje material del moteado.
+
+**Verificación.** Medir ortogonalidad, separación y simetría de los dos puntos en planos inclinados y en la oblicua del bazo. Contrastar una normal en el plano y un camino directo.
+
+## 232. Corregir los ejes de incidencia de las interfaces virtuales
+
+**Fecha.** 2026-12-30
+
+**Contexto.** En B0 la pérdida de coherencia por curvatura de un vaso podía proyectarse sobre ejes no ortogonales al rayo reflejado. La fibrina de B1 también conservaba el eje incidente.
+
+**Opciones.** Usar el eje de la sonda o compartir el eje transportado con la integración de los lados.
+
+**Decisión.** Utilizar el eje reflejado en las proyecciones de coherencia tubular y de la membrana. Mantener el eje incidente para el eco de la propia pleura.
+
+**Consecuencias.** El signo del eje lateral desaparece al elevar al cuadrado. La curvatura sigue siendo local.
+
+**Verificación.** Comprobar proyecciones de una referencia cilíndrica rotada con el marco y conservar el control de eco directo, hepático y de la pared.
+
+## 233. Transportar el gradiente de fase de la composición
+
+**Fecha.** 2026-12-30
+
+**Contexto.** En la imagen virtual el gradiente de fase de cada mirada seguía expresado en las coordenadas sin rebote. Así, dos nodos separados por un mismo desplazamiento material podían acumular diferencias de fase incompatibles con el trayecto.
+
+**Opciones.** Anular la fase posterior o transformar el gradiente espacial manteniendo la fase de referencia.
+
+**Decisión.** Reflejar el gradiente de fase después del cruce con la misma normal de la mirada. Mantener la fase en el punto y el anclaje de los dispersores.
+
+**Consecuencias.** La aproximación de primer orden supone un reflector localmente plano. No altera las frecuencias ni la ganancia.
+
+**Verificación.** Comprobar por diferencias finitas la derivada de la fase sobre desplazamientos reflejados con ambos signos de composición. Revisar el límite sin reflexión y los programas WebGL.
+
+## 234. Usar el centro virtual para la incidencia sobre la textura de pared
+
+**Fecha.** 2026-12-30
+
+**Contexto.** El gradiente de fase transportado dejaba de ser compatible con la radial desde el centro real al punto reflejado. La orientación de la textura muscular y adiposa podía corresponder a un rayo que nunca incidió allí.
+
+**Opciones.** Fijar la dirección del plano central para todo el espesor o reflejar el centro de curvatura en el plano de impacto.
+
+**Decisión.** Usar la imagen especular del centro de curvatura en B0 y B1. En las miradas dirigidas se recupera restando al punto reflejado su radio por la radial reflejada. El tramo directo conserva el centro de la sonda.
+
+**Consecuencias.** El centro es local a la línea interceptada. Las muestras laterales conservan su propia radial y la fase se linealiza en el centro.
+
+**Verificación.** Comparar con la reflexión por el punto de impacto y verificar que la textura use la dirección de la mirada en tres planos. Verificar por separado la proyección que aplica el ancla del moteado.

@@ -595,10 +595,14 @@ describe('clasificación sin la cortina (gemelo de classifyWith(m, false))', () 
     // sin faceGradient) y, pasada la cara interna, la capa más honda
     // (el medio, en B0 y B1: `medium.ts`; los lados saben por el código del centro si la muestra ve la cortina)
     for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) expect(src).toContain('Cls c = classifyWith(m, withCurtain);');
-    expect(FRAG_MEDIUM_CORE).toContain('oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under) : MEDIUM_NONE;');
+    expect(FRAG_MEDIUM_CORE).toContain(
+      'oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under, beamElev, beamCenter) : MEDIUM_NONE;',
+    );
     expect(FRAG_MEDIUM_CORE_STEERED).toContain('if (wTissue < CURTAIN_MIN_AIR) return MEDIUM_NONE;');
-    expect(FRAG_MEDIUM_SIDES).toContain('vec2 f1 = sampleSide(p + uElev * se, se, tissue, same, withCurtain, w);');
-    expect(FRAG_MEDIUM_SIDES_STEERED).toContain('vec2 f1 = sampleSidePh(p + uElev * se, se, tissue, same, ph0, g, withCurtain, w);');
+    expect(FRAG_MEDIUM_SIDES).toContain('vec2 f1 = sampleSide(p + beamElev * se, se, tissue, same, withCurtain, w, beamCenter);');
+    expect(FRAG_MEDIUM_SIDES_STEERED).toContain(
+      'vec2 f1 = sampleSidePh(p + beamElev * se, se, tissue, same, ph0, g, withCurtain, w, beamCenter);',
+    );
     for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED]) {
       expect(src).toContain('int t = same ? center : classifyWith(m, withCurtain).tissue;');
       expect(src).toContain(`bool withCurtain = code >= ${MEDIUM_CURTAIN};`);

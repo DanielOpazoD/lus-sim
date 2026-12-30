@@ -1,4 +1,4 @@
-import { add, dot, length, normalize, scale, sub, type Vec3 } from '../core/vec3';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../core/vec3';
 import { CONVEX_BEAM, type BeamParams } from './beamModel';
 import { PLEURA_STEER_GUESS_MM, PLEURA_STEER_ITERATIONS, aLineOrder, pleuraCapMm, pleuraSeriesDepths } from './pleura';
 
@@ -169,6 +169,12 @@ export interface SteeredCurtain {
   } | null;
 }
 
+/** 230–233. Una reflexión plana transporta por igual la dirección, la elevación y el gradiente local de fase.
+ * Normal unitaria, o nula en ausencia de un cambio de dirección resoluble. */
+export function reflectBeam(v: Vec3, n: Vec3): Vec3 {
+  return sub(v, scale(n, 2 * dot(v, n)));
+}
+
 /** Geometría de una muestra de la mirada dirigida en la pasada B (`STEERED_FIELD_GLSL`). */
 export interface SteeredSample {
   /** false: más allá del arreglo y fuera del alcance del núcleo lateral de D; la rama devuelve 0. */
@@ -186,6 +192,7 @@ export interface SteeredSample {
   /** Punto que se clasifica y dirección de propagación en él (la del eco de interfaz). */
   point: Vec3;
   dir: Vec3;
+  elevation: Vec3;
   gasKind: number;
   mirrorLine: number;
   /** Eco de la pleura: distancia al cruce y coseno de incidencia de esta mirada; null sin espejo. */
@@ -199,7 +206,7 @@ export interface SteeredSample {
 /**
  * Gemelo en TS de la geometría de `STEERED_FIELD_GLSL` (rama dirigida de la pasada B, decisión 58): la
  * muestra (u, v) de la rejilla común, el elemento φ_k del camino que pasa por ella, el punto que clasifica
- * (antes del espejo, la propia muestra; después, el camino reflejado de la línea del espejo desde el cruce
+ * (antes del espejo, la propia muestra; después, el reflejo de la propia mirada desde el cruce
  * del camino), la incidencia de la pleura, dónde se lee la transmisión de la reverberación y el alcance
  * fuera del arreglo. Mismas expresiones que el GLSL (`steeredSample.test.ts` las fija línea a línea); con
  * θ = 0 da la geometría de la mirada 0 de `FRAG_RAWFIELD`.
@@ -235,21 +242,17 @@ export function steeredSample(
   const mirrorLine = mirror ? Math.min(Math.max(code - 1, 0), img.lines - 1) : -1;
   const dRefl = mirror ? normalize(cell.reflectedDir(mirrorLine)) : dirK;
   const dMirror = mirror ? lineDir(lineTheta((mirrorLine + 0.5) / img.lines)) : dirK;
-  let point: Vec3;
-  let dir = dirK;
-  if (mirror && s > cell.sMirror) {
-    dir = dRefl;
-    point = add(add(element, scale(dirK, cell.sMirror)), scale(dir, s - cell.sMirror));
-  } else point = add(frame.center, scale(lineDir(alpha), rho));
-  let pleura: SteeredSample['pleura'] = null;
-  if (mirror) {
-    // la normal de la pleura sale de la reflexión de la línea del espejo (dR − d0 ∥ n)
-    const dn = sub(dRefl, dMirror);
-    const ln = length(dn);
-    const n = scale(dn, 1 / ln);
-    const dR = ln > 1e-6 ? sub(dirK, scale(n, 2 * dot(dirK, n))) : dirK;
-    pleura = { delta: s - cell.sMirror, cos: Math.sqrt(Math.max(0, 0.5 * (1 - dot(dirK, dR)))) };
-  }
+  const elevation0 = normalize(cross(frame.axial, frame.lateral));
+  const dn = sub(dRefl, dMirror);
+  const n = length(dn) > 1e-6 ? normalize(dn) : ([0, 0, 0] as Vec3);
+  const reflected = reflectBeam(dirK, n);
+  const past = mirror && s > cell.sMirror;
+  const dir = past ? reflected : dirK;
+  const elevation = past ? reflectBeam(elevation0, n) : elevation0;
+  const point = past
+    ? add(add(element, scale(dirK, cell.sMirror)), scale(dir, s - cell.sMirror))
+    : add(frame.center, scale(lineDir(alpha), rho));
+  const pleura = mirror ? { delta: s - cell.sMirror, cos: Math.sqrt(Math.max(0, 0.5 * (1 - dot(dirK, reflected)))) } : null;
   let reverb: SteeredSample['reverb'] = null;
   if (cell.sGas > 0 && s > cell.sGas) {
     const sg = Math.max(cell.sGas - img.depthMm / 1024, 0);
@@ -295,7 +298,7 @@ export function steeredSample(
     }
     curtain = { line, D: h.D, dz: h.dz, sD, point: onPath(sD), sCap, uvD: uvAt(sCap), aLine: aLineOrder(s, sD), series };
   }
-  return { formed, alpha, r, rho, phiK, uK, s, dirK, element, point, dir, gasKind, mirrorLine, pleura, reverb, curtain };
+  return { formed, alpha, r, rho, phiK, uK, s, dirK, element, point, dir, elevation, gasKind, mirrorLine, pleura, reverb, curtain };
 }
 
 /**

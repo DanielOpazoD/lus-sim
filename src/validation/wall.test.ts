@@ -567,11 +567,11 @@ describe('gemelo GLSL (organs/wall.ts y wallTexture.ts)', () => {
     // la dirección del haz de la mirada 0 es la radial desde el centro de curvatura en el punto del MUNDO (con la
     // compresión de la sonda, decisión 63, m ya no es p en la pared) y la lámina va al mundo por la jacobiana
     expect(FRAG_RAWFIELD).toContain('if (tissue == T_FAT || tissue == T_MUSCLE) het *= wallTexture(m, tissue, dir, w);');
-    expect(FRAG_MEDIUM_CORE).toContain('vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);');
+    expect(FRAG_MEDIUM_CORE).toContain('vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - beamCenter), w);');
     expect(FRAG_RAWFIELD_STEERED).toContain(
       'if (tissue == T_FAT || tissue == T_MUSCLE) het *= wallTexture(m, tissue, normalize(b0 + g / uSteer.w), w);',
     );
-    expect(FRAG_MEDIUM_CORE_STEERED).toContain('vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);');
+    expect(FRAG_MEDIUM_CORE_STEERED).toContain('vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - beamCenter), w);');
     // la textura va antes del eco de interfaz (que usa wallFaceGain) en los dos programas
     for (const src of [FRAG_RAWFIELD, FRAG_RAWFIELD_STEERED])
       expect(src.indexOf('float wallFaceGain(')).toBeLessThan(src.indexOf('vec2 interfaceEcho('));

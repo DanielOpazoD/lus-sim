@@ -40,7 +40,7 @@ float mediumCode(Cls c, float se, bool withCurtain) {
  * se suma como fasor, antes de la transmisión; su parte difusa no llega en fase, decisión 89).
  */
 export const MEDIUM_JOIN_GLSL = /* glsl */ `${BRONCHOGRAM_GLSL}${PLEURAL_FIBRIN_GLSL}${FACE_PHASE_GLSL}
-vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, vec2 echo, vec3 m, vec3 dir, float se, int tissue) {
+vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, vec2 echo, vec3 m, vec3 dir, float se, int tissue, vec3 beamElev) {
   float sideMag = 0.5 * length(f0) + 0.25 * (length(f1) + length(f2));
   vec2 field = length(f0) > 1e-6 ? f0 * (sideMag / length(f0)) : f0;
   float clump = uTissueClump4[tissue / 4][tissue % 4];
@@ -48,7 +48,7 @@ vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, vec2 echo, vec3 m, vec3 dir, float se
   // el pulmón sin aire y los bronquios con aire que lo cruzan (organs/bronchogram.ts), anclados al pulmón
   if (tissue == T_AIRLESS) field = airlessField(field, lungAnchor(m), wallArc(m), dir);
   // el líquido pleural con lo que lleva dentro (organs/pleuralFibrin.ts)
-  if (tissue == T_PLEURAL_FLUID) field = pleuralFluidField(field, m, dir, se);
+  if (tissue == T_PLEURAL_FLUID) field = pleuralFluidField(field, m, dir, se, beamElev);
   float ph = unpackPhase(echo.y);
   return field + echo.x * vec2(cos(ph), sin(ph));
 }
@@ -61,12 +61,12 @@ vec2 mediumJoin(vec2 f0, vec2 f1, vec2 f2, vec2 echo, vec3 m, vec3 dir, float se
  * textura de la pared, en los tres planos.
  */
 export const MEDIUM_CORE_GLSL = /* glsl */ `${MEDIUM_CODE_GLSL}
-vec4 mediumCore(vec3 p, vec3 dir, float r, float se, bool withCurtain) {
+vec4 mediumCore(vec3 p, vec3 dir, float r, float se, bool withCurtain, vec3 beamElev, vec3 beamCenter) {
   vec3 m = toMaterial(p);
   Warp w = warpAt(p);
   Cls c = classifyWith(m, withCurtain);
-  vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - uCurvC), w);
-  vec2 echo = interfaceEcho(c, m, dir, r, se, w);
+  vec2 f0 = fieldFor(m, se, c.tissue, normalize(p - beamCenter), w);
+  vec2 echo = interfaceEcho(c, m, dir, r, se, w, beamElev);
   return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));
 }
 `;
@@ -75,50 +75,50 @@ vec4 mediumCore(vec3 p, vec3 dir, float r, float se, bool withCurtain) {
 export const MEDIUM_SIDES_GLSL = /* glsl */ `${MEDIUM_JOIN_GLSL}
 // Plano lateral en elevación. Bajo la pleura de la cortina (decisión 61) el tejido es el de detrás de la lámina de pulmón
 // (withCurtain = false). Una sola llamada a fieldFor (se inlinea una vez por plano, no dos).
-vec2 sampleSide(vec3 p, float se, int center, bool same, bool withCurtain, Warp w) {
+vec2 sampleSide(vec3 p, float se, int center, bool same, bool withCurtain, Warp w, vec3 beamCenter) {
   vec3 m = toMaterial(p);
   int t = same ? center : classifyWith(m, withCurtain).tissue;
-  return fieldFor(m, se, t, normalize(p - uCurvC), w);
+  return fieldFor(m, se, t, normalize(p - beamCenter), w);
 }
-vec2 mediumField(vec4 core, vec3 p, vec3 dir, float se) {
+vec2 mediumField(vec4 core, vec3 p, vec3 dir, float se, vec3 beamElev, vec3 beamCenter) {
   int code = int(core.w);
   int tissue = code % ${MEDIUM_SAME};
   bool same = code % ${MEDIUM_CURTAIN} >= ${MEDIUM_SAME};
   bool withCurtain = code >= ${MEDIUM_CURTAIN};
   Warp w = warpAt(p);
-  vec2 f1 = sampleSide(p + uElev * se, se, tissue, same, withCurtain, w);
-  vec2 f2 = sampleSide(p - uElev * se, se, tissue, same, withCurtain, w);
-  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue);
+  vec2 f1 = sampleSide(p + beamElev * se, se, tissue, same, withCurtain, w, beamCenter);
+  vec2 f2 = sampleSide(p - beamElev * se, se, tissue, same, withCurtain, w, beamCenter);
+  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue, beamElev);
 }
 `;
 
 /** B0 de una mirada dirigida (decisión 58): `mediumCore` con la fase de la mirada por nodo (ph0 y su gradiente g). */
 export const MEDIUM_CORE_STEERED_GLSL = /* glsl */ `${MEDIUM_CODE_GLSL}
-vec4 mediumCorePh(vec3 p, vec3 dir, float r, float se, bool withCurtain, float ph0, vec3 g) {
+vec4 mediumCorePh(vec3 p, vec3 dir, float r, float se, bool withCurtain, float ph0, vec3 g, vec3 beamElev, vec3 beamCenter) {
   vec3 m = toMaterial(p);
   Warp w = warpAt(p);
   Cls c = classifyWith(m, withCurtain);
-  vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - uCurvC), w);
-  vec2 echo = interfaceEcho(c, m, dir, r, se, w);
+  vec2 f0 = fieldForPh(m, se, c.tissue, ph0, g, normalize(p - beamCenter), w);
+  vec2 echo = interfaceEcho(c, m, dir, r, se, w, beamElev);
   return vec4(f0, echo.x, mediumCode(c, se, withCurtain) + packPhase(echo.y));
 }
 `;
 
 /** B1 de una mirada dirigida: `mediumField` con la fase de la mirada por nodo. */
 export const MEDIUM_SIDES_STEERED_GLSL = /* glsl */ `${MEDIUM_JOIN_GLSL}
-vec2 sampleSidePh(vec3 p, float se, int center, bool same, float ph0, vec3 g, bool withCurtain, Warp w) {
+vec2 sampleSidePh(vec3 p, float se, int center, bool same, float ph0, vec3 g, bool withCurtain, Warp w, vec3 beamCenter) {
   vec3 m = toMaterial(p);
   int t = same ? center : classifyWith(m, withCurtain).tissue;
-  return fieldForPh(m, se, t, ph0, g, normalize(p - uCurvC), w);
+  return fieldForPh(m, se, t, ph0, g, normalize(p - beamCenter), w);
 }
-vec2 mediumFieldPh(vec4 core, vec3 p, vec3 dir, float se, float ph0, vec3 g) {
+vec2 mediumFieldPh(vec4 core, vec3 p, vec3 dir, float se, float ph0, vec3 g, vec3 beamElev, vec3 beamCenter) {
   int code = int(core.w);
   int tissue = code % ${MEDIUM_SAME};
   bool same = code % ${MEDIUM_CURTAIN} >= ${MEDIUM_SAME};
   bool withCurtain = code >= ${MEDIUM_CURTAIN};
   Warp w = warpAt(p);
-  vec2 f1 = sampleSidePh(p + uElev * se, se, tissue, same, ph0, g, withCurtain, w);
-  vec2 f2 = sampleSidePh(p - uElev * se, se, tissue, same, ph0, g, withCurtain, w);
-  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue);
+  vec2 f1 = sampleSidePh(p + beamElev * se, se, tissue, same, ph0, g, withCurtain, w, beamCenter);
+  vec2 f2 = sampleSidePh(p - beamElev * se, se, tissue, same, ph0, g, withCurtain, w, beamCenter);
+  return mediumJoin(core.xy, f1, f2, core.zw, toMaterial(p), dir, se, tissue, beamElev);
 }
 `;

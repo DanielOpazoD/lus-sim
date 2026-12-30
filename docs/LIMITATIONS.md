@@ -268,6 +268,7 @@ conservan su identificador (decisiones 10 y 11).
   banco distingue los pares de tejido y la envolvente en líneas centrales despejadas del contraste y el gris globales de las ventanas.
   La apertura y la interferencia limitan la atribución de la señal a un órgano.
   En la oblicua izquierda (214–217), el contacto es parcial y el acceso al espejo esplénico depende de la inspiración profunda. El campo de 7 cm prioriza el encuadre del retorno y limita el contexto profundo (225).
+  La apertura reflejada usa el plano tangente de cada línea (230–233). La transmisión dirigida conserva la discretización central. El hallazgo sigue siendo una muestra parcial de la pulpa.
   La presencia de pulpa en intervalos emparejados no garantiza una réplica perceptible del órgano ni que el eco proceda únicamente de él.
 - **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
   posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
