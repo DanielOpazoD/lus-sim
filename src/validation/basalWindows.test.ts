@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASAL_DEPTH_MM, BASAL_WINDOWS } from '../app/basalWindows';
+import { mirrorNormal } from '../anatomy/mirrorNormal';
 import { Interface } from '../anatomy/interfaces';
 import { vertebralBody } from '../anatomy/organs/spine';
 import { phiAtWallArc } from '../anatomy/organs/wall';
@@ -57,7 +58,8 @@ describe('Ventana esplénica (114)', () => {
         : coronal(n, 245, -90, 0.2);
     const branches = v.scene.vessels.filter((x) => x.id.startsWith('splenicVein') && x.id !== 'splenicVein');
     const counts = new Map<Tissue, number>();
-    let hilum = 0;
+    let hilum = 0,
+      pulpMm = 0;
     for (let i = 0; i < v.tr.lines; i++) {
       const theta = lineAngle(i, v.tr);
       if (!contactCoupling(v.contact, theta)) continue;
@@ -68,6 +70,7 @@ describe('Ventana esplénica (114)', () => {
         const t = v.scene.classify(p, v.instant).tissue;
         if (t === Tissue.Air && !seen.size) continue;
         if (TISSUES[t].bone || TISSUES[t].gas) break;
+        if (t === Tissue.Spleen) pulpMm += 0.75;
         seen.add(t);
         if (t === Tissue.Blood && branches.some((b) => tubeQuery(p, b.tube).d < 0)) vein = true;
       }
@@ -79,6 +82,12 @@ describe('Ventana esplénica (114)', () => {
     expect(counts.get(Tissue.Diaphragm)).toBeGreaterThan(0);
     expect(counts.get(Tissue.RenalCortex)).toBeGreaterThan(0);
     expect(hilum).toBeGreaterThan(0);
+    if (n === 1) {
+      // 212. Cotas sobre la maniobra anterior a 16 cm (3222 mm acumulados, 37 líneas hiliares, 80 con diafragma).
+      expect(pulpMm).toBeGreaterThan(3222);
+      expect(hilum).toBeGreaterThan(37);
+      expect(counts.get(Tissue.Diaphragm)).toBeGreaterThan(80);
+    }
   });
 });
 
@@ -86,7 +95,12 @@ describe('Ventana esplénica (114)', () => {
 function query(v: ChestView): HitsLineQuery {
   const q = sceneQuery(v.scene, v.instant);
   return {
-    at: (p) => q.at(v.material(p)),
+    at: (p) => {
+      const m = v.material(p),
+        c = q.at(m);
+      if (c.tissue !== Tissue.Lung) return c;
+      return { ...c, normal: mirrorNormal(v.scene, m, p, v.resp.diaphragmCaudalMm, v.contact) };
+    },
     behind: (p) => q.behind(v.material(p)),
     insideWall: (p) => q.insideWall(v.material(p)),
     curtainEdge: (p) => q.curtainEdge(v.material(p)),

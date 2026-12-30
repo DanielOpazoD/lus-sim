@@ -183,17 +183,31 @@ ${BEAM_GLSL}
 ${LUNG_SURFACE_HIT_GLSL}
 uniform float uCoarseN;
 in vec2 vUv;
-layout(location = 0) out vec4 h0; // (segmento del espejo, del primer gas, del primer hueso, tipo de gas)
+layout(location = 0) out vec4 h0; // (segmento del espejo, del primer gas, del primer hueso directo, tipo de gas)
 layout(location = 1) out vec4 h1; // (dirección reflejada, r del espejo)
 layout(location = 2) out vec4 h2; // pleura parietal (decisión 61): (D, dz, 0, tipo + 4·(último seg. de la cortina + 1)); tipo 3 (.z, el aire del neumotórax en mm), o 2 y 1 (surfaceHit, lungSurface.ts)
 layout(location = 3) out vec4 h3; // lus-sim (decisión 20): entrada y salida exactas del primer tramo de hueso (mm; −1)
+// 209–210. Gemelo de mirrorNormal. Superficie desplazada por la respiración, luego compresión.
+float mirrorHeight(vec2 xy) {
+  float z = domeHeight(xy.x, xy.y);
+  if (uResp.x <= 0.0) return z;
+  vec3 m = vec3(xy, z);
+  return z - uResp.x * respWeightAt(respColumn(m), m);
+}
+vec3 mirrorNormal(vec3 p) {
+  vec2 xy = uncompress(p).xy;
+  vec2 h = vec2(0.5, 0.0);
+  float gx = (mirrorHeight(xy + h.xy) - mirrorHeight(xy - h.xy)) / (2.0 * h.x);
+  float gy = (mirrorHeight(xy + h.yx) - mirrorHeight(xy - h.yx)) / (2.0 * h.x);
+  return normalize(warpNormal(warpAt(p), vec3(gx, gy, -1.0)));
+}
 void main() {
   vec3 dir0 = lineDir(lineTheta(vUv.x));
   float step = uDepth / uCoarseN;
   int n = int(uCoarseN);
   vec3 origin = pointOnLine(dir0, 0.0);
   vec3 dir = dir0;
-  vec3 hitPoint = origin;
+  float lungR = 0.0;
   float hitR = 0.0;
   float mirrorSeg = -1.0, gasSeg = -1.0, boneSeg = -1.0, gasKind = 0.0;
   float pleuraD = -1.0, pleuraDz = 0.0, prevInside = -1.0, curtainLast = -1.0;
@@ -220,7 +234,7 @@ void main() {
     if (s >= n) break;
     float r = (float(s) + 0.5) * step;
     float bMid = 0.5 * (bLo + bHi);
-    vec3 p = bis ? origin + dir0 * bMid : (mirrorSeg >= 0.0 ? hitPoint + dir * (r - hitR) : origin + dir * r);
+    vec3 p = bis ? origin + dir0 * bMid : origin + dir * r;
     vec3 m = toMaterial(p);
     Cls c = classify(m);
     if (bis) {
@@ -306,15 +320,10 @@ void main() {
           prevFill = 0.0;
           continue;
         }
-        // la normal de la cúpula en la última muestra de pulmón (la del gemelo, faceGradient 'dome'): classify no la da
-        // por encima de la cúpula más alta (lus-sim, decisión 18) ni en la lámina de la cortina
-        vec3 nn;
-        sdDome(toMaterial(origin + dir * hi), nn);
-        mirrorSeg = float(s); hitR = 0.5 * (lo + hi); hitPoint = origin + dir * hitR;
-        if (dot(nn, dir) > 0.0) nn = -nn;
-        dir = reflect(dir, nn);
+        mirrorSeg = float(s); hitR = 0.5 * (lo + hi); lungR = hi;
         if (gasSeg < 0.0) { gasSeg = float(s); gasKind = 1.0; }
-        continue;
+        break;
+
       }
       if (gasSeg < 0.0) { gasSeg = float(s); gasKind = 2.0; }
       continue;
@@ -322,6 +331,8 @@ void main() {
     if (flag > 1.5 && boneSeg < 0.0) boneSeg = float(s);
     prevFill = mirrorSeg < 0.0 ? fill : 0.0;
   }
+  // 213. Una evaluación por impacto. A1 ya clasifica los segmentos del regreso.
+  if (mirrorSeg >= 0.0) dir = reflect(dir, mirrorNormal(origin + dir * lungR));
   // lo que llena la pleura sin aire detrás es tejido, y la rodaja que asoma a un borde del pulmón lleno tampoco ve aire
   if (pleuraD >= 0.0 && airGap <= 0.0 && curtainLast < 0.0 && (anyFill || lungEdgeFilled(toMaterial(origin + dir0 * pleuraD), pleuraDz))) pleuraD = -1.0;
   h0 = vec4(mirrorSeg, gasSeg, boneSeg, gasKind);
@@ -409,13 +420,13 @@ ${steeredOnly(look, STEERED_PREFIX_DECL_GLSL)}void main() {
   int k = int(gl_FragCoord.y);
   float attenDb = 0.0;
   bool entered = false;
-  bool boneEntered = false;
+  float boneSeg = -1.0;
   for (int s = 0; s < 512; s++) {
     if (s > k) break;
     vec4 g = texelFetch(uSeg, ivec2(line, s), 0);
     if (g.y > 0.5 && !entered) continue;
     entered = true;
-    if (g.z > 0.5 && !boneEntered) { attenDb += ${glslFloat(BONE_ENTRY_DB)}; boneEntered = true; }
+    if (g.z > 0.5 && boneSeg < 0.0) { attenDb += ${glslFloat(BONE_ENTRY_DB)}; boneSeg = float(s); }
     attenDb += g.x;
   }
   vec4 h0 = texelFetch(uHits0, ivec2(line, 0), 0);
@@ -426,7 +437,8 @@ ${steeredOnly(look, STEERED_PREFIX_DECL_GLSL)}void main() {
   // solo r > mirrorHit y centra ahí el eco (decisión 57). Las A-lines, a múltiplos de la pleura exacta.
   float mirrorHit = h0.x >= 0.0 && h1.w < (kf + 1.0) * step + ${IFACE_REACH_MM.toFixed(4)} ? h1.w : -1.0;
   float gasHit = h0.y >= 0.0 && h0.y <= kf ? (h0.y == h0.x ? h1.w : (h0.y + 0.5) * step) : -1.0;
-  float boneHit = h0.z >= 0.0 && h0.z <= kf ? (h0.z + 0.5) * step : -1.0;
+  // 213. El prefijo de A1 contiene también el primer hueso tras el espejo.
+  float boneHit = boneSeg >= 0.0 ? (boneSeg + 0.5) * step : -1.0;
   vec3 dir = mirrorHit >= 0.0 ? h1.xyz : lineDir(lineTheta(vUv.x));
   o0 = vec4(attenDb, gasHit, boneHit, mirrorHit);
   o1 = vec4(dir, gasHit >= 0.0 ? h0.w : 0.0);

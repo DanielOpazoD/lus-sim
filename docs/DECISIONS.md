@@ -9055,3 +9055,73 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Los extremos se afinan. Con depósito completo no cambia el espesor. El campo sin depósito se omite antes de dividir por el ancho. No infiere el estadio clínico a partir del brillo.
 
 **Verificación.** Comparar el mismo punto con distinta tabicación. Refutar si se engrosa un extremo, hay valores no finitos o desaparecen lóculos a tabicación completa. Verificar también en el derrame del caso 6.
+
+## 209. Normal del espejo en el diafragma durante la inspiración
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** A0 localizaba la intersección con el diafragma desplazado y calculaba el rebote con la pendiente de reposo. El peso respiratorio varía cerca de la pared, del corazón y de la columna.
+
+**Opciones.** Conservar la normal material, derivar la inversa por bisección o diferenciar la superficie desplazada.
+
+**Decisión.** Evaluar a ambos lados del impacto la altura material H menos el descenso del instante multiplicado por el peso respiratorio en H. Usar la misma diferencia centrada de 0,5 mm que en sdDome. En apnea espiratoria se recupera la pendiente original.
+
+**Consecuencias.** Cambia la dirección de la reflexión cuando hay descenso diferencial. Sin variar el cruce, el nivel del receptor ni el mapa de grises. La cúpula continúa siendo una aproximación para el líquido subpulmonar.
+
+**Verificación.** Comparar con tangentes de la superficie desplazada hacia el mundo por toWorld. Refutar si se desvía en reposo sin carga o reproduce la normal estática donde cambia la pendiente. Probar la dirección en GPU.
+
+## 210. Transportar la normal especular bajo la presión de la sonda
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El cruce ya incluía compresión. Una deformación transversal de la pared cambia también la orientación aparente del reflector.
+
+**Opciones.** Ignorar la presión en la reflexión o usar el jacobiano disponible de la compresión.
+
+**Decisión.** Aplicar la transpuesta de la derivada de uncompress en el impacto a la normal respiratoria y normalizar antes de reflejar. Usar warpAt y warpNormal tanto en TS como en GLSL.
+
+**Consecuencias.** El efecto se limita al soporte de la presión. No altera el contacto, la apertura ni la anatomía en reposo. Se conserva la aproximación local de una superficie especular.
+
+**Verificación.** Refutar si la normal deja de ser ortogonal a tangentes de la superficie comprimida, si no es unitaria o si cambia fuera del campo de compresión.
+
+## 211. Separar dirección del rebote y origen del eco bajo el hemidiafragma izquierdo
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El gris virtual puede proceder de tejidos distintos del bazo. La prueba histórica solo comparaba el cruce de A0 en espiración y examinaba los primeros 5–25 mm.
+
+**Opciones.** Inferir el órgano por el lado o reconstruir el trayecto, incluyendo el vector de salida real de A0.
+
+**Decisión.** Permitir apnea inspiratoria en el banco del espejo. Contrastar dirección de salida GPU y gemelo en cruces concordantes. Muestrear por separado el trayecto despejado más allá de la ventana de contraste con la dirección de la GPU. Mantener intacta la medida F-T34.
+
+**Consecuencias.** Se detectan discrepancias angulares y se evita atribuir por defecto al bazo la señal virtual del lado izquierdo. Una coincidencia de tejidos tampoco acredita que se reconozca una copia del órgano.
+
+**Verificación.** Probar la base izquierda en las dos apneas, verificar cruces, muestras y dirección frente a TS. Control positivo de tejido y negativo de atribución. Mantener las cuatro vistas históricas.
+
+## 212. Exponer más pulpa e hilio en la maniobra basal izquierda
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** El atajo permitía explorar el bazo. El trayecto directo en la pulpa y el número de líneas que cruzan ramas hiliares dependen de pequeños cambios de orientación y altura.
+
+**Opciones.** Mover el órgano, elegir por el brillo de la región virtual o comparar accesos acústicos de la sonda en el mismo avatar.
+
+**Decisión.** Elegir una posición vecina de contacto completo por la continuidad del acceso directo a pulpa, hilio, diafragma y riñón. Mantener el lado, el preajuste, la profundidad y la libertad de barrido.
+
+**Consecuencias.** Facilita la referencia anatómica para explorar el espejo. No modifica ningún órgano para producir una duplicación. La ventana depende del paciente y de la fase.
+
+**Verificación.** Comparar los dos accesos en espiración con idéntica sonda y paso. Refutar si cae la cobertura del hilio o del diafragma, se pierde el riñón o falla la navegación. Revisar capturas.
+
+## 213. Cerrar la marcha de impactos en el primer espejo
+
+**Fecha.** 2026-12-30.
+
+**Contexto.** La prueba de coste del shader detectó warpAt dentro de la marcha de A0 al transportar la normal. Tras el espejo solo quedaba por descubrir el primer hueso profundo. A1 ya clasifica todo ese tramo.
+
+**Opciones.** Relajar el presupuesto, duplicar la clasificación o terminar A0 y completar el dato óseo durante la suma de segmentos.
+
+**Decisión.** Detener A0 al hallar el cruce, calcular el rebote una vez fuera del bucle y recuperar en A2 el primer segmento de hueso reflejado si no había otro directo. El cono en A usa el primer obstáculo, que siempre es anterior o igual al espejo cuando existe. El gemelo TS recorre todo el rayo como control independiente.
+
+**Consecuencias.** A0 conserva en h0.z el hueso directo. La salida del prefijo conserva también el reflejado. Sin más programas ni texturas. Se elimina la marcha redundante tras el cruce.
+
+**Verificación.** Mantener sin cambios shaderLimits, verificar bisecciones, coste de compilación, prueba del prefijo y equivalencias de transmisión en GPU. Refutar ante pérdida del primer hueso o divergencia con el gemelo.

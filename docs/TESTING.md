@@ -666,3 +666,9 @@ No usar estos resultados para elegir otros ajustes sin declarar una nueva explor
 En el gemelo de pleura, comparar la incidencia repetida con pérdida única y con proyección omitida por separado. Revisar el gris de la primaria, las dos réplicas y el intervalo entre ambas. Para las B, el control de faldón constante con fases históricas debe recuperar las muestras complejas de la decisión 111. Comprobar también la señal con el nuevo faldón y conservar los umbrales clínicos. Los controles de sección aérea, compresión de láminas y fase de los detritos se complementan con las pruebas de los gemelos y las adquisiciones en GPU.
 
 Las decisiones 205–208 se contrastan en `bLines.test.ts` (derivada por escala, fase, potencia y testigos históricos) y `pneumothorax.test.ts` (gradiente numérico de las membranas y depósito incompleto). Revisar en el mismo instante edema D2, fibrosis D2, SDRA D4 y derrame D4/D6. La reproducibilidad y la concordancia GPU no demuestran equivalencia con un estudio clínico.
+
+### Dirección y soporte del espejo (209–213)
+
+En `mirrorBench.test.ts`, comparar la normal con las tangentes obtenidas por el mapa directo a 0, 16 y 53 mm, bajo compresión. El control de la base izquierda en `e2e/imagen.spec.ts` contrasta el vector GPU con el gemelo en dos apneas. La cuerda entre vectores unitarios mide su discrepancia angular. Las muestras virtuales despejadas se separan en 5–25 mm y más de 25 mm hasta el primer hueso, gas o fondo de pantalla. Son clases de tejido del gemelo sobre el rayo de A0. El contraste histórico conserva sus ventanas originales.
+
+La prueba de coste sigue excluyendo warpAt de los bucles. La huella de A2 cambia al recuperar el primer hueso durante la suma del prefijo. El cono sigue leyendo el primer obstáculo de A0. Si el hueso está tras el espejo, el gas ya es anterior. La prueba de bisección distingue la marcha directa en A0 del retorno en A1 y A2.

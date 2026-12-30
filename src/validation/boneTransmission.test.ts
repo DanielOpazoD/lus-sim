@@ -25,7 +25,7 @@ import {
   pedestalShadowFactor,
 } from '../ultrasound/clutter';
 import { harmonicBeam } from '../ultrasound/harmonic';
-import { FRAG_LATERAL, FRAG_TRANSMISSION, FRAG_TRANS_HITS } from '../ultrasound/shaders/passes.glsl';
+import { FRAG_LATERAL, FRAG_TRANSMISSION, FRAG_TRANS_HITS, FRAG_TRANS_PREFIX } from '../ultrasound/shaders/passes.glsl';
 import {
   BONE_CHORD_GLSL,
   BONE_ENTRY_DB,
@@ -191,7 +191,7 @@ describe('la cuerda de la costilla: entrada y salida exactas de A0 (h3)', () => 
       'bLo = isBone ? max(r - step, 0.0) : r - step;',
       'bHi = r;',
       'float bMid = 0.5 * (bLo + bHi);',
-      'vec3 p = bis ? origin + dir0 * bMid : (mirrorSeg >= 0.0 ? hitPoint + dir * (r - hitR) : origin + dir * r);',
+      'vec3 p = bis ? origin + dir0 * bMid : origin + dir * r;',
       'if (bEntering) boneIn = 0.5 * (bLo + bHi); else boneOut = 0.5 * (bLo + bHi);',
       'bool edge = (isBone && boneIn < 0.0) || (!isBone && boneIn >= 0.0);',
       'if (mirrorSeg < 0.0 && boneOut < 0.0 && boneBis == 0) {',
@@ -199,6 +199,10 @@ describe('la cuerda de la costilla: entrada y salida exactas de A0 (h3)', () => 
       'h3 = boneIn >= 0.0 ? vec4(boneIn, boneOut, 0.0, 0.0) : vec4(-1.0, -1.0, 0.0, 0.0);',
     ])
       expect(FRAG_TRANS_HITS, line).toContain(line);
+    // 213. Tras la bisección se refleja fuera del bucle y el prefijo recupera el hueso incluso en el regreso.
+    expect(FRAG_TRANS_HITS).toContain('dir = reflect(dir, mirrorNormal(origin + dir * lungR));');
+    expect(FRAG_TRANS_PREFIX).toContain('if (g.z > 0.5 && boneSeg < 0.0)');
+    expect(FRAG_TRANS_PREFIX).toContain('float boneHit = boneSeg >= 0.0 ? (boneSeg + 0.5) * step : -1.0;');
   });
 
   it('el hueso de la toma hasta la fila: el de la costilla que ya cruzó, y lo mismo por el camino dirigido con θ = 0', () => {

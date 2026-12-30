@@ -903,3 +903,26 @@ test('F-T34: soporte hepático despejado en la ventana oblicua y dos cortes adya
   }
   expect(errors).toEqual([]);
 });
+
+test('F-T34: dirección del espejo en las dos apneas de la base izquierda', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await openBench(page);
+  const views = await page.evaluate(
+    ({ pose, depthMm }) =>
+      (['apnea-expiratory', 'apnea-inspiratory'] as const).map((respiration) => {
+        const { paths, descentMm, clearSupport } = window.__lusTest!.mirror({ pose, depthMm, respiration });
+        return { paths, descentMm, matched: clearSupport.matched };
+      }),
+    { pose: BASAL_WINDOWS[1].pose, depthMm: BASAL_DEPTH_MM },
+  );
+  const tag = JSON.stringify(views);
+  expect(views[0].descentMm, tag).toBe(0);
+  expect(views[1].descentMm, tag).toBeGreaterThan(0);
+  for (const { paths, matched } of views) {
+    expect(paths.lines, tag).toBe(matched);
+    expect(paths.lines, tag).toBeGreaterThan(0);
+    expect(paths.near.samples, tag).toBeGreaterThan(0);
+    expect(paths.maxChord, tag).toBeLessThan(0.01);
+  }
+  expect(errors).toEqual([]);
+});

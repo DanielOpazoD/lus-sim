@@ -212,3 +212,8 @@ Generado por `npm run docs:index` — no editar a mano.
 | [206](DECISIONS.md#L9017) | Coherencia transversal de la resonancia en las líneas B | vigente |
 | [207](DECISIONS.md#L9031) | Cizalla de largo alcance en la red de fibrina | vigente |
 | [208](DECISIONS.md#L9045) | Afinamiento periférico de la fibrina parcialmente organizada | vigente |
+| [209](DECISIONS.md#L9059) | Normal del espejo en el diafragma durante la inspiración | vigente |
+| [210](DECISIONS.md#L9073) | Transportar la normal especular bajo la presión de la sonda | vigente |
+| [211](DECISIONS.md#L9087) | Separar dirección del rebote y origen del eco bajo el hemidiafragma izquierdo | vigente |
+| [212](DECISIONS.md#L9101) | Exponer más pulpa e hilio en la maniobra basal izquierda | vigente |
+| [213](DECISIONS.md#L9115) | Cerrar la marcha de impactos en el primer espejo | vigente |
