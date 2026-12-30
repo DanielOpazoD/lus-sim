@@ -66,6 +66,15 @@ it('211: al detener el reloj en el máximo corriente, la apnea profunda actualiz
   expect(sim.patient.respiratoryPattern).toBe('quiet');
 });
 
+it('219: el banco del espejo restaura también el foco recortado al reducir profundidad', () => {
+  const { sim, hooks, fake, dispatch } = rig();
+  dispatch({ type: 'bmode', patch: { depthMm: 160, focusMm: 120 } });
+  expect(sim.bmode.focusMm).toBe(120);
+  fake.failAfter = 0;
+  expect(() => hooks.mirror({ pose: sim.pose, depthMm: 100 })).toThrow('fallo de GPU simulado');
+  expect(sim.bmode).toMatchObject({ depthMm: 160, focusMm: 120 });
+});
+
 describe('frameCostMs: el coste del cuadro y por pasada', () => {
   it('dibuja n + 1 cuadros completos (uno de calentamiento) sincronizados con la GPU al principio y al final', () => {
     const { fake, equipment, hooks } = rig();

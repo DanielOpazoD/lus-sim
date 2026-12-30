@@ -617,6 +617,9 @@ it('218: sin pulpa en B0 tras el rebote se pierde el par aunque el gemelo no cam
   expect(read().stats().pairs).toBe(1);
   expect(read().contains(0, 10.7)).toBe(true);
   expect(read().contains(0, 10.9)).toBe(false);
+  // Centros a 29,1 y 30,1 mm. La fila real emparejada es la 29, no su vecina.
+  expect(read().contains(0, 40.2 - 29.1, true)).toBe(true);
+  expect(read().contains(0, 40.2 - 30.1, true)).toBe(false);
   data[4 * 50 + 3] = Tissue.Liver;
   expect(read().stats().pairs).toBe(0);
   data[4 * 50 + 3] = Tissue.Spleen;

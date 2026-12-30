@@ -136,13 +136,19 @@ export function inactiveRim(h2: Float32Array, u: number, fraction: (D: number, d
 export function splenicMask(step: number, origin?: readonly number[]) {
   const cell = (u: number, d: number) => Math.floor(((origin?.[u] ?? 0) + d) / step);
   const cells = new Map<number, Set<number>>();
+  const directRows = new Map<number, Set<number>>();
   return {
     add(u: number, d: number, direct: Tissue, reflected: Tissue) {
       if (!inWindow(d) || direct !== Tissue.Spleen || reflected !== Tissue.Spleen) return;
       if (!cells.has(u)) cells.set(u, new Set());
       cells.get(u)!.add(cell(u, d));
+      if (origin) {
+        if (!directRows.has(u)) directRows.set(u, new Set());
+        directRows.get(u)!.add(Math.floor((origin[u] - d) / step));
+      }
     },
-    contains: (u: number, d: number) => cells.get(u)?.has(cell(u, d)) ?? false,
+    contains: (u: number, d: number, real = false) =>
+      real && origin ? (directRows.get(u)?.has(Math.floor((origin[u] - d) / step)) ?? false) : (cells.get(u)?.has(cell(u, d)) ?? false),
     stats() {
       let pairs = 0,
         longest = 0,
@@ -250,7 +256,7 @@ export function mirrorPixels(
   tr: Transducer,
   mirror: readonly number[],
   depthMm: number,
-  include?: (line: number, distance: number) => boolean,
+  include?: (line: number, distance: number, real: boolean) => boolean,
 ) {
   const { width, height, gray } = renderer.readDisplay();
   const layout = renderer.display;
@@ -266,7 +272,7 @@ export function mirrorPixels(
       const u = Math.min(mirror.length - 1, Math.floor(((beam.theta + tr.halfSector) / (2 * tr.halfSector)) * mirror.length));
       const m = mirror[u];
       if (!eligible(m, depthMm) || !inWindow(Math.abs(beam.r - m))) continue;
-      if (include && !include(u, Math.abs(beam.r - m))) continue;
+      if (include && !include(u, Math.abs(beam.r - m), beam.r < m)) continue;
       const band = beam.r < m ? real : virtual;
       const grey = gray[y * width + x];
       band.pixels++;
