@@ -555,7 +555,7 @@ const STEERED_COMMON_GLSL = /* glsl */ `
 ${SPECKLE_LOOK_GLSL}
 ${STEERING_GLSL}
 // fieldFor con la fase de la mirada por nodo (speckleField.ts, variantes …Ph); b0, la dirección de la
-// mirada 0 en el punto del mundo (la radial desde el centro de curvatura); w, la jacobiana de la compresión
+// mirada 0 en el punto del mundo (radial desde el centro real o virtual); w, la jacobiana de la compresión
 vec2 fieldForPhBase(vec3 m, float se, int tissue, float ph0, vec3 g, vec3 b0, Warp w) {
   if (tissue == T_AIRLESS) m = lungAnchor(m);
   vec2 f = speckleFieldPh(m, tissueLattice(tissue, uLattice), se, float(tissue) * TISSUE_SALT_STEP, ph0, g);
@@ -626,6 +626,7 @@ const STEERED_MIRROR_GLSL = /* glsl */ `  float sMirror = t3.w;
 const STEERED_POINT_GLSL = /* glsl */ `  vec3 dir = dirK;
   vec3 p;
   vec3 beamElev = uElev;
+  vec3 beamCenter = uCurvC;
   vec3 mirrorN = vec3(0.0);
   if (sMirror >= 0.0 && s > sMirror) {
     vec3 dn = dRefl - dMirror;
@@ -634,6 +635,7 @@ const STEERED_POINT_GLSL = /* glsl */ `  vec3 dir = dirK;
     dir = reflect(dirK, mirrorN);
     beamElev = reflect(uElev, mirrorN);
     p = uCurvC + uCurvR * lineDir(phiK) + dirK * sMirror + dir * (s - sMirror);
+    beamCenter = p - rho * reflect(lineDir(alpha), mirrorN);
   } else {
     p = pointOnLine(lineDir(alpha), r);
   }
@@ -661,14 +663,14 @@ const STEERED_PHASE_GLSL = /* glsl */ `  vec2 gr = lookPhaseGrad(rho, alpha, a, 
 export const STEERED_CORE_GLSL = /* glsl */ `${STEERED_COMMON_GLSL}${STEERED_PLEURA_GLSL}${MEDIUM_CORE_STEERED_GLSL}
 vec4 steeredCore() {
 ${steeredSample('MEDIUM_NONE')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_CURTAIN_GLSL}  if (wTissue < CURTAIN_MIN_AIR) return MEDIUM_NONE;
-${STEERED_PHASE_GLSL}  return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev);
+${STEERED_PHASE_GLSL}  return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev, beamCenter);
 }
 `;
 
 /** B1 dirigida. */
 export const STEERED_SIDES_GLSL = /* glsl */ `${STEERED_COMMON_GLSL}${MEDIUM_SIDES_STEERED_GLSL}
 vec2 steeredSides(vec4 core) {
-${steeredSample('vec2(0.0)')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_PHASE_GLSL}  return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev);
+${steeredSample('vec2(0.0)')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_PHASE_GLSL}  return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev, beamCenter);
 }
 `;
 
@@ -947,6 +949,7 @@ const LOOK0_SAMPLE_GLSL = /* glsl */ `  float theta = lineTheta(vUv.x);
 const LOOK0_POINT_GLSL = /* glsl */ `  float mirrorHit = texelFetch(uTrans0, tc, 0).w;
   vec3 dir = dir0;
   vec3 beamElev = uElev;
+  vec3 beamCenter = uCurvC;
   vec3 p;
   if (mirrorHit >= 0.0 && r > mirrorHit) {
     vec3 hp = pointOnLine(dir0, mirrorHit);
@@ -955,6 +958,7 @@ const LOOK0_POINT_GLSL = /* glsl */ `  float mirrorHit = texelFetch(uTrans0, tc,
     float ln = length(dn);
     if (ln > 1e-6) beamElev = reflect(uElev, dn / ln);
     p = hp + dir * (r - mirrorHit);
+    beamCenter = hp - (uCurvR + mirrorHit) * dir;
   } else {
     p = pointOnLine(dir0, r);
   }
@@ -972,7 +976,7 @@ const LOOK0_CURTAIN_GLSL = /* glsl */ `  vec4 h2 = texelFetch(uHits2, ivec2(tc.x
 /** main de B0 en la mirada 0. */
 const LOOK0_CORE_MAIN_GLSL = /* glsl */ `${MEDIUM_CORE_GLSL}
 void main() {
-${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}${LOOK0_CURTAIN_GLSL}  oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under, beamElev) : MEDIUM_NONE;
+${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}${LOOK0_CURTAIN_GLSL}  oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under, beamElev, beamCenter) : MEDIUM_NONE;
 }
 `;
 
@@ -982,7 +986,7 @@ void main() {
   vec4 core = texelFetch(uMediumCore, ivec2(gl_FragCoord.xy), 0);
   oField = vec2(0.0);
   if (core.w < 0.0) return;
-${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}  oField = mediumField(core, p, dir, elevSigma(r), beamElev);
+${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}  oField = mediumField(core, p, dir, elevSigma(r), beamElev, beamCenter);
 }
 `;
 

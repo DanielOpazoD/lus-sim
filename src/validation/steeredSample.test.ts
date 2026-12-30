@@ -26,6 +26,7 @@ import {
 } from '../ultrasound/steering';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
 import { PLEURA_STEER_GUESS_MM, aLineOrder, pleuraCapMm, pleuraSeriesDepths } from '../ultrasound/pleura';
+import { anchoredSliceFieldPh, scattererFieldPh } from '../ultrasound/speckleField';
 import { rng } from './syntheticSpeckle';
 
 /**
@@ -299,8 +300,8 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
         'vec3 g = gr.x * uLateral + gr.y * uAxial;',
       ])
         expect(src, line).toContain(line);
-    expect(STEERED_CORE_GLSL).toContain('return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev);');
-    expect(STEERED_SIDES_GLSL).toContain('return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev);');
+    expect(STEERED_CORE_GLSL).toContain('return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev, beamCenter);');
+    expect(STEERED_SIDES_GLSL).toContain('return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev, beamCenter);');
     for (const line of [
       'float uK = (phiK + uHalfSector) / (2.0 * uHalfSector);',
       'float gasKind = t3.z - 4.0 * code;',
@@ -551,5 +552,54 @@ describe('marco acústico tras un espejo plano (230–233)', () => {
         }
       }
     for (const src of [STEERED_CORE_GLSL, STEERED_SIDES_GLSL]) expect(src).toContain('g = reflect(g, mirrorN)');
+  });
+});
+
+describe('centro virtual y fase efectiva del moteado (233–234)', () => {
+  const n = normalize(add(AXIAL, add(scale(ELEV, 0.6), scale(LATERAL, 0.55))));
+  it('reconstruye la incidencia de la textura en el plano central y los dos laterales', () => {
+    const j = Math.floor(L / 2),
+      d = lineDir(lineTheta((j + 0.5) / L));
+    for (const theta of [-TH, 0, TH]) {
+      const s = steeredSample(
+        FRAME,
+        IMG,
+        theta,
+        0.54,
+        0.61,
+        cell(-1, 0, j, 33, () => reflect(d, n)),
+      );
+      const hit = add(s.element, scale(s.dirK, 33));
+      const center = add(hit, reflect(sub(FRAME.center, hit), n));
+      const virtual = sub(s.point, scale(reflectBeam(lineDir(s.alpha), n), s.rho));
+      expect(near(virtual, center)).toBeLessThan(1e-10);
+      const [x, z] = lookPhaseGrad(s.rho, s.alpha, theta, R, 1);
+      const delta = add(scale(LATERAL, x), scale(AXIAL, z));
+      for (const offset of [-2, 0, 2]) {
+        const incident = normalize(add(scale(lineDir(s.alpha), s.rho), scale(ELEV, offset)));
+        const radial = normalize(sub(add(s.point, scale(s.elevation, offset)), virtual));
+        const reconstructed = normalize(add(radial, reflectBeam(delta, n)));
+        expect(near(reconstructed, reflect(normalize(add(incident, delta)), n))).toBeLessThan(1e-10);
+        if (offset === 0) expect(near(reconstructed, s.dir)).toBeLessThan(1e-10);
+      }
+    }
+    for (const source of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_SIDES, FRAG_MEDIUM_CORE_STEERED, FRAG_MEDIUM_SIDES_STEERED]) {
+      expect(source).toContain('normalize(p - beamCenter)');
+      expect(source).toContain('vec3 beamCenter = uCurvC;');
+    }
+  });
+  it('la fase por nodo retiene solo el gradiente en el plano del ancla fija', () => {
+    const m: Vec3 = [1.37, -0.78, 3.54];
+    for (const theta of [-TH, TH]) {
+      const [x, z] = lookPhaseGrad(R + 63, 0, theta, R, 29);
+      const g = reflectBeam(add(scale(LATERAL, x), scale(AXIAL, z)), n);
+      expect(Math.abs(dot(g, ELEV))).toBeGreaterThan(0.01);
+      const ph0 = lookPhase(R + 63, 0, theta, R, 29);
+      const projected = add(scale(LATERAL, dot(g, LATERAL)), scale(AXIAL, dot(g, AXIAL)));
+      const got = anchoredSliceFieldPh(m, 0.43, 1.2, 2, { e: ELEV, p: m, parity: 0 }, { ph0, g });
+      const ref = scattererFieldPh(m, 0.43, 2, { ph0, g: projected });
+      for (const k of [0, 1]) expect(got[k]).toBeCloseTo(ref[k], 10);
+      expect(FRAG_MEDIUM_CORE_STEERED).toContain('g - e * dot(g, e)');
+    }
   });
 });

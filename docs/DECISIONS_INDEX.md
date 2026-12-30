@@ -237,3 +237,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [231](DECISIONS.md#L9367) | Transportar la apertura de elevación tras el espejo | vigente |
 | [232](DECISIONS.md#L9381) | Corregir los ejes de incidencia de las interfaces virtuales | vigente |
 | [233](DECISIONS.md#L9395) | Transportar el gradiente de fase de la composición | vigente |
+| [234](DECISIONS.md#L9409) | Usar el centro virtual para la incidencia sobre la textura de pared | vigente |

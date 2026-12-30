@@ -9405,3 +9405,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La aproximación de primer orden supone un reflector localmente plano. No altera las frecuencias ni la ganancia.
 
 **Verificación.** Comprobar por diferencias finitas la derivada de la fase sobre desplazamientos reflejados con ambos signos de composición. Revisar el límite sin reflexión y los programas WebGL.
+
+## 234. Usar el centro virtual para la incidencia sobre la textura de pared
+
+**Fecha.** 2026-12-30
+
+**Contexto.** El gradiente de fase transportado dejaba de ser compatible con la radial desde el centro real al punto reflejado. La orientación de la textura muscular y adiposa podía corresponder a un rayo que nunca incidió allí.
+
+**Opciones.** Fijar la dirección del plano central para todo el espesor o reflejar el centro de curvatura en el plano de impacto.
+
+**Decisión.** Usar la imagen especular del centro de curvatura en B0 y B1. En las miradas dirigidas se recupera restando al punto reflejado su radio por la radial reflejada. El tramo directo conserva el centro de la sonda.
+
+**Consecuencias.** El centro es local a la línea interceptada. Las muestras laterales conservan su propia radial y la fase se linealiza en el centro.
+
+**Verificación.** Comparar con la reflexión por el punto de impacto y verificar que la textura use la dirección de la mirada en tres planos. Verificar por separado la proyección que aplica el ancla del moteado.
