@@ -675,7 +675,7 @@ La prueba de coste sigue excluyendo warpAt de los bucles. La huella de A2 cambia
 
 ### Oblicua izquierda y control del margen caudal (214–217)
 
-Con el adulto de referencia en decúbito supino, en Ajustes seleccione Apnea inspiratoria y a continuación Oblicua izquierda. La maniobra fija la posición y 7 cm de profundidad (225). La prueba repite ambos cortes a 10 cm y exige que la última fila confirmada del retorno amplio quepa en el nuevo campo y que aumente el número de píxeles virtuales en pantalla. El acceso requiere angulación y puede tener contacto parcial. La posición no cambia la fase respiratoria.
+Con el adulto de referencia en decúbito supino, en Ajustes seleccione Apnea inspiratoria y a continuación Oblicua izquierda. La maniobra fija la posición y 7 cm de profundidad (225). La prueba detiene el reloj con la mano activa, comprueba el mismo paso y desplazamiento de mano en las dos profundidades, repite ambos cortes a 10 cm y exige que la última fila confirmada del retorno amplio quepa en el nuevo campo y que aumente el número de píxeles virtuales en pantalla. El extremo distal no debe retroceder más de una fila de transmisión y otra de B0 por adquisición. El acceso requiere angulación y puede tener contacto parcial. La posición no cambia la fase respiratoria.
 
 En el banco, el conjunto histórico de líneas despejadas de F-T34 sigue excluyendo cualquier registro de pleura previo. Para la máscara de pulpa, la segunda selección acepta además el margen de registro de A0 cuando no hay lámina, aire interpuesto ni fracción de pulmón suficiente para activar la cortina en B. Se conservan las exclusiones por hueso, gas previo y falta de acoplamiento. La selección no utiliza el gris.
 

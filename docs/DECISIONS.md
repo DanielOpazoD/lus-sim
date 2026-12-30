@@ -9292,4 +9292,4 @@ en cero y la conclusión esté deshabilitada.
 
 **Consecuencias.** Se pierde contexto profundo. Los controles de profundidad siguen disponibles. No se atribuye un aumento de energía al cambio de escala. La mano, el contacto parcial y la fase pueden modificar el resultado. No se cambia la ganancia, la anatomía ni la reflexión.
 
-**Verificación.** Con la mano activa, exigir más píxeles emparejados que a 10 cm sin perder el extremo distal medido en la referencia. Comprobar ambos cortes a 1 mm de separación, respuesta específica y control espiratorio. Si el retorno de referencia excede el campo elegido, descartar la reducción. El reconocimiento perceptivo requiere evaluación independiente.
+**Verificación.** Con la mano activa y el reloj detenido en el mismo paso, exigir más píxeles emparejados que a 10 cm sin perder el extremo distal medido en la referencia dentro del error de muestreo de ambas mallas. Comprobar ambos cortes a 1 mm de separación, respuesta específica y control espiratorio. Si el retorno de referencia excede el campo elegido, descartar la reducción. El reconocimiento perceptivo requiere evaluación independiente.

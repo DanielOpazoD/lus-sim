@@ -257,7 +257,14 @@ export interface TestHooks {
     column: ColumnStats;
     transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines' | 'openLines'>;
     response: ReturnType<typeof replaySpleen> | null;
-    splenic: { distalMm: number | null; pairs: number; lines: number; longest: number; display: ReturnType<typeof mirrorPixels> | null };
+    splenic: {
+      gridMm: number;
+      distalMm: number | null;
+      pairs: number;
+      lines: number;
+      longest: number;
+      display: ReturnType<typeof mirrorPixels> | null;
+    };
     clearEnvelope: MirrorStats | null;
     clearSupport: ReturnType<typeof mirrorSupport>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
@@ -608,6 +615,7 @@ export function createTestHooks(
           const paired = confirmed.stats();
           const splenic = {
             ...paired,
+            gridMm: depthMm / tr.samples + depthMm / target.height,
             distalMm: confirmed.distalMm(),
             display: paired.pairs ? mirrorPixels(sim.renderer, t, mirror, depthMm, confirmed.contains) : null,
           };

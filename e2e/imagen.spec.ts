@@ -985,29 +985,45 @@ test('217: pulpa esplénica emparejada y señal en la oblicua y en un corte veci
     const h = window.__lusTest!,
       sim = h.sim();
     const { focusMm } = sim.bmode;
-    const views = [0, -1, null].map((offset) => {
-      const { splenic, descentMm, paths, response } = h.mirror({
-        pose: { ...pose, z: pose.z + (offset ?? 0) },
-        depthMm,
-        respiration: offset === null ? 'apnea-expiratory' : 'apnea-inspiratory',
-        verifySpleen: true,
-      });
-      return { splenic, descentMm, clear: paths.clear, response };
-    });
-    // 225. Medir el límite distal en el campo amplio, sin sesgo por el recorte que se comprueba.
-    const wide = [0, -1].map(
-      (offset) => h.mirror({ pose: { ...pose, z: pose.z + offset }, depthMm: 100, respiration: 'apnea-inspiratory' }).splenic,
-    );
-    if (sim.bmode.focusMm !== focusMm) throw Error('El banco no restauró el foco');
-    return { views, wide };
+    const { clock } = sim.physiology;
+    const paused = clock.paused;
+    if (!sim.operator.enabled) throw Error('Se requiere la mano activa');
+    clock.pause();
+    try {
+      const sample = (offset: number | null, depth: number, verifySpleen: boolean) => {
+        const { splenic, descentMm, paths, response } = h.mirror({
+          pose: { ...pose, z: pose.z + (offset ?? 0) },
+          depthMm: depth,
+          respiration: offset === null ? 'apnea-expiratory' : 'apnea-inspiratory',
+          verifySpleen,
+        });
+        return { splenic, descentMm, clear: paths.clear, response, step: clock.step, hand: [...sim.operatorOffsetMm] };
+      };
+      // 225. Las dos profundidades en el mismo instante. La espiración se adquiere al final.
+      const offsets = [0, -1];
+      const views = offsets.map((offset) => sample(offset, depthMm, true));
+      const wide = offsets.map((offset) => sample(offset, 100, false));
+      views.push(sample(null, depthMm, true));
+      if (sim.bmode.focusMm !== focusMm) throw Error('El banco no restauró el foco');
+      return { views, wide };
+    } finally {
+      if (!paused) clock.resume();
+    }
   }, BASAL_WINDOWS[2]);
   const tag = JSON.stringify(views);
   console.log('ESPLENICO', tag);
   console.log('OBLICUA_100', JSON.stringify(wide));
-  for (const [i, ref] of wide.entries()) {
+  for (const [i, control] of wide.entries()) {
+    expect(control.step).toBe(views[i].step);
+    expect(control.hand).toEqual(views[i].hand);
+    expect(control.descentMm).toBe(views[i].descentMm);
+    const ref = control.splenic;
     const near = views[i].splenic;
     expect(ref.distalMm).not.toBeNull();
     expect(ref.distalMm!).toBeLessThan(BASAL_WINDOWS[2].depthMm);
+    expect(near.distalMm).not.toBeNull();
+    // Una fila de transmisión y otra de B0 por adquisición delimitan la incertidumbre de muestreo.
+    expect(near.distalMm!).toBeGreaterThanOrEqual(ref.distalMm! - ref.gridMm - near.gridMm);
     expect(near.display!.virtual.pixels).toBeGreaterThan(ref.display!.virtual.pixels);
   }
   for (const { splenic, descentMm, response } of views.slice(0, 2)) {

@@ -109,7 +109,7 @@ function sections(v: ChestView, beat: number, contents: readonly (readonly [numb
 }
 
 describe('El contenido del derrame en el plano central (113)', () => {
-  it.each(['right-lat-bas', 'right-post-bas'])('224: el derrame contiene septos, extremos y huecos en %s', (id) => {
+  it.each(['right-lat-bas', 'right-post-bas'])('224: el depósito de fibrina presenta zonas completas, parciales y ausentes en %s', (id) => {
     const scene = new AnatomyScene(caseById('patient-6').patient());
     const [septation] = fluidContent(scene.lungFill.fill, -1);
     const zone = protocolById('lus12').zones.find((z) => z.id === id)!;
@@ -132,7 +132,7 @@ describe('El contenido del derrame en el plano central (113)', () => {
           const h = fibrinAt(m, septation);
           if (h.amount === 0) gaps++;
           else if (h.amount === 1) full++;
-          else edges++;
+          else if (Math.abs(h.distance) < h.width) edges++;
         }
       }
       expect(gaps).toBeGreaterThan(0);
@@ -159,10 +159,11 @@ describe('El contenido del derrame en el plano central (113)', () => {
       );
       return frames[0].map((_, k) => clipSolid(frames.map((f) => f[k])));
     });
+    expect(clips.every((c) => c[0].septa === 0)).toBe(true);
     for (const k of [0, 1, 2, 3, 4]) {
       expect(clips.some((c) => c[k].effusion)).toBe(true);
       expect(clips.some((c) => c[k].complexEffusion)).toBe(k > 0);
-      if (k === 1 || k === 3) expect(clips.some((c) => c[k].septa > 0)).toBe(true);
+      if (k === 1 || k === 3) expect(clips.some((c) => c[k].septa > 0 && c[k].complexEffusion)).toBe(true);
     }
   });
 
