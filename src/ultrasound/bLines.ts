@@ -379,7 +379,7 @@ vec2 ringWeights(float loss) {
   float tone = ${glslFloat(BP.ringSteadyFraction.value)} * exp(-2.0 * loss);
   return sqrt(vec2(2.0 * tone, ${glslFloat(BP.ringGrainFraction.value + BP.ringSteadyFraction.value)} - tone));
 }
-vec2 ringDown(uint h, float tau, float s, float dl, vec2 w, bool fine, float extent) {
+vec2 ringDown(uint h, float tau, float s, float dl, vec2 w, bool fine, float extent, vec2 axis) {
   float a = float(h & 0xffffu) * ${glslFloat((2 * Math.PI) / 65536)} + s * (${glslFloat(Math.PI / BP.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * BP.ringBeatMm.value))});
   uint shift = fine ? 0u : pcgHash(h ^ ${OFFSET_SALT}u);
   vec2 offset = vec2(shift & 0xffffu, shift >> 16) / 65536.0;
@@ -387,7 +387,9 @@ vec2 ringDown(uint h, float tau, float s, float dl, vec2 w, bool fine, float ext
   float lateral = dl / length(vec2(dl, BL_WIDTH));
   a += slope * (tau / BL_SLOW) * lateral;
   // 220–221. El mismo reparto limitado determina la potencia y el desfase de la envolvente lenta.
-  float side = pcgHash(h ^ ${ESCAPE_SALT}u) < 0x80000000u ? -1.0 : 1.0;
+  uint bits = pcgHash(h ^ ${ESCAPE_SALT}u);
+  vec2 escapeDir = vec2((bits & 1u) != 0u ? 1.0 : -1.0, (bits & 2u) != 0u ? 1.0 : -1.0);
+  float side = dot(escapeDir, axis) * ${glslFloat(Math.SQRT1_2)};
   float bias = side * extent * (tau / (tau + BL_SLOW)) * lateral;
   return sqrt(1.0 + bias) * (w.x * vec2(cos(a), sin(a)) + BL_RING_W.y * ringScale(h ^ ${COHERENT_SALT}u, tau / BL_SLOW + bias + offset.x) + w.y * ringGrain(h, tau / BL_RING + offset.y, dl));
 }
@@ -454,6 +456,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
   float hi = max(max(q.g.x, q.g.y), max(q.g.z, q.g.w));
   float margin = 0.5 * (hi - lo);
   if (septalOpenFraction(lo - margin) > 0.0) {
+    vec2 axis = normalize(k.xy);
     for (int population = 0; population < 2; population++) {
       bool fine = population == 1;
       if (fine && (lo - margin >= SP_SEPTAL.y || hi + margin <= SP_FINE.y)) break;
@@ -495,7 +498,7 @@ vec4 bLineField(vec3 m, vec3 dir, float D, float tau) {
           if (w >= BL_DRAW.w) traps += 1.0;
           if (tau >= 0.0) {
             float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));
-            f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex);
+            f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex, axis);
           }
         }
       }

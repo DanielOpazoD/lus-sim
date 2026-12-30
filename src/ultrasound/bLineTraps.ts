@@ -124,8 +124,9 @@ export function ringWeights(loss: number): readonly [number, number, number] {
 }
 
 /** 220. Reparto impar de potencia en una apertura finita. La orientación pertenece a la fuente. */
-export function escapeBias(h: number, tau: number, dl: number, extent: number): number {
-  const sign = pcgHash((h ^ ESCAPE_SALT) >>> 0) < 0x80000000 ? -1 : 1;
+export function escapeBias(h: number, tau: number, dl: number, extent: number, uLat = 0, zLat = 1): number {
+  const bits = pcgHash((h ^ ESCAPE_SALT) >>> 0);
+  const sign = (((bits & 1 ? uLat : -uLat) + (bits & 2 ? zLat : -zLat)) / Math.hypot(uLat, zLat)) * Math.SQRT1_2;
   return sign * extent * (tau / (tau + RING_COHERENCE_MM)) * (dl / Math.hypot(dl, BP.ringWidthMm.value));
 }
 
@@ -335,7 +336,7 @@ export function trapScan(
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
             const point = historical108 || fine;
-            const bias = point ? 0 : escapeBias(c.hash, stretched, dl, sL / g.sigmaDrawMm - 1);
+            const bias = point ? 0 : escapeBias(c.hash, stretched, dl, sL / g.sigmaDrawMm - 1, g.k[0], g.k[1]);
             const s = ringDown(c.hash, stretched, slideMm, dl, weights, point, bias);
             const kr =
               Math.sqrt(1 + bias) *

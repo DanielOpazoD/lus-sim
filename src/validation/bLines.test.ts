@@ -46,6 +46,7 @@ import {
   nodeWeights,
   ringDown,
   escapeBias,
+  trapSigmaMm,
   ringReach,
   lateSkirt,
   ringWeights,
@@ -598,7 +599,9 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float loss = lateInTissue * BL_CONNECTIVE.x;',
       'vec2 weights = ringWeights(loss);',
       'float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));',
-      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex);',
+      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine, spread * ex * ex, axis);',
+      'vec2 axis = normalize(k.xy);',
+      'float side = dot(escapeDir, axis)',
       'float bias = side * extent * (tau / (tau + BL_SLOW)) * lateral;',
       'return sqrt(1.0 + bias) * (w.x * vec2(cos(a), sin(a))',
       'tau / BL_SLOW + bias + offset.x',
@@ -648,6 +651,13 @@ it('220: la asimetría del escape conserva la potencia del perfil por pares y se
         b = escapeBias(h, mm, -0.6, 0.3);
       expect(Math.sqrt(1 + a) ** 2 + Math.sqrt(1 + b) ** 2).toBeCloseTo(2, 12);
       expect(Math.abs(a)).toBeLessThan(0.3);
+      for (const [u, z] of [
+        [0, 1],
+        [1, 0],
+        [0.8, -0.44],
+      ]) {
+        expect(escapeBias(h, mm, 0.6, 0.3, u, z)).toBeCloseTo(escapeBias(h, mm, -0.6, 0.3, -u, -z), 12);
+      }
       expect(Math.abs(escapeBias(h, mm, 0.6, 0))).toBe(0);
       expect(Math.abs(escapeBias(h, mm, 0, 0.3))).toBe(0);
       if (mm === 0) expect(Math.abs(a)).toBe(0);
@@ -678,4 +688,24 @@ it('221: las envolventes lentas se separan con el retardo en accesos extensos y 
   expect(late.corr).toBeLessThan(0.995);
   expect(late.corr).toBeGreaterThan(0.85);
   expect(Math.abs(late.energy - 1)).toBeLessThan(0.06);
+});
+
+it('220: la potencia relativa emitida por una sola trampa se conserva al invertir la sonda', () => {
+  const c = trapCell(0, 0, 22);
+  const tau = 72;
+  const power = (side: number, rotation: number) => {
+    const g = trapGeometry(c.u, c.z - side * 0.6, 0, rotation, rotation, 0, 0.26, 0.55, 0.3)!;
+    const d = trapScan(g, quadOf(0.5), 0.5, 22, tau);
+    expect(d.traps).toBe(1);
+    expect(d.alveolar).toBe(0);
+    const dl = side * rotation * 0.6;
+    const bias = escapeBias(c.hash, tau, dl, trapSigmaMm(c.hash, 1) - 1, 0, rotation);
+    const [x, y] = ringDown(c.hash, tau, 0, dl, RING_WEIGHTS, false, bias);
+    return { power: (d.re ** 2 + d.im ** 2) / (x * x + y * y), bias };
+  };
+  const a = power(1, 1),
+    b = power(-1, 1);
+  expect(Math.abs(a.bias)).toBeGreaterThan(0.05);
+  expect(a.power / b.power).toBeCloseTo((1 + a.bias) / (1 + b.bias), 9);
+  expect(power(1, -1).power / a.power).toBeCloseTo(1, 9);
 });

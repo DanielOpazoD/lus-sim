@@ -474,3 +474,19 @@ it('223: el calibre varía a lo largo de una línea de fase constante de la prim
   expect(widths.length).toBeGreaterThan(8);
   expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(0.1);
 });
+
+it('222–223: la GPU curva en dos ejes, transporta la normal en orden inverso y combina los espesores', () => {
+  const a = PLEURAL_FIBRIN.params.sheetMm.value.toFixed(4);
+  let cursor = -1;
+  for (const line of [
+    'float bend=dot(m.yz,shear2)',
+    'm.x+=' + a + '*sin(bend);',
+    'g.yz += g.x * ' + a + ' * cos(bend) * shear2;',
+    'g.xy += g.z * ' + a + ' * cos(angle) * shear;',
+  ]) {
+    const i = PLEURAL_FIBRIN_GLSL.indexOf(line);
+    expect(i, line).toBeGreaterThan(cursor);
+    cursor = i;
+  }
+  expect(PLEURAL_FIBRIN_GLSL).toContain('0.5*(sin(x.x + x.z)+sin(x.y-x.x))');
+});

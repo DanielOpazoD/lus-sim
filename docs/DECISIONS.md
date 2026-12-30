@@ -9218,11 +9218,11 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Modificar la apertura de entrada, animar la línea o repartir de forma asimétrica la potencia emitida a medida que aumenta el retardo.
 
-**Decisión.** Aplicar a la emisión una corrección impar de potencia entre los dos flancos. La magnitud queda limitada por la extensión relativa del acceso. El lado favorecido pertenece a la fuente y la asimetría crece hasta saturarse.
+**Decisión.** Aplicar a la emisión una corrección impar de potencia entre los dos flancos. La magnitud queda limitada por la extensión relativa del acceso. Se proyecta una de cuatro direcciones diagonales fijas en el mapa pleural sobre el eje lateral unitario del haz. El lado favorecido pertenece a la fuente y la asimetría crece hasta saturarse.
 
 **Consecuencias.** Es un modelo de escape estimado, no una medida de anisotropía. Conserva la potencia de la envolvente simétrica en posiciones opuestas antes de la interferencia. No modifica los accesos puntuales, el eje, el inicio, la fracción transmitida ni las líneas A de la pared.
 
-**Verificación.** Comparar flancos opuestos, potencia y límites de una fuente aislada. Verificar recuento, confluencia, deslizamiento, imágenes y gemelo GPU.
+**Verificación.** Comparar flancos opuestos, potencia y límites de una fuente aislada, incluida una inversión de la sonda de 180° con el mismo haz físico. Verificar recuento, confluencia, deslizamiento, imágenes y gemelo GPU.
 
 ## 221. Separar gradualmente las envolventes lentas de cada flanco
 
