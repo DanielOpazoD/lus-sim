@@ -625,8 +625,14 @@ const STEERED_MIRROR_GLSL = /* glsl */ `  float sMirror = t3.w;
 /** El punto de la imagen y la dirección con que llega a él el camino (reflejada tras el espejo). */
 const STEERED_POINT_GLSL = /* glsl */ `  vec3 dir = dirK;
   vec3 p;
+  vec3 beamElev = uElev;
+  vec3 mirrorN = vec3(0.0);
   if (sMirror >= 0.0 && s > sMirror) {
-    dir = dRefl;
+    vec3 dn = dRefl - dMirror;
+    float ln = length(dn);
+    if (ln > 1e-6) mirrorN = dn / ln;
+    dir = reflect(dirK, mirrorN);
+    beamElev = reflect(uElev, mirrorN);
     p = uCurvC + uCurvR * lineDir(phiK) + dirK * sMirror + dir * (s - sMirror);
   } else {
     p = pointOnLine(lineDir(alpha), r);
@@ -648,20 +654,21 @@ const STEERED_CURTAIN_GLSL = /* glsl */ `  // Pleura parietal y cortina (decisi�
 const STEERED_PHASE_GLSL = /* glsl */ `  vec2 gr = lookPhaseGrad(rho, alpha, a, uSteer.w);
   float ph0 = lookPhase(rho, alpha, a, uSteer.w);
   vec3 g = gr.x * uLateral + gr.y * uAxial;
+  g = reflect(g, mirrorN);
 `;
 
 /** B0 dirigida (σe de la rejilla común: s − r ≤ 0,5 mm). */
 export const STEERED_CORE_GLSL = /* glsl */ `${STEERED_COMMON_GLSL}${STEERED_PLEURA_GLSL}${MEDIUM_CORE_STEERED_GLSL}
 vec4 steeredCore() {
 ${steeredSample('MEDIUM_NONE')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_CURTAIN_GLSL}  if (wTissue < CURTAIN_MIN_AIR) return MEDIUM_NONE;
-${STEERED_PHASE_GLSL}  return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g);
+${STEERED_PHASE_GLSL}  return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev);
 }
 `;
 
 /** B1 dirigida. */
 export const STEERED_SIDES_GLSL = /* glsl */ `${STEERED_COMMON_GLSL}${MEDIUM_SIDES_STEERED_GLSL}
 vec2 steeredSides(vec4 core) {
-${steeredSample('vec2(0.0)')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_PHASE_GLSL}  return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g);
+${steeredSample('vec2(0.0)')}${STEERED_MIRROR_GLSL}${STEERED_POINT_GLSL}${STEERED_PHASE_GLSL}  return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev);
 }
 `;
 
@@ -939,10 +946,14 @@ const LOOK0_SAMPLE_GLSL = /* glsl */ `  float theta = lineTheta(vUv.x);
 /** El punto de la imagen y la dirección con que llega a él el haz: recta o, tras el espejo diafragmático, reflejada en su cruce. */
 const LOOK0_POINT_GLSL = /* glsl */ `  float mirrorHit = texelFetch(uTrans0, tc, 0).w;
   vec3 dir = dir0;
+  vec3 beamElev = uElev;
   vec3 p;
   if (mirrorHit >= 0.0 && r > mirrorHit) {
     vec3 hp = pointOnLine(dir0, mirrorHit);
     dir = normalize(texelFetch(uTrans1, tc, 0).xyz);
+    vec3 dn = dir - dir0;
+    float ln = length(dn);
+    if (ln > 1e-6) beamElev = reflect(uElev, dn / ln);
     p = hp + dir * (r - mirrorHit);
   } else {
     p = pointOnLine(dir0, r);
@@ -961,7 +972,7 @@ const LOOK0_CURTAIN_GLSL = /* glsl */ `  vec4 h2 = texelFetch(uHits2, ivec2(tc.x
 /** main de B0 en la mirada 0. */
 const LOOK0_CORE_MAIN_GLSL = /* glsl */ `${MEDIUM_CORE_GLSL}
 void main() {
-${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}${LOOK0_CURTAIN_GLSL}  oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under) : MEDIUM_NONE;
+${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}${LOOK0_CURTAIN_GLSL}  oCore = wTissue >= CURTAIN_MIN_AIR ? mediumCore(p, dir, r, elevSigma(r), !under, beamElev) : MEDIUM_NONE;
 }
 `;
 
@@ -971,7 +982,7 @@ void main() {
   vec4 core = texelFetch(uMediumCore, ivec2(gl_FragCoord.xy), 0);
   oField = vec2(0.0);
   if (core.w < 0.0) return;
-${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}  oField = mediumField(core, p, dir, elevSigma(r));
+${LOOK0_SAMPLE_GLSL}${LOOK0_POINT_GLSL}  oField = mediumField(core, p, dir, elevSigma(r), beamElev);
 }
 `;
 

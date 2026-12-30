@@ -213,16 +213,16 @@ float interfaceProfileEcho(int id, float cosI, float curv, float delta) {
 // Coherencia de curvatura de un haz gaussiano sobre un tubo (fase estacionaria): la curvatura del
 // tubo (c.kc, la local de su sección) va por la dirección circunferencial; se proyecta sobre el lateral
 // y la elevación del haz
-float tubeCurvature(Cls c, vec3 n, vec3 dir, float r, float se) {
+float tubeCurvature(Cls c, vec3 n, vec3 dir, float r, float se, vec3 beamElev) {
   vec3 circ = cross(n, c.tangent);
   float cl = length(circ);
   if (cl < 1e-4) return 1.0;
   circ /= cl;
-  vec3 lat = normalize(cross(uElev, dir));
+  vec3 lat = normalize(cross(beamElev, dir));
   float sl = lateralSigmaMm(r);                       // dos vías (beamModel)
   float sE = se * 0.70710678;                         // elevSigma es de una vía
   float kl = dot(lat, circ); kl = kl * kl * c.kc;
-  float ke = dot(uElev, circ); ke = ke * ke * c.kc;
+  float ke = dot(beamElev, circ); ke = ke * ke * c.kc;
   float al = 2.0 * uIfaceK0 * sl * sl * kl;
   float ae = 2.0 * uIfaceK0 * sE * sE * ke;
   return inversesqrt(sqrt((1.0 + al * al) * (1.0 + ae * ae)));
@@ -230,7 +230,7 @@ float tubeCurvature(Cls c, vec3 n, vec3 dir, float r, float se) {
 // Eco de la cara que dibuja la muestra (material m, rayo dir, profundidad r). La normal y la norma del
 // gradiente son las del mundo: las materiales por la jacobiana de la compresión de la sonda (w, decisión 63)
 // Devuelve módulo y fase: la parte difusa de una cara rugosa no llega en fase (decisión 89, faceTexture.ts)
-vec2 interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
+vec2 interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w, vec3 beamElev) {
   if (c.iface == IF_NONE) return vec2(0.0);
   // salida barata sin gradiente: δ = ifd/(|∇|·cosθ) ≥ ifd/|∇|; la norma de un tubo ya está en c.n, la
   // del resto se acota (IFACE_GRAD_MAX); la compresión la multiplica a lo sumo por warpBound
@@ -247,7 +247,7 @@ vec2 interfaceEcho(Cls c, vec3 m, vec3 dir, float r, float se, Warp w) {
   float cosI = abs(dot(fg.xyz, dir));
   if (cosI < IFACE_MIN_COS) return vec2(0.0);
   // tubos y costillas (decisión 62): cilindros con la curvatura de su sección en c.kc y su eje en c.tangent
-  float curv = c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_PERICHONDRIUM ? tubeCurvature(c, fg.xyz, dir, r, se) : 1.0;
+  float curv = c.iface <= IF_LAST_TUBE || c.iface == IF_RIB || c.iface == IF_VERTEBRAL || c.iface == IF_PERICHONDRIUM ? tubeCurvature(c, fg.xyz, dir, r, se, beamElev) : 1.0;
   // las caras de la pared: la variación anclada de su reflectividad a lo largo de la cara (wallTexture.ts)
   if (c.iface >= IF_FIRST_WALL && c.iface <= IF_LAST_WALL) curv *= wallFaceGain(m, c.iface);
   // perfil en la distancia por la normal (faceDelta): integra 1 a lo largo del rayo aunque |∇| ≠ 1

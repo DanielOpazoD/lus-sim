@@ -15,7 +15,15 @@ import {
   STEERED_FIELD_GLSL,
   STEERED_SIDES_GLSL,
 } from '../ultrasound/shaders/passes.glsl';
-import { lookCoverage, steeredSample, type SteeredSampleCell, type SteeredSampleImage } from '../ultrasound/steering';
+import {
+  lookCoverage,
+  lookPhase,
+  lookPhaseGrad,
+  reflectBeam,
+  steeredSample,
+  type SteeredSampleCell,
+  type SteeredSampleImage,
+} from '../ultrasound/steering';
 import { COARSE_DEPTH } from '../ultrasound/renderer';
 import { PLEURA_STEER_GUESS_MM, aLineOrder, pleuraCapMm, pleuraSeriesDepths } from '../ultrasound/pleura';
 import { rng } from './syntheticSpeckle';
@@ -124,7 +132,8 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
       const v = rnd();
       const ml = Math.floor(rnd() * L);
       const dM = lineDir(lineTheta((ml + 0.5) / L));
-      const dR = reflect(dM, pleuraNormal(rnd, dM));
+      const normal = pleuraNormal(rnd, dM);
+      const dR = reflect(dM, normal);
       const sMirror = rnd() < 0.6 ? 150 * rnd() : -1;
       const got = steeredSample(
         FRAME,
@@ -143,8 +152,10 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
       if (sMirror >= 0 && got.s > sMirror) {
         checkedMirror++;
         const cross0 = add(got.element, scale(got.dirK, sMirror));
-        expect(near(got.point, add(cross0, scale(dR, got.s - sMirror)))).toBeLessThan(1e-9);
-        expect(near(got.dir, dR)).toBeLessThan(1e-12);
+        expect(near(got.point, add(cross0, scale(reflect(got.dirK, normal), got.s - sMirror)))).toBeLessThan(1e-9);
+        expect(near(got.dir, reflect(got.dirK, normal))).toBeLessThan(1e-12);
+        expect(near(got.elevation, reflect(ELEV, normal))).toBeLessThan(1e-12);
+        expect(dot(got.dir, got.elevation)).toBeCloseTo(0, 12);
         expect(got.mirrorLine).toBe(ml);
       } else {
         expect(near(got.point, sample)).toBeLessThan(1e-9);
@@ -278,6 +289,9 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
     for (const src of [STEERED_CORE_GLSL, STEERED_SIDES_GLSL])
       for (const line of [
         'if (sMirror >= 0.0 && s > sMirror) {',
+        'dir = reflect(dirK, mirrorN);',
+        'beamElev = reflect(uElev, mirrorN);',
+        'g = reflect(g, mirrorN);',
         'p = uCurvC + uCurvR * lineDir(phiK) + dirK * sMirror + dir * (s - sMirror);',
         'p = pointOnLine(lineDir(alpha), r);',
         'vec2 gr = lookPhaseGrad(rho, alpha, a, uSteer.w);',
@@ -285,8 +299,8 @@ describe('rama dirigida de la pasada B: geometría (decisión 58)', () => {
         'vec3 g = gr.x * uLateral + gr.y * uAxial;',
       ])
         expect(src, line).toContain(line);
-    expect(STEERED_CORE_GLSL).toContain('return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g);');
-    expect(STEERED_SIDES_GLSL).toContain('return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g);');
+    expect(STEERED_CORE_GLSL).toContain('return mediumCorePh(p, dir, s, elevSigma(r), !under, ph0, g, beamElev);');
+    expect(STEERED_SIDES_GLSL).toContain('return mediumFieldPh(core, p, dir, elevSigma(r), ph0, g, beamElev);');
     for (const line of [
       'float uK = (phiK + uHalfSector) / (2.0 * uHalfSector);',
       'float gasKind = t3.z - 4.0 * code;',
@@ -469,5 +483,73 @@ describe('rama dirigida de la pasada B: pleura parietal y cortina (decisión 61)
       'air += pleuraAndSliding(touch > 0.0 ? lungBeat(toMaterial(pD)) : toMaterial(pD), cosI, eP, aS, s - sD, uLookSalt, touch, kind, k);',
     ])
       expect(STEERED_FIELD_GLSL, line).toContain(line);
+  });
+});
+
+describe('marco acústico tras un espejo plano (230–233)', () => {
+  const n = normalize(add(AXIAL, scale(ELEV, 0.55)));
+  const j = Math.floor(L / 2);
+  const d = lineDir(lineTheta((j + 0.5) / L));
+  it('conserva el espesor y la simetría del corte, incluso con salida fuera del plano', () => {
+    for (const normal of [n, AXIAL])
+      for (const theta of [-TH, 0, TH]) {
+        const sample = (sMirror: number) =>
+          steeredSample(
+            FRAME,
+            IMG,
+            theta,
+            0.5,
+            0.6,
+            cell(-1, 0, j, sMirror, () => reflect(d, normal)),
+          );
+        const a = sample(30);
+        for (const b of [sample(150), sample(a.s)]) {
+          expect(near(b.elevation, ELEV)).toBeLessThan(1e-12);
+          expect(near(b.dir, b.dirK)).toBeLessThan(1e-12);
+        }
+        if (normal === n) expect(Math.abs(dot(ELEV, a.dir))).toBeGreaterThan(0.5);
+        const pair = [-1, 1].map((k) => add(a.point, scale(a.elevation, k * 1.7)));
+        expect(near(pair[0], pair[1])).toBeCloseTo(3.4, 10);
+        expect(near(scale(add(pair[0], pair[1]), 0.5), a.point)).toBeLessThan(1e-10);
+        for (const p of pair) expect(dot(sub(p, a.point), a.dir)).toBeCloseTo(0, 10);
+        expect(near(a.elevation, reflect(ELEV, normal))).toBeLessThan(1e-12);
+      }
+    for (const src of [FRAG_MEDIUM_SIDES, FRAG_MEDIUM_SIDES_STEERED]) {
+      for (const sign of ['+', '-']) expect(src).toContain('p ' + sign + ' beamElev * se');
+      expect(src).toContain('beamElev = reflect(uElev,');
+      expect(src).toContain('dot(s.xyz, beamElev)');
+    }
+  });
+  it('conserva las proyecciones cuadráticas de una circunferencia solidaria con el haz', () => {
+    const circ = normalize(add(LATERAL, scale(ELEV, 0.38)));
+    const e = reflectBeam(ELEV, n);
+    const c = reflect(circ, n);
+    const lat = cross(e, reflectBeam(AXIAL, n));
+    expect(dot(lat, c) ** 2).toBeCloseTo(dot(LATERAL, circ) ** 2, 12);
+    expect(dot(e, c) ** 2).toBeCloseTo(dot(ELEV, circ) ** 2, 12);
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_CORE_STEERED]) {
+      expect(src).toContain('cross(beamElev, dir)');
+      expect(src).toContain('dot(beamElev, circ)');
+    }
+  });
+  it('el gradiente virtual coincide con la derivada de la fase al deshacer el rebote', () => {
+    for (const theta of [-TH, 0, TH])
+      for (const alpha of [-0.34, 0.28]) {
+        const rho = R + 63,
+          k2 = 29;
+        const [x, z] = lookPhaseGrad(rho, alpha, theta, R, k2);
+        const grad = reflectBeam(add(scale(LATERAL, x), scale(AXIAL, z)), n);
+        for (const axis of [ELEV, AXIAL, LATERAL]) {
+          const phase = (h: number) => {
+            const q = add(scale(lineDir(alpha), rho), reflect(scale(axis, h), n));
+            const u = dot(q, LATERAL),
+              v = dot(q, AXIAL);
+            return lookPhase(Math.hypot(u, v), Math.atan2(u, v), theta, R, k2);
+          };
+          const h = 1e-4;
+          expect(dot(grad, axis)).toBeCloseTo((phase(h) - phase(-h)) / (2 * h), 7);
+        }
+      }
+    for (const src of [STEERED_CORE_GLSL, STEERED_SIDES_GLSL]) expect(src).toContain('g = reflect(g, mirrorN)');
   });
 });

@@ -391,8 +391,9 @@ describe('Límites del shader con margen para crecer', () => {
       // 213. A2 registra la primera entrada al hueso en los segmentos de A1, también tras el espejo.
       FRAG_TRANS_PREFIX: 'd165e8f70b04ce77',
       FRAG_TRANSMISSION: '6eb8ceec72e45847',
-      FRAG_MEDIUM_CORE: 'de19fe7cbf3f6167',
-      FRAG_MEDIUM_SIDES: '4982d0e96b4a9a5c',
+      // 231–232. B0 y B1 reciben el eje de elevación transportado al atravesar el espejo.
+      FRAG_MEDIUM_CORE: 'ab7d1e7bdbfec281',
+      FRAG_MEDIUM_SIDES: 'b0e4d10d52f58dbf',
       // 199. Se pasa k a pleuraAndSliding. Al retirar solo ese argumento se recupera f9552a89dbb29e74.
       FRAG_RAWFIELD: 'd6611b28ae55d876',
     });
@@ -464,7 +465,7 @@ describe('Límites del shader con margen para crecer', () => {
     // el detector ve la regresión: la muestra completa del medio (con su eco de interfaz) en el bucle de la serie
     const inLoop = FRAG_RAWFIELD.replace(
       'vec2 f = wallField(pointOnLine(dir0, d), dir0, elevSigma(d), wD);',
-      'vec2 f = mediumCore(pointOnLine(dir0, d), dir0, d, elevSigma(d), true).xy;',
+      'vec2 f = mediumCore(pointOnLine(dir0, d), dir0, d, elevSigma(d), true, uElev).xy;',
     ).replace('\nvoid main() {', `${MEDIUM_CORE_GLSL}\nvoid main() {`);
     expect(inLoop).toContain('vec2 f = mediumCore(');
     const g = glslCallGraph(inLoop);
@@ -500,7 +501,7 @@ describe('Límites del shader con margen para crecer', () => {
     const whole = FRAG_RAWFIELD.replace(
       '\nvoid main() {',
       `${MEDIUM_CORE_GLSL}${MEDIUM_SIDES_GLSL}
-vec2 wholeMedium(vec3 p, vec3 dir, float r) { return mediumField(mediumCore(p, dir, r, 1.0, true), p, dir, 1.0); }
+vec2 wholeMedium(vec3 p, vec3 dir, float r) { return mediumField(mediumCore(p, dir, r, 1.0, true, uElev), p, dir, 1.0, uElev); }
 void main() {
   oField = wholeMedium(uAnchorP0, uAnchorE0, 1.0);`,
     );

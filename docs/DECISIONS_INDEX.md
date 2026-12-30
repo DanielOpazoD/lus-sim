@@ -233,3 +233,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [227](DECISIONS.md#L9311) | Separar la trayectoria de las partículas en suspensión | vigente |
 | [228](DECISIONS.md#L9325) | Transportar la normal de la fibrina durante el movimiento | vigente |
 | [229](DECISIONS.md#L9339) | Mantener el perfil de la membrana en coordenadas móviles | vigente |
+| [230](DECISIONS.md#L9353) | Reflejar la dirección propia de cada mirada oblicua | vigente |
+| [231](DECISIONS.md#L9367) | Transportar la apertura de elevación tras el espejo | vigente |
+| [232](DECISIONS.md#L9381) | Corregir los ejes de incidencia de las interfaces virtuales | vigente |
+| [233](DECISIONS.md#L9395) | Transportar el gradiente de fase de la composición | vigente |
