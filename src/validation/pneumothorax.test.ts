@@ -479,6 +479,7 @@ it('222–223: la GPU curva en dos ejes, transporta la normal en orden inverso y
   const a = PLEURAL_FIBRIN.params.sheetMm.value.toFixed(4);
   let cursor = -1;
   for (const line of [
+    'm.z += ' + a + ' * sin(angle);',
     'float bend=dot(m.yz,shear2)',
     'm.x+=' + a + '*sin(bend);',
     'g.yz += g.x * ' + a + ' * cos(bend) * shear2;',
