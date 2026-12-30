@@ -1103,13 +1103,17 @@ test('con el dedo: pasar por encima de un deslizador desplaza los ajustes y no l
     await expect(page.locator('#settings-toggle')).not.toHaveAttribute('aria-busy');
     await expect(settings).toBeVisible();
     const rock = settings.getByLabel('Bascular', { exact: true });
-    await rock.evaluate((e) => (e.closest('.sheet-body')!.scrollTop = 144));
+    // El número de controles anteriores cambia con las maniobras disponibles y el ancho de pantalla.
+    // Situar el dedo sobre el deslizador real y dejar recorrido vertical a ambos lados.
+    await rock.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(rock).toBeInViewport({ ratio: 1 });
     const scrolled = () => settings.locator('.sheet-body').evaluate((e) => e.scrollTop);
     const from = await scrolled();
     const at = (await rock.boundingBox())!;
     const cdp = await context.newCDPSession(page);
     // paso a paso: `Input.synthesizeScrollGesture`, sin pantalla en Linux, apoya y levanta el dedo sin moverlo
     const [x, y] = [at.x + 0.7 * at.width, at.y + at.height / 2];
+    expect(await rock.evaluate((e, { x, y }) => document.elementFromPoint(x, y) === e, { x, y })).toBe(true);
     const finger = (type: 'touchStart' | 'touchMove', dy: number) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: y + dy }] });
     await withoutImage(page, async () => {

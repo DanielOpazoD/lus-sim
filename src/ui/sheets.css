@@ -397,6 +397,13 @@ details[open] > summary::after {
   gap: 8px;
   grid-template-columns: 1fr 1.5fr;
 }
+.pair.basal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pair.basal .btn {
+  min-height: 44px;
+  white-space: normal;
+}
 .pair.three-up {
   grid-template-columns: 1fr 1fr 1.5fr;
 }

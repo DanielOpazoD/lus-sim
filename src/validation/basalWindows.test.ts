@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BASAL_DEPTH_MM, BASAL_WINDOWS } from '../app/basalWindows';
 import { Interface } from '../anatomy/interfaces';
 import { vertebralBody } from '../anatomy/organs/spine';
 import { phiAtWallArc } from '../anatomy/organs/wall';
@@ -49,8 +50,11 @@ describe('Ventana esplénica (114)', () => {
     expect(ratio).toBeGreaterThan(1);
     expect(20 * Math.log10(ratio)).toBeLessThan(3);
   });
-  it.each([2, 7])('en el paciente %i se alcanzan la pulpa, el hilio y el riñón desde la axilar posterior izquierda', (n) => {
-    const v = coronal(n, 245, -90, 0.2);
+  it.each([1, 2, 7])('en el paciente %i se alcanzan la pulpa, el hilio y el riñón desde la axilar posterior izquierda', (n) => {
+    const v =
+      n === 1
+        ? chestView(new AnatomyScene({ ...CASES[0].patient(), position: 'supine' }), BASAL_WINDOWS[1].pose)
+        : coronal(n, 245, -90, 0.2);
     const branches = v.scene.vessels.filter((x) => x.id.startsWith('splenicVein') && x.id !== 'splenicVein');
     const counts = new Map<Tissue, number>();
     let hilum = 0;
@@ -59,7 +63,7 @@ describe('Ventana esplénica (114)', () => {
       if (!contactCoupling(v.contact, theta)) continue;
       const seen = new Set<Tissue>();
       let vein = false;
-      for (let r = 1; r < DEFAULT_BMODE.depthMm; r += 0.75) {
+      for (let r = 1; r < (n === 1 ? BASAL_DEPTH_MM : DEFAULT_BMODE.depthMm); r += 0.75) {
         const p = v.material(pointOnLine(v.contact.frame, v.tr, theta, r));
         const t = v.scene.classify(p, v.instant).tissue;
         if (t === Tissue.Air && !seen.size) continue;

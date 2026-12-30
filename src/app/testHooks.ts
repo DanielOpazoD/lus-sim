@@ -243,7 +243,9 @@ export interface TestHooks {
    */
   mirror: (opts: { pose: ProbePose; depthMm: number; components?: boolean }) => MirrorStats & {
     column: ColumnStats;
-    transmission: ReturnType<typeof mirrorTransmission>;
+    transmission: Omit<ReturnType<typeof mirrorTransmission>, 'clearLines'>;
+    clearEnvelope: MirrorStats | null;
+    clearSupport: ReturnType<typeof mirrorSupport>;
     sensitivity: ReturnType<typeof mirrorSensitivity>;
     field: ReturnType<typeof mirrorField>;
     components:
@@ -489,15 +491,20 @@ export function createTestHooks(
             return -1;
           });
           const q = hitsQuery(sim);
-          const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, (u) => {
+          const trace: Parameters<typeof mirrorSupport>[3] = (u) => {
             const theta = -t.halfSector + (2 * t.halfSector * (u + 0.5)) / tr.lines;
             const point = (r: number) => pointOnLine(sim.frame, t, theta, r);
             const hit = transmissionHitsLine(q, point(0), lineDirection(sim.frame, theta), depthMm, tr.samples);
             const crossing = hit.mirrorR;
             const origin = point(crossing);
             return { crossing, tissues: (d) => [q.at(point(crossing - d)).tissue, q.at(add(origin, scale(hit.dir, d))).tissue] };
-          });
-          const transmission = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
+          };
+          const { clearLines, ...transmission } = mirrorTransmission(tr, sim.renderer.readSegments(depthMm), mirror, depthMm, level);
+          const support = mirrorSupport(mirror, depthMm, depthMm / tr.samples, trace);
+          // Mantener los índices originales del sector para consultar la misma trayectoria en TS.
+          const clearMirror = mirror.map((m, u) => (clearLines.has(u) ? m : -1));
+          const clearSupport = mirrorSupport(clearMirror, depthMm, depthMm / tr.samples, trace);
+          const clearEnvelope = clearLines.size ? mirrorContrast(env, clearMirror, depthMm, level) : null;
           const lateral = sim.renderer.readLateralInputs();
           if (!tr.drawn || lateral.lines !== env.lines || lateral.samples !== env.samples)
             throw new RangeError('Espejo: recepción incompatible con la envolvente');
@@ -539,6 +546,8 @@ export function createTestHooks(
             ...mirrorContrast(env, mirror, depthMm, level),
             column: columnLevel(env, mirror, vertebra, depthMm, level),
             support,
+            clearSupport,
+            clearEnvelope,
             transmission,
             field,
             components,

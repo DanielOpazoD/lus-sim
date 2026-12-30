@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BASAL_WINDOWS, BASAL_DEPTH_MM } from '../src/app/basalWindows';
 import { START_POINTS } from '../src/app/startPoints';
 import { patience } from './support/software';
 
@@ -80,6 +81,7 @@ test('la barra y los ajustes: profundidad exacta, foco limitado y foco de teclad
   await expect(page.locator('#live-chip')).toHaveText('Congelada');
   await expect(focus).toBeDisabled();
   await expect(settings.getByRole('button', { name: 'Reanudar' })).toBeFocused();
+  for (const { label } of BASAL_WINDOWS) await expect(settings.getByRole('button', { name: label })).toBeDisabled();
   await expect(toggle).toBeHidden(); // el cine ocupa su sitio
   await expect(depth).toBeHidden();
   await page.keyboard.press(']');
@@ -246,5 +248,36 @@ test('pantalla de 320 px: profundidad y ganancia se abren junto a la barra, sin 
   await page.keyboard.press('Escape');
   await expect(gain).toBeHidden();
   await expect(page.locator('#image-toggle')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('las dos ventanas basales se adquieren con teclado sin modificar la ganancia', async ({ page }) => {
+  test.setTimeout(patience(240_000));
+  const errors = await boot(page);
+  const trigger = page.locator('#settings-toggle');
+  await page.keyboard.press('-');
+  const gain = await page.evaluate(() => window.__lusTest!.sim().bmode.gainDb);
+  for (const { label, pose } of BASAL_WINDOWS) {
+    await trigger.press('Enter');
+    const button = page.getByRole('button', { name: label, exact: true });
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    for (let i = 0; i < 5 && !(await button.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(trigger).toBeFocused();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const s = window.__lusTest!.sim();
+            return [s.displayed.bmode.depthMm, s.displayed.bmode.gainDb, s.displayedAcquisition.pose.z];
+          }),
+        { timeout: 60_000 },
+      )
+      .toEqual([BASAL_DEPTH_MM, gain, pose.z]);
+    const actual = await page.evaluate(() => window.__lusTest!.sim().displayedAcquisition.pose);
+    for (const k of Object.keys(pose) as (keyof typeof pose)[]) expect(actual[k]).toBeCloseTo(pose[k], 5);
+  }
   expect(errors).toEqual([]);
 });

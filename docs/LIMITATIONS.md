@@ -263,6 +263,10 @@ conservan su identificador (decisiones 10 y 11).
   hasta la cortical. En derrames pequeños puede abarcar solo parte de una vértebra y también puede aparecer tras consolidación. Se repite el mismo cuerpo
   redondeado con paso torácico incluso en la transición lumbar. El disco usa la atenuación del cartílago costal. El modelo omite las variaciones por nivel
   y aproxima la curvatura acústica por la del flanco cilíndrico.
+  Las maniobras basales de Ajustes (197–198) se seleccionaron en el adulto de referencia. Ajustar el contacto y la angulación según el hábito
+  y la fase respiratoria. En la izquierda el control anatómico alcanza la pulpa directamente, sin exigir reflejo esplénico. En la derecha el
+  banco distingue los pares de tejido y la envolvente en líneas centrales despejadas del contraste y el gris globales de las ventanas.
+  La apertura y la interferencia limitan la atribución de la señal a un órgano.
 - **La columna por detrás es un arco continuo con transversas** (`spine-arch-slab`, decisiones 29 y 71): las láminas son una caja continua de la cara
   posterior, de 27 a 47 mm de la piel (VExUS). A cada nivel sale una apófisis transversa hasta 29,3 mm de la línea media (Li, TC), con 14 mm de hueco
   entre dos, y la costilla llega hasta ella. Sin articulaciones costotransversas ni cuellos costales, y sin cara cortical propia: la transversa y la
