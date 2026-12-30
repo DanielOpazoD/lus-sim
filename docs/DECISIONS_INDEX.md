@@ -229,3 +229,7 @@ Generado por `npm run docs:index` — no editar a mano.
 | [223](DECISIONS.md#L9255) | Desacoplar el calibre de los tabiques de una dirección única | vigente |
 | [224](DECISIONS.md#L9269) | Representar una organización incompleta del derrame del paciente 6 | vigente |
 | [225](DECISIONS.md#L9283) | Acercar la oblicua esplénica sin recortar el retorno emparejado | vigente |
+| [226](DECISIONS.md#L9297) | Conservar el volumen local al movilizar las láminas | vigente |
+| [227](DECISIONS.md#L9311) | Separar la trayectoria de las partículas en suspensión | vigente |
+| [228](DECISIONS.md#L9325) | Transportar la normal de la fibrina durante el movimiento | vigente |
+| [229](DECISIONS.md#L9339) | Mantener el perfil de la membrana en coordenadas móviles | vigente |

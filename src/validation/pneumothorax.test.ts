@@ -343,11 +343,11 @@ describe('Los tabiques de fibrina', () => {
     // los ecos finos flotan sueltos: se mueven más que las láminas
     expect(S.debrisDrift.value).toBeGreaterThan(1);
     for (const line of [
-      `${S.swayPerDescent.value.toFixed(4)} * uResp.x * sin(x + vec3(`,
-      `${S.swayPulseMm.value.toFixed(4)} * uLungPulse.x * sin(x.yzx + vec3(`,
-      'vec3 sway = fluidSway(m);',
-      `vec3 md = m - ${S.debrisDrift.value.toFixed(4)} * sway;`,
-      'm -= sway;',
+      `${S.swayPerDescent.value.toFixed(4)}*uResp.x`,
+      `${S.swayPulseMm.value.toFixed(4)}*uLungPulse.x`,
+      `vec3 md = fluidMaterial(m, ${S.debrisDrift.value.toFixed(4)}, slopes);`,
+      'm = fluidMaterial(m, 1.0, slopes);',
+      's = transportedSheet(s, slopes, width);',
     ])
       expect(PLEURAL_FIBRIN_GLSL, line).toContain(line);
   });
