@@ -587,6 +587,9 @@ describe('centro virtual y fase efectiva del moteado (233–234)', () => {
       expect(source).toContain('normalize(p - beamCenter)');
       expect(source).toContain('vec3 beamCenter = uCurvC;');
     }
+    for (const src of [FRAG_MEDIUM_CORE, FRAG_MEDIUM_SIDES]) expect(src).toContain('beamCenter = hp - (uCurvR + mirrorHit) * dir;');
+    for (const src of [FRAG_MEDIUM_CORE_STEERED, FRAG_MEDIUM_SIDES_STEERED])
+      expect(src).toContain('beamCenter = p - rho * reflect(lineDir(alpha), mirrorN);');
   });
   it('la fase por nodo retiene solo el gradiente en el plano del ancla fija', () => {
     const m: Vec3 = [1.37, -0.78, 3.54];
