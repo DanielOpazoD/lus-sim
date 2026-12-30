@@ -8924,7 +8924,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Conservar la pérdida única o volver a aplicarla en cada interacción coherente con la misma parcela.
 
-**Decisión.** En contacto parietal elevar el grano especular acotado al orden de la réplica. Mantener la primaria, la contribución difusa y las copias de pared. Aproximación de incidencia repetida en el mismo punto.
+**Decisión.** En la reflexión parietal, incluido el aire inmóvil del neumotórax, elevar el grano especular acotado al orden de la réplica. Mantener la primaria, la contribución difusa y las copias de pared. Aproximación de incidencia repetida en el mismo punto.
 
 **Consecuencias.** Puede reducirse el soporte de réplicas distales. Se mantienen los límites anteriores de presencia, contraste y separación.
 
@@ -8980,7 +8980,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Conservar la correlación perfecta o independizar los campos materiales.
 
-**Decisión.** Asignar a la fibrina una sal distinta de las de detritos y nubes, constante en el ciclo y compartida por ambos motores.
+**Decisión.** Separar la fibrina de los detritos por el paso fraccional de sal entre tejidos, constante en el ciclo y compartido por ambos motores. Una diferencia entera trasladaba exactamente el módulo o la fase a otros nodos de la retícula.
 
 **Consecuencias.** Cambia el moteado de las láminas. La concentración del líquido, su movimiento y el mapa de grises permanecen intactos.
 

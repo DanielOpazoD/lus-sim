@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pleuralFluidField } from '../ultrasound/pleuralFluid';
+import { scattererField } from '../ultrasound/speckleField';
+import { DEBRIS_SALT, SHEET_SALT, pleuralFluidField } from '../ultrasound/pleuralFluid';
 import { LUNG_FILL, LUNG_FILL_BASE, pleuralAirMm } from '../anatomy/organs/lungFill';
 import {
   FIBRIN_HEADER,
@@ -375,10 +376,27 @@ it('203: detritos y láminas tienen cuadraturas independientes incluso a desplaz
     const value = (s: number, d: number) => pleuralFluidField([0, 0], p, [1, 0, 0], 1, [s, d], [0, 1, 0], 0, 0, 3.1, 0.4);
     const x = value(1, 0)[1],
       y = value(0, 1)[1];
-    if (i === 0) expect(value(0, 0)).toEqual([0, 0]);
+    if (i === 0) expect(pleuralFluidField([0.3, -0.6], p, [1, 0, 0], 1, [0, 0], [0, 1, 0], 0, 0, 3.1, 0.4)).toEqual([0.3, -0.6]);
     xy += x * y;
     xx += x * x;
     yy += y * y;
   }
   expect(Math.abs(xy) / Math.sqrt(xx * yy)).toBeLessThan(0.1);
+});
+
+it('203: la fase y el módulo de la fibrina no replican detritos en nodos desplazados', () => {
+  expect(PLEURAL_FIBRIN_GLSL).toContain('uSeed + (57.0 + TISSUE_SALT_STEP)');
+  const field = (x: number, y: number, z: number, salt: number) => scattererField([x, y, z], 1, 3.1 + salt);
+  for (const offset of [0, 2, Math.round(SHEET_SALT - DEBRIS_SALT)]) {
+    let phase = 0,
+      delta = 0;
+    for (let i = 0; i < 256; i++) {
+      const a = field(-3, 4, i, SHEET_SALT);
+      const b = field(-3, 4 + offset, i, DEBRIS_SALT);
+      phase += (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+      delta += Math.abs(Math.hypot(...a) - Math.hypot(...field(-3 + offset, 4, i, DEBRIS_SALT)));
+    }
+    expect(Math.abs(phase / 256)).toBeLessThan(0.2);
+    expect(delta / 256).toBeGreaterThan(0.1);
+  }
 });

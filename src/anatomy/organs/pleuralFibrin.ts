@@ -264,7 +264,7 @@ vec2 pleuralFluidField(vec2 field, vec3 m, vec3 dir, float se) {
   m -= sway;
   float amount = fibrinAmount(m, c.x);
   if (amount <= 0.0) return field;
-  vec2 grain = scattererField(m, uLattice, uSeed + 59.0);
+  vec2 grain = scattererField(m, uLattice, uSeed + (57.0 + TISSUE_SALT_STEP));
   float width;
   vec4 s = fibrinAt(m, width);
   float across = se * dot(s.xyz, uElev);

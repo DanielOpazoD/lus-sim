@@ -404,6 +404,15 @@ describe('la consolidación', () => {
     return { ...f, data };
   };
 
+  it('204: la cara de una rama de radio 2 mm se aproxima al eje en el frente móvil', () => {
+    // Cuerda vertical. En su punto medio la ocupación vale 1/2 al final de la espiración.
+    const branch = alone([0, 0, -10, 2, 0, 0, 10, 10]);
+    const face = (x: number, descent: number) => bronchogramAt(branch, [x, 0, 0], 0, [1, 0, 0], [0, 1, 0], descent)[0];
+    const h = -Math.sqrt(2);
+    expect(face(h, 0)).toBeGreaterThan(face(-2, 0));
+    expect(face(-2, P.quietCaudalMm.value)).toBeGreaterThan(face(h, P.quietCaudalMm.value));
+  });
+
   it('el árbol bronquial: cada rama con aire sale de otra con aire, más gruesa, y converge al hilio', () => {
     const all = branchesOf(f);
     expect(all.length).toBeGreaterThan(100);
