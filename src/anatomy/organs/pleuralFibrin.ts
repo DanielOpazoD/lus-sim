@@ -187,7 +187,7 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   const a = P.bendMm.value;
   const [[k, phase]] = GAPS;
   const angle = k[0] * m[0] + k[1] * m[1] + phase;
-  const u: Vec3 = [m[0], m[1], m[2] + a * Math.sin(angle)];
+  const u: Vec3 = [m[0], m[1], m[2] + P.sheetMm.value * Math.sin(angle)];
   const x = WAVES.map(([v, b]) => dot(v, u) + b);
   const p = u.map((v, i) => (v + a * Math.sin(x[i])) / PITCH);
   const corner = p.map((v) => v - Math.floor(v + 0.5)) as Vec3;
@@ -203,7 +203,7 @@ export function fibrinAt(m: Vec3, septation: number): FibrinHit {
   // Jᵀn lleva al cuerpo la normal de la cara. Su módulo corrige la distancia en la dirección normal.
   const g: Vec3 = [...n];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g[j] += a * Math.cos(x[i]) * n[i] * WAVES[i][0][j];
-  for (let j = 0; j < 2; j++) g[j] += g[2] * a * Math.cos(angle) * k[j];
+  for (let j = 0; j < 2; j++) g[j] += g[2] * P.sheetMm.value * Math.cos(angle) * k[j];
   const L = Math.hypot(...g);
   let gap = 0;
   for (const [k, phase] of GAPS) gap += 0.5 * Math.sin(k[0] * m[0] + k[1] * m[1] + k[2] * m[2] + phase);
@@ -235,7 +235,7 @@ vec4 fibrinAt(vec3 m, out float width) {
   const mat3 K = mat3(${WAVES.map(([k]) => `vec3(${k.map((v) => v.toFixed(6)).join(', ')})`).join(', ')});
   const vec2 shear = vec2(${GAPS[0][0].slice(0, 2).map(f4).join(', ')});
   float angle = dot(m.xy, shear) + ${f4(GAPS[0][1])};
-  m.z += ${f4(P.bendMm.value)} * sin(angle);
+  m.z += ${f4(P.sheetMm.value)} * sin(angle);
   vec3 x = m * K + vec3(${WAVES.map(([, phase]) => f4(phase)).join(', ')});
   width = ${f4(P.sheetMm.value)} * (1.0 + ${f4(P.thicknessVariation.value)} * sin(x.x + x.z));
   vec3 p = (m + ${f4(P.bendMm.value)} * sin(x)) / ${PITCH};
@@ -248,7 +248,7 @@ vec4 fibrinAt(vec3 m, out float width) {
   if (square <= hex) n[j] = sign(q[j]);
   else n = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), q)) / sqrt(3.0);
   vec3 g = n + K * (${f4(P.bendMm.value)} * cos(x) * n);
-  g.xy += g.z * ${f4(P.bendMm.value)} * cos(angle) * shear;
+  g.xy += g.z * ${f4(P.sheetMm.value)} * cos(angle) * shear;
   width /= max(1.0, length(g));
   return vec4(g, -${PITCH} * min(square, hex)) / length(g);
 }

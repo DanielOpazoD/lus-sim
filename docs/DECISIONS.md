@@ -9008,7 +9008,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Mover la pleura, desplazar la imagen o distribuir el origen de cada proceso estacionario.
 
-**Decisión.** Dos fracciones del hash del acceso trasladan las retículas lenta y granular dentro de su propio paso. El retardo causal y la envolvente de caída se conservan. Hipótesis de independencia estadística, sin calibración clínica.
+**Decisión.** En las fuentes septales extensas, dos fracciones del hash del acceso trasladan las retículas lenta y granular dentro de su propio paso. El retardo causal y la envolvente de caída se conservan. Hipótesis de independencia estadística, sin calibración clínica.
 
 **Consecuencias.** Cambia la realización de la señal. Mismo acceso, semilla y desplazamiento reproducen los mismos ecos sin ruido temporal añadido.
 
@@ -9022,7 +9022,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Variar la ganancia, desplazar geométricamente la línea o dispersar la fase del tono.
 
-**Decisión.** Modelar una pequeña dispersión angular de frecuencia dentro de la resonancia. Acumular fase según el camino estirado en unidades de ringCoherenceMm y la distancia lateral normalizada por ringWidthMm. El signo y la pendiente pertenecen al acceso. Límite estimado de un radián por longitud de coherencia en la periferia, sin modificar la amplitud.
+**Decisión.** Limitar la variación de fase y retícula a las fuentes septales extensas. Con el mismo tratamiento en los accesos intralobulillares puntuales apareció confluencia espuria en F-T27 al 45 % de aire. Modelar una pequeña dispersión angular de frecuencia dentro de la resonancia. Acumular fase según el camino estirado en unidades de ringCoherenceMm y la distancia lateral normalizada por ringWidthMm. El signo y la pendiente pertenecen al acceso. Límite estimado de un radián por longitud de coherencia en la periferia, sin modificar la amplitud.
 
 **Consecuencias.** La interferencia puede aumentar o reducir algún eco. Se mantienen el origen pleural, el eje, la envolvente y el reparto de potencia. Aproximación de banda estrecha, sin espectro medido.
 
@@ -9036,7 +9036,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Jitter por celda con riesgo de fisuras, una rotación rígida o una cizalla suave del mapa completo.
 
-**Decisión.** Desplazar la coordenada craneocaudal según la proyección transversal de una onda larga de organización, antes de la deformación local. Reutilizar la flecha bendMm como estimación. La cizalla tiene determinante uno y se transporta la normal por la transpuesta de ambos jacobianos.
+**Decisión.** Desplazar la coordenada craneocaudal según la proyección transversal de una onda larga de organización, antes de la deformación local. Acotar el desplazamiento por el semigrosor sheetMm. Con otra flecha bendMm de 2,6 mm se perdió la lectura de derrame en D6 del paciente 6. La onda local conserva su amplitud original. La cizalla tiene determinante uno y se transporta la normal por la transpuesta de ambos jacobianos.
 
 **Consecuencias.** Hay cambios de orientación entre regiones vecinas sin cortes por celda. La anatomía del derrame, sus ecos libres y su volumen no cambian. La orientación es una hipótesis geométrica.
 

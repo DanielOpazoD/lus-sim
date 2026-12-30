@@ -340,7 +340,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       expect(d.eta).toBeCloseTo(eta, 12);
       expect(d.rho).toBeCloseTo((1 - eta) * (1 - d.alveolar), 12);
       const tr = tau * (1 + bp.breathStrainPerMm.value * slide);
-      const source = ringDown(c.hash, tr, slide);
+      const source = ringDown(c.hash, tr, slide, 0, RING_WEIGHTS, true);
       const background = diffuseField(c.u, c.z, tr, 921);
       const amplitude = TRAP_SOURCE * eta * (1 + bp.beamSkirtAmplitude.value) * ringReach(c.hash, tau);
       for (const [i, value] of [d.re, d.im].entries()) {
@@ -597,7 +597,7 @@ describe('Reirradiación y pérdida especular de las trampas (bLines.ts)', () =>
       'float loss = lateInTissue * BL_CONNECTIVE.x;',
       'vec2 weights = ringWeights(loss);',
       'float skirt = exp(-0.5 * dl * dl / (sK * sK) * ((tau - early) / BL_TAIL + loss));',
-      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights);',
+      'f += kappa0 * c.w * (w + ws * skirt) * ringReach(h, early, lateInTissue) * ringDown(h, tr, slide, dl, weights, fine);',
       'float decay = tau >= 0.0 ? exp(-early / BL_PARAMS.x - (tau - early) / BL_TAIL - loss) : 0.0;',
       `const float BL_STRAIN = ${glslFloat(B_LINES.params.breathStrainPerMm.value)};`,
       `+ s * (${glslFloat(Math.PI / B_LINES.params.ringBeatMm.value)} + float(h >> 16) * ${glslFloat((2 * Math.PI) / (65536 * B_LINES.params.ringBeatMm.value))});`,

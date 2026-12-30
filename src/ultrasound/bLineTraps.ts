@@ -134,12 +134,12 @@ export function ringDown(
   slideMm = 0,
   dl = 0,
   weights: readonly [number, number, number] = RING_WEIGHTS,
-  historical108 = false,
+  pointSource = false,
 ): [number, number] {
   let a = ((h & 0xffff) * 2 * Math.PI) / 65536 + (slideMm * Math.PI * (1 + (2 * (h >>> 16)) / 65536)) / BP.ringBeatMm.value;
   // 205–206. La retícula interna y la pendiente espectral pertenecen al acceso, incluso al deslizar.
-  const shift = historical108 ? 0 : pcgHash((h ^ OFFSET_SALT) >>> 0);
-  const slope = historical108 ? 0 : (2 * u24(pcgHash((h ^ SLOPE_SALT) >>> 0)) - 1) * BP.angularPhaseRad.value;
+  const shift = pointSource ? 0 : pcgHash((h ^ OFFSET_SALT) >>> 0);
+  const slope = pointSource ? 0 : (2 * u24(pcgHash((h ^ SLOPE_SALT) >>> 0)) - 1) * BP.angularPhaseRad.value;
   const slow = tau / RING_COHERENCE_MM;
   a += (slope * slow * dl) / Math.hypot(dl, BP.ringWidthMm.value);
   const s = ringScale((h ^ COHERENT_SALT) >>> 0, slow + (shift & 0xffff) / 65536);
@@ -326,7 +326,7 @@ export function trapScan(
           eta += kappa0 * c.size * w;
           if (w >= MIN_TRAP_WEIGHT) traps++;
           if (tau >= 0) {
-            const s = ringDown(c.hash, stretched, slideMm, dl, weights, historical108);
+            const s = ringDown(c.hash, stretched, slideMm, dl, weights, historical108 || fine);
             const kr = kappa0 * c.size * (w + ws * skirtSurvival(dl, sK, tau - early, loss)) * ringReach(c.hash, early, lateInTissue);
             re += kr * s[0];
             im += kr * s[1];
