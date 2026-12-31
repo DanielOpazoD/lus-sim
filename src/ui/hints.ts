@@ -3,8 +3,12 @@ import './sheets.css';
 
 const STEPS: ReadonlyArray<{ at: string; title: string; text: string }> = [
   { at: '.three', title: 'Apoya la sonda', text: 'Arrástrala sobre el tórax, o toca una zona para llevarla allí.' },
-  { at: '#measure', title: 'Mide cada zona', text: 'Localiza el espacio más afectado y mide: la zona toma su color y su grado.' },
-  { at: '#conclude', title: 'Concluye', text: 'Integra los hallazgos y selecciona el diagnóstico más probable.' },
+  { at: '#measure', title: 'Explora una zona', text: 'Pulsa Medir zona para identificar los hallazgos de la imagen.' },
+  {
+    at: '#conclude',
+    title: 'Consulta el diagnóstico',
+    text: 'En Libre y 12 zonas puedes ver el caso resuelto. Para practicar con preguntas, elige Examen.',
+  },
 ];
 const GAP = 12;
 

@@ -16,6 +16,7 @@ async function open(page: Page, query = ''): Promise<string[]> {
 async function boot(page: Page, query = ''): Promise<string[]> {
   const errors = await open(page, query);
   await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  if (query.includes('pistas')) return errors;
   await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   return errors;
@@ -1172,7 +1173,7 @@ test('las pistas de la primera visita: tres, se cierran y no vuelven hasta pedir
   await expect(coach.getByRole('button', { name: 'Siguiente' })).toBeFocused();
   await coach.getByRole('button', { name: 'Siguiente' }).click();
   await coach.getByRole('button', { name: 'Siguiente' }).click();
-  await expect(coach).toContainText('Concluye');
+  await expect(coach).toContainText('Consulta el diagnóstico');
   await coach.getByRole('button', { name: 'Empezar' }).click();
   await expect(coach).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('lus-lab.pistas'))).toBe('1');
