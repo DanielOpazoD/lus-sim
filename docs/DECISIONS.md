@@ -9489,3 +9489,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Los ejes y el ancho ocupado son magnitudes distintas. La ventana central es una referencia del mismo cuadro, no otro puntaje. No se deduce el número anatómico del espacio a partir de la sombra. El ancho recuperado puede cambiar la clasificación cerca del 50 % y el cuadro seleccionado en empates.
 
 **Verificación.** Rechazar si se suman picos externos al subconjunto, si una cresta tenue aceptada ocupa cero columnas, si al cruzar el umbral un máximo pierde anchura, si cambia el conteo discreto del cuadro por añadir ancho o si se presentan equivalentes de confluencia como líneas contadas. Comparar ocho ejes con anchos distintos, confluencia, sombras y el caso 2. La estimación de anchura requiere comparación con anotaciones clínicas.
+
+## 240. Mostrar el resultado de líneas B y consultar el método en la tarjeta
+
+**Fecha.** 2026-12-31
+
+**Contexto.** La lectura de la decisión 239 presenta juntos el número de líneas B, la ocupación y el subconjunto central. Se pueden confundir tres medidas distintas con una conversión entre líneas y porcentaje.
+
+**Opciones.** Mantener las tres cifras a la vista, ocultar el desglose o mostrarlo al activar la propia lectura.
+
+**Decisión.** En la lectura de zona, mostrar el recuento del campo para líneas separadas y rotular la estimación si confluyen. El control Método alterna entre el resultado y su explicación dentro de la tarjeta. Incluir la referencia EACVI 2023, la ocupación del campo y el subconjunto central cuando corresponda. Distinguir la regla local de los patrones mixtos.
+
+**Consecuencias.** La consulta no mueve la sonda ni repite la medición. El grado y la navegación permanecen disponibles. La detección, el puntaje y los textos completos de BLUE se conservan.
+
+**Verificación.** Probar las dos lecturas y la regla mixta, apertura por teclado, retorno con Escape, foco, cambio de zona y capturas en escritorio, tableta y teléfono. Rechazar el cambio si el método tapa el sector, altera la medición o deja de ser accesible con teclado.

@@ -31,6 +31,7 @@ export interface ExamReading {
   readonly observation: SiteObservation | null;
   readonly finding: string;
   readonly detail: string;
+  readonly method?: string;
   readonly next: Zone | null;
 }
 
@@ -78,7 +79,7 @@ function worseSliding(a: SiteObservation['sliding'], b: SiteObservation['sliding
 }
 
 /** Lo medido en un espacio, en palabras: el hallazgo y lo que lo sostiene. */
-export function describeSite(o: SiteObservation): { finding: string; detail: string } {
+export function describeSite(o: SiteObservation, compact = false): Pick<ExamReading, 'finding' | 'detail' | 'method'> {
   const score = siteScore(o);
   const n = NaNsafe(o.count);
   const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B en el campo`;
@@ -105,10 +106,16 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
           ? ['deslizamiento no valorable']
           : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
-  const measured = o.confluent ? `${share} · estimación de ${n} ${n === 1 ? 'línea' : 'líneas'} B` : `${lines} (${share})${central}`;
+  const estimate = `estimación de ${n} ${n === 1 ? 'línea' : 'líneas'} B`;
+  const measured = compact ? (o.confluent ? estimate : lines) : o.confluent ? `${share} · ${estimate}` : `${lines} (${share})${central}`;
   const some = [measured, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
   const detail = [none, some, some, 'pérdida completa de la aireación subpleural'][score];
-  return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
+  const result = { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
+  if (!compact || o.consolidation || !Number.isFinite(o.count) || !(n || o.confluent)) return result;
+  const method = o.confluent
+    ? `${share}. Se divide el porcentaje por 10. En patrones mixtos, LUS LAB usa el mayor de ambos recuentos.`
+    : `Se cuentan una a una en el campo. ${share}${central}.`;
+  return { ...result, method };
 }
 
 /**
@@ -325,14 +332,15 @@ export class Exam {
     const next = this.nextZone(zone);
     this.publish(next?.id ?? null);
     const value = this.result().zones.find((z) => z.zone === zone)!.value;
-    const { finding, detail } = unread ? describeUnread(observation, zone) : describeSite(observation);
+    const description = unread ? describeUnread(observation, zone) : describeSite(observation, true);
+    const { detail } = description;
     const uncounted = counts && observation.consolidation && !sitePositive(observation);
     return {
       ...reading,
       status: 'measured',
       value,
       next,
-      finding,
+      ...description,
       detail: uncounted ? `${detail} · este protocolo no cuenta la consolidación` : detail,
     };
   }

@@ -1057,6 +1057,22 @@ kbd {
   gap: 10px;
   border-top: 1px solid var(--line);
 }
+#reading button.card-text {
+  padding: 2px 0;
+  text-align: left;
+  min-height: 40px;
+  color: inherit;
+  border-radius: 5px;
+  line-height: 1.35;
+}
+#reading .card-text small {
+  display: inline-block;
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 #reading .card-text span {
   color: var(--ink-2);
 }

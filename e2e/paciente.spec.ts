@@ -103,10 +103,19 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await expect(zone(page, 'D4')).toHaveAttribute('aria-current', 'location');
   await measure(page).click();
   await expect(reading(page)).toContainText('D4 · ', { timeout: MEASURED_MS });
-  // 239. Diferenciar el conteo directo del campo y la estimación por confluencia.
-  await expect(reading(page)).toContainText(
-    /(?:\d+ líneas B en el campo \([<>]?\d+ % de pleura visible ocupada\)(?: · \d+ en la ventana central)?|[<>]?\d+ % de pleura visible ocupada · estimación de \d+ líneas? B)/,
-  );
+  // 240. La cifra principal y su alcance permanecen visibles. El método y el porcentaje se consultan a demanda.
+  const method = reading(page).getByRole('button', { name: /Método/ });
+  await expect(method).toHaveAttribute('aria-expanded', 'false');
+  await expect(method).toContainText(/\d+ líneas B en el campo|estimación de \d+ líneas? B/);
+  await expect(method).not.toContainText('%');
+  await method.press('Enter');
+  await expect(method).toHaveAttribute('aria-expanded', 'true');
+  await expect(method).toContainText('EACVI 2023');
+  await expect(method).toContainText('% de pleura visible ocupada');
+  await method.press('Escape');
+  await expect(method).toHaveAttribute('aria-expanded', 'false');
+  await expect(method).toBeFocused();
+  await expect(method).not.toContainText('%');
   await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   // la zona siguiente se propone con otra marca; la sonda no se mueve sola, y la marcada sigue siendo la del botón
