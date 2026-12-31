@@ -9556,6 +9556,6 @@ en cero y la conclusión esté deshabilitada.
 
 **Decisión.** Incluir en Ayuda una sección plegada con el alcance de cada método y enlaces DOI. Identificar Libre y Examen como modalidades docentes, separar BLUE del recuento de 28 sitios y señalar la incertidumbre sobre la localización de los puntos de 4 zonas al alta y de 6 zonas.
 
-**Consecuencias.** El texto y los DOI se leen localmente. Abrir la publicación requiere conexión y el acceso al texto completo depende del editor. El uso de elementos HTML nativos mantiene libre el sector y no añade JavaScript.
+**Consecuencias.** El texto y los DOI se leen localmente. Abrir la publicación requiere conexión y el acceso al texto completo depende del editor. En vertical, Ayuda ocupa el espacio inferior como la ficha clínica. En horizontal respeta el ancho del panel lateral. Los desplegables son elementos HTML nativos.
 
 **Verificación.** Contrastar los metadatos de los 17 DOI en Crossref. Comprobar las claves de los protocolos y la concordancia de los enlaces con la bibliografía. Verificar apertura y cierre por teclado y anchura de los enlaces en pantallas estrechas.

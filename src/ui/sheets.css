@@ -479,6 +479,7 @@ tr:first-child th {
   container: ficha / size;
 }
 @media (orientation: portrait) {
+  .app #help,
   .app .clinical.sheet[data-place='rail'] {
     grid-column: 1/-1;
     grid-row: 4/-1;
@@ -493,6 +494,7 @@ tr:first-child th {
     display: none;
   }
 }
+#help,
 .clinical.sheet[data-place='rail'] {
   width: var(--rail);
 }
@@ -1385,10 +1387,6 @@ kbd {
   min-height: 40px;
   padding: 10px 0;
   color: var(--accent-ink);
-  cursor: pointer;
-}
-#sources summary {
-  font-weight: 600;
 }
 #sources a {
   display: block;
