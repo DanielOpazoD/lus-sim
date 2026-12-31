@@ -97,7 +97,7 @@ describe('Bibliografía (docs/REFERENCES.md)', () => {
   const entries = parseReferences(read('docs/REFERENCES.md'));
 
   it('cada DOI visible coincide con su referencia y se cubren las fuentes de los protocolos', () => {
-    const html = read('index.html');
+    const html = read('public/referencias.html');
     const links = [...html.matchAll(/<a\s+data-ref="([^"]+)"\s+href="https:\/\/doi\.org\/([^"]+)"[^>]*>([\s\S]*?)<\/a\s*>/g)];
     const required = new Set([
       ...PROTOCOLS.flatMap((p) => p.sources),

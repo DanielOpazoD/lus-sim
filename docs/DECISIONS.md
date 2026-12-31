@@ -9559,3 +9559,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El texto y los DOI se leen localmente. Abrir la publicación requiere conexión y el acceso al texto completo depende del editor. En vertical, Ayuda ocupa el espacio inferior como la ficha clínica. En horizontal respeta el ancho del panel lateral. Los desplegables son elementos HTML nativos.
 
 **Verificación.** Contrastar los metadatos de los 17 DOI en Crossref. Comprobar las claves de los protocolos y la concordancia de los enlaces con la bibliografía. Verificar apertura y cierre por teclado y anchura de los enlaces en pantallas estrechas.
+
+## 245. Separar la lectura bibliográfica de la exploración
+
+**Fecha.** 2026-12-31
+
+**Contexto.** La consulta de DOI en el panel de Ayuda compartía espacio con la ecografía y dejaba poco ancho para los títulos de las publicaciones.
+
+**Opciones.** Ampliar el panel, sustituir el simulador en la pestaña activa o abrir una página independiente de consulta.
+
+**Decisión.** Ayuda enlaza a una página HTML estática que se abre en otra pestaña. Cada tema tiene un enlace directo. El índice y la ficha del método mantienen las advertencias docentes y las 17 referencias con sus DOI y revistas.
+
+**Consecuencias.** El simulador conserva su sesión mientras se lee. La página se puede abrir por separado sin WebGL ni JavaScript. El regreso a la sesión se hace volviendo a su pestaña. La publicación externa requiere conexión.
+
+**Verificación.** Comprobar enlaces y lenguaje clínico, navegación desde Ayuda con teclado, acceso directo a BLUE, retorno a la exploración y ajuste en pantallas estrechas. Confirmar la ausencia de lienzos y scripts del simulador.

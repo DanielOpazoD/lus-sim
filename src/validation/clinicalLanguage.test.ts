@@ -76,8 +76,10 @@ describe('lenguaje médico en lo que lee el alumno', () => {
     expect(strings(file).flatMap(slips)).toEqual([]);
   });
 
-  it('index.html', () => {
-    const text = readFileSync(join(ROOT, 'index.html'), 'utf8').replace(/<(?:svg|script|link)[\s\S]*?>/g, ' ');
+  it.each(['index.html', 'public/referencias.html'])('%s', (file) => {
+    const text = readFileSync(join(ROOT, file), 'utf8')
+      .replace(/<style>[\s\S]*?<\/style>/g, ' ')
+      .replace(/<(?:svg|script|link)[\s\S]*?>/g, ' ');
     expect(slips(text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))).toEqual([]);
   });
 
