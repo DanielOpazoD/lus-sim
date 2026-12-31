@@ -9531,3 +9531,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Los accesos son una selección docente, sin escala abreviada ni criterio de exclusión. Se puede medir fuera de ellos. Cambiar de vista mantiene las medidas y la suma LUS sigue requiriendo las doce zonas. El diagnóstico del caso procede de la ficha docente.
 
 **Verificación.** Probar la apertura inicial sin mediciones, el cambio de paciente y de vista, el acceso a BLUE y el examen previo con sus preguntas. Comprobar el ajuste en escritorio, tableta y teléfono.
+
+## 243. Cambiar de paciente en Libre sin interrumpir la imagen
+
+**Fecha.** 2026-12-31
+
+**Contexto.** La historia se abría al elegir cada paciente. Los seis accesos perdían sus títulos anatómicos en el teléfono y el tórax seguía sugiriendo el itinerario de doce zonas tras medir.
+
+**Opciones.** Mantener el recorrido guiado o reservarlo para las vistas estructuradas.
+
+**Decisión.** En Libre se puede explorar de inmediato. Cada acceso identifica la región junto al código. Se retira la sugerencia automática de zona al medir. Historia y Diagnóstico conservan sus contenidos bajo demanda.
+
+**Consecuencias.** Se libera la fila de encabezados en escritorio. El examen y la exploración de doce zonas mantienen su secuencia y la apertura de la historia.
+
+**Verificación.** Comprobar el cambio de paciente, la apertura manual de la historia y la lectura libre. Revisar tamaños estrechos, teclado y persistencia al cambiar de vista.
