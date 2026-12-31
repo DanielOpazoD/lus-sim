@@ -71,6 +71,11 @@ export class ExamRail {
   private readonly conclusion: Conclusion;
   /** Pastillas dibujadas, por zona; se rehacen solo al cambiar de protocolo. */
   private pills = new Map<string, HTMLButtonElement>();
+  private readonly route = $<HTMLSelectElement>('route');
+  private mode = 0;
+  private get free() {
+    return !this.mode && this.exam.protocol.id === 'lus12';
+  }
   private drawnProtocol = '';
   private loading = false;
   private measuring = false;
@@ -88,6 +93,14 @@ export class ExamRail {
     caseId: string,
   ) {
     this.exam = new Exam(options.getSim, options.guide, caseById(caseId));
+    this.route.disabled = false;
+    this.route.onchange = () => {
+      this.exam.setProtocol('lus12');
+      this.mode = this.route.selectedIndex;
+      this.conclusion.study = this.mode !== 2;
+      this.describe();
+      this.changed('', 'protocol');
+    };
     this.card = new ReadingCard(this.dismiss);
     const tools = $('thorax-tools');
     tools.addEventListener('click', () => tools.setAttribute('aria-expanded', String(tools.getAttribute('aria-expanded') !== 'true')));
@@ -350,7 +363,7 @@ export class ExamRail {
     const r = this.exam.measure(frozen(), review.capture);
     if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
     const { here } = this;
-    const { next } = r;
+    const next = !this.free && r.next;
     this.holds = r.zone ? () => this.here === here : still;
     let action: CardAction | undefined;
     if (next)
@@ -432,13 +445,14 @@ export class ExamRail {
       list.append(item);
     }
     const task = el('div', 'callout');
-    task.append(el('strong', '', 'Objetivo'), el('p', '', c.task));
+    const study = this.conclusion.study;
+    task.append(el('strong', '', study ? 'Diagnóstico del caso' : 'Objetivo'), el('p', '', study ? c.answer.diagnosis : c.task));
     const [sat, fr] = c.vitals;
     const brief = el('div', 'brief');
     brief.append(
       el('strong', '', c.reason.replace(', ', ' · ')),
       chemical('p', `SpO₂ ${sat.value}${sat.name.match(/ \(FiO₂ .*\)/)?.[0] ?? ''} · FR ${fr.value}`),
-      el('p', '', '¿Qué diagnóstico es más probable?'),
+      ...(study ? [] : [el('p', '', '¿Qué diagnóstico es más probable?')]),
     );
     this.history.sections(
       ['Caso', el('h3', '', c.name), brief, task, el('p', 'fine', 'Historia ficticia, sin datos de pacientes reales.')],
@@ -454,13 +468,16 @@ export class ExamRail {
 
   private drawPills(): void {
     const { protocol } = this.exam;
-    if (protocol.id === this.drawnProtocol) return;
-    this.drawnProtocol = protocol.id;
-    const perSide = Math.max(...(['right', 'left'] as const).map((s) => protocol.zones.filter((z) => z.side === s).length));
+    const key = protocol.id + this.free;
+    if (key === this.drawnProtocol) return;
+    this.drawnProtocol = key;
+    this.route.selectedIndex = protocol.id === 'lus12' ? this.mode : 3;
+    const zones = this.free ? protocol.zones.filter((z) => /-(ant-sup|lat-bas|post-bas)$/.test(z.id)) : protocol.zones;
+    const perSide = Math.max(...(['right', 'left'] as const).map((s) => zones.filter((z) => z.side === s).length));
     this.zones.style.setProperty('--columns', String(Math.min(6, perSide)));
     this.zones.dataset.protocol = protocol.id;
     this.pills = new Map(
-      protocol.zones.map((z) => {
+      zones.map((z) => {
         const pill = el('button', 'zone');
         pill.type = 'button';
         pill.dataset.zone = z.id;
@@ -479,7 +496,8 @@ export class ExamRail {
     this.drawPills();
     for (const result of this.exam.result().zones) {
       const { zone, value } = result;
-      const pill = this.pills.get(zone.id)!;
+      const pill = this.pills.get(zone.id);
+      if (!pill) continue;
       pill.dataset.value = value === null ? '' : String(value);
       pill.replaceChildren(
         el('span', '', zoneCode(zone.label)),
@@ -497,9 +515,10 @@ export class ExamRail {
     // sin nada medido ni elegido, se empieza por la primera
     const target = this.options.guide.target ?? (this.exam.student.size ? null : r.zones[0].zone.id);
     for (const { zone, value } of r.zones) {
-      const pill = this.pills.get(zone.id)!;
+      const pill = this.pills.get(zone.id);
+      if (!pill) continue;
       const here = zone === this.here;
-      const next = zone.id === target && !here;
+      const next = !this.free && zone.id === target && !here;
       const state =
         value === null
           ? this.scored && this.exam.signs(zone.id).size
@@ -523,6 +542,7 @@ export class ExamRail {
     const all = this.conclusion.result();
     const recorded = all.zones.filter((z) => this.exam.recorded(z)).length;
     const progress = this.scored ? recorded : measured(r);
+    this.progress.hidden = this.free;
     this.progress.style.setProperty('--measured', progress / r.zones.length + 'turn');
     setText(this.progress, `${progress} de ${r.zones.length} zonas`);
     if (!this.measuring) {
@@ -534,6 +554,11 @@ export class ExamRail {
     const complete = measured(all) === all.zones.length;
     this.measureButton.className = complete ? 'sec' : 'pri';
     this.concludeButton.className = complete ? 'pri' : 'sec';
+    if (this.conclusion.study) {
+      this.concludeButton.disabled = false;
+      this.concludeButton.textContent = 'Diagnóstico';
+      return;
+    }
     this.concludeButton.disabled = !recorded;
     this.concludeButton.replaceChildren(icon('check'), 'Concluir', el('small', '', `${recorded} de ${all.zones.length}`));
   }

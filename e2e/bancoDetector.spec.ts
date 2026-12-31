@@ -100,6 +100,7 @@ function shots(patient: number): Shot[] {
 async function open(page: Page, patient: number): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?e2e=1');
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 120_000 });
   await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
   if (patient > 1) {

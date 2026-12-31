@@ -36,6 +36,7 @@ export async function boot(page: Page, query = ''): Promise<string[]> {
   await expect(navigator(page)).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   await expect(canvas(page)).toBeVisible();
   // el examen llega aparte y recoloca el panel: los gestos se miden con todo en su sitio
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   await settle(page);
   return errors;

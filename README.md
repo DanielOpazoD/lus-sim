@@ -21,7 +21,7 @@ La versión 0.1.0 son los cimientos, sin imagen. Lo que sigue ya está en el có
 **Qué hay**
 
 - **Siete pacientes ficticios** (`src/cases/index.ts`): un adulto sano, uno de 66 años con disnea progresiva, uno de 58 con tos y dolor pleurítico, uno de 74
-  con disnea de esfuerzo, uno de 23 con dolor torácico súbito, una de 47 con fiebre persistente y una de 52 con sepsis y disnea. El diagnóstico lo da la conclusión del examen. Cada caso describe el pulmón, nunca el puntaje ni el número de
+  con disnea de esfuerzo, uno de 23 con dolor torácico súbito, una de 47 con fiebre persistente y una de 52 con sepsis y disnea. El diagnóstico está disponible desde el inicio en Libre y 12 zonas. Cada caso describe el pulmón, nunca el puntaje ni el número de
   líneas B.
 - **La imagen** en modo B con una sonda convexa, y una línea M (`src/ultrasound/renderer.ts`). Enseña la pared, las costillas y su sombra, la línea pleural
   que se desliza, las líneas A y B, la consolidación, el derrame simple y el tabicado, el neumotórax con su punto pulmonar, la fibrosis, el diafragma, el hígado, el bazo y el corazón que late.
@@ -54,9 +54,9 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 ## Uso
 
 1. **Elige un paciente** y lee su historia.
-2. **Lleva la sonda** a cada una de las 12 zonas: arrástrala sobre el tórax o toca la zona.
+2. En **Libre**, mueve la sonda o elige uno de seis accesos anteriores, laterales y posteriores. Son atajos sobre el mapa completo. No constituyen un protocolo de descarte.
 3. **Medir zona** da el grado de lo que se ve, de 0 a 3. Si no puede leerlo, dice qué hacer.
-4. **Concluir** hace la pregunta del caso y compara tu examen con lo esperado.
+4. **Diagnóstico** permite consultar el caso resuelto antes de medir. **12 zonas** abre la cuadrícula completa. Para responder a la pregunta antes de ver la explicación, selecciona **Examen**, mide una zona y pulsa **Concluir**.
 
 **Protocolo BLUE** te lleva por sus seis puntos y enseña, al lado, qué rama del árbol sigue tu paciente.
 

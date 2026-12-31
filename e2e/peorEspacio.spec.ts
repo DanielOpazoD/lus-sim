@@ -52,6 +52,7 @@ function spots(scene: AnatomyScene, zone: Zone): Spot[] {
 
 async function open(page: Page, id: string, position: 'supine' | 'sitting'): Promise<void> {
   await page.goto('/?e2e=1');
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   await page.waitForFunction(() => !!window.__lusTest, null, { timeout: 120_000 });
   const { name } = caseById(id);
