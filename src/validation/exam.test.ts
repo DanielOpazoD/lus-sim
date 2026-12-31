@@ -278,6 +278,19 @@ describe('El examen de un paciente (decisión 58)', () => {
       expect(detail, z.id).not.toMatch(/encima|debajo|sube|a la derecha de la imagen/);
     }
   });
+  it('240: separa el método de la lectura breve sin omitir otros signos', () => {
+    const o = { count: 8, coverage: 0.15, centralCount: 3, confluent: false, irregularPleura: true };
+    const simple = describeSite(o, true);
+    expect(simple.detail).toBe('8 líneas B en el campo · línea pleural irregular');
+    expect(simple.method).toContain('15 % de pleura visible ocupada · 3 en la ventana central');
+    const mixed = describeSite({ count: 6, confluent: true, coverage: 0.4 }, true);
+    expect(mixed.detail).toBe('estimación de 6 líneas B');
+    expect(mixed.method).toContain('40 %');
+    expect(mixed.method).toContain('por 10');
+    expect(mixed.method).toContain('LUS LAB');
+    expect(describeSite({ ...o, consolidation: true }, true).method).toBeUndefined();
+    expect(describeSite({ count: 0, confluent: false }, true).method).toBeUndefined();
+  });
   it('el derrame y la pleura irregular se dicen; sin líneas B, son el hallazgo', () => {
     const base = { count: 0, confluent: false, coverage: 0 };
     expect(describeSite({ ...base, effusion: true, irregularPleura: true })).toEqual({

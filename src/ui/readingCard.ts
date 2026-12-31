@@ -40,13 +40,36 @@ export class ReadingCard {
     setText(this.spoken, text);
   }
 
-  say(title: string, detail = '', action?: CardAction, chip?: HTMLElement): void {
+  say(title: string, detail = '', action?: CardAction, chip?: HTMLElement, method?: string): void {
     const card = el('div', 'card');
-    const text = el('div', 'card-text');
-    text.append(el('strong', '', title));
-    if (detail) text.append(el('span', '', detail));
     if (chip) card.append(chip);
-    card.append(text);
+    const heading = el('strong', '', title);
+    const note = el('span', '', detail);
+    if (method) {
+      const hint = el('small', '', 'Método');
+      const toggle = button(card, '', () => display(!open), 'card-text');
+      let open = false;
+      const display = (expanded: boolean) => {
+        open = expanded;
+        toggle.setAttribute('aria-expanded', String(open));
+        heading.textContent = open ? 'Método · EACVI 2023' : title;
+        note.textContent = open ? method : detail;
+        hint.textContent = open ? 'Volver' : 'Método';
+      };
+      toggle.append(heading, note, hint);
+      toggle.addEventListener('keydown', (e) => {
+        if (open && e.key === 'Escape') {
+          e.preventDefault();
+          display(false);
+        }
+      });
+      display(false);
+    } else {
+      const text = el('div', 'card-text');
+      text.append(heading);
+      if (detail) text.append(note);
+      card.append(text);
+    }
     const close = button(card, '', this.close, 'card-close');
     close.append(icon('close'));
     close.setAttribute('aria-label', 'Cerrar la lectura y ver las zonas');
@@ -66,6 +89,6 @@ export class ReadingCard {
       chip.setAttribute('role', 'img');
       chip.setAttribute('aria-label', here === 'NE' ? 'Sin grado' : `${scored ? 'Grado' : 'Valor'} ${here}`);
     }
-    this.say(code + r.finding, r.detail + worse, action, chip);
+    this.say(code + r.finding, r.detail + worse, action, chip, r.method);
   }
 }

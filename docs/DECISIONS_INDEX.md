@@ -243,3 +243,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [237](DECISIONS.md#L9451) | Depósito parcial de fibrina alrededor de las uniones triples | vigente |
 | [238](DECISIONS.md#L9465) | Resistencia relativa a la flexión según la tabicación | vigente |
 | [239](DECISIONS.md#L9479) | Distinguir el recuento del campo, la ventana central y la ocupación pleural | vigente |
+| [240](DECISIONS.md#L9493) | Mostrar el resultado de líneas B y consultar el método en la tarjeta | vigente |
