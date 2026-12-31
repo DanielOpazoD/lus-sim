@@ -16,6 +16,7 @@ async function open(page: Page, query = ''): Promise<string[]> {
 async function boot(page: Page, query = ''): Promise<string[]> {
   const errors = await open(page, query);
   await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   return errors;
 }
@@ -676,6 +677,7 @@ test('lo que no llega se dice y se puede reintentar: el examen, el docente, el t
   await page.unroute(blocked);
   await page.route(/\/heartFailurePanel-.*\.js/, (route) => route.abort());
   await exam.getByRole('button', { name: 'Reintentar' }).click();
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   await expect(measure(page)).toBeFocused();
   await expect(page.locator('#history-toggle')).toBeEnabled();
@@ -754,6 +756,7 @@ test('sin el código de sus lesiones el paciente no se pone: ni se ve ni se mide
   });
   const noHooks = page.waitForEvent('console', { predicate: (m) => /ganchos de prueba/.test(m.text()), timeout: 120_000 });
   await page.goto('/?e2e=1&corazon=0');
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 120_000 });
   await noHooks;
   asked = 0;
@@ -1203,4 +1206,41 @@ test('sin almacenamiento, las pistas salen y se registra por qué volverán', as
   await coach.getByRole('button', { name: 'Omitir' }).click();
   await expect(coach).toHaveCount(0);
   expect(errors).toEqual(['console: [ui] prueba: almacenamiento vedado']);
+});
+
+test('Libre muestra la solución antes de medir y conserva la lectura al pasar a 12 zonas o Examen', async ({ page }) => {
+  test.setTimeout(patience(300_000));
+  const errors = await open(page);
+  const route = page.getByRole('combobox', { name: 'Modo de exploración' });
+  await expect(route).toBeEnabled({ timeout: 60_000 });
+  await expect(route).toHaveValue('Libre');
+  await expect(page.locator('.zone')).toHaveText(['D1', 'D4', 'D6', 'I1', 'I4', 'I6']);
+  await expect(page.locator('#blue-toggle')).toBeVisible();
+  const solution = page.locator('#conclude');
+  await solution.click();
+  const sheet = page.locator('#conclusion');
+  await expect(sheet.locator('.verdict')).toContainText('Pulmón normal');
+  await expect(sheet.locator('input')).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Ampliar' }).click();
+  await sheet.getByRole('combobox').selectOption({ label: 'Diagnóstico diferencial' });
+  await expect(sheet.locator('.why')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#patient-button').click();
+  await page.getByRole('option', { name: /Paciente 2/ }).click();
+  await expect(page.locator('#history .callout')).toContainText('edema pulmonar cardiogénico', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await zone(page, 'D4').click();
+  await measured(page);
+  await route.selectOption('12 zonas');
+  await expect(page.locator('.zone')).toHaveCount(12);
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+  await solution.click();
+  await expect(sheet.locator('.verdict')).toContainText('edema pulmonar cardiogénico');
+  await page.keyboard.press('Escape');
+  await route.selectOption('Examen');
+  await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
+  await solution.click();
+  await expect(sheet.locator('fieldset')).toBeVisible();
+  await expect(sheet.locator('.verdict')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

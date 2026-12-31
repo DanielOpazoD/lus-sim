@@ -17,6 +17,7 @@ async function choose(page: Page, n: number): Promise<string[]> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?e2e=1&corazon=0');
   await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 120_000 });
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   await page.locator('#patient-button').click();
   await page.getByRole('option', { name: new RegExp(`Paciente ${n}`) }).click();
@@ -190,6 +191,7 @@ test('elegir otra vez al paciente vigente anula el cambio que se estaba descarga
   // sin los ganchos de prueba, que traen las lesiones por adelantado
   await page.goto('/?corazon=0');
   await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 120_000 });
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   const pick = async (n: number): Promise<void> => {
     await page.locator('#patient-button').click();

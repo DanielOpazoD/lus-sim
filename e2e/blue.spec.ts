@@ -12,6 +12,7 @@ async function open(page: Page, n: number, size = { width: 1440, height: 900 }):
   await page.setViewportSize(size);
   await page.goto('/?e2e=1&corazon=0');
   await expect(page.locator('#thorax-navigator')).toHaveAttribute('data-ready', 'true', { timeout: 120_000 });
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   if (n > 1) {
     await page.locator('#patient-button').click();

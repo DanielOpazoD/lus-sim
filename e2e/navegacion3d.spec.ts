@@ -290,6 +290,7 @@ test('navegador 3D: reintentar tras fallar la creación de WebGL2 conserva la ex
   const retry = nav.getByRole('button', { name: 'Reintentar 3D' });
   await expect(retry).toBeVisible();
   expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await page.locator('#route').selectOption('Examen', { timeout: 120000 });
   await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
   const renderer = await page.evaluateHandle(() => window.__lusTest!.sim().renderer);
   try {
@@ -343,6 +344,7 @@ for (const how of ['cargando', 'sin contexto', 'averiado'] as const)
       });
       await page.goto('/?e2e=1&corazon=0');
       await expect.poll(() => page.evaluate(() => typeof window.__lusTest), { timeout: 120_000 }).toBe('object');
+      await page.locator('#route').selectOption('Examen', { timeout: 120000 });
       await expect(page.locator('.zone')).toHaveCount(12, { timeout: 60_000 });
       await expect(navigator(page)).toHaveAttribute('data-ready', 'loading');
     } else await boot(page);

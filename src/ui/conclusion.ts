@@ -61,6 +61,7 @@ export function compare(value: number | 'NE', e: Pick<ExpectedFinding, 'grade' |
 export class Conclusion {
   readonly sheet: ClinicalSheet;
   private choice: string | null = null;
+  study = true;
   private checked = false;
   private savedActions?: HTMLButtonElement[];
 
@@ -103,7 +104,7 @@ export class Conclusion {
 
   private render(): void {
     this.savedActions = undefined;
-    if (this.checked) this.renderAnswer();
+    if (this.study || this.checked) this.renderAnswer();
     else this.renderQuestion();
   }
 
@@ -197,7 +198,7 @@ export class Conclusion {
     const { foot } = this.sheet;
     const { question, answer, expected, proof, explain = {} } = this.exam.case;
     const r = this.result();
-    const right = this.choice === question.correct;
+    const right = this.study || this.choice === question.correct;
     const evidence = caseEvidence(proof, r.zones, (id) => this.exam.signs(id));
     const enough = evidence.status === 'supported';
     const conflict = evidence.status === 'discordant';
@@ -209,16 +210,18 @@ export class Conclusion {
       el(
         'strong',
         '',
-        !right
-          ? 'No es el diagnóstico más probable'
-          : enough
-            ? 'Correcto'
-            : conflict
-              ? 'Hallazgos discordantes'
-              : 'Hipótesis compatible. Evidencia insuficiente.',
+        this.study
+          ? 'Diagnóstico del caso'
+          : !right
+            ? 'No es el diagnóstico más probable'
+            : enough
+              ? 'Correcto'
+              : conflict
+                ? 'Hallazgos discordantes'
+                : 'Hipótesis compatible. Evidencia insuficiente.',
       ),
     );
-    if (!right || conflict) text.append(el('small', '', 'Diagnóstico previsto del caso'));
+    if (!this.study && (!right || conflict)) text.append(el('small', '', 'Diagnóstico previsto del caso'));
     text.append(el('span', '', answer.diagnosis));
     verdict.append(icon(!right ? 'cross' : enough ? 'check' : 'scan'), text);
 
@@ -292,7 +295,14 @@ export class Conclusion {
         : [el('h3', '', 'Hallazgos pendientes'), el('p', '', review), el('p', '', proof.missing)];
     const [key, ...detail] = answer.findings.split(/(?<=\.) /);
     this.sheet.sections(
-      ['Resultado', verdict, ...why, ...pending, ...(summed ? [total] : []), summary],
+      [
+        'Resultado',
+        verdict,
+        ...why,
+        ...(this.study ? [el('p', '', key)] : pending),
+        ...(summed ? [total] : []),
+        ...(this.study ? [] : [summary]),
+      ],
       ['Justificación', el('h3', '', 'Hallazgos esperados del caso'), el('p', 'lead', key), ...detail.map((t) => el('p', '', t))],
       ['Ampliar'],
     );
@@ -315,6 +325,10 @@ export class Conclusion {
       ['Límites del modelo', el('p', '', answer.limits[0].toUpperCase() + answer.limits.slice(1))],
     );
     foot.replaceChildren();
+    if (this.study) {
+      button(foot, 'Explorar', () => this.sheet.close(), 'pri');
+      return;
+    }
     button(foot, 'Repetir examen', () => this.askRepeat(), 'sec');
     if (!enough) {
       const target = this.exam.protocol.id === 'lus12' ? evidence.zone : undefined;

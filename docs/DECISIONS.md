@@ -9517,3 +9517,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El recuento del campo y el grado se conservan. No se representan como líneas individuales los equivalentes por confluencia. La captura requiere memoria temporal acotada durante la medición.
 
 **Verificación.** Comprobar máximos laterales, empates, bordes, falta de ventana y selección temporal. Contrastar marcas y lectura en I4, alternar por teclado y comprobar la retirada al navegar.
+
+## 242. Empezar en exploración libre con el diagnóstico disponible
+
+**Fecha.** 2026-12-31
+
+**Contexto.** El primer contacto presenta doce zonas y condiciona el acceso al diagnóstico a una medición y una respuesta. Los recorridos breves para congestión no incluyen todas las regiones posteriores necesarias en los siete casos.
+
+**Opciones.** Empezar por un protocolo de congestión, mantener la evaluación obligatoria o separar la navegación abreviada de la evaluación.
+
+**Decisión.** Libre ofrece seis accesos a las regiones anterior superior, lateral basal y posterior basal de ambos lados sobre el mapa de doce zonas. Tanto Libre como 12 zonas permiten consultar desde el inicio el diagnóstico previsto, los hallazgos, el diferencial y las limitaciones. Examen conserva la pregunta. BLUE mantiene su acceso directo.
+
+**Consecuencias.** Los accesos son una selección docente, sin escala abreviada ni criterio de exclusión. Se puede medir fuera de ellos. Cambiar de vista mantiene las medidas y la suma LUS sigue requiriendo las doce zonas. El diagnóstico del caso procede de la ficha docente.
+
+**Verificación.** Probar la apertura inicial sin mediciones, el cambio de paciente y de vista, el acceso a BLUE y el examen previo con sus preguntas. Comprobar el ajuste en escritorio, tableta y teléfono.

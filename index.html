@@ -56,9 +56,15 @@
           <div id="thorax-navigator"></div>
           <p class="three-loading">Preparando el tórax…</p>
         </section>
-        <section class="exam" aria-labelledby="exam-title">
+        <section class="exam" aria-label="Exploración pulmonar">
           <div class="exam-head">
-            <h2 id="exam-title">Examen <span id="exam-progress">0 de 12 zonas</span></h2>
+            <select id="route" aria-label="Modo de exploración" disabled>
+              <option>Libre</option>
+              <option>12 zonas</option>
+              <option>Examen</option>
+              <option hidden disabled>Docente</option>
+            </select>
+            <h2 id="exam-title"><span id="exam-progress">0 de 12 zonas</span></h2>
             <button id="blue-toggle" class="link" aria-haspopup="dialog" aria-expanded="false" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9z M12 8v4 M5 16v-4h14v4 M2 16h6v5H2z M16 16h6v5h-6z" /></svg
               ><span class="sr">Protocolo </span>BLUE
@@ -78,7 +84,7 @@
             <p id="zone-status" class="sr" role="status"></p>
             <div id="reading" role="status"></div>
             <button id="measure" class="pri" disabled>Medir zona</button>
-            <button id="conclude" class="sec" aria-haspopup="dialog" aria-expanded="false" disabled>Concluir</button>
+            <button id="conclude" class="sec" aria-haspopup="dialog" aria-expanded="false" disabled>Diagnóstico</button>
           </div>
         </section>
       </div>
@@ -181,6 +187,12 @@
       </div>
     </template>
     <template id="help-content">
+      <h3>Explorar un caso</h3>
+      <p>
+        Libre ofrece seis accesos, tres por lado. Puedes mover la sonda por todo el tórax. Para recorrer el mapa completo, selecciona 12
+        zonas. En ambas vistas, Diagnóstico muestra el caso resuelto desde el inicio.
+      </p>
+      <p>En Examen, mide una zona y pulsa Concluir para responder. BLUE guía la evaluación de la disnea por puntos.</p>
       <h3>Mover la sonda</h3>
       <dl class="keys">
         <dt>En las zonas</dt>
