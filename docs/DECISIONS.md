@@ -9475,3 +9475,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se conserva el límite geométrico de flexión, el movimiento común del líquido y el reposo. La tabicación lateral aproxima la organización global. No mide tensión ni distingue la rigidez de dos fibras individuales del mismo derrame.
 
 **Verificación.** Rechazar si se mueve un apoyo respecto a la red, cambia la geometría en reposo, aumenta la flexión absoluta a mayor tabicación o divergen las normales calculadas y numéricas. Comparar D4 y D6, CPU y WebGL, y el control de derrame. Queda pendiente la validación clínica de la relación entre tabicación y flexión.
+
+## 239. Distinguir el recuento del campo, la ventana central y la ocupación pleural
+
+**Fecha.** 2026-12-31
+
+**Contexto.** Una lectura de ocho líneas B separadas y un 15 % en I4 podía interpretarse como ocho décimas del espacio entre dos costillas. El contador examina todo el campo. Además, una cresta tenue aceptada por contraste no aportaba anchura a la cobertura.
+
+**Opciones.** Multiplicar cada recuento por diez, recortar siempre el sector a un ángulo fijo o distinguir la lectura del cuadro de la ventana limitada por sombras y medir el ancho de los picos tenues.
+
+**Decisión.** Mantener en LUS el campo del cuadro seleccionado del clip [@volpicelli-actualizacion-2026] y explicitarlo. Para las líneas separadas, informar además del subconjunto de ejes en la ventana que contiene el centro si se identifica entre sombras con pleura suficiente. Incluir en la ocupación de cada máximo discreto su núcleo hiperecoico hasta la caída de contraste que separa dos máximos. Medir la unión sin duplicar columnas. Identificar como estimación el recuento con confluencia [@gargani-eacvi-2023]. Conservar la regla local para patrones mixtos.
+
+**Consecuencias.** Los ejes y el ancho ocupado son magnitudes distintas. La ventana central es una referencia del mismo cuadro, no otro puntaje. No se deduce el número anatómico del espacio a partir de la sombra. El ancho recuperado puede cambiar la clasificación cerca del 50 % y el cuadro seleccionado en empates.
+
+**Verificación.** Rechazar si se suman picos externos al subconjunto, si una cresta tenue aceptada ocupa cero columnas, si al cruzar el umbral un máximo pierde anchura, si cambia el conteo discreto del cuadro por añadir ancho o si se presentan equivalentes de confluencia como líneas contadas. Comparar ocho ejes con anchos distintos, confluencia, sombras y el caso 2. La estimación de anchura requiere comparación con anotaciones clínicas.

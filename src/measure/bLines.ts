@@ -233,6 +233,8 @@ export interface PolarFrame {
 export interface BLineFrame {
   /** Líneas B discretas (los máximos de los tramos no confluentes). */
   discrete: number;
+  /** Subconjunto de las discretas en la ventana central del mismo cuadro, si se pudo delimitar. */
+  centralCount?: number;
   /** Fracción de la pleura visible ocupada por columnas de línea B. */
   whiteFraction: number;
   /** ¿Algún tramo confluente? */
@@ -354,7 +356,7 @@ export function outOfGainRange(f: PolarFrame, pleuraMm: readonly number[]): bool
  * (`SolidFrame.surfaceMm`): −1 donde bajo la pared hay tejido (ahí no hay línea pleural con aire, y los haces que bajan del borde de una
  * consolidación no son líneas B) y, tras un derrame, la superficie del pulmón, de donde nacen las suyas.
  */
-export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[]): BLineFrame {
+export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[], central?: { a: number; b: number; minMm: number }): BLineFrame {
   const lv = (l: number, s: number): number => f.level[s * f.lines + l];
   const unreadable = (by: 'gain' | 'wall'): BLineFrame => ({
     discrete: Number.NaN,
@@ -409,11 +411,15 @@ export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[]): BLin
     visible[l] && column[l] >= wallRef + P.wallContrastDb.value && !(wall[l] > wallRef + P.originDb.value);
   const isB = column.map((c, l) => hyperechoic(l) && c >= threshold);
   let visibleMm = 0;
-  let whiteMm = 0;
   let discrete = 0;
   let confluent = false;
   const positions: number[] = [];
-  for (let l = 0; l < f.lines; l++) if (visible[l]) visibleMm += pitch(l);
+  let centralMm = 0;
+  for (let l = 0; l < f.lines; l++)
+    if (visible[l]) {
+      visibleMm += pitch(l);
+      if (central && l >= central.a && l < central.b) centralMm += pitch(l);
+    }
   for (let l = 0; l < f.lines;) {
     if (!isB[l]) {
       l++;
@@ -422,7 +428,6 @@ export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[]): BLin
     let e = l;
     let width = 0;
     while (e < f.lines && isB[e]) width += pitch(e++);
-    whiteMm += width;
     if (width > P.confluentMm.value) {
       // un tramo confluente no se cuenta por sus máximos (serían los del moteado): entra por el %/10
       confluent = true;
@@ -478,11 +483,26 @@ export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[]): BLin
     discrete++;
     positions.push(l);
   }
+  // 239. Conservar el núcleo de cada pico a ambos lados del umbral absoluto, sin
+  // duplicar el ancho de otra cresta ni modificar la detección de confluencia.
+  const occupied = isB.slice();
+  for (const l of positions) {
+    const c = column[l];
+    const reach = Math.round(BESIDE_MM / pitch(l));
+    for (const dir of [-1, 1]) {
+      for (let i = l; Math.abs(i - l) <= reach && hyperechoic(i) && column[i] >= c - P.valleyDb.value; i += dir) {
+        occupied[i] = true;
+      }
+    }
+  }
   positions.sort((a, b) => a - b);
-  const whiteFraction = visibleMm > 0 ? whiteMm / visibleMm : 0;
+  const whiteFraction = visibleMm > 0 ? occupied.reduce((sum, on, l) => (on ? sum + pitch(l) : sum), 0) / visibleMm : 0;
   const count = confluent ? Math.max(discrete, Math.round(10 * whiteFraction)) : discrete;
   return {
     discrete,
+    ...(central && !confluent && centralMm >= central.minMm
+      ? { centralCount: positions.filter((l) => l >= central.a && l < central.b).length }
+      : {}),
     whiteFraction,
     confluent,
     count,

@@ -286,7 +286,10 @@ describe('El examen de un paciente (decisión 58)', () => {
     });
     expect(describeSite({ ...base, irregularPleura: true }).finding).toBe('Línea pleural irregular');
     const lines = describeSite({ count: 4, confluent: false, coverage: 0.3, irregularPleura: true });
-    expect(lines).toEqual({ finding: 'Líneas B separadas', detail: '4 líneas B, 30 % de la línea pleural · línea pleural irregular' });
+    expect(lines).toEqual({
+      finding: 'Líneas B separadas',
+      detail: '4 líneas B en el campo (30 % de pleura visible ocupada) · línea pleural irregular',
+    });
     expect(describeSite({ ...base, consolidation: true }).finding).toBe('Consolidación');
   });
   it('un clip sin leer no borra lo ya medido en ese espacio, ni cuenta como 0', () => {

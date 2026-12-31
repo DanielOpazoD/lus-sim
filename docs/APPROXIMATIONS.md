@@ -639,3 +639,9 @@ En la red de referencia se toma una escala estimada de 2 mm para la conservació
 ### Resistencia de la red móvil (238)
 
 Se aproxima la resistencia a la flexión por una relación lineal con la tabicación de cada lado. El incremento unitario a tabicación completa reduce a la mitad la respuesta a cargas pequeñas. Se mantienen la dependencia espacial de la luz entre apoyos y la carga local. La tabicación no cuantifica la tensión, la edad ni la rigidez local de la fibrina. Falta calibrar el supuesto con secuencias clínicas.
+
+### Recuento de líneas B y ventana central (239)
+
+En LUS se cuantifica el campo de un cuadro de la respiración. El detector estima el ancho mínimo de todas las crestas discretas, incluidas las tenues aceptadas por contraste, hasta una caída de 3 dB respecto del pico, limitada por el contraste con la pared, la ventana local de búsqueda y la pleura visible. Se reutiliza el umbral de resolución de máximos. Es una aproximación instrumental pendiente de comparar con delineaciones de expertos. No se modifica la definición de confluencia. En patrones mixtos se conserva el máximo entre el conteo discreto y la estimación por ocupación del campo. La estimación usa el ancho de pleura visible como aproximación al área subpleural.
+
+Para comparar con la lectura entre dos costillas, el recuento complementario solo incluye los ejes en la ventana entre sombras que contiene el centro del sector, con al menos 10 mm de pleura legible y sin confluencia en el campo. La continuidad acústica se infiere de la imagen. Una sombra puede tener otro origen y no siempre se identifican dos límites. El número se omite cuando no se puede delimitar la ventana.

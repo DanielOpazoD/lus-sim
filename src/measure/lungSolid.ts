@@ -652,6 +652,8 @@ export interface SolidFrame {
    * (tejido, o líquido sobre un órgano); y tras una banda de líquido con el pulmón al fondo, su profundidad (mm).
    */
   surfaceMm: number[];
+  /** Ventana central entre sombras, límites en líneas [a,b). No identifica un espacio anatómico. */
+  centralWindow?: { a: number; b: number };
 }
 
 /** La mediana (la alta, con un número par) de los `n` primeros de `a`, que quedan ordenados. */
@@ -1456,6 +1458,8 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     strong: Math.min(wall + P.strongDb.value, white - 2),
   };
   const windows = findWindows(f, c, k);
+  const center = (f.lines - 1) / 2;
+  const centralWindow = windows.find((w) => w.a > 0 && w.b < f.lines && w.a <= Math.floor(center) && Math.ceil(center) < w.b);
   const pitch = (mm: number): number => (f.apexMm > 0 ? (f.apexMm + mm) * f.lineStepRad : f.lineStepRad);
   // cada línea, con la celda donde se buscó su pleura
   const read = Array.from({ length: f.lines }, (): LineReading & { from: number } => ({
@@ -1543,6 +1547,7 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     noPleura,
     shallow: 2 * median(read.flatMap((r) => (r.kind === 'air' ? [r.top] : []))) + 2 >= f.samples * f.sampleMm,
     unreadable: null,
+    ...(centralWindow ? { centralWindow: { a: centralWindow.a, b: centralWindow.b } } : {}),
     lines: read.map((r) => r.kind),
     surfaceMm: read.map((r, l) => (r.kind === 'tissue' ? -1 : r.kind === 'fluid' ? lungBehind(f, c, k, r.end, l) : 0)),
   };
