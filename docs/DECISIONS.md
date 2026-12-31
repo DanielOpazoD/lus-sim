@@ -9545,3 +9545,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se libera la fila de encabezados en escritorio. El examen y la exploración de doce zonas mantienen su secuencia y la apertura de la historia.
 
 **Verificación.** Comprobar el cambio de paciente, la apertura manual de la historia y la lectura libre. Revisar tamaños estrechos, teclado y persistencia al cambiar de vista.
+
+## 244. Consultar la bibliografía por método desde Ayuda
+
+**Fecha.** 2026-12-31
+
+**Contexto.** Los métodos tienen fuentes registradas en el repositorio. Identificar qué procede de una publicación y qué adaptó el simulador requería consultar el código y los documentos por separado.
+
+**Opciones.** Una ficha permanente sobre la imagen, una lista de artículos sin contexto o una consulta por método en Ayuda.
+
+**Decisión.** Incluir en Ayuda una sección plegada con el alcance de cada método y enlaces DOI. Identificar Libre y Examen como modalidades docentes, separar BLUE del recuento de 28 sitios y señalar la incertidumbre sobre la localización de los puntos de 4 zonas al alta y de 6 zonas.
+
+**Consecuencias.** El texto y los DOI se leen localmente. Abrir la publicación requiere conexión y el acceso al texto completo depende del editor. El uso de elementos HTML nativos mantiene libre el sector y no añade JavaScript.
+
+**Verificación.** Contrastar los metadatos de los 17 DOI en Crossref. Comprobar las claves de los protocolos y la concordancia de los enlaces con la bibliografía. Verificar apertura y cierre por teclado y anchura de los enlaces en pantallas estrechas.

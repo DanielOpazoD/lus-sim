@@ -1379,3 +1379,22 @@ kbd {
 .zone small::first-letter {
   text-transform: uppercase;
 }
+
+#sources summary,
+#sources a {
+  min-height: 40px;
+  padding: 10px 0;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+#sources summary {
+  font-weight: 600;
+}
+#sources a {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#sources details {
+  border-top: 1px solid var(--line);
+}

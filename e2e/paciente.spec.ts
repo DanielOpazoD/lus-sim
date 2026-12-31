@@ -1215,6 +1215,17 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   const route = page.getByRole('combobox', { name: 'Modo de exploración' });
   await expect(route).toBeEnabled({ timeout: 60_000 });
   await expect(route).toHaveValue('Libre');
+  await page.locator('#help-toggle').click();
+  const sources = page.locator('#sources');
+  await sources.locator(':scope > summary').press('Enter');
+  await sources.getByText('12 zonas · Aireación').press('Enter');
+  const qlus = sources.locator('[data-ref="mongodi-qlus-2024"]');
+  await expect(qlus).toBeVisible();
+  await sources.getByText('BLUE · Insuficiencia respiratoria').press('Enter');
+  await expect(qlus).toBeHidden();
+  await expect(sources.locator('[data-ref="lichtenstein-blue-2008"]')).toHaveAttribute('href', 'https://doi.org/10.1378/chest.07-2800');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#help-toggle')).toBeFocused();
   await expect(page.locator('.zone')).toHaveText(['D1anterior', 'D4lateral', 'D6posterior', 'I1anterior', 'I4lateral', 'I6posterior']);
   await expect(page.locator('#blue-toggle')).toBeVisible();
   const solution = page.locator('#conclude');

@@ -1,3 +1,4 @@
+import { PROTOCOLS } from '../lus/protocols';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -94,6 +95,25 @@ describe('Documentación', () => {
 
 describe('Bibliografía (docs/REFERENCES.md)', () => {
   const entries = parseReferences(read('docs/REFERENCES.md'));
+
+  it('cada DOI visible coincide con su referencia y se cubren las fuentes de los protocolos', () => {
+    const html = read('index.html');
+    const links = [...html.matchAll(/<a\s+data-ref="([^"]+)"\s+href="https:\/\/doi\.org\/([^"]+)"[^>]*>([\s\S]*?)<\/a\s*>/g)];
+    const required = new Set([
+      ...PROTOCOLS.flatMap((p) => p.sources),
+      'lichtenstein-blue-2008',
+      'lichtenstein-bluepoints-2011',
+      'bouhemad-nav-2010',
+      'bouhemad-peep-2011',
+      'volpicelli-8zonas-2006',
+    ]);
+    expect(new Set(links.map((m) => m[1]))).toEqual(required);
+    for (const [, key, doi, text] of links) {
+      const entry = entries.find((e) => e.key === key);
+      expect(entry?.text, key).toContain(doi);
+      expect(text.replace(/\s+/g, ' ')).toContain('DOI ' + doi);
+    }
+  });
 
   it('las claves son únicas y cada entrada es localizable (DOI, PMID o URL)', () => {
     const keys = entries.map((e) => e.key);
