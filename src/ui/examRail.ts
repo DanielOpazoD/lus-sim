@@ -190,7 +190,7 @@ export class ExamRail {
     this.describe();
     this.changed('');
     this.teacher?.showInput();
-    this.history.open($('patient-button'));
+    if (!this.free) this.history.open($('patient-button'));
     return null;
   }
 
@@ -363,6 +363,7 @@ export class ExamRail {
     const r = this.exam.measure(frozen(), review.capture);
     if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
     const { here } = this;
+    if (this.free) this.exam.setTarget(null);
     const next = !this.free && r.next;
     this.holds = r.zone ? () => this.here === here : still;
     let action: CardAction | undefined;
@@ -499,10 +500,9 @@ export class ExamRail {
       const pill = this.pills.get(zone.id);
       if (!pill) continue;
       pill.dataset.value = value === null ? '' : String(value);
-      pill.replaceChildren(
-        el('span', '', zoneCode(zone.label)),
-        gradeChip(this.scored && this.exam.recorded(result) ? (value ?? 'NE') : value, this.scored),
-      );
+      const label = el('span', '', zoneCode(zone.label));
+      if (this.free) label.append(el('small', '', zone.label.split(' ')[1]));
+      pill.replaceChildren(label, gradeChip(this.scored && this.exam.recorded(result) ? (value ?? 'NE') : value, this.scored));
     }
     this.renderMarks();
     this.renderActions();

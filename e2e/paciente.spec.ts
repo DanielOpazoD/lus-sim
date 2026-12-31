@@ -1215,7 +1215,7 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   const route = page.getByRole('combobox', { name: 'Modo de exploración' });
   await expect(route).toBeEnabled({ timeout: 60_000 });
   await expect(route).toHaveValue('Libre');
-  await expect(page.locator('.zone')).toHaveText(['D1', 'D4', 'D6', 'I1', 'I4', 'I6']);
+  await expect(page.locator('.zone')).toHaveText(['D1anterior', 'D4lateral', 'D6posterior', 'I1anterior', 'I4lateral', 'I6posterior']);
   await expect(page.locator('#blue-toggle')).toBeVisible();
   const solution = page.locator('#conclude');
   await solution.click();
@@ -1228,6 +1228,9 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await page.keyboard.press('Escape');
   await page.locator('#patient-button').click();
   await page.getByRole('option', { name: /Paciente 2/ }).click();
+  await expect(page.locator('#patient-name')).toHaveText('Paciente 2', { timeout: 60000 });
+  await expect(page.locator('#history')).toBeHidden();
+  await page.locator('#history-toggle').click();
   await expect(page.locator('#history .callout')).toContainText('edema pulmonar cardiogénico', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();
   await zone(page, 'D4').click();
