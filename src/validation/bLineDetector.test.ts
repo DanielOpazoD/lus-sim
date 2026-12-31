@@ -380,3 +380,35 @@ it('239: un eje que supera el umbral absoluto no pierde anchura ni reduce el gra
   expect(after.whiteFraction).toBe(before.whiteFraction);
   expect(siteScore({ ...after, coverage: after.whiteFraction })).toBe(2);
 });
+
+describe('241: revisión del mismo cuadro por espacio', () => {
+  const windows = [
+    { a: 0, b: 30 },
+    { a: 36, b: 62 },
+    { a: 70, b: 106 },
+    { a: 110, b: 128 },
+  ];
+  function read(indices: number[], width = 2) {
+    const f = syntheticFrame(
+      indices.map((at) => ({ at, width, db: 15 })),
+      { noise: 0 },
+    );
+    return detectBLines(f, undefined, undefined, { windows, minMm: 10 });
+  }
+  it('descarta el borde truncado más poblado y elige el máximo lateral', () => {
+    expect(read([4, 10, 16, 22, 42, 74, 84, 94])).toMatchObject({ count: 8, bestSpace: { a: 70, b: 106, count: 3 } });
+  });
+  it('prefiere el más centrado en empate y distingue cero de ilegible', () => {
+    expect(read([42, 74]).bestSpace).toEqual({ a: 36, b: 62, count: 1 });
+    expect(read([4]).bestSpace?.count).toBe(0);
+    expect(detectBLines(syntheticFrame([]), undefined, undefined, { windows, minMm: 19 }).bestSpace).toBeUndefined();
+    expect(read([84], 28).bestSpace).toBeUndefined();
+  });
+  it('reserva el cierre del ciclo para el último cuadro', () => {
+    const a = read([42, 54]),
+      b = read([42]),
+      c = read([74, 84, 94]);
+    expect(clipBLines([a, b, c], true, false).positions).toBe(b.positions);
+    expect(clipBLines([a, b, c], true).positions).toBe(a.positions);
+  });
+});

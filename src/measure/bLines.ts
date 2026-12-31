@@ -235,6 +235,7 @@ export interface BLineFrame {
   discrete: number;
   /** Subconjunto de las discretas en la ventana central del mismo cuadro, si se pudo delimitar. */
   centralCount?: number;
+  bestSpace?: { a: number; b: number; count: number };
   /** Fracción de la pleura visible ocupada por columnas de línea B. */
   whiteFraction: number;
   /** ¿Algún tramo confluente? */
@@ -356,7 +357,12 @@ export function outOfGainRange(f: PolarFrame, pleuraMm: readonly number[]): bool
  * (`SolidFrame.surfaceMm`): −1 donde bajo la pared hay tejido (ahí no hay línea pleural con aire, y los haces que bajan del borde de una
  * consolidación no son líneas B) y, tras un derrame, la superficie del pulmón, de donde nacen las suyas.
  */
-export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[], central?: { a: number; b: number; minMm: number }): BLineFrame {
+export function detectBLines(
+  f: PolarFrame,
+  surfaceMm?: readonly number[],
+  central?: { a: number; b: number; minMm: number },
+  review?: { windows: readonly { a: number; b: number }[]; minMm: number },
+): BLineFrame {
   const lv = (l: number, s: number): number => f.level[s * f.lines + l];
   const unreadable = (by: 'gain' | 'wall'): BLineFrame => ({
     discrete: Number.NaN,
@@ -497,9 +503,23 @@ export function detectBLines(f: PolarFrame, surfaceMm?: readonly number[], centr
   }
   positions.sort((a, b) => a - b);
   const whiteFraction = visibleMm > 0 ? occupied.reduce((sum, on, l) => (on ? sum + pitch(l) : sum), 0) / visibleMm : 0;
+  let bestSpace: BLineFrame['bestSpace'];
+  if (review && !confluent) {
+    const distance = (a: number, b: number) => Math.abs(a + b - f.lines);
+    for (const { a, b } of review.windows) {
+      if (a <= 0 || b >= f.lines) continue;
+      let mm = 0;
+      for (let l = a; l < b; l++) if (visible[l]) mm += pitch(l);
+      if (mm < review.minMm) continue;
+      const n = positions.filter((l) => l >= a && l < b).length;
+      if (!bestSpace || n > bestSpace.count || (n === bestSpace.count && distance(a, b) < distance(bestSpace.a, bestSpace.b)))
+        bestSpace = { a, b, count: n };
+    }
+  }
   const count = confluent ? Math.max(discrete, Math.round(10 * whiteFraction)) : discrete;
   return {
     discrete,
+    bestSpace,
     ...(central && !confluent && centralMm >= central.minMm
       ? { centralCount: positions.filter((l) => l >= central.a && l < central.b).length }
       : {}),
@@ -525,7 +545,7 @@ const worseFrame = (a: BLineFrame, b: BLineFrame): BLineFrame =>
  * se sostiene dos cuadros seguidos (de cada pareja, el que tiene menos): en una respiración entera, el máximo de muchos cuadros premia al que por
  * azar suma una línea, y al repetir el clip cambiaba el grado.
  */
-export function clipBLines(frames: readonly BLineFrame[], held = false): BLineFrame {
+export function clipBLines(frames: readonly BLineFrame[], held = false, closed = true): BLineFrame {
   if (frames.length === 0) throw new RangeError('clipBLines: clip sin cuadros');
   // los cuadros saturados no se leen; si todos lo están, el clip tampoco (su conteo es NaN)
   const readable = frames.filter((f) => !f.saturated);
@@ -534,6 +554,8 @@ export function clipBLines(frames: readonly BLineFrame[], held = false): BLineFr
     const next = readable[(i + 1) % readable.length];
     return worseFrame(f, next) === f ? next : f;
   });
+  // Durante la captura aún no se puede emparejar el último cuadro con el primero.
+  if (!closed && pairs.length > 1) pairs.pop();
   const worst = (held ? pairs : readable).reduce(worseFrame);
   // la pleura que dejó leer el clip es la de sus cuadros, no la del que manda
   return { ...worst, visibleMm: median(readable.map((f) => f.visibleMm)) };

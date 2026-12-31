@@ -404,8 +404,8 @@ export function measureClip(sim: Simulator, opts: Omit<ClipOptions, 'pose'> = {}
 }
 
 /** Lo que adquirió el alumno en el sitio bajo la sonda. */
-export function measureHere(sim: Simulator, protocol: Protocol): SiteMeasurement | null {
+export function measureHere(sim: Simulator, protocol: Protocol, capture?: ClipOptions['capture']): SiteMeasurement | null {
   const s = nearestSite(sim, protocol);
   if (!s) return null;
-  return { site: s, ...measureClip(sim) };
+  return { site: s, ...measureClip(sim, { capture }) };
 }

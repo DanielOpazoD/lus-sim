@@ -9503,3 +9503,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La consulta no mueve la sonda ni repite la medición. El grado y la navegación permanecen disponibles. La detección, el puntaje y los textos completos de BLUE se conservan.
 
 **Verificación.** Probar las dos lecturas y la regla mixta, apertura por teclado, retorno con Escape, foco, cambio de zona y capturas en escritorio, tableta y teléfono. Rechazar el cambio si el método tapa el sector, altera la medición o deja de ser accesible con teclado.
+
+## 241. Revisar los orígenes de las líneas B separadas y el espacio con más líneas
+
+**Fecha.** 2026-12-31
+
+**Contexto.** La lectura resume un campo que puede contener varios espacios. El estudiante necesita comprobar qué se contó y aislar un espacio sin sumar zonas vecinas.
+
+**Opciones.** Dibujar sobre la imagen en movimiento, volver a medir al consultar o conservar el cuadro elegido por la lectura.
+
+**Decisión.** Marcas B muestra a demanda el cuadro medido con los orígenes discretos. Un espacio selecciona en ese cuadro el máximo entre intervalos interiores delimitados por sombras compatibles con costillas con al menos 10 mm de pleura visible. En empate se prefiere el más centrado. Se excluyen los extremos truncados y se indica si falta un intervalo válido. Es una comparación docente local.
+
+**Consecuencias.** El recuento del campo y el grado se conservan. No se representan como líneas individuales los equivalentes por confluencia. La captura requiere memoria temporal acotada durante la medición.
+
+**Verificación.** Comprobar máximos laterales, empates, bordes, falta de ventana y selección temporal. Contrastar marcas y lectura en I4, alternar por teclado y comprobar la retirada al navegar.

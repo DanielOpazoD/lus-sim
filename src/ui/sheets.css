@@ -1235,3 +1235,57 @@ kbd {
     forced-color-adjust: none;
   }
 }
+
+.b-review {
+  position: absolute;
+  inset: auto auto 0 0;
+  display: flex;
+  gap: 4px;
+  z-index: 3;
+  padding: 4px;
+}
+.b-review:has([aria-pressed='true']) {
+  inset: 0;
+  align-items: end;
+  justify-content: center;
+  background: black;
+}
+.b-review canvas:not([hidden]) {
+  object-fit: contain;
+  top: 24px;
+  height: calc(100% - 72px);
+}
+.b-review [hidden],
+.mmode .b-review {
+  display: none;
+}
+.b-review output {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: white;
+  font-size: 13px;
+}
+.b-review button {
+  position: relative;
+  min-height: 40px;
+  padding: 0 10px;
+  background: #122732;
+  color: white;
+  border: 1px solid #809ba6;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.b-review button[aria-pressed='true'] {
+  background: #47faff;
+  color: #00151e;
+}
+.b-review button:focus-visible {
+  outline: 2px solid #ffd261;
+  outline-offset: 1px;
+}
+#app:has(.b-review [aria-pressed='true']) #live-chip {
+  visibility: hidden;
+}

@@ -116,6 +116,21 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await expect(method).toHaveAttribute('aria-expanded', 'false');
   await expect(method).toBeFocused();
   await expect(method).not.toContainText('%');
+  // 241. Los equivalentes por confluencia no son orígenes discretos.
+  const marks = page.getByRole('button', { name: 'Marcas B' });
+  const count = (await method.innerText()).match(/(\d+) líneas B en el campo/);
+  if (count) {
+    await expect(marks).toHaveAttribute('aria-pressed', 'false');
+    await marks.press('Enter');
+    const result = page.locator('.b-review output');
+    await expect(result).toContainText('Campo · ' + count[1] + ' líneas B');
+    const scope = page.getByRole('button', { name: '1 espacio' });
+    await scope.press('Enter');
+    await expect(result).toContainText(/Máximo|Sin espacio delimitado/);
+    await scope.press('Escape');
+    await expect(marks).toBeFocused();
+    await expect(result).toBeHidden();
+  } else await expect(marks).toHaveCount(0);
   await expect(zone(page, 'D4')).toHaveAccessibleName(/^D4 lateral basal, grado [12]$/);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   // la zona siguiente se propone con otra marca; la sonda no se mueve sola, y la marcada sigue siendo la del botón
@@ -128,6 +143,7 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await page.keyboard.down('d');
   await expect.poll(async () => Math.abs((await patient(page)).phi - phi)).toBeGreaterThan(1e-4);
   await page.keyboard.up('d');
+  await expect(marks).toHaveCount(0);
   await reading(page).getByRole('button', { name: 'Ir a D5' }).click();
   await expect(measure(page)).toHaveText('Medir zona D5');
   await expect(page.locator('.zone[aria-current]')).toHaveText(/^D5/);

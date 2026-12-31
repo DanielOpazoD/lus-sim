@@ -654,6 +654,8 @@ export interface SolidFrame {
   surfaceMm: number[];
   /** Ventana central entre sombras, límites en líneas [a,b). No identifica un espacio anatómico. */
   centralWindow?: { a: number; b: number };
+  /** Intervalos candidatos entre sombras, incluidos los bordes del sector. */
+  windows?: { a: number; b: number }[];
 }
 
 /** La mediana (la alta, con un número par) de los `n` primeros de `a`, que quedan ordenados. */
@@ -1547,6 +1549,7 @@ export function detectSolid(f: PolarFrame): SolidFrame {
     noPleura,
     shallow: 2 * median(read.flatMap((r) => (r.kind === 'air' ? [r.top] : []))) + 2 >= f.samples * f.sampleMm,
     unreadable: null,
+    windows: windows.map(({ a, b }) => ({ a, b })),
     ...(centralWindow ? { centralWindow: { a: centralWindow.a, b: centralWindow.b } } : {}),
     lines: read.map((r) => r.kind),
     surfaceMm: read.map((r, l) => (r.kind === 'tissue' ? -1 : r.kind === 'fluid' ? lungBehind(f, c, k, r.end, l) : 0)),
