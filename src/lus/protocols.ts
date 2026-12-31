@@ -54,6 +54,8 @@ export interface SiteObservation {
   confluent: boolean;
   /** Fracción de la pleura visible ocupada por líneas B, separadas o juntas (0–1): separa el grado 1 del 2 (consenso de 2026). */
   coverage?: number;
+  /** Ejes discretos entre las sombras que delimitan la ventana central del cuadro elegido. */
+  centralCount?: number;
   /** Pulmón sin aire bajo la pleura: el patrón de tejido. */
   consolidation?: boolean;
   /** Línea pleural irregular o fragmentada. */

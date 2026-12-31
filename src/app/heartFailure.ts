@@ -292,6 +292,7 @@ export function observe({ clip, solid, sliding = null }: Seen & Partial<Pick<BLi
     count: unread ? Number.NaN : clip.count,
     confluent: clip.confluent && !unread,
     coverage: unread ? Number.NaN : clip.whiteFraction,
+    ...(!unread && clip.centralCount !== undefined ? { centralCount: clip.centralCount } : {}),
     consolidation: solid.consolidation,
     irregularPleura: solid.irregularPleura,
     effusion: solid.effusion,

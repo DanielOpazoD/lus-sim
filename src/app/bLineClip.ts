@@ -2,7 +2,7 @@ import { lungLesionRuntime } from '../anatomy/organs/lungLesionRuntime';
 import { clipBLines, detectBLines, type BLineFrame, type PolarFrame } from '../measure/bLines';
 import { BREATH_CLIP } from '../measure/breathClip';
 import { pleuralSliding, type PleuralSliding } from '../measure/pleuralSliding';
-import { clipSolid, detectSolid, type SolidFrame } from '../measure/lungSolid';
+import { clipSolid, detectSolid, LUNG_SOLID, type SolidFrame } from '../measure/lungSolid';
 import { hasLesions } from '../physiology/lungLesions';
 import type { ProbePose } from '../probe/probe';
 import { DEFAULT_BMODE, displayLevelDb, type BModeSettings, type EnvelopeRead } from '../ultrasound/renderer';
@@ -80,7 +80,8 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
     const solid = detectSolid(frame);
     polar.push(frame);
     solids.push(solid);
-    frames.push(detectBLines(frame, solid.surfaceMm));
+    const window = solid.centralWindow;
+    frames.push(detectBLines(frame, solid.surfaceMm, window && { ...window, minMm: LUNG_SOLID.params.windowMm.value }));
   }
   const h2 = sim.renderer.readPleuraHits();
   const last = frames[frames.length - 1];

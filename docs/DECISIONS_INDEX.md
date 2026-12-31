@@ -242,3 +242,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [236](DECISIONS.md#L9437) | Modular la flexión por la luz entre uniones y la excitación local | vigente |
 | [237](DECISIONS.md#L9451) | Depósito parcial de fibrina alrededor de las uniones triples | vigente |
 | [238](DECISIONS.md#L9465) | Resistencia relativa a la flexión según la tabicación | vigente |
+| [239](DECISIONS.md#L9479) | Distinguir el recuento del campo, la ventana central y la ocupación pleural | vigente |

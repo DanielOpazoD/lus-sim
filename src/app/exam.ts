@@ -3,7 +3,6 @@ import {
   evaluateProtocol,
   PROTOCOLS,
   protocolById,
-  SITE_CAP,
   siteKey,
   sitePositive,
   siteReadable,
@@ -81,10 +80,13 @@ function worseSliding(a: SiteObservation['sliding'], b: SiteObservation['sliding
 /** Lo medido en un espacio, en palabras: el hallazgo y lo que lo sostiene. */
 export function describeSite(o: SiteObservation): { finding: string; detail: string } {
   const score = siteScore(o);
-  // el detector puede contar más de 10 (un pulmón blanco en el sector completo): se dice topado, como en los protocolos
-  const n = Math.min(SITE_CAP, NaNsafe(o.count));
-  const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B`;
-  const share = `${Math.round(100 * NaNsafe(o.coverage))} % de la línea pleural`;
+  const n = NaNsafe(o.count);
+  const lines = `${n} ${n === 1 ? 'línea' : 'líneas'} B en el campo`;
+  const central = o.centralCount === undefined ? '' : ` · ${o.centralCount} en la ventana central`;
+  const coverage = 100 * NaNsafe(o.coverage);
+  const rounded = Math.round(coverage);
+  const percent = rounded === 50 && coverage > 50 ? '>50' : rounded === 0 && coverage > 0 ? '<1' : String(rounded);
+  const share = `${percent} % de pleura visible ocupada`;
   const signs = [
     ...(o.effusion ? [o.complexEffusion ? 'derrame pleural complejo' : 'derrame pleural'] : []),
     ...(o.irregularPleura ? ['línea pleural irregular'] : []),
@@ -103,7 +105,8 @@ export function describeSite(o: SiteObservation): { finding: string; detail: str
           ? ['deslizamiento no valorable']
           : [];
   const none = [n === 0 ? 'ninguna línea B' : lines, ...slides].join(' · ');
-  const some = [`${lines}, ${share}`, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
+  const measured = o.confluent ? `${share} · estimación de ${n} ${n === 1 ? 'línea' : 'líneas'} B` : `${lines} (${share})${central}`;
+  const some = [measured, ...(o.sliding === 'absent' ? slides : [])].join(' · ');
   const detail = [none, some, some, 'pérdida completa de la aireación subpleural'][score];
   return { finding, detail: [detail, ...(main ? rest : signs)].join(' · ') };
 }

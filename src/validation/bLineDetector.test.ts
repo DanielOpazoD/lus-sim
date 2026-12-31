@@ -1,3 +1,4 @@
+import { detectSolid, LUNG_SOLID } from '../measure/lungSolid';
 import { gainOverPresetDb } from '../app/bLineClip';
 import { describeSite } from '../app/exam';
 import { siteScore } from '../lus/protocols';
@@ -100,7 +101,7 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
   it('una línea aislada más tenue que el umbral cuenta si destaca de sus lados; una neblina pareja del mismo brillo, no', () => {
     // la pared a −20 dB y la pleura a 40: el umbral absoluto queda en 7 dB
     const faint = { at: 64, width: 1.5, db: 0 };
-    expect(detectBLines(syntheticFrame([faint]))).toMatchObject({ count: 1, confluent: false, whiteFraction: 0, positions: [64] });
+    expect(detectBLines(syntheticFrame([faint]))).toMatchObject({ count: 1, confluent: false, whiteFraction: 1 / 128, positions: [64] });
     // la misma, ancha: no tiene valle a los lados
     expect(detectBLines(syntheticFrame([{ ...faint, width: 60 }])).count).toBe(0);
     // y la que solo sube 8 dB sobre lo de al lado, tampoco
@@ -321,4 +322,61 @@ describe('Detector de líneas B (measure/bLines.ts), sobre cuadros sintéticos',
     expect(deep[599]).toBeCloseTo(15, 6); // 60 mm
     expect(deep[400]).toBeGreaterThan(10); // 40 mm
   });
+});
+
+describe('239: campo y ventana entre sombras', () => {
+  it('ocho líneas separadas en el campo y tres en la ventana central del mismo cuadro', () => {
+    const peaks = [5, 12, 20, 50, 65, 78, 108, 118].map((at) => ({ at, width: 1, db: 15 }));
+    const f = syntheticFrame(peaks, { ribs: [30, 40], noise: 0 });
+    const other = syntheticFrame(peaks, { ribs: [90, 100], noise: 0 });
+    for (let s = 0; s < f.samples; s++) f.level.set(other.level.subarray(s * f.lines + 90, s * f.lines + 100), s * f.lines + 90);
+    const solid = detectSolid(f);
+    expect(solid.centralWindow).toEqual({ a: 40, b: 90 });
+    const bounds = { ...solid.centralWindow!, minMm: LUNG_SOLID.params.windowMm.value };
+    const d = detectBLines(f, solid.surfaceMm, bounds);
+    expect(d).toMatchObject({ count: 8, centralCount: 3, confluent: false });
+    expect(d.whiteFraction).toBeCloseTo(8 / 108, 8);
+    expect(detectBLines(f).centralCount).toBeUndefined();
+    expect(detectBLines(f, undefined, { ...bounds, minMm: 26 }).centralCount).toBeUndefined();
+    expect(detectBLines(syntheticFrame([{ at: 64, width: 1000 }]), undefined, bounds).centralCount).toBeUndefined();
+  });
+  it('omite la ventana si falta un límite o uno de los dos haces centrales está en sombra', () => {
+    const left = syntheticFrame([], { ribs: [30, 40], noise: 0 });
+    expect(detectSolid(left).centralWindow).toBeUndefined();
+    const right = syntheticFrame([], { ribs: [64, 72], noise: 0 });
+    for (let s = 0; s < left.samples; s++)
+      left.level.set(right.level.subarray(s * left.lines + 64, s * left.lines + 72), s * left.lines + 64);
+    expect(detectSolid(left).centralWindow).toBeUndefined();
+  });
+  it('el núcleo de un pico tenue aporta ancho sin introducir una segunda línea', () => {
+    const d = detectBLines(syntheticFrame([{ at: 32, width: 3, db: 0 }], { noise: 0 }));
+    expect(d.count).toBe(1);
+    expect(d.whiteFraction).toBeCloseTo(3 / 128, 8);
+  });
+  it('distingue el conteo de la ocupación y la estimación de confluencia', () => {
+    const site = { count: 8, coverage: 0.15, confluent: false, centralCount: 3 };
+    expect(siteScore(site)).toBe(1);
+    expect(describeSite(site).detail).toBe('8 líneas B en el campo (15 % de pleura visible ocupada) · 3 en la ventana central');
+    expect(describeSite({ ...site, coverage: 0.8, confluent: true }).detail).toBe(
+      '80 % de pleura visible ocupada · estimación de 8 líneas B',
+    );
+    expect(describeSite({ ...site, coverage: 0.501 }).detail).toContain('>50 %');
+  });
+});
+
+it('239: un eje que supera el umbral absoluto no pierde anchura ni reduce el grado', () => {
+  const read = (db: number) =>
+    detectBLines(
+      syntheticFrame(
+        [{ at: 64, width: 3, db }, ...Array.from({ length: 9 }, (_, i) => ({ at: 5 + i * 11 + (i > 4 ? 20 : 0), width: 4, db: 15 }))],
+        { noise: 0 },
+      ),
+    );
+  const before = read(6.99),
+    after = read(7);
+  expect(before.positions).toHaveLength(10);
+  expect(after.positions).toEqual(before.positions);
+  expect(before.whiteFraction).toBeGreaterThan(0.5);
+  expect(after.whiteFraction).toBe(before.whiteFraction);
+  expect(siteScore({ ...after, coverage: after.whiteFraction })).toBe(2);
 });
