@@ -307,10 +307,10 @@ export class Exam {
   }
 
   /** «Medir zona»: un clip en la pose actual. */
-  measure(frozen: boolean): ExamReading {
+  measure(frozen: boolean, capture?: Parameters<typeof measureHere>[2]): ExamReading {
     const none = { zone: null, value: null, observation: null, next: null };
     if (frozen) return { ...none, status: 'frozen', finding: 'Imagen congelada', detail: 'Reanúdala para medir.' };
-    const m = this.clip(this.sim(), this.protocol);
+    const m = this.clip(this.sim(), this.protocol, capture);
     if (!m) {
       const near = nearestZone(this.sim().scene, this.protocol, this.sim().pose);
       const detail = near ? `La más próxima, ${near.zone.label}: ${offsetText(near)}.` : 'No hay ninguna de este protocolo en este lado.';

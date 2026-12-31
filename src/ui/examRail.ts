@@ -16,6 +16,7 @@ import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
 import { icon } from './icons';
 import { ClinicalSheet } from './clinicalSheet';
+import { bReview } from './bReview';
 import './sheets.css';
 
 export interface ExamRailOptions {
@@ -75,6 +76,7 @@ export class ExamRail {
   private measuring = false;
   private here: Zone | null = null;
   /** Mientras se cumpla, lo que dice la tarjeta es cierto; cuando no, se retira. */
+  private endReview?: () => void;
   private holds: () => boolean = () => true;
   /** La zona tocada con la imagen congelada: la sonda va al reanudar, se reanude como se reanude. */
   private pending: string | null = null;
@@ -192,11 +194,13 @@ export class ExamRail {
 
   /** La tarjeta, y hasta cuándo vale. */
   private say(holds: () => boolean, title: string, detail = '', action?: CardAction): void {
+    this.endReview?.();
     this.card.say(title, detail, action);
     this.holds = holds;
   }
 
   private clear(): void {
+    this.endReview?.();
     this.holds = () => true;
     if (this.card.clear()) this.measureButton.focus({ preventScroll: true });
   }
@@ -306,6 +310,7 @@ export class ExamRail {
   private async measure(): Promise<void> {
     if (this.measuring) return;
     const current = this.exam.measurementGuard();
+    this.endReview?.();
     this.measuring = true;
     this.measureButton.setAttribute('aria-busy', 'true');
     this.measureButton.textContent = 'Midiendo…';
@@ -340,7 +345,9 @@ export class ExamRail {
       const action = pose.lift > 0 ? { label: 'Apoyar', run: press } : undefined;
       return this.say(still, LOOSE.title, LOOSE.detail, action);
     }
-    const r = this.exam.measure(frozen());
+    const sim = getSim(),
+      review = bReview(sim);
+    const r = this.exam.measure(frozen(), review.capture);
     if (r.status === 'frozen') return this.say(frozen, r.finding, r.detail, this.resume);
     const { here } = this;
     const { next } = r;
@@ -362,6 +369,24 @@ export class ExamRail {
           this.dismiss(e);
         },
       };
+    if (r.method) {
+      const view = review.show(this.image);
+      const equipment = sim.equipment;
+      if (view) {
+        const { box } = view;
+        this.endReview = () => {
+          if (box.contains(document.activeElement)) this.measureButton.focus({ preventScroll: true });
+          view.dispose();
+          this.endReview = undefined;
+          this.holds = holds;
+        };
+        const holds = this.holds;
+        this.holds = () => {
+          if (!still() || sim.equipment !== equipment || frozen() || lost() || box.closest('.mmode')) this.endReview?.();
+          return holds();
+        };
+      }
+    }
     this.card.show(r, this.alone(r), this.scored, action);
   }
 

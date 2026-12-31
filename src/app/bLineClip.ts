@@ -36,6 +36,7 @@ export interface ClipOptions {
   /** Un clip corto, de estos cuadros cada `intervalS` s: el de la calibración de las líneas B. Sin ellos, una respiración entera. */
   frames?: number;
   intervalS?: number;
+  capture?: (frame: BLineFrame, selected: BLineFrame) => void;
 }
 
 /**
@@ -81,7 +82,10 @@ function readClip(sim: Simulator, opts: ClipOptions): BLineClip {
     polar.push(frame);
     solids.push(solid);
     const window = solid.centralWindow;
-    frames.push(detectBLines(frame, solid.surfaceMm, window && { ...window, minMm: LUNG_SOLID.params.windowMm.value }));
+    const minMm = LUNG_SOLID.params.windowMm.value;
+    const d = detectBLines(frame, solid.surfaceMm, window && { ...window, minMm }, opts.capture && { windows: solid.windows ?? [], minMm });
+    frames.push(d);
+    opts.capture?.(d, clipBLines(frames, breath, k === n - 1));
   }
   const h2 = sim.renderer.readPleuraHits();
   const last = frames[frames.length - 1];
