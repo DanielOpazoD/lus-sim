@@ -479,6 +479,7 @@ tr:first-child th {
   container: ficha / size;
 }
 @media (orientation: portrait) {
+  .app #help,
   .app .clinical.sheet[data-place='rail'] {
     grid-column: 1/-1;
     grid-row: 4/-1;
@@ -493,6 +494,7 @@ tr:first-child th {
     display: none;
   }
 }
+#help,
 .clinical.sheet[data-place='rail'] {
   width: var(--rail);
 }
@@ -1378,4 +1380,19 @@ kbd {
 }
 .zone small::first-letter {
   text-transform: uppercase;
+}
+
+#sources summary,
+#sources a {
+  min-height: 40px;
+  padding: 10px 0;
+  color: var(--accent-ink);
+}
+#sources a {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#sources details {
+  border-top: 1px solid var(--line);
 }

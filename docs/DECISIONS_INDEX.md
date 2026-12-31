@@ -247,3 +247,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [241](DECISIONS.md#L9507) | Revisar los orígenes de las líneas B separadas y el espacio con más líneas | vigente |
 | [242](DECISIONS.md#L9521) | Empezar en exploración libre con el diagnóstico disponible | vigente |
 | [243](DECISIONS.md#L9535) | Cambiar de paciente en Libre sin interrumpir la imagen | vigente |
+| [244](DECISIONS.md#L9549) | Consultar la bibliografía por método desde Ayuda | vigente |

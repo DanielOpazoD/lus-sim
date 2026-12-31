@@ -125,7 +125,7 @@ export class Sheet {
 
   /** En vertical, el cajón que tapa la imagen es modal: todo lo de detrás queda inerte. En los demás casos, solo lo que tapa. */
   syncBehind(): void {
-    const modal = this.shown && !this.el.classList.contains('clinical') && this.options.place === 'rail' && matchMedia(PORTRAIT).matches;
+    const modal = this.shown && !this.el.matches('.clinical,#help') && this.options.place === 'rail' && matchMedia(PORTRAIT).matches;
     this.el.setAttribute('aria-modal', String(modal));
     $('scrim').hidden = !modal;
     const over = this.el.getBoundingClientRect();

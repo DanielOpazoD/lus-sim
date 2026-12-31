@@ -53,6 +53,8 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 
 ## Uso
 
+En **Ayuda → Referencias y DOI** se pueden consultar los modelos de exploración, sus fuentes y las adaptaciones docentes. Los enlaces a las publicaciones se abren en otra pestaña.
+
 1. **Elige un paciente** y lee su historia.
 2. En **Libre**, mueve la sonda o elige uno de seis accesos anteriores, laterales y posteriores. Son atajos sobre el mapa completo. No constituyen un protocolo de descarte.
 3. **Medir zona** da el grado de lo que se ve, de 0 a 3. Si no puede leerlo, dice qué hacer.
