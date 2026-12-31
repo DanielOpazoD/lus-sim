@@ -9512,7 +9512,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Dibujar sobre la imagen en movimiento, volver a medir al consultar o conservar el cuadro elegido por la lectura.
 
-**Decisión.** Marcas B muestra a demanda el cuadro medido con los orígenes discretos. Un espacio selecciona en ese cuadro el máximo entre intervalos interiores delimitados por sombras compatibles con costillas con al menos 10 mm de pleura visible. En empate se prefiere el más centrado. Se excluyen los extremos truncados y se indica si falta un intervalo válido. Es una comparación docente local.
+**Decisión.** Marcas B muestra a demanda el cuadro medido con los orígenes discretos. Si dos indicadores se superponen, se separan y un trazo señala el origen. Un espacio selecciona en ese cuadro el máximo entre intervalos interiores delimitados por sombras compatibles con costillas con al menos 10 mm de pleura visible. En empate se prefiere el más centrado. Se excluyen los extremos truncados y se indica si falta un intervalo válido. Es una comparación docente local.
 
 **Consecuencias.** El recuento del campo y el grado se conservan. No se representan como líneas individuales los equivalentes por confluencia. La captura requiere memoria temporal acotada durante la medición.
 

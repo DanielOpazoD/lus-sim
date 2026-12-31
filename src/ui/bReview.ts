@@ -82,11 +82,24 @@ export function bReview(sim: Simulator) {
       ctx.fillStyle = '#47faff';
       ctx.strokeStyle = '#00151e';
       ctx.lineWidth = unit;
+      const dots: { x: number; y: number }[] = [];
       for (const i of positions) {
         if (space && (i < space.a || i >= space.b)) continue;
         const p = point(i + 0.5, pleuraMm[i]);
+        // En pantallas estrechas se desplaza solo el indicador. El trazo termina en el origen.
+        let y = p.y;
+        while (dots.some((d) => Math.hypot(p.x - d.x, y - d.y) < 11 * unit)) y -= 12 * unit;
+        dots.push({ x: p.x, y });
+        if (y !== p.y) {
+          ctx.strokeStyle = '#fff';
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x, y);
+          ctx.stroke();
+          ctx.strokeStyle = '#00151e';
+        }
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.6 * unit, 0, Math.PI * 2);
+        ctx.arc(p.x, y, 3.6 * unit, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
