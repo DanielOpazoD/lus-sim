@@ -107,3 +107,42 @@
     line-height: 1.35;
   }
 }
+
+/* Cabecera de Libre. En móvil se conserva la presentación abreviada sin tira. */
+.app:has(#immerse:not([hidden])) {
+  & #vitals {
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 16px;
+    padding-block: 3px 8px;
+  }
+  & #vitals > div {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  & #vitals dt {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  & #vitals dd {
+    font-size: 13px;
+    color: var(--accent-ink);
+  }
+  & :is(#patient-button, #route, #history-toggle, #blue-toggle, #conclude, #measure) {
+    border-radius: 10px;
+  }
+  & :is(#history-toggle, #blue-toggle) {
+    gap: 5px;
+    color: var(--accent-ink);
+  }
+  & #conclude.sec {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+}
+@media (hover: hover) {
+  .app:has(#immerse:not([hidden])) :is(#history-toggle, #blue-toggle, #conclude.sec):hover:enabled {
+    background: #d5edf2;
+  }
+}

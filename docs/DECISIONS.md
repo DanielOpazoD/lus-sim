@@ -9615,3 +9615,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se conservan el significado accesible del indicador, la distinción entre el espacio y el peor grado de zona, los datos cuantitativos y los avisos. Los indicadores de protocolos de recuento no reciben la etiqueta de grado.
 
 **Verificación.** Comprobar el nombre accesible y el rótulo de grado en Libre, la persistencia del hallazgo al consultar el método y el retorno con Esc. Revisar la lectura de D4 en portátil, tableta y móvil, incluidos los anchos de 260 y 300 px.
+
+## 249. Priorizar la información respiratoria en la cabecera de Libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** Las cinco constantes ocupaban dos filas sobre el tórax. La historia ya ofrece los signos vitales completos.
+
+**Opciones.** Ocultar todas las constantes, mantener la tira completa o destacar saturación y frecuencia respiratoria.
+
+**Decisión.** En Libre se conservan el motivo de consulta, la SpO₂ y la FR con sus unidades en una línea de constantes. Se indica la FiO₂ cuando consta en el caso. Historia permite consultar la anamnesis y, en Exploración, las constantes completas. Se unifican los radios y estados de los selectores y acciones del carril.
+
+**Consecuencias.** El tórax dispone de más altura. En el móvil estrecho la tira se sigue consultando en Historia. Al cambiar a un protocolo se recupera la tira completa.
+
+**Verificación.** Comprobar en el paciente 2 el resumen, la presión arterial en Historia y las cinco constantes al pasar a 12 zonas. Revisar la oxigenoterapia del paciente 7 y el ajuste de la cabecera en escritorio, tableta y móvil.

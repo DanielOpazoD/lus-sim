@@ -101,7 +101,6 @@ export class ExamRail {
       this.exam.setProtocol('lus12');
       this.mode = this.route.selectedIndex;
       this.conclusion.study = this.mode !== 2;
-      this.describe();
       this.changed('', 'protocol');
     };
     this.card = new ReadingCard(this.dismiss);
@@ -216,6 +215,7 @@ export class ExamRail {
     this.conclusion.reset();
     // El formato de puntuación del docente no altera los puntos ni la búsqueda del BLUE.
     if (source !== 'protocol') this.blue?.reset();
+    else this.describe();
     this.render();
   }
 
@@ -445,11 +445,16 @@ export class ExamRail {
 
   private describe(): void {
     const c = this.exam.case;
+    const [sat, fr] = c.vitals;
+    const oxygen = sat.name.match(/ \(FiO₂ .*\)/)?.[0] ?? '';
     this.vitals.replaceChildren(
-      ...c.vitals.map((v) => {
+      ...(this.free ? [sat, fr] : c.vitals).map((v) => {
         const item = el('div');
-        // en la tira, sin unidades: las dice la historia
-        item.append(chemical('dt', v.short), el('dd', '', v.value.replace(/\/min$| mmHg$| °C$| lpm$/, '')));
+        // Libre conserva las unidades y la FiO₂ si el paciente recibe oxígeno.
+        item.append(
+          chemical('dt', v.short),
+          chemical('dd', this.free ? v.value + (v === sat ? oxygen : '') : v.value.replace(/\/min$| mmHg$| °C$| lpm$/, '')),
+        );
         return item;
       }),
     );
@@ -462,11 +467,10 @@ export class ExamRail {
     const task = el('div', 'callout');
     const study = this.conclusion.study;
     task.append(el('strong', '', study ? 'Diagnóstico del caso' : 'Objetivo'), el('p', '', study ? c.answer.diagnosis : c.task));
-    const [sat, fr] = c.vitals;
     const brief = el('div', 'brief');
     brief.append(
       el('strong', '', c.reason.replace(', ', ' · ')),
-      chemical('p', `SpO₂ ${sat.value}${sat.name.match(/ \(FiO₂ .*\)/)?.[0] ?? ''} · FR ${fr.value}`),
+      chemical('p', `SpO₂ ${sat.value}${oxygen} · FR ${fr.value}`),
       ...(study ? [] : [el('p', '', '¿Qué diagnóstico es más probable?')]),
     );
     this.history.sections(
