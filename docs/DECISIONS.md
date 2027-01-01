@@ -9573,3 +9573,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El simulador conserva su sesión mientras se lee. La página se puede abrir por separado sin WebGL ni JavaScript. El regreso a la sesión se hace volviendo a su pestaña. La publicación externa requiere conexión.
 
 **Verificación.** Comprobar enlaces y lenguaje clínico, navegación desde Ayuda con teclado, acceso directo a BLUE, retorno a la exploración y ajuste en pantallas estrechas. Confirmar la ausencia de lienzos y scripts del simulador.
+
+## 246. Ampliar la ecografía durante la exploración libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** Al estudiar el movimiento pleural interesa dedicar la pantalla a la ecografía sin perder la ventana de exploración, el resultado ni los controles de adquisición.
+
+**Opciones.** Pantalla completa del navegador, segunda vista con otro lienzo o redistribución del espacio del simulador.
+
+**Decisión.** En Libre y 2D, Inmersivo (I) amplía el mismo sector y conserva el arrastre, la zona en el botón de medición, la lectura, las marcas B y la congelación con cine. Salir o Esc recupera el mapa. La historia y el diagnóstico quedan en la vista habitual. Las tres pistas iniciales pasan al HTML junto a sus controles para mantener el presupuesto de JavaScript.
+
+**Consecuencias.** El cambio es local a la sesión y deja intactos la sonda y los ajustes acústicos. La proporción del sector se conserva, por lo que el aumento útil depende de la orientación y del tamaño de la pantalla. Los controles secundarios requieren salir de la vista ampliada.
+
+**Verificación.** En Playwright, comparar el ancho del sector, medir D4, conservar la lectura al salir con Esc y volver a entrar con I. Comprobar el cine al salir con la imagen congelada y el registro al pasar a 12 zonas. Revisar capturas en portátil, tableta y móvil y comprobar el presupuesto del paquete.

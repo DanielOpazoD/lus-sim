@@ -11,6 +11,8 @@ import type { PatientState } from '../physiology/patientState';
 import type { PatientPosition, ProbePose } from '../probe/probe';
 import type { BluePanel } from './bluePanel';
 import { Conclusion } from './conclusion';
+import './immersive.css';
+import { keyTaken } from './keyboardShortcuts';
 import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
 import { type CardAction, gradeChip, NO_IMAGE, ReadingCard, zoneCode } from './readingCard';
@@ -104,8 +106,19 @@ export class ExamRail {
     this.card = new ReadingCard(this.dismiss);
     const tools = $('thorax-tools');
     tools.addEventListener('click', () => tools.setAttribute('aria-expanded', String(tools.getAttribute('aria-expanded') !== 'true')));
+    const view = $('immerse');
+    view.onclick = () => {
+      const enter = view.ariaPressed !== 'true';
+      view.ariaPressed = String(enter);
+      (enter ? this.image : options.frozen() ? $('freeze') : view).focus({ preventScroll: true });
+    };
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) this.clear();
+      if (e.defaultPrevented || e.repeat) return;
+      if (e.key === 'Escape') {
+        if (view.ariaPressed === 'true') view.click();
+        else this.clear();
+      }
+      if (e.key.toLowerCase() === 'i' && view.offsetWidth && !keyTaken(e)) view.click();
     });
     // Las flechas recorren la cuadrícula. Solo la activación del botón mueve la sonda.
     this.zones.addEventListener('keydown', (e) => {
@@ -543,6 +556,7 @@ export class ExamRail {
     const recorded = all.zones.filter((z) => this.exam.recorded(z)).length;
     const progress = this.scored ? recorded : measured(r);
     this.progress.hidden = this.free;
+    $('immerse').hidden = !this.free;
     this.progress.style.setProperty('--measured', progress / r.zones.length + 'turn');
     setText(this.progress, `${progress} de ${r.zones.length} zonas`);
     if (!this.measuring) {

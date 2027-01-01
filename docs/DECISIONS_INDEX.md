@@ -249,3 +249,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [243](DECISIONS.md#L9535) | Cambiar de paciente en Libre sin interrumpir la imagen | vigente |
 | [244](DECISIONS.md#L9549) | Consultar la bibliografía por método desde Ayuda | vigente |
 | [245](DECISIONS.md#L9563) | Separar la lectura bibliográfica de la exploración | vigente |
+| [246](DECISIONS.md#L9577) | Ampliar la ecografía durante la exploración libre | vigente |

@@ -1,15 +1,6 @@
 import { button, el } from './controls';
 import './sheets.css';
 
-const STEPS: ReadonlyArray<{ at: string; title: string; text: string }> = [
-  { at: '.three', title: 'Apoya la sonda', text: 'Arrástrala sobre el tórax, o toca una zona para llevarla allí.' },
-  { at: '#measure', title: 'Explora una zona', text: 'Pulsa Medir zona para identificar los hallazgos de la imagen.' },
-  {
-    at: '#conclude',
-    title: 'Consulta el diagnóstico',
-    text: 'En Libre y 12 zonas puedes ver el caso resuelto. Para practicar con preguntas, elige Examen.',
-  },
-];
 const GAP = 12;
 
 /**
@@ -18,6 +9,7 @@ const GAP = 12;
  */
 export function runHints(done: () => void): void {
   if (document.querySelector('.coach')) return;
+  const steps = document.querySelectorAll<HTMLElement>('[data-step]');
   const coach = el('div', 'coach');
   coach.setAttribute('role', 'dialog');
   coach.setAttribute('aria-modal', 'false');
@@ -35,10 +27,10 @@ export function runHints(done: () => void): void {
   let marked: Element | null = null;
   const from = document.activeElement as HTMLElement | null;
   const skip = button(foot, 'Omitir', () => finish(), 'link');
-  const next = button(foot, 'Siguiente', () => (++at < STEPS.length ? show() : finish()), 'btn pri');
+  const next = button(foot, 'Siguiente', () => (++at < steps.length ? show() : finish()), 'btn pri');
 
   const place = () => {
-    const box = document.querySelector(STEPS[at].at)!.getBoundingClientRect();
+    const box = steps[at].getBoundingClientRect();
     const { width, height } = coach.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
@@ -53,13 +45,13 @@ export function runHints(done: () => void): void {
   };
   const show = () => {
     marked?.classList.remove('coached');
-    marked = document.querySelector(STEPS[at].at);
+    marked = steps[at];
     marked?.classList.add('coached');
-    title.textContent = STEPS[at].title;
-    text.textContent = STEPS[at].text;
-    step.textContent = `${at + 1} de ${STEPS.length}`;
-    skip.hidden = at === STEPS.length - 1;
-    next.textContent = at === STEPS.length - 1 ? 'Empezar' : 'Siguiente';
+    title.textContent = steps[at].dataset.step!;
+    text.textContent = steps[at].dataset.hint!;
+    step.textContent = `${at + 1} de ${steps.length}`;
+    skip.hidden = at === steps.length - 1;
+    next.textContent = at === steps.length - 1 ? 'Empezar' : 'Siguiente';
     place();
   };
   const key = (e: KeyboardEvent) => {
