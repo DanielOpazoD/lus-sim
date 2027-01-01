@@ -80,3 +80,30 @@
     display: none;
   }
 }
+/* La cifra de color es el grado del espacio. El recuento permanece con el hallazgo. */
+.app:has(#immerse:not([hidden])) #reading {
+  & .grade[aria-label^='Grado'] {
+    position: relative;
+    margin-top: 16px;
+    margin-inline: 3px;
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+  & .grade[aria-label^='Grado']::before {
+    content: 'Grado';
+    position: absolute;
+    bottom: calc(100% + 3px);
+    color: var(--ink-2);
+    font: 600 12px/1 var(--sans);
+  }
+  & .card-text span {
+    display: inline;
+  }
+  & .card-text small {
+    margin-left: 6px;
+  }
+  & .card-text {
+    line-height: 1.35;
+  }
+}

@@ -52,9 +52,8 @@ export class ReadingCard {
       const display = (expanded: boolean) => {
         open = expanded;
         toggle.setAttribute('aria-expanded', String(open));
-        heading.textContent = open ? 'Método · EACVI 2023' : title;
         note.textContent = open ? method : detail;
-        hint.textContent = open ? 'Volver' : 'Método';
+        hint.textContent = open ? 'Método · EACVI 2023 · Volver' : 'Método';
       };
       toggle.append(heading, note, hint);
       toggle.addEventListener('keydown', (e) => {
