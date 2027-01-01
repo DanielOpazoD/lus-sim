@@ -156,29 +156,55 @@
   &:not(:has([value='labels']:checked)) .tx-tag[data-state='idle']:not([data-grade]) {
     display: none;
   }
+  /* La franja deja pasar los gestos entre la vista y las herramientas. */
+  & .tx-top {
+    inset: 0 0 auto;
+    padding: 4px 6px 12px;
+    background: linear-gradient(#09151ff5, #09151fbf 62%, transparent);
+    pointer-events: none;
+  }
+  & .tx-tools {
+    top: 4px;
+    right: 6px;
+  }
   & :is(.tx-views, .tx-tools) {
+    width: fit-content;
+    padding: 0;
     border: 0;
-    border-radius: 12px;
-    padding: 2px;
-    background: rgba(10, 23, 33, 0.86);
+    background: none;
+    backdrop-filter: none;
   }
   & :is(.tx-views, .tx-tools) button {
-    height: 40px;
     min-width: 40px;
+    height: 44px;
+    pointer-events: auto;
   }
-  & .tx-tools button + button {
-    position: relative;
+  & [data-action='views'][aria-expanded='true'] svg {
+    transform: rotate(180deg);
   }
-  & .tx-tools button + button::before {
-    position: absolute;
-    left: 0;
-    width: 1px;
-    height: 16px;
-    background: #526575;
-    content: '';
+  & :is(.tx-top, .tx-tools, .tx-foot) button[aria-expanded='true'] {
+    background: #205365;
+    color: #fff;
   }
   & .tx-foot {
-    border-radius: 12px;
+    inset: auto 0 0;
+    border: 0;
+    border-radius: 0;
+    padding: 5px 10px 5px 14px;
+    background: #0b151df5;
+  }
+  &:not([data-fine]) .tx-foot {
+    backdrop-filter: none;
+    background: linear-gradient(transparent, #09151fd9 28%, #09151ffc);
+    padding-top: 10px;
+  }
+  & .tx-place {
+    color: #d4e2ea;
+  }
+  & [data-action='fine'] {
+    width: 48px;
+    font-size: 12px;
+    font-weight: 600;
   }
   & .tx-menu:has([value='zones']:checked) {
     grid-template-columns: repeat(3, minmax(0, 1fr));

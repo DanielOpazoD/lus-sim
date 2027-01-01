@@ -257,3 +257,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [251](DECISIONS.md#L9647) | Consultar la interpretación y la bibliografía del grado del espacio | vigente |
 | [252](DECISIONS.md#L9661) | Ganar ancho útil para la ecografía en Libre | vigente |
 | [253](DECISIONS.md#L9675) | Mantener la escala al medir en Inmersivo | vigente |
+| [254](DECISIONS.md#L9689) | Integrar los mandos del tórax en los bordes de la vista libre | vigente |

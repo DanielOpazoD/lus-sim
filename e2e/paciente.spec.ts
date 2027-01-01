@@ -1267,6 +1267,19 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await zone(page, 'D4').click();
   await expect(page.locator('#vitals dd')).toHaveText(['90 %', '24/min']);
   const layers = page.locator('[data-action=layers]');
+  // En Libre, la franja superior no intercepta la exploración entre mandos.
+  const views = (await page.locator('.tx-views').boundingBox())!;
+  const tools = (await page.locator('.tx-tools').boundingBox())!;
+  expect(Math.min(views.height, tools.height)).toBeGreaterThanOrEqual(44);
+  expect(tools.x).toBeGreaterThan(views.x + views.width);
+  expect(
+    await page
+      .locator('.thorax-canvas')
+      .evaluate(
+        (canvas, [x, y]) => document.elementFromPoint(x, y) === canvas,
+        [(views.x + views.width + tools.x) / 2, views.y + views.height / 2],
+      ),
+  ).toBe(true);
   const pending = page.locator('.tx-tag[data-state=idle]:not([data-grade]):visible');
   await expect(pending).toHaveCount(0);
   await layers.press('Enter');

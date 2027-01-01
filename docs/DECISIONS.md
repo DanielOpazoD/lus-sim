@@ -9685,3 +9685,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Antes de medir se destinan 6 px más a la barra. Con una lectura de dos líneas quedan 50 px adicionales de altura para la imagen. La explicación del método y las lecturas extensas pueden ocupar más altura sin cubrir el sector. El grado conserva su escala cromática.
 
 **Verificación.** Playwright compara la altura de la imagen antes y después de medir D4 y comprueba que la lectura queda debajo. Revisar el método desplegado, el enlace del grado, la revisión de fotogramas y las pantallas estrechas.
+
+## 254. Integrar los mandos del tórax en los bordes de la vista libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** La vista, la postura, las capas y la localización de la sonda ocupaban tres recuadros sobre el modelo. El contorno y el desenfoque interrumpían la lectura de la anatomía.
+
+**Opciones.** Ocultar todos los mandos tras un botón, usar únicamente iconos o mantener los rótulos sobre dos fondos degradados.
+
+**Decisión.** Situar los mandos de cámara, postura y capas junto al borde superior con 44 px de alto. Dejar pasar los gestos entre ellos. Integrar la localización y el giro junto al borde inferior, con fondo oscuro al abrir Sonda. Identificar el grupo abierto con el mismo color en los tres botones desplegables.
+
+**Consecuencias.** Se mantienen los accesos directos, las etiquetas, el foco y la lectura de la posición. Se oscurecen los bordes del navegador 3D. El sector ecográfico y la posición de la sonda no cambian.
+
+**Verificación.** Revisar el paciente 2 en D4 y los paneles Capas y Sonda. Comprobar en Playwright que el espacio entre mandos permite interactuar con el modelo, los controles tienen altura táctil y Escape devuelve el foco.
