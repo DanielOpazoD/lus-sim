@@ -146,3 +146,62 @@
     background: #d5edf2;
   }
 }
+
+/* El mapa sigue siendo navegable. Capas permite rotular también las zonas sin medir. */
+.app:not(:has(#immerse:not([hidden]))) .tx-menu label:has([value='labels']),
+.tx-menu:not(:has([value='zones']:checked)) label:has([value='labels']) {
+  display: none;
+}
+.app:has(#immerse:not([hidden])) .tx {
+  &:not(:has([value='labels']:checked)) .tx-tag[data-state='idle']:not([data-grade]) {
+    display: none;
+  }
+  & :is(.tx-views, .tx-tools) {
+    border: 0;
+    border-radius: 12px;
+    padding: 2px;
+    background: rgba(10, 23, 33, 0.86);
+  }
+  & :is(.tx-views, .tx-tools) button {
+    height: 40px;
+    min-width: 40px;
+  }
+  & .tx-tools button + button {
+    position: relative;
+  }
+  & .tx-tools button + button::before {
+    position: absolute;
+    left: 0;
+    width: 1px;
+    height: 16px;
+    background: #526575;
+    content: '';
+  }
+  & .tx-foot {
+    border-radius: 12px;
+  }
+  & .tx-menu:has([value='zones']:checked) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    & label:has([type='checkbox']) {
+      grid-column: span 1;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px;
+      font-size: 12px;
+      text-align: center;
+    }
+  }
+}
+@container torax (max-height:350px) {
+  .app:has(#immerse:not([hidden])) .tx-menu:has([value='zones']:checked) label:has([type='radio']) {
+    grid-column: span 1;
+  }
+}
+@container torax (max-width:315px) {
+  .app:has(#immerse:not([hidden])) .tx-menu:has([value='zones']:checked) label:has([type='checkbox']) {
+    line-height: 1.05;
+    font-size: 11px;
+    padding: 1px;
+    gap: 2px;
+  }
+}

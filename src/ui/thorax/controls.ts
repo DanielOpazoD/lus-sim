@@ -29,19 +29,9 @@ export interface ControlActions {
   adjust(part: Partial<Pick<ProbePose, 'rock' | 'tilt' | 'lift'>>): void;
 }
 
-const ICONS = {
-  layers: 'M12 4 3.5 8.5 12 13l8.5-4.5zM3.5 12.2 12 16.7l8.5-4.5M3.5 15.9l8.5 4.5 8.5-4.5',
-  center: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
-  sitting: 'M9 4.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM9 10.5v5h5.5V20M9 12.5h4.5M6 12v7',
-  supine: 'M5.5 8.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM3 16h18M9.5 11.5H17a3 3 0 0 1 3 3V16M9.5 11.5V16',
-  adjust: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
-  up: 'm6 14 6-6 6 6',
-  right: 'm10 6 6 6-6 6',
-  down: 'm6 10 6 6 6-6',
-  left: 'm14 6-6 6 6 6',
-} as const;
-function icon(name: keyof typeof ICONS): string {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+type ThoraxIcon = 'layers' | 'center' | 'sitting' | 'supine' | 'adjust' | 'up' | 'right' | 'down' | 'left';
+function icon(name: ThoraxIcon): string {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tx-icon-${name}"/></svg>`;
 }
 
 const DEG = Math.PI / 180;
@@ -158,7 +148,7 @@ export class ThoraxControls {
     menu.id = 'tx-layers';
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', 'Capas');
-    const choice = (type: 'radio' | 'checkbox', name: string, note: string, change: (on: boolean) => void) => {
+    const choice = (type: 'radio' | 'checkbox', name: string, note: string, change?: (on: boolean) => void) => {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = type;
@@ -169,7 +159,7 @@ export class ThoraxControls {
         el(text, 'small', '').textContent = note;
       }
       label.append(input, text);
-      input.addEventListener('change', () => change(input.checked), { signal });
+      if (change) input.addEventListener('change', () => change(input.checked), { signal });
       menu.append(label);
       return input;
     };
@@ -181,6 +171,7 @@ export class ThoraxControls {
     }
     const zones = choice('checkbox', 'Zonas', '', (on) => actions.zones(on));
     zones.value = 'zones';
+    choice('checkbox', 'Todos los rótulos', '').value = 'labels';
     const plane = choice('checkbox', 'Plano de corte', '', (on) => actions.plane(on));
     plane.value = 'plane';
     zones.checked = plane.checked = true;

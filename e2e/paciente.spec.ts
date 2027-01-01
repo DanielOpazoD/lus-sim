@@ -1263,6 +1263,17 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();
   await zone(page, 'D4').click();
   await expect(page.locator('#vitals dd')).toHaveText(['90 %', '24/min']);
+  const layers = page.locator('[data-action=layers]');
+  const pending = page.locator('.tx-tag[data-state=idle]:not([data-grade]):visible');
+  await expect(pending).toHaveCount(0);
+  await layers.press('Enter');
+  const labels = page.getByRole('checkbox', { name: 'Todos los rótulos' });
+  await labels.press('Space');
+  await expect(pending.first()).toBeVisible();
+  await labels.press('Space');
+  await labels.press('Escape');
+  await expect(layers).toBeFocused();
+  await expect(pending).toHaveCount(0);
   const immersive = page.locator('#immerse');
   const image = page.locator('#sector-wrap');
   await expect(page.locator('.bar #immerse')).toBeVisible();

@@ -9629,3 +9629,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El tórax dispone de más altura. En el móvil estrecho la tira se sigue consultando en Historia. Al cambiar a un protocolo se recupera la tira completa.
 
 **Verificación.** Comprobar en el paciente 2 el resumen, la presión arterial en Historia y las cinco constantes al pasar a 12 zonas. Revisar la oxigenoterapia del paciente 7 y el ajuste de la cabecera en escritorio, tableta y móvil.
+
+## 250. Reducir los rótulos simultáneos en el tórax de Libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** Los identificadores de zonas aún sin medir se superponían a los reparos anatómicos y se sumaban a los seis accesos del carril.
+
+**Opciones.** Retirar el mapa, conservar todas las etiquetas o mantener los límites anatómicos y ofrecer los rótulos completos bajo demanda.
+
+**Decisión.** Libre conserva la zona activa y los rótulos de las zonas medidas que permite el encuadre. Capas → Todos los rótulos recupera los demás si Zonas está activa. La vista, postura y capas comparten botones de 40 px. Las formas SVG de los mandos pasan al HTML para reutilizarlas sin superar el presupuesto de JavaScript.
+
+**Consecuencias.** El control cambia solo la visibilidad de los rótulos. No mueve la sonda ni cambia el mapa de adquisición. Los protocolos mantienen la rotulación previa. La selección de Libre dura mientras permanezca montado el navegador 3D.
+
+**Verificación.** Alternar los rótulos con teclado, comprobar la recuperación del foco y medir la misma zona. Revisar el menú, los iconos, el ajuste de los controles, la navegación 3D y el tamaño del paquete.
