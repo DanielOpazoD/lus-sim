@@ -205,3 +205,22 @@
     gap: 2px;
   }
 }
+
+#reading .grade-guide {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  min-height: 46px;
+  border-radius: 9px;
+  text-decoration: none;
+  color: inherit;
+}
+#reading .grade-guide .grade::before {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#reading .grade-guide:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+}

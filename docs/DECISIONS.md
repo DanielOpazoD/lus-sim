@@ -9643,3 +9643,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El control cambia solo la visibilidad de los rótulos. No mueve la sonda ni cambia el mapa de adquisición. Los protocolos mantienen la rotulación previa. La selección de Libre dura mientras permanezca montado el navegador 3D.
 
 **Verificación.** Alternar los rótulos con teclado, comprobar la recuperación del foco y medir la misma zona. Revisar el menú, los iconos, el ajuste de los controles, la navegación 3D y el tamaño del paquete.
+
+## 251. Consultar la interpretación y la bibliografía del grado del espacio
+
+**Fecha.** 2027-01-01
+
+**Contexto.** El alumno veía el grado de la medición actual, pero para interpretarlo tenía que localizar la escala en Ayuda. La explicación abreviada asociaba el grado 2 solo a la coalescencia, aunque el simulador aplica el criterio de ocupación pleural.
+
+**Opciones.** Añadir texto permanente junto al sector, abrir una ficha sobre la imagen o enlazar el indicador con la biblioteca docente.
+
+**Decisión.** En Libre, al medir un espacio con grado numérico, el indicador enlaza a una pestaña de la biblioteca. Presenta el grado de ese espacio, la comparación de patrones y el acceso a los DOI. Ayuda y la biblioteca describen la regla aplicada por el simulador. El grado 0 por sí solo no confirma normalidad. El criterio del 50 % separa los grados 1 y 2 incluso con líneas separadas [@volpicelli-actualizacion-2026]. La estimación por confluencia se explica por separado [@gargani-eacvi-2023].
+
+**Consecuencias.** La consulta no altera el caso ni muestra la solución en Examen. La zona puede conservar un grado mayor. Se mantienen las limitaciones docentes de la decisión 128. No se modifica la adquisición ni la puntuación.
+
+**Verificación.** En Playwright, abrir el grado de D4 con teclado, comprobar el destino, acceder a la referencia de 2026 y volver a la misma lectura. Revisar los cuatro grados, el foco y el ajuste en móvil, tableta y portátil.

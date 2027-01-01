@@ -415,7 +415,7 @@ export class ExamRail {
         };
       }
     }
-    this.card.show(r, this.alone(r), this.scored, action);
+    this.card.show(r, this.alone(r), this.scored, this.free, action);
   }
 
   /** Lo que vale este espacio por sí solo. */
