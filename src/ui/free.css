@@ -1,0 +1,82 @@
+/* Libre en vivo. Las teclas de la sonda siguen en Ayuda. */
+.app:not(.frozen) .bar:has(#immerse:not([hidden])[aria-pressed='false']) {
+  --ink: #f1f7fb;
+  --ink-2: #c4d3dd;
+  --soft: #192933;
+  --accent-ink: #9feeff;
+  --accent-soft: #164251;
+  background: #0b151d;
+  color: var(--ink);
+  border: 0;
+  & .shortcuts,
+  & .values > span span {
+    display: none;
+  }
+  & .seg button[aria-pressed='true'],
+  & #freeze {
+    background: #205365;
+    color: #fff;
+  }
+  & #freeze:hover {
+    background: #006d85;
+  }
+  & #freeze kbd {
+    background: #133441;
+    color: #ecfbff;
+  }
+  & #live-chip {
+    color: #78e1b5;
+  }
+  & .sliders {
+    background: #0b151d;
+    --accent: #5ad5ec;
+    --edge: #738998;
+  }
+  & :focus-visible {
+    outline-color: #73e7ff;
+  }
+}
+@container bar (max-width:810px) {
+  .bar:has(#immerse:not([hidden])) .gh span {
+    display: none;
+  }
+}
+@container bar (max-width:675px) {
+  #immerse .enter:is(span, kbd) {
+    display: none;
+  }
+}
+@container bar (max-width:420px) {
+  .bar:has(#immerse:not([hidden])) #freeze span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .bar:has(#immerse:not([hidden])) #freeze,
+  #immerse {
+    width: 40px;
+    padding: 0;
+  }
+}
+@container bar (max-width:325px) {
+  .bar:has(#immerse:not([hidden])) .modes {
+    padding: 0;
+    gap: 0;
+  }
+  .bar:has(#immerse:not([hidden])) .values {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 340px) {
+  .app:not(.frozen) .bar:has(#immerse:not([hidden])) {
+    gap: 2px;
+    padding: 0 2px;
+  }
+}
+/* En apaisado muy estrecho solo se ofrece el cambio a M. Al activarlo vuelve el acceso a 2D. */
+@media (orientation: landscape) and (max-width: 530px) {
+  .bar:has(#immerse:not([hidden])) #mode-2d[aria-pressed='true'] {
+    display: none;
+  }
+}

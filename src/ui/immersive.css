@@ -1,14 +1,10 @@
 #immerse {
-  grid-area: stage;
-  position: absolute;
-  bottom: 6px;
-  left: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: 44px;
-  min-width: 44px;
+  min-width: 40px;
   padding: 0 10px;
   border-radius: 12px;
   color: #e7f6fc;
@@ -29,14 +25,9 @@
 #immerse[aria-pressed='false'] .leave,
 #immerse[aria-pressed='true'] .enter,
 .app:is(.mmode, .frozen, :has([data-place]:not([hidden]), .coach, .options:not([hidden]), .sliders.open, .b-review [aria-pressed='true']))
-  #immerse[aria-pressed='false'],
-.app:has(.b-review) #immerse :is(span, kbd).enter {
+  #immerse[aria-pressed='false'] {
   display: none;
 }
-.app:has(#immerse:not([hidden])[aria-pressed='false']):not(.frozen) .b-review:not(:has([aria-pressed='true'])) {
-  left: 52px;
-}
-
 #app:has(#immerse[aria-pressed='true']) {
   background: #000;
   & .stage {
@@ -53,7 +44,7 @@
   & .rail > :not(.exam),
   & .exam > :not(.cta),
   & #conclude,
-  & .bar > :not(#freeze, #cine-bar) {
+  & .bar > :not(#freeze, #cine-bar, #immerse) {
     display: none;
   }
   & #immerse {

@@ -130,14 +130,6 @@
           <div id="cards" class="cards"></div>
         </div>
       </main>
-      <button id="immerse" hidden aria-pressed="false" aria-label="Modo inmersivo" aria-keyshortcuts="i" title="Modo inmersivo (I)">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path class="enter" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
-          <path class="leave" d="M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3" />
-        </svg>
-        <span class="enter">Inmersivo</span><kbd class="enter">I</kbd> <span class="leave">Salir</span><kbd class="leave">Esc</kbd>
-      </button>
-
       <div class="bar" role="group" aria-label="Equipo">
         <div class="seg modes" role="group" aria-label="Modo">
           <button id="mode-2d" aria-pressed="true" title="Imagen en dos dimensiones">2D</button>
@@ -149,6 +141,14 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
         </button>
         <div id="image-controls" class="sliders" role="group" aria-label="Imagen"></div>
+        <button id="immerse" hidden aria-pressed="false" aria-label="Modo inmersivo" aria-keyshortcuts="i" title="Modo inmersivo (I)">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path class="enter" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+            <path class="leave" d="M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3" />
+          </svg>
+          <span class="enter">Inmersivo</span><kbd class="enter">I</kbd> <span class="leave">Salir</span><kbd class="leave">Esc</kbd>
+        </button>
+
         <div class="shortcuts" aria-hidden="true"><kbd>WASD</kbd> Deslizar <kbd>Q E</kbd> Rotar</div>
         <div id="cine-bar" class="cine" role="group" aria-label="Cine" hidden>
           <button id="cine-play" class="ib" aria-label="Reproducir" title="Reproducir o pausar (P)"></button>

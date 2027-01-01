@@ -1259,6 +1259,8 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await zone(page, 'D4').click();
   const immersive = page.locator('#immerse');
   const image = page.locator('#sector-wrap');
+  await expect(page.locator('.bar #immerse')).toBeVisible();
+  await expect(page.locator('.shortcuts')).toBeHidden();
   const width = await image.evaluate((el) => el.clientWidth);
   await immersive.click();
   await expect(image).toBeFocused();
