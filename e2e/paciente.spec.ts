@@ -110,8 +110,11 @@ test('paciente 2: elegir, leer, medir, concluir y repetir', async ({ page }) => 
   await expect(method).toHaveAttribute('aria-expanded', 'false');
   await expect(method).toContainText(/\d+ líneas B en el campo|estimación de \d+ líneas? B/);
   await expect(method).not.toContainText('%');
+  const heading = method.locator('strong');
+  const finding = await heading.innerText();
   await method.press('Enter');
   await expect(method).toHaveAttribute('aria-expanded', 'true');
+  await expect(heading).toHaveText(finding);
   await expect(method).toContainText('EACVI 2023');
   await expect(method).toContainText('% de pleura visible ocupada');
   await method.press('Escape');
@@ -1269,6 +1272,9 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await expect(measure(page)).toContainText('D4');
   await measured(page);
   await expect(page.locator('#reading .card')).toBeVisible();
+  const grade = page.locator('#reading .grade');
+  await expect(grade).toHaveAccessibleName(/^Grado [0-3]$/);
+  expect(await grade.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('Grado');
   await page.keyboard.press('Escape');
   await expect(immersive).toBeFocused();
   await expect(page.locator('#reading .card')).toBeVisible();

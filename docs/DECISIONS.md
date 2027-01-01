@@ -9601,3 +9601,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se despeja la imagen sin cambiar el área asignada al lienzo. Con poco ancho se conservan iconos con nombre accesible. Congelar da paso a la barra de cine. Los protocolos guiados mantienen su barra.
 
 **Verificación.** Comprobar el acceso a Inmersivo desde la barra, el retorno al caso, profundidad y ganancia, el cine y el ajuste de los controles entre 260 y 1440 px.
+
+## 248. Distinguir el grado y el recuento sin perder de vista el hallazgo
+
+**Fecha.** 2027-01-01
+
+**Contexto.** La lectura mostraba una cifra aislada junto al número de líneas B. Al consultar el método se sustituía el encabezado con la zona y el patrón.
+
+**Opciones.** Añadir una leyenda permanente, abrir otra ficha o identificar cada cifra en su contexto.
+
+**Decisión.** En Libre, el indicador del espacio medido lleva el rótulo Grado. El recuento y el acceso al método comparten línea cuando caben. La tarjeta común conserva el encabezado al alternar entre el resultado y el método, con la atribución EACVI 2023 y el retorno en el mismo botón.
+
+**Consecuencias.** Se conservan el significado accesible del indicador, la distinción entre el espacio y el peor grado de zona, los datos cuantitativos y los avisos. Los indicadores de protocolos de recuento no reciben la etiqueta de grado.
+
+**Verificación.** Comprobar el nombre accesible y el rótulo de grado en Libre, la persistencia del hallazgo al consultar el método y el retorno con Esc. Revisar la lectura de D4 en portátil, tableta y móvil, incluidos los anchos de 260 y 300 px.
