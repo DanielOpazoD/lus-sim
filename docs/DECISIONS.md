@@ -9657,3 +9657,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** La consulta no altera el caso ni muestra la solución en Examen. La zona puede conservar un grado mayor. Se mantienen las limitaciones docentes de la decisión 128. No se modifica la adquisición ni la puntuación.
 
 **Verificación.** En Playwright, abrir el grado de D4 con teclado, comprobar el destino, acceder a la referencia de 2026 y volver a la misma lectura. Revisar los cuatro grados, el foco y el ajuste en móvil, tableta y portátil.
+
+## 252. Ganar ancho útil para la ecografía en Libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** La escala del sector convexo se ajusta al espacio disponible. En una tableta apaisada y en portátiles, el carril lateral limitaba el ancho de la ecografía y repetía el nombre de cada región.
+
+**Opciones.** Recortar el campo, añadir un divisor regulable o ajustar el reparto del espacio y organizar las zonas por columnas.
+
+**Decisión.** En Libre apaisado desde 960 × 640, el carril mide entre 300 y 368 px según el ancho. La barra del equipo mide 56 px. Las seis zonas se agrupan bajo Anterior, Lateral y Posterior. Mantienen su nombre accesible completo y el recorrido por teclado. En pantallas pequeñas se mantienen las etiquetas individuales.
+
+**Consecuencias.** El sector conserva la proporción, la profundidad y el campo originales. El tórax dispone de menos ancho. El cambio de protocolo recupera la distribución del examen. El tamaño del sector depende también de la altura y el transductor.
+
+**Verificación.** Comparar los lienzos con el paciente 2 en D4, revisar el ajuste de la cabecera, las zonas y los controles, y comprobar en Playwright el ancho útil del portátil, las columnas, la navegación y el paso entre modos.
