@@ -255,3 +255,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [249](DECISIONS.md#L9619) | Priorizar la información respiratoria en la cabecera de Libre | vigente |
 | [250](DECISIONS.md#L9633) | Reducir los rótulos simultáneos en el tórax de Libre | vigente |
 | [251](DECISIONS.md#L9647) | Consultar la interpretación y la bibliografía del grado del espacio | vigente |
+| [252](DECISIONS.md#L9661) | Ganar ancho útil para la ecografía en Libre | vigente |

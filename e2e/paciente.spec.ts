@@ -1242,6 +1242,9 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await page.keyboard.press('Escape');
   await expect(page.locator('#help-toggle')).toBeFocused();
   await expect(page.locator('.zone')).toHaveText(['D1anterior', 'D4lateral', 'D6posterior', 'I1anterior', 'I4lateral', 'I6posterior']);
+  await expect(page.locator('.zones-head')).toBeVisible();
+  await expect(page.locator('.zones-head > span:visible')).toHaveText(['Anterior', 'Lateral', 'Posterior']);
+  await expect(page.locator('.zone small:visible')).toHaveCount(0);
   await expect(page.locator('#blue-toggle')).toBeVisible();
   const solution = page.locator('#conclude');
   await solution.click();
@@ -1279,6 +1282,8 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await expect(page.locator('.bar #immerse')).toBeVisible();
   await expect(page.locator('.shortcuts')).toBeHidden();
   const width = await image.evaluate((el) => el.clientWidth);
+  // El portátil deja al menos tres cuartos del ancho a la imagen en Libre.
+  expect(width).toBeGreaterThanOrEqual(page.viewportSize()!.width * 0.75);
   await immersive.click();
   await expect(image).toBeFocused();
   await expect(route).toBeHidden();
