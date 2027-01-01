@@ -53,7 +53,7 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 
 ## Uso
 
-En **Ayuda → Referencias y DOI** se pueden consultar los modelos de exploración, sus fuentes y las adaptaciones docentes. Los enlaces a las publicaciones se abren en otra pestaña.
+Desde **Ayuda → Referencias y DOI** se abre una pestaña de lectura independiente. Cada método tiene un enlace compartible, por ejemplo `/referencias.html#blue`. Para continuar el caso, vuelve a la pestaña del simulador.
 
 1. **Elige un paciente** y lee su historia.
 2. En **Libre**, mueve la sonda o elige uno de seis accesos anteriores, laterales y posteriores. Son atajos sobre el mapa completo. No constituyen un protocolo de descarte.

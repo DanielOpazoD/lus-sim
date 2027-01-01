@@ -1382,17 +1382,15 @@ kbd {
   text-transform: uppercase;
 }
 
-#sources summary,
-#sources a {
-  min-height: 40px;
-  padding: 10px 0;
+#sources {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent-ink);
+  font-weight: 650;
+  text-decoration: none;
 }
-#sources a {
-  display: block;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-#sources details {
-  border-top: 1px solid var(--line);
+#sources:hover {
+  text-decoration: underline;
 }
