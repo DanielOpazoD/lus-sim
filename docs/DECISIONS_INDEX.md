@@ -253,3 +253,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [247](DECISIONS.md#L9591) | Reunir los controles de imagen en la barra de Libre | vigente |
 | [248](DECISIONS.md#L9605) | Distinguir el grado y el recuento sin perder de vista el hallazgo | vigente |
 | [249](DECISIONS.md#L9619) | Priorizar la información respiratoria en la cabecera de Libre | vigente |
+| [250](DECISIONS.md#L9633) | Reducir los rótulos simultáneos en el tórax de Libre | vigente |
