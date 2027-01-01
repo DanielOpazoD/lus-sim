@@ -1288,9 +1288,14 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await expect(image).toBeFocused();
   await expect(route).toBeHidden();
   expect(await image.evaluate((el) => el.clientWidth)).toBeGreaterThan(width);
+  const liveHeight = await image.evaluate((el) => el.clientHeight);
   await expect(measure(page)).toContainText('D4');
   await measured(page);
   await expect(page.locator('#reading .card')).toBeVisible();
+  expect(await image.evaluate((el) => el.clientHeight)).toBe(liveHeight);
+  const sector = (await image.boundingBox())!;
+  const reading = (await page.locator('#reading').boundingBox())!;
+  expect(reading.y).toBeGreaterThanOrEqual(sector.y + sector.height);
   const grade = page.locator('#reading .grade');
   await expect(grade).toHaveAccessibleName(/^Grado [0-3]$/);
   expect(await grade.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('Grado');
