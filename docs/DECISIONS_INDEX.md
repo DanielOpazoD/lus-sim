@@ -258,3 +258,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [252](DECISIONS.md#L9661) | Ganar ancho útil para la ecografía en Libre | vigente |
 | [253](DECISIONS.md#L9675) | Mantener la escala al medir en Inmersivo | vigente |
 | [254](DECISIONS.md#L9689) | Integrar los mandos del tórax en los bordes de la vista libre | vigente |
+| [255](DECISIONS.md#L9703) | Conservar el desplazamiento de 5 mm en el ajuste fino de Libre | vigente |

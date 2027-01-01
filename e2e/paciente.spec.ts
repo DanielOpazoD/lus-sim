@@ -1290,6 +1290,18 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await labels.press('Escape');
   await expect(layers).toBeFocused();
   await expect(pending).toHaveCount(0);
+  const fine = page.locator('[data-action=fine]');
+  await fine.press('Enter');
+  const pad = page.getByRole('group', { name: 'Mover la sonda 5 mm' });
+  await expect(pad.getByRole('button')).toHaveCount(4);
+  for (const control of await page.locator('.tx-pad button, .tx-levels input').all()) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const box = (await control.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+  }
+  await pad.getByRole('button').first().press('Escape');
+  await expect(fine).toBeFocused();
+  await expect(pad).toBeHidden();
   const immersive = page.locator('#immerse');
   const image = page.locator('#sector-wrap');
   await expect(page.locator('.bar #immerse')).toBeVisible();
