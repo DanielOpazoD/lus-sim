@@ -252,3 +252,4 @@ Generado por `npm run docs:index` — no editar a mano.
 | [246](DECISIONS.md#L9577) | Ampliar la ecografía durante la exploración libre | vigente |
 | [247](DECISIONS.md#L9591) | Reunir los controles de imagen en la barra de Libre | vigente |
 | [248](DECISIONS.md#L9605) | Distinguir el grado y el recuento sin perder de vista el hallazgo | vigente |
+| [249](DECISIONS.md#L9619) | Priorizar la información respiratoria en la cabecera de Libre | vigente |

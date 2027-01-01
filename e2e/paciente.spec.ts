@@ -1258,8 +1258,11 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await expect(page.locator('#history')).toBeHidden();
   await page.locator('#history-toggle').click();
   await expect(page.locator('#history .callout')).toContainText('edema pulmonar cardiogénico', { timeout: 60_000 });
+  await page.locator('#history').getByRole('button', { name: 'Exploración', exact: true }).click();
+  await expect(page.locator('#history .facts')).toContainText('105/65 mmHg');
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();
   await zone(page, 'D4').click();
+  await expect(page.locator('#vitals dd')).toHaveText(['90 %', '24/min']);
   const immersive = page.locator('#immerse');
   const image = page.locator('#sector-wrap');
   await expect(page.locator('.bar #immerse')).toBeVisible();
@@ -1289,6 +1292,7 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await page.locator('#freeze').click();
   await route.selectOption('12 zonas');
   await expect(immersive).toBeHidden();
+  await expect(page.locator('#vitals dd')).toHaveCount(5);
   await expect(page.locator('.zone')).toHaveCount(12);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');
   await solution.click();
