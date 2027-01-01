@@ -9671,3 +9671,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El sector conserva la proporción, la profundidad y el campo originales. El tórax dispone de menos ancho. El cambio de protocolo recupera la distribución del examen. El tamaño del sector depende también de la altura y el transductor.
 
 **Verificación.** Comparar los lienzos con el paciente 2 en D4, revisar el ajuste de la cabecera, las zonas y los controles, y comprobar en Playwright el ancho útil del portátil, las columnas, la navegación y el paso entre modos.
+
+## 253. Mantener la escala al medir en Inmersivo
+
+**Fecha.** 2027-01-01
+
+**Contexto.** En Inmersivo, la lectura blanca añadía una fila de 56 px al medir. La imagen cambiaba de tamaño al aparecer el hallazgo.
+
+**Opciones.** Superponer el resultado, conservar dos filas o aprovechar el espacio entre Salir y Medir.
+
+**Decisión.** En vivo, desde 960 × 540 en horizontal, reservar una fila de al menos 60 px para Salir, la lectura, Medir y Congelar. Integrar la lectura con fondo oscuro y enlaces destacados. Permitir que la fila crezca si el contenido lo requiere. Mantener las filas separadas al congelar y en pantallas pequeñas.
+
+**Consecuencias.** Antes de medir se destinan 6 px más a la barra. Con una lectura de dos líneas quedan 50 px adicionales de altura para la imagen. La explicación del método y las lecturas extensas pueden ocupar más altura sin cubrir el sector. El grado conserva su escala cromática.
+
+**Verificación.** Playwright compara la altura de la imagen antes y después de medir D4 y comprueba que la lectura queda debajo. Revisar el método desplegado, el enlace del grado, la revisión de fotogramas y las pantallas estrechas.
