@@ -9666,7 +9666,7 @@ en cero y la conclusión esté deshabilitada.
 
 **Opciones.** Recortar el campo, añadir un divisor regulable o ajustar el reparto del espacio y organizar las zonas por columnas.
 
-**Decisión.** En Libre apaisado desde 960 × 640, el carril mide entre 300 y 368 px según el ancho. La barra del equipo mide 56 px. Las seis zonas se agrupan bajo Anterior, Lateral y Posterior. Mantienen su nombre accesible completo y el recorrido por teclado. En pantallas pequeñas se mantienen las etiquetas individuales.
+**Decisión.** En Libre apaisado desde 960 × 640, el carril mide entre 300 y 368 px según el ancho. La barra del equipo conserva su altura para alojar los controles de profundidad y ganancia. Las seis zonas se agrupan bajo Anterior, Lateral y Posterior. Mantienen su nombre accesible completo y el recorrido por teclado. En pantallas pequeñas se mantienen las etiquetas individuales.
 
 **Consecuencias.** El sector conserva la proporción, la profundidad y el campo originales. El tórax dispone de menos ancho. El cambio de protocolo recupera la distribución del examen. El tamaño del sector depende también de la altura y el transductor.
 

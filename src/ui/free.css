@@ -231,7 +231,6 @@
   .app:has(#immerse:not([hidden])[aria-pressed='false']) {
     --rail: 320px;
     --pad: 12px;
-    grid-template-rows: minmax(0, 1fr) 56px;
     & #patient-button {
       padding-inline: 6px;
       font-size: 13px;
