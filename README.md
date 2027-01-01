@@ -56,7 +56,7 @@ La misión y los objetivos que ordenan el trabajo están en `docs/MISSION.md`.
 Desde **Ayuda → Referencias y DOI** se abre una pestaña de lectura independiente. Cada método tiene un enlace compartible, por ejemplo `/referencias.html#blue`. Para continuar el caso, vuelve a la pestaña del simulador.
 
 1. **Elige un paciente** y lee su historia.
-2. En **Libre**, mueve la sonda o elige uno de seis accesos anteriores, laterales y posteriores. Son atajos sobre el mapa completo. No constituyen un protocolo de descarte. En 2D, **Inmersivo** (I) amplía la ecografía. Arrastra en la imagen, mide o congela. Pulsa **Salir** (Esc) para recuperar el mapa y el diagnóstico.
+2. En **Libre**, mueve la sonda o elige uno de seis accesos anteriores, laterales y posteriores. Son atajos sobre el mapa completo. No constituyen un protocolo de descarte. En la barra de 2D, **Inmersivo** (I) amplía la ecografía. Arrastra en la imagen, mide o congela. Pulsa **Salir** (Esc) para recuperar el mapa y el diagnóstico.
 3. **Medir zona** da el grado de lo que se ve, de 0 a 3. Si no puede leerlo, dice qué hacer.
 4. **Diagnóstico** permite consultar el caso resuelto antes de medir. **12 zonas** abre la cuadrícula completa. Para responder a la pregunta antes de ver la explicación, selecciona **Examen**, mide una zona y pulsa **Concluir**.
 

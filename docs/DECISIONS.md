@@ -9587,3 +9587,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** El cambio es local a la sesión y deja intactos la sonda y los ajustes acústicos. La proporción del sector se conserva, por lo que el aumento útil depende de la orientación y del tamaño de la pantalla. Los controles secundarios requieren salir de la vista ampliada.
 
 **Verificación.** En Playwright, comparar el ancho del sector, medir D4, conservar la lectura al salir con Esc y volver a entrar con I. Comprobar el cine al salir con la imagen congelada y el registro al pasar a 12 zonas. Revisar capturas en portátil, tableta y móvil y comprobar el presupuesto del paquete.
+
+## 247. Reunir los controles de imagen en la barra de Libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** El acceso a Inmersivo compartía el margen de la imagen con Marcas B. La barra duplicaba rótulos de profundidad y ganancia y las teclas de movimiento de Ayuda.
+
+**Opciones.** Otro menú de equipo, un control flotante o una sola barra con valores y unidades.
+
+**Decisión.** En Libre, Inmersivo se sitúa junto al ajuste de imagen. La barra en vivo adopta un fondo oscuro. La profundidad y la ganancia conservan sus unidades y muestran los rótulos completos al abrir los deslizadores. Los atajos de movimiento se consultan en Ayuda.
+
+**Consecuencias.** Se despeja la imagen sin cambiar el área asignada al lienzo. Con poco ancho se conservan iconos con nombre accesible. Congelar da paso a la barra de cine. Los protocolos guiados mantienen su barra.
+
+**Verificación.** Comprobar el acceso a Inmersivo desde la barra, el retorno al caso, profundidad y ganancia, el cine y el ajuste de los controles entre 260 y 1440 px.

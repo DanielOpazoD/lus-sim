@@ -12,6 +12,7 @@ import type { PatientPosition, ProbePose } from '../probe/probe';
 import type { BluePanel } from './bluePanel';
 import { Conclusion } from './conclusion';
 import './immersive.css';
+import './free.css';
 import { keyTaken } from './keyboardShortcuts';
 import { $, atRest, button, chemical, el, setText } from './controls';
 import type { HeartFailureControls } from './heartFailurePanel';
