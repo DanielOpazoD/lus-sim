@@ -9699,3 +9699,17 @@ en cero y la conclusión esté deshabilitada.
 **Consecuencias.** Se mantienen los accesos directos, las etiquetas, el foco y la lectura de la posición. Se oscurecen los bordes del navegador 3D. El sector ecográfico y la posición de la sonda no cambian.
 
 **Verificación.** Revisar el paciente 2 en D4 y los paneles Capas y Sonda. Comprobar en Playwright que el espacio entre mandos permite interactuar con el modelo, los controles tienen altura táctil y Escape devuelve el foco.
+
+## 255. Conservar el desplazamiento de 5 mm en el ajuste fino de Libre
+
+**Fecha.** 2027-01-01
+
+**Contexto.** Al reducir el ancho del carril de Libre a 300 o 320 px, la regla que ocultaba la cruceta por debajo de 330 px también afectaba a tabletas y portátiles. En el móvil, el ajuste corto solo ofrecía los tres deslizadores.
+
+**Opciones.** Ensanchar de nuevo el carril, añadir otro menú o colocar el nombre y el valor sobre cada pista para compartir la fila con la cruceta.
+
+**Decisión.** En Libre, desde 260 px de ancho del navegador torácico, mostrar las cuatro flechas al abrir Sonda. Indicar el paso de 5 mm en el centro. Conservar 40 px por dirección y por deslizador. Compactar los márgenes en los visores más bajos y estrechos.
+
+**Consecuencias.** El panel cerrado no cambia. En los visores pequeños las pistas son más cortas. Se conservan los límites de giro, la presión, los pasos de desplazamiento y los atajos de teclado. El paso indicado corresponde a la orden de movimiento, sujeta a los límites anatómicos.
+
+**Verificación.** Comprobar los siete controles y el retorno de foco con Escape en Playwright. Revisar la apertura en 260 × 560 mediante Mandos, 300 × 650, tableta y portátil, la pérdida de contacto y el desplazamiento craneal.

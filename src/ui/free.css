@@ -232,6 +232,69 @@
   }
 }
 
+/* El paso de la cruceta se conserva al estrechar el carril. Los rótulos
+   se colocan encima de la pista sin reducir el área táctil del control. */
+.app:has(#immerse:not([hidden])) .tx-pad::after {
+  content: '5 mm';
+  grid-area: 2 / 2;
+  place-self: center;
+  color: #b7f6ff;
+  font-size: 11px;
+  font-weight: 600;
+}
+@container torax (min-width: 260px) {
+  .app:has(#immerse:not([hidden])) .tx[data-fine] {
+    & .tx-pad {
+      display: grid;
+    }
+    & .tx-fine {
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 8px;
+      margin-right: 0;
+    }
+  }
+}
+@container torax (max-width: 370px) or (max-height: 232px) {
+  .app:has(#immerse:not([hidden])) .tx-levels label {
+    grid-template-columns: 1fr auto;
+    column-gap: 3px;
+    font-size: 12px;
+    align-items: start;
+    & span,
+    & output {
+      grid-row: 1;
+      pointer-events: none;
+    }
+    & span {
+      grid-column: 1;
+    }
+    & output {
+      grid-column: 2;
+    }
+    & input {
+      grid-column: 1 / -1;
+      padding-top: 14px;
+    }
+  }
+}
+@container torax (min-width:260px) and (max-width:305px) and (max-height:232px) {
+  .app:has(#immerse:not([hidden])) .tx[data-fine] {
+    & .tx-foot {
+      padding-inline: 3px;
+    }
+    & [data-action='fine'] {
+      width: 40px;
+      font-size: 11px;
+    }
+    & .tx-fine {
+      gap: 4px;
+    }
+    & .tx-levels label {
+      font-size: 11px;
+    }
+  }
+}
+
 #reading .grade-guide {
   display: grid;
   place-items: center;
