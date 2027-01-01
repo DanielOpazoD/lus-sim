@@ -1,0 +1,148 @@
+#immerse {
+  grid-area: stage;
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: #e7f6fc;
+  background: #13232e;
+  font-size: 14px;
+  font-weight: 600;
+}
+#immerse:hover {
+  background: #214351;
+}
+#immerse:focus-visible {
+  outline: 3px solid #70edff;
+}
+#immerse kbd {
+  background: #283f4b;
+  color: white;
+}
+#immerse[aria-pressed='false'] .leave,
+#immerse[aria-pressed='true'] .enter,
+.app:is(.mmode, .frozen, :has([data-place]:not([hidden]), .coach, .options:not([hidden]), .sliders.open, .b-review [aria-pressed='true']))
+  #immerse[aria-pressed='false'],
+.app:has(.b-review) #immerse :is(span, kbd).enter {
+  display: none;
+}
+.app:has(#immerse:not([hidden])[aria-pressed='false']):not(.frozen) .b-review:not(:has([aria-pressed='true'])) {
+  left: 52px;
+}
+
+#app:has(#immerse[aria-pressed='true']) {
+  background: #000;
+  & .stage {
+    align-self: center;
+    height: min(100%, 85vw);
+  }
+  grid-template:
+    'stage stage stage' minmax(0, 1fr)
+    'note note note' auto
+    'exit exam bar' 54px / auto minmax(0, 1fr) auto;
+  & :is(.rail, .exam, .cta, .bar) {
+    display: contents;
+  }
+  & .rail > :not(.exam),
+  & .exam > :not(.cta),
+  & #conclude,
+  & .bar > :not(#freeze, #cine-bar) {
+    display: none;
+  }
+  & #immerse {
+    grid-area: exit;
+    position: static;
+    margin-inline: 5px;
+    align-self: center;
+  }
+  & #measure {
+    grid-area: exam;
+    justify-self: center;
+    align-self: center;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  & #freeze {
+    grid-area: bar;
+    align-self: center;
+    margin-inline: 5px;
+  }
+  &:not(.frozen) #freeze {
+    background: #162a35;
+    color: white;
+  }
+  & #reading:not(:empty) {
+    grid-area: note;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    background: white;
+    width: min(100%, 600px);
+    justify-self: center;
+    border-radius: 12px;
+  }
+  & #reading .card-close::after {
+    content: none;
+  }
+  & #reading .card {
+    padding: 5px 4px 5px 8px;
+    border-top: 0;
+    flex: 1;
+    min-width: min(100%, 280px);
+  }
+  & #cine-bar {
+    grid-area: exam;
+    background: #e7f1f4;
+    align-self: center;
+    border-radius: 12px;
+    padding: 0 4px;
+    height: 44px;
+  }
+  & #cine {
+    min-width: 0;
+    flex: 1;
+  }
+  &.frozen #measure {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #immerse :is(span.enter, kbd),
+  #app:has(#immerse[aria-pressed='true']) #freeze kbd {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  #app:has(#immerse[aria-pressed='true']) {
+    & #freeze span {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      overflow: hidden;
+    }
+    & #cine-time,
+    &.frozen #immerse span {
+      display: none;
+    }
+    & #freeze {
+      padding: 0;
+      width: 44px;
+    }
+  }
+}
+@media (max-width: 360px) {
+  #immerse span.leave {
+    display: none;
+  }
+  #app:has(#immerse[aria-pressed='true']) #review-png {
+    display: none;
+  }
+}

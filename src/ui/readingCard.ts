@@ -72,7 +72,7 @@ export class ReadingCard {
     }
     const close = button(card, '', this.close, 'card-close');
     close.append(icon('close'));
-    close.setAttribute('aria-label', 'Cerrar la lectura y ver las zonas');
+    close.setAttribute('aria-label', 'Cerrar la lectura');
     this.host.replaceChildren(card);
     if (action) button(this.host, action.label, action.run, 'pri card-btn');
   }

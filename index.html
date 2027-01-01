@@ -49,7 +49,12 @@
         </button>
         <p id="patient-reason"></p>
         <dl id="vitals" class="vitals"></dl>
-        <section class="three" aria-label="Tórax y sonda">
+        <section
+          class="three"
+          data-step="Apoya la sonda"
+          data-hint="Arrástrala sobre el tórax, o toca una zona para llevarla allí."
+          aria-label="Tórax y sonda"
+        >
           <button id="thorax-tools" class="btn" aria-expanded="false" aria-controls="thorax-navigator">
             <span>Mandos</span><span>Volver al examen</span>
           </button>
@@ -83,8 +88,26 @@
           <div class="cta">
             <p id="zone-status" class="sr" role="status"></p>
             <div id="reading" role="status"></div>
-            <button id="measure" class="pri" disabled>Medir zona</button>
-            <button id="conclude" class="sec" aria-haspopup="dialog" aria-expanded="false" disabled>Diagnóstico</button>
+            <button
+              id="measure"
+              data-step="Explora una zona"
+              data-hint="Pulsa Medir zona para identificar los hallazgos de la imagen."
+              class="pri"
+              disabled
+            >
+              Medir zona
+            </button>
+            <button
+              id="conclude"
+              data-step="Consulta el diagnóstico"
+              data-hint="En Libre y 12 zonas puedes ver el caso resuelto. Para practicar con preguntas, elige Examen."
+              class="sec"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              disabled
+            >
+              Diagnóstico
+            </button>
           </div>
         </section>
       </div>
@@ -107,6 +130,13 @@
           <div id="cards" class="cards"></div>
         </div>
       </main>
+      <button id="immerse" hidden aria-pressed="false" aria-label="Modo inmersivo" aria-keyshortcuts="i" title="Modo inmersivo (I)">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path class="enter" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+          <path class="leave" d="M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3" />
+        </svg>
+        <span class="enter">Inmersivo</span><kbd class="enter">I</kbd> <span class="leave">Salir</span><kbd class="leave">Esc</kbd>
+      </button>
 
       <div class="bar" role="group" aria-label="Equipo">
         <div class="seg modes" role="group" aria-label="Modo">
@@ -193,6 +223,10 @@
         ><span class="sr"> (nueva pestaña)</span></a
       >
       <h3>Explorar un caso</h3>
+      <p>
+        En Libre, pulsa Inmersivo (I) para ampliar la ecografía en 2D. Arrastra sobre la imagen para mover la sonda. Salir (Esc) recupera el
+        mapa y el caso.
+      </p>
       <p>
         Libre ofrece seis accesos, tres por lado. Puedes mover la sonda por todo el tórax. Para recorrer el mapa completo, selecciona 12
         zonas. En ambas vistas, Diagnóstico muestra el caso resuelto desde el inicio.

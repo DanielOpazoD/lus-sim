@@ -45,7 +45,7 @@ const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 /**
- * Lo que se ve en el lienzo de la imagen: una captura de su recuadro en la pantalla, sin lo que va encima (la regla, el HUD y las
+ * Lo que se ve en el lienzo de la imagen: una captura de su recuadro en la pantalla, sin lo que va encima (la regla, el HUD, Inmersivo y las
  * tarjetas: desde la decisión 59 sus letras son blancas). `max` es el gris más brillante (la línea pleural) y
  * `lit`, la fracción de píxeles con gris > 40. Con el preajuste pulmonar la línea pleural no satura (consenso: Demi 2023): el
  * mapa de grises comprime los ecos fuertes (`greyMap.ts`) y queda en 171–175. La captura se decodifica en Node y no en la página
@@ -53,7 +53,7 @@ const twoFrames = (page: Page) =>
  * SwiftShader, ocupada con los cuadros, tiene que devolver) tarda 19–41 s, y en Node 0,02 s.
  */
 async function screen(page: Page): Promise<{ max: number; lit: number; mean: number; png: string }> {
-  const buf = await page.locator('#gl').screenshot({ style: '#overlay, .hud, .cards { visibility: hidden }' });
+  const buf = await page.locator('#gl').screenshot({ style: '#overlay, .hud, .cards, #immerse { visibility: hidden }' });
   const d = PNG.sync.read(buf).data;
   let max = 0;
   let lit = 0;
