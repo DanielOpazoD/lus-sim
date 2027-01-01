@@ -90,7 +90,8 @@
       body:has([id='6-zonas']:target) nav a[href='#6-zonas'],
       body:has([id='8-zonas']:target) nav a[href='#8-zonas'],
       body:has([id='28-sitios']:target) nav a[href='#28-sitios'],
-      body:not(:has(section:target)) nav a:first-child {
+      body:has(.interpretation:target) nav a[href='#grado-0'],
+      body:not(:has(section:target, .interpretation:target)) nav a:first-child {
         background: #def3f6;
         color: #00566b;
         font-weight: 700;
@@ -104,9 +105,65 @@
         display: none;
         overflow-wrap: anywhere;
       }
+      section:has(.interpretation:target),
       section:target,
       .reading:not(:has(:target)) section:first-child {
         display: block;
+      }
+      .interpretation:not(:target) {
+        display: none;
+      }
+      .interpretation:focus {
+        outline: 2px solid transparent;
+        background: #eff8fa;
+      }
+      @media (min-width: 721px) and (min-height: 680px) {
+        .interpretation {
+          scroll-margin-top: 240px;
+        }
+        body:has(.interpretation:target) h1 {
+          margin: 26px 0;
+        }
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0;
+      }
+      .choices a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        border-radius: 10px;
+        padding: 6px 12px;
+        background: #eef5f7;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .choices a:hover {
+        text-decoration: underline;
+      }
+      [id='grado-0']:target ~ .choices a[href='#grado-0'],
+      [id='grado-1']:target ~ .choices a[href='#grado-1'],
+      [id='grado-2']:target ~ .choices a[href='#grado-2'],
+      [id='grado-3']:target ~ .choices a[href='#grado-3'] {
+        background: #00647a;
+        color: white;
+      }
+      h3 {
+        margin: 22px 0 0;
+        font-size: 15px;
+      }
+      .interpretation {
+        border-left: 4px solid #00788b;
+        padding: 12px 16px;
+      }
+      .interpretation p {
+        margin-bottom: 0;
+      }
+      .explanation {
+        font-size: 14px;
       }
       p {
         margin: 12px 0 22px;
@@ -165,7 +222,39 @@
         font-size: 13px;
         color: #516672;
       }
+      @media (max-width: 430px) {
+        .choices {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px;
+          margin: 6px 0;
+        }
+        .choices:has([href='#grado-0']) {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .choices a {
+          text-align: center;
+          justify-content: center;
+          padding: 4px;
+          font-size: 13px;
+          line-height: 1.3;
+        }
+        h3 {
+          margin-top: 12px;
+        }
+        .explanation {
+          margin: 10px 0;
+        }
+      }
       @media (max-width: 720px) {
+        .interpretation {
+          scroll-margin-top: 12px;
+          padding: 8px 10px;
+          font-size: 15px;
+        }
+        .interpretation h2 {
+          font-size: 20px;
+        }
         .layout {
           display: block;
         }
@@ -201,9 +290,9 @@
       <h1>Referencias y DOI</h1>
       <div class="layout">
         <nav id="indice" aria-label="Índice de métodos" tabindex="-1">
-          <a href="#12-zonas">12 zonas</a><a href="#blue">BLUE</a><a href="#lineas-b">Líneas B</a><a href="#4-zonas">4 zonas al alta</a
-          ><a href="#estres">4 sitios de estrés</a><a href="#6-zonas">6 zonas</a><a href="#8-zonas">8 zonas</a
-          ><a href="#28-sitios">28 sitios</a><a href="#libre">Libre y Examen</a>
+          <a href="#12-zonas">12 zonas</a><a href="#grado-0">Grado del espacio</a><a href="#blue">BLUE</a><a href="#lineas-b">Líneas B</a
+          ><a href="#4-zonas">4 zonas al alta</a><a href="#estres">4 sitios de estrés</a><a href="#6-zonas">6 zonas</a
+          ><a href="#8-zonas">8 zonas</a><a href="#28-sitios">28 sitios</a><a href="#libre">Libre y Examen</a>
         </nav>
         <div class="reading">
           <section id="12-zonas" tabindex="-1">
@@ -236,6 +325,49 @@
             </ul>
             <a class="up" href="#indice">↑ Volver al índice</a>
           </section>
+          <section aria-label="Interpretación del grado">
+            <article class="interpretation" id="grado-0" tabindex="-1">
+              <h2>Grado 0 · Sin patrón intersticial</h2>
+              <p>
+                En este espacio se identifican menos de tres líneas B, sin confluencia ni consolidación. Para valorar la normalidad,
+                confirma el deslizamiento pleural y las líneas A. El grado 0 por sí solo no excluye patología.
+              </p>
+            </article>
+            <article class="interpretation" id="grado-1" tabindex="-1">
+              <h2>Grado 1 · Pérdida moderada de aireación</h2>
+              <p>
+                Hay al menos tres líneas B o confluencia, sin consolidación. Las líneas B ocupan hasta el 50 % de la pleura visible. Varias
+                líneas estrechas pueden ocupar una proporción pequeña.
+              </p>
+            </article>
+            <article class="interpretation" id="grado-2" tabindex="-1">
+              <h2>Grado 2 · Pérdida grave de aireación</h2>
+              <p>
+                Hay al menos tres líneas B o confluencia, sin consolidación. Las líneas B ocupan más del 50 % de la pleura visible. Pueden
+                seguir siendo distinguibles entre sí.
+              </p>
+            </article>
+            <article class="interpretation" id="grado-3" tabindex="-1">
+              <h2>Grado 3 · Consolidación</h2>
+              <p>
+                La consolidación indica pérdida completa de aireación en el área subpleural afectada. En la escala del simulador, la
+                consolidación prevalece sobre el recuento de líneas B.
+              </p>
+            </article>
+            <p class="explanation">
+              El grado describe este espacio. El mapa conserva el máximo de cada zona. Interpreta la distribución junto con la historia
+              clínica.
+            </p>
+            <h3>Comparar grados</h3>
+            <div class="choices">
+              <a href="#grado-0">Grado 0</a><a href="#grado-1">Grado 1</a><a href="#grado-2">Grado 2</a><a href="#grado-3">Grado 3</a>
+            </div>
+            <h3>Fundamento y DOI</h3>
+            <div class="choices">
+              <a href="#12-zonas">Aireación y escala de 12 zonas</a><a href="#lineas-b">Líneas B y ocupación pleural</a>
+            </div>
+            <a class="up" href="#indice">↑ Volver al índice</a>
+          </section>
           <section id="blue" tabindex="-1">
             <h2>BLUE · Insuficiencia respiratoria</h2>
             <p>
@@ -265,8 +397,9 @@
           <section id="lineas-b" tabindex="-1">
             <h2>Líneas B · Consensos</h2>
             <p>
-              Se cuentan las líneas separadas. La estimación por porcentaje se reserva para la confluencia. El máximo entre espacios de un
-              cuadro es una ayuda local.
+              Las líneas B separadas se cuentan una a una. En confluencia, el porcentaje ocupado dividido por diez estima un recuento
+              equivalente. Para distinguir los grados 1 y 2, LUS LAB evalúa la ocupación de la pleura visible incluso si las líneas están
+              separadas. El máximo entre espacios de un cuadro es una ayuda local.
             </p>
             <ul>
               <li>

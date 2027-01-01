@@ -1289,6 +1289,17 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   const grade = page.locator('#reading .grade');
   await expect(grade).toHaveAccessibleName(/^Grado [0-3]$/);
   expect(await grade.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('Grado');
+  const value = await grade.innerText();
+  const explanation = page.getByRole('link', { name: 'Interpretar grado ' + value });
+  const [guide] = await Promise.all([page.waitForEvent('popup'), explanation.press('Enter')]);
+  await expect(guide).toHaveURL(new RegExp('referencias[.]html#grado-' + value + '$'));
+  await expect(guide.locator('article:visible h2')).toContainText('Grado ' + value);
+  await guide.getByRole('link', { name: 'Líneas B y ocupación pleural' }).click();
+  await expect(guide.locator('[data-ref="volpicelli-actualizacion-2026"]')).toBeVisible();
+  await guide.close();
+  await page.bringToFront();
+  await expect(grade).toHaveText(value);
+  await expect(measure(page)).toContainText('D4');
   await page.keyboard.press('Escape');
   await expect(immersive).toBeFocused();
   await expect(page.locator('#reading .card')).toBeVisible();
@@ -1303,6 +1314,7 @@ test('Libre muestra la solución antes de medir y conserva la lectura al pasar a
   await page.locator('#freeze').click();
   await route.selectOption('12 zonas');
   await expect(immersive).toBeHidden();
+  await expect(explanation).toHaveCount(0);
   await expect(page.locator('#vitals dd')).toHaveCount(5);
   await expect(page.locator('.zone')).toHaveCount(12);
   await expect(page.locator('#exam-progress')).toHaveText('1 de 12 zonas');

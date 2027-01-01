@@ -77,7 +77,7 @@ export class ReadingCard {
   }
 
   /** El resultado de «Medir zona»: `here` es lo que vale este espacio por sí solo; la zona se queda con el peor. */
-  show(r: ExamReading, here: ZoneResult['value'], scored: boolean, action?: CardAction): void {
+  show(r: ExamReading, here: ZoneResult['value'], scored: boolean, free: boolean, action?: CardAction): void {
     const code = r.zone ? `${zoneCode(r.zone.label)} · ` : '';
     // en los protocolos que cuentan líneas, un espacio con derrame o consolidación deja la zona sin valor: «NE» es la clave, no un texto
     const kept = r.value === 'NE' ? 'no evaluable, por otro de sus espacios' : `en ${r.value}, su espacio más afectado`;
@@ -87,6 +87,16 @@ export class ReadingCard {
       chip = gradeChip(here, scored);
       chip.setAttribute('role', 'img');
       chip.setAttribute('aria-label', here === 'NE' ? 'Sin grado' : `${scored ? 'Grado' : 'Valor'} ${here}`);
+    }
+    if (free && chip && r.status === 'measured' && typeof here === 'number') {
+      const guide = el('a', 'grade-guide');
+      guide.href = './referencias.html#grado-' + here;
+      guide.target = '_blank';
+      guide.rel = 'noopener noreferrer';
+      guide.title = 'Interpretar grado ' + here + ' del espacio (nueva pestaña)';
+      guide.setAttribute('aria-label', guide.title);
+      guide.append(chip);
+      chip = guide;
     }
     this.say(code + r.finding, r.detail + worse, action, chip, r.method);
   }
